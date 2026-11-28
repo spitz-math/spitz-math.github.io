@@ -6,7 +6,7 @@ window.SPITZ_TESTS=[
   {id:"alg1-2024", title:"Algebra I 2024 Released Test", v:"d38023ece3"},
   {id:"alg1-2023", title:"Algebra I 2023 Released Test", v:"5d862cf747"},
   {id:"alg1-2022", title:"Algebra I 2022 Released Test", v:"a7af30fa33"},
-  {id:"alg1-2021", title:"Algebra I 2021 Released Test", v:"a7cde7836b"},
+  {id:"alg1-2021", title:"Algebra I 2021 Released Test", v:"c4d7c84d13"},
   {id:"alg1-redesign", title:"Algebra 1 Redesign Practice Test", v:"da7f32717f"},
   {id:"exit-ticket-10-26", title:"Exit Ticket 10/26", v:"80c6fc2e2d"},
   {id:"exit-ticket-10-27", title:"Exit Ticket 10/27", v:"fb57d8f5e8"},
