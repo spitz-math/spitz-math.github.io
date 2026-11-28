@@ -29,7 +29,7 @@ window.SPITZ_TESTS=[
   {id:"math8-2023", title:"Grade 8 Math 2023 Released Test", v:"4e4caa3362"},
   {id:"math8-2024", title:"Grade 8 Math 2024 Released Test", v:"65c0a4d0cd"},
   {id:"math8-redesign", title:"Grade 8 Math Redesign Practice Test", v:"73aa505c41"},
-  {id:"math6-2021", title:"Grade 6 Math 2021 Released Test", v:"5604bf5de3"},
+  {id:"math6-2021", title:"Grade 6 Math 2021 Released Test", v:"f844d36817"},
   {id:"math6-2022", title:"Grade 6 Math 2022 Released Test", v:"159c9e3653"},
   {id:"math6-2023", title:"Grade 6 Math 2023 Released Test", v:"1461349d85"},
   {id:"math6-2024", title:"Grade 6 Math 2024 Released Test", v:"bef1dde7d7"},
