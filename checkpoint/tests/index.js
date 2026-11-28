@@ -23,12 +23,8 @@ window.SPITZ_TESTS=[
   {id:"math6-2024", title:"Grade 6 Math 2024 Released Test", v:"bef1dde7d7"},
   {id:"math6-2025", title:"Grade 6 Math 2025 Released Test", v:"c817937bf7"},
   {id:"math6-2026", title:"Grade 6 Math 2026 Released Test", v:"b8ade306c7"},
-<<<<<<< HEAD
   {id:"math7-2023", title:"Grade 7 Math 2023 Released Test", v:"8ee3c51940"},
   {id:"math7-2024", title:"Grade 7 Math 2024 Released Test", v:"62b1633ec9"},
-=======
-  {id:"math7-2024", title:"Grade 7 Math 2024 Released Test", v:"0de18002d5"},
->>>>>>> 383fc5d62496ab9804a3a586e1ed511f259152e0
   {id:"math7-2025", title:"Grade 7 Math 2025 Released Test", v:"fc85cd0795"},
   {id:"math7-2026", title:"Grade 7 Math 2026 Released Test", v:"121752a0ce"},
   {id:"ss8-2025", title:"Grade 8 Social Studies 2025 Released Test", v:"33706b813e"},
