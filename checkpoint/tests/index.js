@@ -19,7 +19,7 @@ window.SPITZ_TESTS=[
   {id:"rla6-2023", title:"Grade 6 Reading 2023 Released Test", v:"34fe4c060e"},
   {id:"rla6-2022", title:"Grade 6 Reading 2022 Released Test", v:"0775728f2d"},
   {id:"rla6-2021", title:"Grade 6 Reading 2021 Released Test", v:"df354128e4"},
-  {id:"rla6-redesign", title:"Grade 6 Reading Redesign Practice Test", v:"0892f77593"},
+  {id:"rla6-redesign", title:"Grade 6 Reading Redesign Practice Test", v:"de0b23974d"},
   {id:"rla7-2025", title:"Grade 7 Reading 2025 Released Test", v:"ce6b1d6995"},
   {id:"rla7-2026", title:"Grade 7 Reading 2026 Released Test", v:"2d0cef095b"},
   {id:"rla7-2024", title:"Grade 7 Reading 2024 Released Test", v:"15270df46d"},
