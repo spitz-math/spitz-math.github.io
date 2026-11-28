@@ -15,7 +15,7 @@ window.SPITZ_TESTS=[
   {id:"rla8-2024", title:"Grade 8 Reading 2024 Released Test", v:"a8bf54ed10"},
   {id:"rla8-2025", title:"Grade 8 Reading 2025 Released Test", v:"01dd7b2a7b"},
   {id:"rla8-2026", title:"Grade 8 Reading 2026 Released Test", v:"6fae975445"},
-  {id:"rla8-redesign", title:"Grade 8 Reading Redesign Practice Test", v:"19223cff04"},
+  {id:"rla8-redesign", title:"Grade 8 Reading Redesign Practice Test", v:"5a8ae9425f"},
   {id:"rla6-2025", title:"Grade 6 Reading 2025 Released Test", v:"5866558a8c"},
   {id:"rla6-2026", title:"Grade 6 Reading 2026 Released Test", v:"c7dace2929"},
   {id:"rla6-2024", title:"Grade 6 Reading 2024 Released Test", v:"11fcd08ab6"},
