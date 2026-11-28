@@ -40,6 +40,7 @@ window.SPITZ_TESTS=[
   {id:"math7-2022", title:"Grade 7 Math 2022 Released Test", v:"4c194f6b10"},
   {id:"math7-2024", title:"Grade 7 Math 2024 Released Test", v:"0de18002d5"},
   {id:"math7-2025", title:"Grade 7 Math 2025 Released Test", v:"fc85cd0795"},
+  {id:"math7-redesign", title:"Grade 7 Math Redesign Practice Test", v:"c7eafd463c"},
   {id:"ss8-2026", title:"Grade 8 Social Studies 2026 Released Test", v:"54a6d72630"},
   {id:"ss8-2025", title:"Grade 8 Social Studies 2025 Released Test", v:"33706b813e"},
   {id:"ss8-2024", title:"Grade 8 Social Studies 2024 Released Test", v:"1a39b81225"},
