@@ -23,7 +23,7 @@ window.SPITZ_TESTS=[
   {id:"rla7-2024", title:"Grade 7 Reading 2024 Released Test", v:"15270df46d"},
   {id:"rla7-2023", title:"Grade 7 Reading 2023 Released Test", v:"a8111053ad"},
   {id:"math8-2021", title:"Grade 8 Math 2021 Released Test", v:"fb182e644c"},
-  {id:"math8-2022", title:"Grade 8 Math 2022 Released Test", v:"6884c6ea9b"},
+  {id:"math8-2022", title:"Grade 8 Math 2022 Released Test", v:"4f7eef84a8"},
   {id:"math8-2025", title:"Grade 8 Math 2025 Released Test", v:"5e95282a22"},
   {id:"math8-2026", title:"Grade 8 Math 2026 Released Test", v:"e71f55ebc0"},
   {id:"math8-2023", title:"Grade 8 Math 2023 Released Test", v:"4e4caa3362"},
