@@ -128,4 +128,30 @@ CSS3 = """
 #bl-start .sz-ctl .l{ font-size:31px !important; }
 """
 rep("</style>", CSS3 + "</style>", h.count("</style>"))
+# ===== v30: sound audit fixes (ears check on v28, 2026-11-29) =====
+# 1. feeding the King is the loudest moment (was 12 dB under a fort clear)
+rep("""  win:function(){ var t=0.1; [C5,E5,G5,C6].forEach(function(f,i){ tone(f,f,t+i*0.1,0.16,'triangle',0.11); });
+    [G4,B4,D5].forEach(function(f){ tone(f*2,f*2,t+0.5,1.2,'triangle',0.1); tone(f,f,t+0.5,1.2,'sine',0.08); }); tone(98,98,t+0.5,1.1,'triangle',0.22); }""",
+"""  win:function(){ var t=0.1; [G4,C5,E5,G5].forEach(function(f,i){ brass(f,t+i*0.1,0.1,0.15); });                              // a brass run up...
+    [G4,C5,E5,G5].forEach(function(f){ brass(f,t+0.42,1.05,0.13); }); tone(196,196,t+0.42,1.0,'triangle',0.2);                   // ...into a big held chord
+    [G5,C6,E6].forEach(function(f,i){ tone(f,f,t+0.46+i*0.09,0.45,'triangle',0.08); }); }""")
+# 2. wood (and stone, glass) breaks no longer stack into the loudest sound in the game
+rep("""  smash:function(m){ if(m==='glass'){ [1760,2093,1568,2349].forEach(function(f,i){ tone(f,f*0.96,i*0.03,0.09,'triangle',0.05); }); }
+    else if(m==='stone'){ tone(140,70,0,0.22,'sine',0.2); noise(0,0.12,140,0,500); }
+    else { tone(240,140,0,0.12,'triangle',0.16); tone(160,100,0.05,0.14,'triangle',0.12); } },""",
+"""  smash:function(m){ if(limited('sm'+m,80)) return;
+    if(m==='glass'){ [1175,1397,1047,1568].forEach(function(f,i){ tone(f,f*0.96,i*0.03,0.1,'triangle',0.06); }); }                  // 4. a clink, not a shriek
+    else if(m==='stone'){ tone(140,70,0,0.22,'sine',0.17); tone(720,300,0,0.09,'triangle',0.12); noise(0,0.1,90,0,1600); }        // 5. a crack Chromebooks can play
+    else { tone(240,140,0,0.12,'triangle',0.12); tone(160,100,0.05,0.14,'triangle',0.09); tone(520,300,0,0.06,'triangle',0.06); } },""")
+rep("""  glass:function(v){ if(limited('g',70)) return; tone(2350,2200,0,0.07,'triangle',Math.min(0.07,0.025+v*0.004)); tone(3140,3000,0.02,0.06,'sine',0.03); },""",
+"""  glass:function(v){ if(limited('g',70)) return; tone(1320,1250,0,0.07,'triangle',Math.min(0.08,0.03+v*0.004)); tone(1760,1700,0.02,0.06,'sine',0.035); },""")
+rep("""  stone:function(v){ if(limited('s',70)) return; tone(120,85,0,0.12,'sine',Math.min(0.2,0.07+v*0.01));""",
+"""  stone:function(v){ if(limited('s',70)) return; tone(120,85,0,0.12,'sine',Math.min(0.2,0.07+v*0.01)); tone(640,420,0,0.04,'triangle',Math.min(0.07,0.025+v*0.004));""")
+rep("""  cash:function(){ tone(1568,1568,0,0.06,'triangle',0.1); tone(2093,2093,0.06,0.14,'triangle',0.09); },""",
+"""  cash:function(){ tone(1047,1047,0,0.06,'sine',0.1); tone(1319,1319,0.06,0.14,'sine',0.09); },""")
+rep("""noise(0,0.14,260,0,700); },""", """noise(0,0.14,260,0,700); tone(900,260,0,0.14,'triangle',0.1); noise(0,0.08,120,0,2200); },""")
+# 3. music up to the level of the other Arcade games, and the clav and organ hook lifted out of the bass
+rep("var SONG={ level:0.1, echo:0.29,", "var SONG={ level:0.2, echo:0.29,")
+rep("mNote(ctx,g.act,'square',f,t,sd*0.5,0.012,1800,null);", "mNote(ctx,g.act,'square',f,t,sd*0.5,0.018,2200,null);")
+rep("mNote(ctx,g.act,'triangle',c[0]*4*Math.pow(2,(m[1]-12)/12),t,sd*1.6,0.045,2600,g.echo);", "mNote(ctx,g.act,'triangle',c[0]*4*Math.pow(2,(m[1]-12)/12),t,sd*1.6,0.065,2600,g.echo);")
 open(dst, 'w').write(h); print('polish_patch ok', len(h))
