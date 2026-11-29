@@ -5,7 +5,7 @@
    fills nitro and feeds the streak multiplier. The checkpoint clock is your life. Stretch 8 is The Getaway. */
 function $(id){ return document.getElementById(id); }
 var prm={}; location.search.replace(/^\?/,'').split('&').forEach(function(kv){ var a=kv.split('='); if(a[0]) prm[a[0]]=decodeURIComponent(a[1]||''); });
-var NAME='Shift <b>Racer</b>', TAGLINE='Dodge traffic and beat the clock to each flag. Answer well at the pit for top gears.';
+var NAME='Shift Racer <b>Turbo</b>', LOGO=window.SREXTRA&&SREXTRA.logo?'<img src="'+SREXTRA.logo+'" alt="Shift Racer Turbo">':null, TAGLINE='Dodge traffic and beat the clock to each flag. Answer well at the pit for top gears.';
 var VIEW=prm.view==='top'?'top':'chase';   /* chase = behind the car, road to a horizon (v2). ?view=top is the v1 top-down road. */
 var REDUCE=!!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches);
 
@@ -109,10 +109,10 @@ var KIT=SpitzKit.game({ ac:function(){ return RK?RK.ac():null; }, muted:function
 var RK=SpitzRemake.make({ pre:'sr', S:function(){ return S; }, save:save, next:nextQuestion, hub:'../../../../arcade/', suffix:QS?QS.suffix:'', music:KIT, toast:KIT.toast, streak:[[2,1.5],[4,2],[6,3]] });
 var CONTROLS='ARROWS/AD=Lanes. Up shifts, Down brakes | Space=Shift gears, then nitro | 1234=Answer';
 
-var title=RK.title({ name:NAME, tagline:TAGLINE, controls:CONTROLS, onStart:function(name){ S=fresh(name); S.started=true; begin(); newStretch(0); save(); play(true); } });
+var title=RK.title({ name:NAME, logo:LOGO, tagline:TAGLINE, controls:CONTROLS, onStart:function(name){ S=fresh(name); S.started=true; begin(); newStretch(0); save(); play(true); } });
 /* the garage: pick your car colour on the start card. Four colours are free; six street cars unlock with your best score. */
 (function(){ if(!window.SRBACK||!SRBACK.skyline) return; var st=document.createElement('style'); st.textContent='.rk-over::before{ content:""; position:absolute; left:0; right:0; bottom:0; height:260px; background:url('+SRBACK.skyline+') repeat-x left bottom / auto 260px; opacity:.2; pointer-events:none; } .rk-over>*{ position:relative; }'; document.head.appendChild(st); })();
-(function(){ if(!window.SRTITLE) return; var st=document.createElement('style'); st.textContent='#sr-start{ background:linear-gradient(rgba(10,8,22,.30),rgba(10,8,22,.62) 38%,rgba(10,8,22,.80)),url('+SRTITLE+') center 62% / cover no-repeat; } #sr-start::before{ display:none; } #sr-end{ background:linear-gradient(rgba(10,8,22,.78),rgba(10,8,22,.88) 45%,rgba(10,8,22,.93)),url('+SRTITLE+') center 62% / cover no-repeat; } #sr-end::before{ display:none; } .rk-card .ic:has(img.sr-ti){ width:auto !important; height:124px !important; } .rk-card .ic img.sr-ti{ width:120px !important; height:120px !important; image-rendering:auto !important; }'; document.head.appendChild(st); })();
+(function(){ if(!window.SRTITLE) return; var st=document.createElement('style'); st.textContent='#sr-start{ background:linear-gradient(rgba(10,8,22,.30),rgba(10,8,22,.62) 38%,rgba(10,8,22,.80)),url('+SRTITLE+') center 62% / cover no-repeat; } #sr-start::before{ display:none; } #sr-end{ background:linear-gradient(rgba(10,8,22,.78),rgba(10,8,22,.88) 45%,rgba(10,8,22,.93)),url('+SRTITLE+') center 62% / cover no-repeat; } #sr-end::before{ display:none; } #sr-end .rk-endlogo img{ max-height:120px; margin:0 auto; } .sr-medalpic{ display:block; height:150px; margin:0 auto 6px; } .rk-card .ic:has(img.sr-ti){ width:auto !important; height:124px !important; } .rk-card .ic img.sr-ti{ width:120px !important; height:120px !important; image-rendering:auto !important; }'; document.head.appendChild(st); })();
 var garage=(function(){ var row=document.createElement('div'), cap=document.createElement('div'), go=$('sr-go'); row.className='sr-garage'; row.setAttribute('role','group'); row.setAttribute('aria-label','Your car'); cap.className='sr-garcap';
   go.parentNode.insertBefore(row,go); go.parentNode.insertBefore(cap,go);
   function top(){ var t=0, b=RK.best.get(); try{ t=+localStorage.getItem(CARKEY+'_top')||0; if(b>t){ t=b; localStorage.setItem(CARKEY+'_top',String(b)); } }catch(e){ t=b; } return Math.max(t,b); }   /* cars you unlock stay unlocked on later days */
@@ -166,7 +166,7 @@ var pick=RK.pick({ title:'Tune-up', options:function(){ return (S.offer||[]).map
   onPick:tuneUp, done:function(){ lights(); } });
 function tuneUp(id){ if(id==='shield') S.shield=1; else if(id==='time') S.left=Math.min(CFG.cap,S.left+5); else S.lv[id]++; S.offer=null; }
 
-var end=RK.end({ name:NAME, onAgain:function(){ S=fresh(S.name); save(); toTitle(); } });
+var end=RK.end({ name:NAME, logo:LOGO, onAgain:function(){ S=fresh(S.name); save(); toTitle(); } });
 /* the restart box: Y is ignored for 1 s after Shift+R, a held key never counts, and Y has to be pressed twice (the button says so), so mashing cannot erase a run */
 var askAt=0, askArm=0; function askLabel(t){ var b=$('sr-askyes'); if(b) b.textContent=t; }
 window.addEventListener('keydown',function(e){ var box=$('sr-confirm'); if(!box) return;
@@ -191,8 +191,10 @@ function medalNext(f){ return f<3?'Bronze medal in '+(3-f)+' more flag'+(3-f===1
 function endRun(won){ if(S.over) return; S.over=true; S.won=!!won; S.card=null; S.pick=null; S.phase='over'; save(); if(SIM) return; hud.show(false); card.close(); pick.close(); RK.fx.clear(); engine(false);
   var topWas=0; try{ topWas=+localStorage.getItem(CARKEY+'_top')||0; }catch(e){} topWas=Math.max(topWas,RK.best.get());
   var was=RK.best.keep(S.score), np=CFG.plan.length, got=CARS.filter(function(k){ return k.need>topWas&&k.need<=S.score; }), nxt=CARS.filter(function(k){ return k.need>Math.max(topWas,S.score); })[0];
+  var medal=won?'g':medalAt(S.flags,0)==='Silver'?'s':medalAt(S.flags,0)==='Bronze'?'b':'';
   end.show({ score:S.score, headline:won?'Gold medal! You crossed the state line.':medalAt(S.flags,0)?medalAt(S.flags,0)+' medal! '+S.flags+' flags, out of time on stretch '+(S.n+1)+'.':'Out of time on stretch '+(S.n+1)+' of '+np+'. '+medalNext(S.flags)+'.', goal:RK.goal({ score:S.score, was:was, streak:S.best }),
     stats:[ ['Right answers',S.correct+' of '+S.answered], ['Flags',S.flags+' of '+np], ['Gears locked by missed questions',(S.jams||0)?(S.jams+' of '+(S.n+1)+' stretches'):'None'], ['Crashes',String(S.crashes)] ].concat(S.chases?[['Police chases escaped',(S.escapes||0)+' of '+S.chases]]:[]).concat(got.length?[['New car unlocked',got[got.length-1].nm]]:nxt?[['Next car',nxt.nm+' at '+nxt.need.toLocaleString('en-US')]]:[]), topics:S.topics, code:'' });   /* at go-live: pass gameId to RK.end and drop code:'' */
+  (function(){ var m=document.getElementById('sr-endmedal'); if(m&&medal&&window.SREXTRA&&SREXTRA['medal_'+medal]){ var im=document.createElement('img'); im.src=SREXTRA['medal_'+medal]; im.alt=''; im.className='sr-medalpic'; m.insertBefore(im,m.firstChild); } })();
   if(won) KIT.confetti(960,300,90,2.6); else if(S.flags>=3) KIT.confetti(960,300,S.flags>=6?60:36,2.2);
   }
 
@@ -620,7 +622,8 @@ function rear(kind,col,o){ var pn=kind==='me'?(myCar.sp||'me_'+myCar.id):kind===
     else { c.fillStyle='#FF4B4B'; rr(c,16,h-76,30,13,4); c.fill(); rr(c,110,h-76,30,13,4); c.fill(); c.fillStyle='#FFB0B0'; c.fillRect(20,h-73,12,4); c.fillRect(114,h-73,12,4);
     c.fillStyle='#0B0718'; rr(c,56,h-44,44,14,3); c.fill(); c.fillStyle='#E8E8F0'; c.fillRect(62,h-41,32,8); } }
   REAR[key]=s; return s; }
-var RBS=null;
+var RBS=null, CFI=null;
+function copFront(){ var A=window.SREXTRA; if(!A||!A.cop_f) return null; if(!CFI){ CFI=new Image(); CFI.src=A.cop_f; } return CFI.complete&&CFI.naturalWidth?CFI:null; }   /* sheet 15: the police car seen from the front, for the rear-view mirror */
 function rbCar(){ var pi=painted('cop_side'); if(pi) return pi; if(RBS) return RBS; var s=RBS=document.createElement('canvas'), c; s.width=220; s.height=110; c=s.getContext('2d');
   c.fillStyle='rgba(0,0,0,.35)'; c.beginPath(); c.ellipse(110,102,104,8,0,0,6.28); c.fill();
   c.fillStyle='#0B0718'; rr(c,4,44,212,50,14); c.fill(); c.beginPath(); c.moveTo(50,48); c.lineTo(72,12); c.lineTo(150,12); c.lineTo(176,48); c.fill();
@@ -849,8 +852,8 @@ function drawChase(){ var r=S.r, T=SCN[r.scen], P=CFG.plan[r.n], K=SKY[r.scen], 
   var c=S.cop; if(c){ var mk=1-Math.max(0,Math.min(1,c.gap/CFG.copMax)), mxx=292, my=60, on=Math.floor(gt*2)%2, cs=0.35+mk*0.75; cx.fillStyle='#0B0718'; rr(cx,mxx-104,my-36,208,72,16); cx.fill(); cx.fillStyle='#1B1838'; rr(cx,mxx-98,my-30,196,60,12); cx.fill();
     cx.save(); cx.beginPath(); rr(cx,mxx-98,my-30,196,60,12); cx.clip(); cx.fillStyle='#2A2450'; cx.fillRect(mxx-98,my+4,196,30); cx.translate(mxx,my+12); cx.scale(cs,cs);
     cx.drawImage(glow(on?'rgba(255,60,60,.8)':'rgba(70,120,255,.8)'),-58,-62,60,60); cx.drawImage(glow(on?'rgba(70,120,255,.8)':'rgba(255,60,60,.8)'),-2,-62,60,60);
-    cx.fillStyle='#0B0718'; rr(cx,-36,-30,72,50,8); cx.fill(); cx.fillStyle='#F1F4FA'; rr(cx,-33,-10,66,27,6); cx.fill(); cx.fillStyle='#14161C'; cx.fillRect(-33,2,66,8); cx.fillStyle='#8FD0FF'; rr(cx,-25,-27,50,17,4); cx.fill(); cx.fillStyle='#FFF4C2'; cx.fillRect(-30,-6,12,6); cx.fillRect(18,-6,12,6);
-    cx.fillStyle=on?'#FF4B4B':'#5C8BFF'; cx.fillRect(-16,-35,15,7); cx.fillStyle=on?'#5C8BFF':'#FF4B4B'; cx.fillRect(1,-35,15,7); cx.restore(); txt(c.gap<70?'Right behind you!':'Police',mxx,my+54,'800 15px '+IF,c.gap<70?'#FF7A7A':'#C6B8F0');
+    var cfi=copFront(); if(cfi){ cx.drawImage(cfi,-46,-50,92,92*cfi.height/cfi.width); } else { cx.fillStyle='#0B0718'; rr(cx,-36,-30,72,50,8); cx.fill(); cx.fillStyle='#F1F4FA'; rr(cx,-33,-10,66,27,6); cx.fill(); cx.fillStyle='#14161C'; cx.fillRect(-33,2,66,8); cx.fillStyle='#8FD0FF'; rr(cx,-25,-27,50,17,4); cx.fill(); cx.fillStyle='#FFF4C2'; cx.fillRect(-30,-6,12,6); cx.fillRect(18,-6,12,6);
+    cx.fillStyle=on?'#FF4B4B':'#5C8BFF'; cx.fillRect(-16,-35,15,7); cx.fillStyle=on?'#5C8BFF':'#FF4B4B'; cx.fillRect(1,-35,15,7); } cx.restore(); txt(c.gap<70?'Right behind you!':'Police',mxx,my+54,'800 15px '+IF,c.gap<70?'#FF7A7A':'#C6B8F0');
     /* right behind you: the police car pulls up alongside from the bottom of the screen */
     var near2=Math.max(0,1-c.gap/95), ramK=Math.max(0,1-(gt-J.ram)/0.35); if(near2>0||ramK>0){ var pim=rear('cop',''), sd2=r.lane>=NL-1?-1:1, ps2=s*1.18, pw=52*ps2, ph2=pw*pim.height/pim.width, px2=pX(car.x+sd2*(LW+8)*(1-ramK*0.5),s), py2=y+70+(1-Math.max(near2,ramK))*230;
       cx.drawImage(glow(on?'rgba(255,60,60,.8)':'rgba(70,120,255,.8)'),px2-pw*0.5,py2-ph2*1.25,pw,pw*0.7); cx.drawImage(pim,px2-pw/2,py2-ph2,pw,ph2); } }
