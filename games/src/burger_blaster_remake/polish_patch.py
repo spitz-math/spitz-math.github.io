@@ -154,4 +154,26 @@ rep("""noise(0,0.14,260,0,700); },""", """noise(0,0.14,260,0,700); tone(900,260,
 rep("var SONG={ level:0.1, echo:0.29,", "var SONG={ level:0.2, echo:0.29,")
 rep("mNote(ctx,g.act,'square',f,t,sd*0.5,0.012,1800,null);", "mNote(ctx,g.act,'square',f,t,sd*0.5,0.018,2200,null);")
 rep("mNote(ctx,g.act,'triangle',c[0]*4*Math.pow(2,(m[1]-12)/12),t,sd*1.6,0.045,2600,g.echo);", "mNote(ctx,g.act,'triangle',c[0]*4*Math.pow(2,(m[1]-12)/12),t,sd*1.6,0.065,2600,g.echo);")
+# ===== v31: Kody "the card looks weird right between the buildings": centred again (title-art rule), floats in the sky above the rooftops,
+#        tilted like the question card with a HOW TO PLAY tab; Start joins the name row so the card is shorter =====
+rep('<p class="bl-sub"><span class="sz-setname">Slope-intercept form.</span> Feed every Muncher in 10 forts. Run out of burgers and the run is over.</p>',
+    '<div class="bb-tab" aria-hidden="true">How to play</div><p class="bl-sub"><span class="sz-setname">Slope-intercept form.</span> Feed every Muncher in 10 forts!</p>')
+rep('<div class="bl-step"><b>3. Survive</b>Clear a fort to win a burger back. Clear it in a few shots for one more.</div>',
+    '<div class="bl-step"><b>3. Survive</b>Out of burgers = run over. Clearing a fort wins a burger back (2 if you are quick).</div>')
+rep('♪ Music on</button></div>\n    <button class="bl-go" id="bl-go" disabled>Start</button>', '♪ Music on</button><button class="bl-go" id="bl-go" disabled>Start</button></div>')
+CSS4 = """
+#bb-logo{ left:50%; }
+#bl-start > .bl-box{ left:960px; top:262px; width:740px !important; transform:translateX(-50%) rotate(-1deg); padding:40px 26px 14px !important; box-shadow:14px 16px 0 rgba(43,27,20,.85), 0 30px 60px rgba(0,0,0,.25); }
+#bl-start .bb-tab{ position:absolute; left:50%; top:-30px; transform:translateX(-50%) rotate(1.5deg); background:#E2382C; color:#FFF4DC; border:5px solid #2B1B14; border-radius:14px; box-shadow:5px 5px 0 #2B1B14; padding:6px 26px 4px; font:400 40px/1 'Bangers',sans-serif; letter-spacing:.05em; text-shadow:2px 2px 0 #2B1B14; white-space:nowrap; }
+#bl-start .bl-sub{ font-size:25px !important; margin:0 0 10px !important; }
+#bl-start .bl-sub .sz-setname{ color:#2E8B2E; }
+#bl-start .bl-steps{ gap:8px !important; margin-bottom:12px !important; }
+#bl-start .bl-step{ padding:6px 14px !important; }
+#bl-start .bl-row{ gap:10px !important; margin-bottom:8px !important; }
+#bl-start .bl-input{ width:290px !important; height:70px !important; font-size:25px !important; padding:0 14px !important; }
+#bl-start .sz-mus{ height:70px !important; font-size:24px !important; padding:0 14px !important; white-space:nowrap; }
+#bl-start .bl-go{ height:70px !important; padding:0 28px !important; font-size:46px !important; }
+#bl-start .bl-input::placeholder{ font-size:22px; }
+"""
+rep("</style>", CSS4 + "</style>", h.count("</style>"))
 open(dst, 'w').write(h); print('polish_patch ok', len(h))
