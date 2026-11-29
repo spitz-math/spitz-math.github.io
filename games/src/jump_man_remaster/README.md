@@ -119,3 +119,10 @@ Go-live steps: GO_LIVE.md. Gameplay check adapter draft: qa_adapter_jump_man.js.
   skin and dark hair (art/skin39.py, used by make_title.py and make_hubcard.py -> games/cards/jump_man_multiplication.webp).
   Fix found by the tests: a tab that just reopened a saved run no longer saves (timer save) until a key or a run change, so it can't mark the playing tab stale.
   Tests: tests/v39.js (12 checks); run_tests.sh runs it. 6x slowdown fps same as v38 (23-26).
+- v40 (Kody 2026-11-29 "fix finding 1 and any other fixes we need for sound", audit downloads/jump_man/ears_v39/findings.md): V40 part in
+  remaster.js, built in AFTER the Pixel Arcade sound block (build.py) so it replaces those picks. Song: same notes, bass an octave up
+  with a soft square edge, lighter kick, arpeggio and lead louder (share above 250 Hz 6% -> about 55%; laptop-speaker level +7 dB),
+  drops about 8 dB while paused. Waystone: lost round no second thud, move pick plays a short "learned" zip only when won (was the
+  round jingle again, even on a lost card). Checkpoint chime waits 80 ms and is skipped when a Waystone opens; softer (lowpass 3.2 kHz).
+  Fog hit louder (-40 -> -32 LUFS); own sounds for the fog rising, the Rockfall warning and a rock to the head; right answer = rising
+  3-note triangle chime, wrong = soft low 2-note dip (about 3 dB under the right one). Tests: tests/v40.js (6 checks).

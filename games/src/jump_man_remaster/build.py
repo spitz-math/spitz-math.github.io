@@ -279,6 +279,9 @@ if os.path.exists(SOUND_BLOCK):
     t = t.replace('\n})();\n', '\n' + sb.rstrip('\n') + '\n})();\n')
 else:
     print('WARNING: no sound block at', SOUND_BLOCK, '- built with code sounds only')
+# ---- v40 sound pass (Kody 2026-11-29): after the sound block, so its picks are replaced. See the V40 part of remaster.js
+_e = t.rindex('\n})();\n', 0, t.index('<script>\n/* v35:') if '<script>\n/* v35:' in t else len(t)); assert 'PIXEL ARCADE SOUNDS' not in t or t.rindex('/PIXEL ARCADE SOUNDS') < _e
+t = t[:_e] + '\n' + parts['V40'].rstrip('\n') + t[_e:]
 # ---- v10 harder platforming (Kody 2026-11-24 "make the platforming and the jumps hard, not just the fog"). Measured reach with
 # no upgrades: standing jump 147 px up, half-speed run 297, full run 392. v11 (Kody: running jumps 'mean', picked 'soften a lot'):
 # most rises stay standing-jump height (108-138 px); by ledge 140 up to 1 ledge in 5 is a tall one (175-220 px) that needs a run.

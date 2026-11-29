@@ -943,7 +943,7 @@ function fogOn(){ return S.ways>0||(S.climbT||0)>=FOG_START; }
 function fogSpeed(){ return Math.min(FOG_CAP,FOG_V0+Math.floor(S.top/20)*FOG_RAMP)*(S.rush?1.25:1)*(1+FOG_LATE*lateK())*(1+FOG_PER_MOVE*moveN()); }
 var FOG_V0=24, FOG_RAMP=0.07, FOG_CAP=85;    /* v8: Kody 'way too easy' (v4 was 24 + 0.07/m, cap 85, gap 560) */
 function fogCalm(s){ S.calm=Math.min(CALM_MAX,(S.calm||0)+s); }
-function fogStep(dt){ var was=fogOn(); S.climbT=(S.climbT||0)+dt; if(!was&&fogOn()&&!S.ways){ pop(P.x,P.h+260,'THE FOG RISES!','climb up and away','#D6C8F0',true); SND.crash(); }
+function fogStep(dt){ var was=fogOn(); S.climbT=(S.climbT||0)+dt; if(!was&&fogOn()&&!S.ways){ pop(P.x,P.h+260,'THE FOG RISES!','climb up and away','#D6C8F0',true); SND.fogRise(); }
   if(!fogOn()){ S.fog=P.h-FOG_NEAR; return; }
   var low=P.h-fogGap()-(S.drop||0);
   if(S.calm>0){ S.calm=Math.max(0,S.calm-dt); S.fog=Math.max(S.fog,low); }
@@ -1063,7 +1063,7 @@ SND.way=function(){ [523.25,783.99,1046.5].forEach(function(f,i){ tone(f,f,i*0.0
 function openWay(){ S.way={i:P.on.i,got:0,n:0,res:[]}; keys.l=keys.r=keys.j=false; ptr={}; jumpQ=false; dashQ=false; P.vx=0; SND.way();
   newQ(); save(); hud(); nudge(); }
 function closeWay(){ if(S.over||!S.way) return; var w=S.way, r=w.got; S.way=null; S.ways++; S.nextWay=nextWayAfter(w.i); S.q=null; S.qDone=false; S.bonus+=r*20+(r>=WAY_NEED?300:0);
-  if(r>=WAY_NEED){ SND.goal(); var q=stagePoint(cv,P.x,sy(P.h)-80); confetti(q[0],q[1],60,2.4); } else SND.miss();
+  if(r>=WAY_NEED){ SND.goal(); var q=stagePoint(cv,P.x,sy(P.h)-80); confetti(q[0],q[1],60,2.4); }   /* v40: a lost Waystone always ends on a wrong answer, which already thudded */
   var healed=r>=WAY_NEED&&wayHeal(); S.offer=makeOffer().concat([r,healed?1:0]); showOffer(); showQ(); save(); hud();
   if(r>0&&fogOn()) pop(P.x,P.h+300,'FOG PUSHED BACK',r+' right answer'+(r===1?'':'s'),'#7CF0FF'); }
 /* the reward is fixed: the next move in order, then the boosts in turn (each up to 3 times), then points */
@@ -1080,7 +1080,7 @@ function showOffer(){ var el=$('jmr-offer'); if(!S.offer){ el.hidden=true; retur
 var LASTR=3;
 function pickOffer(i){ if(!S.offer||!S.offer[0]||S.over) return; if(now()-offerAt<CARD_LOCK) return; var id=S.offer[0], d=moveDef(id); LASTR=S.offer[1]===undefined?WAY_NEED:S.offer[1]; S.offer=null; $('jmr-offer').hidden=true;
   var won=LASTR>=WAY_NEED;
-  if(won){ if(id==='pts') S.bonus+=150; else if(isBoost(id)) S.lv[id]=Math.min(3,S.lv[id]+1); else S.mv[id]=1; S.learned.push(id); } SND.goal(); keys.l=!!held.l; keys.r=!!held.r; keys.j=!!held.j; jumpQ=false; save(); showQ(); hud(); }
+  if(won){ if(id==='pts') S.bonus+=150; else if(isBoost(id)) S.lv[id]=Math.min(3,S.lv[id]+1); else S.mv[id]=1; S.learned.push(id); } if(won) SND.learn(); keys.l=!!held.l; keys.r=!!held.r; keys.j=!!held.j; jumpQ=false; save(); showQ(); hud(); }
 $('jmr-picks').addEventListener('click',function(e){ var b=e.target.closest('.jmr-pick'); if(b) pickOffer(+b.dataset.i); });
 /* between Waystones the question panel shows the moves you have */
 function idleQ(){ $('jm-tag').textContent='Climb'; $('jm-reward').textContent=''; $('jm-q').classList.remove('vis'); $('jm-visual').innerHTML='';
@@ -1100,7 +1100,7 @@ var ROCK_LEN=10, ROCK_FROM=WAY_FIRST+WAY_EVERY/2-ROCK_LEN/2, ROCK_WARN=0.8, ROCK
 var rocks=[], rockT=0, bonkT=0;
 function inRocks(i){ return i>=ROCK_FROM&&(i-ROCK_FROM)%WAY_EVERY<ROCK_LEN; }
 function rockStep(dt){ var i=P.lastI||0, live=inRocks(i)&&!S.rush;
-  if(live&&!S.rockOn){ S.rockOn=true; banner={t0:now(),txt:'Rockfall!',sub:'watch the sky',kind:'rock'}; SND.crack(); }
+  if(live&&!S.rockOn){ S.rockOn=true; banner={t0:now(),txt:'Rockfall!',sub:'watch the sky',kind:'rock'}; SND.rockWarn(); }
   if(!live&&S.rockOn) S.rockOn=false;
   rockT-=dt; bonkT-=dt;
   if(live&&rockT<=0){ rockT=rockEvery(); var x=Math.max(60,Math.min(W-60,P.x+(Math.random()-0.5)*520)); rocks.push({x:x,h:cam+700,warn:ROCK_WARN}); }
@@ -1108,7 +1108,7 @@ function rockStep(dt){ var i=P.lastI||0, live=inRocks(i)&&!S.rush;
     if(bonkT<=0&&Math.abs(r.x-P.x)<PW/2+24&&r.h<P.h+PH+10&&r.h>P.h-10){ r.dead=true; bonk(r); } });
   rocks=rocks.filter(function(r){ return !r.dead&&sy(r.h)<H+80; }); }
 function bonk(r){ bonkT=2; var d=P.x>=r.x?1:-1; P.vx=d*340; if(P.on){ P.on=null; P.vy=-120; } else P.vy=Math.min(P.vy,-120);   /* v13: a hit knocks you AND costs a heart (Kody: 'they're a real threat, let them') */
-  endCombo(); CB.on=false; shk=RM()?0:8; SND.crack(); fxAdd('bonk',P.x,P.h);
+  endCombo(); CB.on=false; shk=RM()?0:8; SND.bonk(); fxAdd('bonk',P.x,P.h);
   /* v10: back to a knock with no heart lost: on the narrow v10 ledges a knock already costs height (v8-v9 took a heart) */
   if(S.hearts>1&&!hurtSafe()){ S.hearts--; hurtAt=S.climbT||0; pop(P.x,P.h+160,'BONK!',S.hearts+(S.hearts===1?' heart left':' hearts left'),'#FFB020',true); hud(); save(); } else pop(P.x,P.h+160,'BONK!','','#FFB020'); }
 var ROCKC=null;
@@ -1980,6 +1980,38 @@ window.__G={ state:function(){ return S; }, man:function(){ return P; }, plats:f
   SND.over=function(){ var a=ac(); if(!a||muted) return; pa('over',0.0136,1); };
 })();
 /* ================= /PIXEL ARCADE SOUNDS */
+/* ================= v40 (Kody 2026-11-29 "fix finding 1 and any other fixes we need for sound"): sound and music pass =================
+   Built in AFTER the Pixel Arcade sound block, so these replace its picks. Measured with tools/ears (downloads/jump_man/ears_v39).
+   1 the song "Sky Climb" stays the same notes, but Chromebook speakers barely play below 250 Hz (94% of the old mix sat there):
+     bass up an octave with a soft square edge, kick lighter, arpeggio and lead about twice as loud. It also drops back while paused.
+   3 one sound per Waystone result: the move pick plays a short "learned" zip (only when won), not the round jingle again
+   4 the checkpoint chime waits a moment and is skipped when a Waystone opens on the same floor; it is softer (lowpass, quieter)
+   5 fog hit louder; the fog rising, the Rockfall warning and a rock to the head each get their own sound
+   6 right answer = its own soft rising triangle chime; wrong = a soft low two-note dip, never louder than the right one */
+(function(){
+  var pa=window.__pa||function(){ return false; }, T=function(){ return (typeof performance!=='undefined'?performance.now():Date.now()); };
+  SONG.step=function(ctx,g,i,t,sd){ var bar=Math.floor(i/16), c=JM_CH[bar%4], k=i%16, du=paused?0.45:1;
+    if(k%4===0||k===10){ var bf=c[0]*2*(k===8?1.5:1);
+      mNote(ctx,g.out,'triangle',bf,t,sd*1.8,0.30*du,1800,null); mNote(ctx,g.out,'square',bf,t,sd*1.4,0.035*du,1400,null); }   // bass, an octave up
+    if(k%8===0) mKick(ctx,g.out,t,0.22*du,170,70);
+    if(k%8===4) mHit(ctx,g,g.act,t,0.07,0.16*du,2500);
+    if(k%2===1) mHit(ctx,g,g.act,t,0.02,0.05*du,8000);
+    mNote(ctx,g.act,'square',c[1][JM_ARP[k]],t,sd*0.8,0.12*du,2600,null);                                                  // arpeggio
+    if(bar%8>=4) JM_LEAD.forEach(function(m){ if(m[0]===k) mNote(ctx,g.act,'square',m[1],t,m[2]*sd*0.95,0.15*du,3200,g.echo); });   // lead
+  };
+  var gold0=function(){ if(!pa('gem',0.05,1,3200)) tone(1046.5,1046.5,0,0.14,'triangle',0.08); }, way0=SND.way, gT=null, wayAt=-1e9;
+  SND.gold=function(){ if(T()-wayAt<300) return; clearTimeout(gT); gT=setTimeout(function(){ gT=null; if(T()-wayAt<300) return; gold0(); },80); };
+  SND.way=function(){ wayAt=T(); if(gT){ clearTimeout(gT); gT=null; } return way0.apply(this,arguments); };
+  SND.learn=function(){ if(muted) return; tone(784,1568,0,0.14,'triangle',0.09); tone(1175,1175,0.1,0.16,'triangle',0.06); };
+  SND.crash=function(){ if(!pa('hurt',0.042,1)) tone(300,120,0,0.3,'triangle',0.16); };                                    // fog hit (a heart lost)
+  SND.fogRise=function(){ if(muted) return; tone(523.25,392,0,0.32,'triangle',0.1); tone(466.16,349.23,0.24,0.45,'triangle',0.09); };
+  SND.rockWarn=function(){ if(muted) return; [[988,784],[880,698],[784,622]].forEach(function(f,i){ tone(f[0],f[1],i*0.12,0.13,'triangle',0.08); }); };
+  SND.bonk=function(){ if(!(pa('hurt',0.032,1.3)&&pa('smash',0.04,0.92))) tone(420,160,0,0.2,'triangle',0.16); };
+  SND.crack=function(){ if(!pa('smash',0.036,1.06)) tone(150,90,0,0.12,'triangle',0.08); };                                  // a ledge crumbling
+  SND.correct=function(){ if(muted) return; tone(1046.5,1046.5,0,0.09,'triangle',0.085); tone(1318.5,1318.5,0.075,0.12,'triangle',0.08); tone(1568,1568,0.15,0.28,'triangle',0.072); };
+  SND.miss=function(){ if(muted) return; tone(440,415,0,0.14,'triangle',0.065); tone(349.23,311,0.13,0.3,'triangle',0.065); };
+  window.__G40={ step:SONG.step, snd:SND };
+})();
 })();
 </script>
 <!-- ================= FULL SCREEN REMINDER: shows until the game is full screen; click it or press F ================= -->
