@@ -2035,6 +2035,631 @@ R8(2026,27,()=>{ const w=r2(ri(40,120)/10+pick([0,0.05])), l=r2(ri(30,w*10-5)/10
   return mq(Pp(`The width of a calculator screen is ${fmtN(w)} centimeters, and the length of the screen is ${fmtN(l)} centimeters. Which measurement is closest to the length of the diagonal of the screen?`),
     r1(d),[W(r1(2*(w+l)),'This is the perimeter.'),W(r1(w+l),'Added the sides without squaring.'),W(r1(Math.sqrt(w*w-l*l)),'Subtracted the squares. For the diagonal, add them.')],f,
     `√(${fmtN(w)}<sup>2</sup> + ${fmtN(l)}<sup>2</sup>) = √${fmtN(r2(w*w+l*l))} ≈ <b>${f(d)}</b>.`); });
+/* Grade 6 Math supporting standards: new numbers (see regen-common.js). Questions with no numbers to change
+   (credit reports, debit vs. credit, kinds of college money, variability) keep only their released version. */
+const A6=(y,q)=>REGEN[6]['STAAR Grade 6 Math '+y+', Q'+q]();
+const list=a=>a.map(fmtN).join(', ');
+const EM=a=>a.join('&emsp;&emsp;');
+
+/* ---------- 6.6A dependent quantities ---------- */
+R6(2021,5,()=>{ const k=ri(12,40), w=[1,2,3,4,5], y=w.map(x=>k*x), nm=pick(['Mauricio','Ava','Jalen','Rosa']);
+  return tq(Pp(`${nm} saves the same amount from ${nm==='Ava'||nm==='Rosa'?'her':'his'} paycheck each week. The table shows the total amount of money saved based on the number of weeks.`)+htab(`${nm}’s Savings`,[['Number of Weeks',...w],['Total Saved (dollars)',...y]])+Pp('Which list shows the dependent quantities from the table?'),
+    [OK(list(y)),T(list(w.map(x=>(k+1)*x)),'These numbers are not in the table.'),T(list(w),'These are the weeks. The total saved depends on the number of weeks.'),T('None of these',`The total saved, ${list(y)}, depends on the weeks.`)],
+    `The total saved depends on the number of weeks, so the dependent quantities are <b>${list(y)}</b>.`); });
+R6(2022,25,()=>{ const k=ri(150,420), h=[0,1,2,3,4], y=h.map(x=>k*x);
+  return tq(Pp('The table shows the total numbers of calories a person used while exercising.')+htab('Calories Used',[['Time (hours)',...h],['Number of Calories Used',...y.map(fmtN)]])+Pp('Which list shows only the dependent quantities from the table?'),
+    [OK(list(y)),T(list(h),'These are the hours. The calories depend on the time.'),T(list([0,1,k,2,2*k]),'This list mixes hours and calories.'),T('None of these',`The calories used, ${list(y)}, depend on the time.`)],
+    `The calories used depend on the time, so the dependent quantities are <b>${list(y)}</b>.`); });
+
+/* ---------- 6.14C check registers ---------- */
+R6(2021,10,()=>{ const b0=r2(ri(60000,150000)/100), u=r2(ri(8000,25000)/100), g=ri(2,10)*10, rent=ri(40,90)*10, pay=r2(ri(50000,110000)/100), end=r2(b0-u+g-rent+pay); if(b0-u-rent<0) return A6(2021,10);
+  const n=nm(); return gq(Pp(`A portion of ${n}’s check register is shown. Before ${n} made the utility payment on March 24, the balance of the account was ${cash(b0)}.`)+dtab(`${n}’s Check Register`,['Date','Description','Deposit (dollars)','Withdrawal (dollars)','Balance (dollars)'],[['','','','',nn(b0,2)],['3/24','Utility Payment','',nn(u,2),''],['3/26','Gift',nn(g,2),'',''],['3/28','Rent','',nn(rent,2),''],['3/29','Paycheck',nn(pay,2),'','']])+Pp(`Based on the information in the check register, what was the balance of ${n}’s checking account in dollars and cents after the transaction on March 29?`),
+    end.toFixed(2),`${nn(b0,2)} − ${nn(u,2)} + ${nn(g,2)} − ${nn(rent,2)} + ${nn(pay,2)} = <b>${cash(end)}</b>.`,'$'); });
+R6(2026,5,()=>{ const b0=r2(ri(20000,50000)/100), tx=[['Gasoline',-r2(ri(3000,7000)/100),'the withdrawal for the gasoline'],['Groceries',-r2(ri(2000,9000)/100),'the withdrawal for the groceries'],['Direct deposit',r2(ri(8000,20000)/100),'the direct deposit'],['Restaurant',-r2(ri(1000,3000)/100),'the withdrawal for dining at the restaurant']];
+  const e=ri(0,3); let bal=b0; const rows=[['5/12','Starting Balance','','',nn(b0,2)]];
+  tx.forEach((t,i)=>{ bal=r2(bal+(i===e?-t[1]:t[1])); rows.push(['5/12',t[0],t[1]>0?nn(t[1],2):'',t[1]<0?nn(-t[1],2):'',nn(bal,2)]); }); if(bal<0) return A6(2026,5);
+  return tq(Pp(`A section of Juanita’s check register is shown. It lists all the transactions in her account on May 12. Her beginning balance was ${cash(b0)}.`)+dtab('Juanita’s Check Register',['Date','Description','Deposit (dollars)','Withdrawal (dollars)','Balance (dollars)'],rows)+Pp('Juanita made an error in determining the new balance after one of the transactions. When did Juanita first make an error?'),
+    [OK('When she recorded '+tx[e][2]),...tx.filter((_,i)=>i!==e).map(t=>T('When she recorded '+t[2],'The balance after this transaction follows from the balance before it.'))],
+    `After ${tx[e][0].toLowerCase()}, the balance ${tx[e][1]<0?'went up instead of down':'went down instead of up'} by ${cash(Math.abs(tx[e][1]))}. The first error was <b>when she recorded ${tx[e][2]}</b>.`); });
+
+/* ---------- 6.8A triangles: angles and sides ---------- */
+function triAngles(){ let a,b; do{ a=ri(2,12)*5; b=ri(2,14)*5; }while(a+b>=170||a===b); return [a,b,180-a-b].sort((x,y)=>x-y); }
+function badAngles(){ let t; do{ t=triAngles(); const i=ri(0,2); t[i]+=pick([-30,-20,-10,10,20,30,40]); }while(t.some(x=>x<=0)||t[0]+t[1]+t[2]===180); return t.sort((x,y)=>x-y); }
+function angQ(y,q,sep){ const g=triAngles(), w=[badAngles(),badAngles(),badAngles()], f=t=>sep?EM(t.map(x=>x+'°')):t.map(x=>x+'°').join(', ');
+  return tq(Pp(q),[OK(f(g)),...w.map(t=>T(f(t),`These add to ${t[0]+t[1]+t[2]}°. The angles of a triangle add to 180°.`))],`${g.join('° + ')}° = 180°, so <b>${f(g)}</b> could be the angles of a triangle.`,()=>{ const t=badAngles(); return T(f(t),`These add to ${t[0]+t[1]+t[2]}°. The angles of a triangle add to 180°.`); }); }
+REGEN[6]['STAAR Grade 6 Math 2021, Q11']=()=>angQ(0,'Which list of angle measures could be the angle measures of a triangle?',false);
+REGEN[6]['STAAR Grade 6 Math 2025, Q31']=()=>angQ(0,'Which set of measures could be the angle measures of a triangle?',true);
+REGEN[6]['STAAR Grade 6 Math 2026, Q9']=()=>angQ(0,'Which set could be the angle measures of a triangle?',true);
+R6(2023,24,()=>{ const a=ri(4,12), b=ri(4,12), c=ri(Math.abs(a-b)+1,a+b-1); const p=ri(4,10), q=ri(4,10), r=ri(3,9), s=ri(2,6);
+  const f=t=>shuffle(t).join(', '); const ok=[a,b,c], w1=[p,q,p+q], w2=[r,r,2*r+ri(1,4)], w3=[s+ri(2,4),s+ri(12,16),s]; if(new Set([ok,w1,w2,w3].map(t=>[...t].sort().join())).size<4) return A6(2023,24);
+  return tq(Pp('Which group of three side lengths in centimeters can form a triangle when the side lengths are attached at the endpoints?'),
+    [OK(f(ok)),T(f(w1),`${p} + ${q} = ${p+q}, so the two short sides lie flat on the long side.`),T(f(w2),`${r} + ${r} is less than ${w2[2]}, so the short sides cannot meet.`),T(f(w3),`${w3[2]} + ${w3[0]} is less than ${w3[1]}, so the short sides cannot meet.`)],
+    `The two shorter sides must add to more than the longest side. ${ok.sort((x,y)=>x-y)[0]} + ${ok[1]} = ${ok[0]+ok[1]} &gt; ${ok[2]}: <b>${ok.join(', ')}</b>.`); });
+R6(2024,9,()=>{ const t=triAngles(); const [Q,T0]=shuffle([...t]).slice(0,2); if(Q===T0) return A6(2024,9); const R=180-Q-T0;
+  const sides=[['RT',Q],['QR',T0],['QT',R]].sort((x,y)=>y[1]-x[1]), key=EM(sides.map(s=>V(s[0])));
+  const others=shuffle(perms(sides).map(p=>EM(p.map(s=>V(s[0])))).filter(x=>x!==key)).slice(0,3);
+  return tq(Pp(`In triangle ${V('QRT')}, angle ${V('Q')} measures ${Q}° and angle ${V('T')} measures ${T0}°. Which list shows the side lengths of the triangle in order from greatest to least?`),
+    [OK(key),...others.map(o=>T(o,`The longest side is across from the largest angle. Angle ${V('R')} = ${R}°.`))],
+    `Angle ${V('R')} = 180° − ${Q}° − ${T0}° = ${R}°. The side across from each angle: ${V('RT')} (${Q}°), ${V('QR')} (${T0}°), ${V('QT')} (${R}°). Greatest to least: <b>${key}</b>.`); });
+
+/* ---------- 6.4E percent to decimal ---------- */
+R6(2025,1,()=>{ const p=ri(11,98); if(p%10===0) return A6(2025,1); const nmT=pick(['Mr. Jefferson’s','Ms. Garza’s','Mrs. Lee’s']);
+  return mq(Pp(`In ${nmT} class, ${p}% of the students play a sport after school. Which decimal represents ${p}%?`),p/100,[W(p/10,'Divided by 10. Percent means per 100.'),W(p/1000,'Divided by 1,000. Percent means per 100.'),W(p,'This is the percent, not the decimal.')],fmtN,
+    `${p}% = ${p} ÷ 100 = <b>${fmtN(p/100)}</b>.`); });
+
+/* ---------- 6.4C equivalent ratios ---------- */
+R6(2021,20,()=>{ const a=ri(2,6), b=a+ri(1,5); if(gcd(a,b)!==1) return A6(2021,20); const d=ri(8,15), m=ri(2,4);
+  return tq(Pp(`A grocery store orders ${a} large containers of milk for every ${b} small containers of milk. Which ratio could represent the number of large containers of milk to small containers of milk in an order from the grocery store?`),
+    [OK('None of these'),T(`${a+d}:${b+d}`,`Added ${d} to both numbers. Multiply both by the same number.`),T(`${b*m}:${a*m}`,`This is small to large. The question asks for large to small.`),T(`${a*a}:${b*b}`,'Squared each number. Multiply both by the same number.')],
+    `${a+d}:${b+d}, ${b*m}:${a*m}, and ${a*a}:${b*b} are not ${a}:${b} times the same number, so the answer is <b>None of these</b>.`); });
+R6(2024,27,()=>{ const s=ri(3,7), a=ri(2,s-1); if(gcd(s,a)!==1) return A6(2024,27); const k=distinctInts(4,6,25);
+  const t=(x,y)=>`${x} student volunteers and ${y} adult volunteers`;
+  return msX(Pp(`There are ${s} student volunteers for every ${a} adult volunteers at an event. Which groups could represent the numbers of student volunteers and adult volunteers at the event?`),
+    [{text:t(s*k[0],a*k[0]),correct:true},{text:t(s*k[1],a*k[1]),correct:true},{text:t(a*k[2],s*k[2]),why:'This has more adults than students. It is the ratio flipped.'},{text:t(s*k[3],k[3]),why:`This is ${s} students for every 1 adult.`},{text:t(s*k[2]+a,a*k[2]+a),why:`This adds ${a} to both numbers. Multiply both by the same number.`}],
+    `Multiply ${s} and ${a} by the same number: ${s} × ${k[0]} = ${s*k[0]} and ${a} × ${k[0]} = ${a*k[0]}; ${s} × ${k[1]} = ${s*k[1]} and ${a} × ${k[1]} = ${a*k[1]}.`); });
+
+/* ---------- 6.8C area formulas ---------- */
+R6(2021,23,()=>{ const b=ri(5,25);
+  return tq(Pp(`The length of the base of a parallelogram is ${b} centimeters, and the corresponding height is ${V('h')} centimeters. Which formula can be used to find ${V('A')}, the area of the parallelogram in square centimeters?`),
+    [OK(`${V('A')} = ${b}${V('h')}`),T(`${V('A')} = ${b} + ${V('h')}`,'Area multiplies the base and height.'),T(`${V('A')} = ${F(1,2)}(${b}${V('h')})`,`${F(1,2)} is for a triangle.`),T(`${V('A')} = ${F(1,2)}(${b} + ${V('h')})`,'Area multiplies the base and height.')],
+    `Area of a parallelogram = base × height: <b>${V('A')} = ${b}${V('h')}</b>.`); });
+R6(2022,4,()=>{ const b1=ri(3,12), b2=b1+ri(2,8);
+  return tq(Pp(`The bases of a trapezoid are ${b1} centimeters and ${b2} centimeters, and the height is ${V('h')} centimeters. Which equation can be used to represent ${V('A')}, the area of the trapezoid in square centimeters?`),
+    [OK(`${V('A')} = ${F(1,2)}(${b1} + ${b2})${V('h')}`),T(`${V('A')} = ${F(1,2)}(${b1} • ${b2})${V('h')}`,'Add the bases. Do not multiply them.'),T(`${V('A')} = (${b1} + ${b2})${V('h')}`,`Forgot the ${F(1,2)}.`),T(`${V('A')} = (${b1} • ${b2})${V('h')}`,`Add the bases and multiply by ${F(1,2)}.`)],
+    `Area of a trapezoid = ${F(1,2)}(<i>b</i><sub>1</sub> + <i>b</i><sub>2</sub>)<i>h</i>: <b>${V('A')} = ${F(1,2)}(${b1} + ${b2})${V('h')}</b>.`); });
+
+/* ---------- 6.6B equations from tables ---------- */
+R6(2021,30,()=>{ const k=ri(60,130), b=[2,4,6,8];
+  return tq(Pp(`The table shows the relationship between ${V('b')}, the number of slices of bread, and ${V('c')}, the total number of calories in the bread.`)+dtab('Calories in Bread',['Number of Slices, '+V('b'),'Total Calories, '+V('c')],b.map(x=>[x,k*x]))+Pp(`Which equation represents the relationship between ${V('b')} and ${V('c')}?`),
+    [OK(`${V('c')} = ${k}${V('b')}`),T(`${V('c')} = ${V('b')} + ${k}`,`Each slice has ${k} calories, so multiply.`),T(`${V('c')} = ${2*k}${V('b')}`,`${2*k} is the calories in 2 slices.`),T(`${V('c')} = ${V('b')} + ${2*k}`,`${2*k} is the calories in 2 slices, and the relationship multiplies.`)],
+    `${2*k} ÷ 2 = ${k} calories per slice: <b>${V('c')} = ${k}${V('b')}</b>.`); });
+R6(2023,15,()=>{ const d=ri(22,34), g0=pick([2,3,4]), gs=[g0,g0+2,g0+6,g0+7]; const m=gs.map(x=>x+d), r=m[0]/g0;
+  const nm2=pick([['Gabriela','her'],['Marco','his'],['Lily','her']]);
+  return tq(Pp(`${nm2[0]} and ${nm2[1]} mother were born on the same day of the year. The table shows the relationship between ${V('g')}, ${nm2[0]}’s age, and ${V('m')}, ${nm2[1]} mother’s age.`)+dtab('Ages',[`${nm2[0]}’s Age, ${V('g')}`,`${nm2[1][0].toUpperCase()+nm2[1].slice(1)} Mother’s Age, ${V('m')}`],gs.map((x,i)=>[x,m[i]]))+Pp(`Which equation represents the relationship between ${V('g')} and ${V('m')}?`),
+    [OK(`${V('m')} = ${V('g')} + ${d}`),T(`${V('m')} = ${fmtN(r2(r))}${V('g')}`,`This works only for the first row. The mother is always ${d} years older.`),T(`${V('m')} = ${g0}${V('g')}`,`${g0} is the first age in the table.`),T('None of these',`Each mother’s age is ${d} more: ${V('m')} = ${V('g')} + ${d}.`)],
+    `${m[0]} − ${g0} = ${d}, and every row is ${d} more: <b>${V('m')} = ${V('g')} + ${d}</b>.`); });
+R6(2024,28,()=>{ const k=ri(2,6), p=[1,3,4], f=p.map(x=>k*x);
+  return tq(Pp(`The table shows the relationship between ${V('p')}, the number of pears, and ${V('f')}, the number of figs, in different-sized baskets.`)+dtab('Pears and Figs in Baskets',['Number of Pears, '+V('p'),'Number of Figs, '+V('f')],p.map((x,i)=>[x,f[i]]))+Pp('Which equation represents the relationship in the table?'),
+    [OK(`${V('f')} = ${k}${V('p')}`),T(`${V('f')} = ${V('p')} + ${k-1}`,'This works only for the first row.'),T(`${V('p')} = ${V('f')} ${MINUS} ${f[2]-p[2]}`,'This works only for the last row.'),T(`${V('p')} = ${k}${V('f')}`,`There are more figs than pears, so ${V('f')} is ${k} times ${V('p')}.`)],
+    `Each basket has ${k} times as many figs as pears: <b>${V('f')} = ${k}${V('p')}</b>.`); });
+
+/* ---------- 6.4D unit rates ---------- */
+R6(2021,31,()=>{ const t=ri(3,9), r=ri(30,90), d=r*t, w=Math.round(d/(t+1)); if(w===r) return A6(2021,31);
+  return tq(Pp(`A baseball traveled ${d} feet in ${t} seconds. Which rate is equivalent to the rate at which the baseball traveled?`),
+    [OK(`${r} feet per second`),T(`${w} feet per second`,`Divided by ${t+1}. Divide ${d} by ${t}.`),T(`${w} seconds per foot`,'Wrong number, and the units are flipped.'),T(`${r} seconds per foot`,'The units are flipped. It is feet per second.')],
+    `${d} ÷ ${t} = <b>${r} feet per second</b>.`); });
+R6(2025,3,()=>{ const c=ri(12,40), k=ri(15,32); if(c===k) return A6(2025,3); const n=c*k;
+  return tq(Pp(`A school counselor sorts ${fmtN(n)} students into ${c} classrooms with the same number of students in each classroom. Which rate best represents the relationship between the number of students and the number of classrooms?`),
+    [OK(`${k} students per classroom`),T(`${k} classrooms per student`,'The units are flipped.'),T(`${c} classrooms per student`,`${c} is the number of classrooms.`),T(`${c} students per classroom`,`${c} is the number of classrooms. Divide ${fmtN(n)} by ${c}.`)],
+    `${fmtN(n)} ÷ ${c} = <b>${k} students per classroom</b>.`); });
+
+/* ---------- 6.5A ratios, tables and proportions ---------- */
+R6(2021,38,()=>{ const e=ri(2,4), c=e*ri(8,20), m=[2,3,4,5], E=m.map(x=>x*e), C=m.map(x=>x*c), tb=(h,rows)=>dtab('Cookies',h,rows);
+  const H=['Number of Eggs','Number of Cookies'];
+  return tq(Pp(`In a recipe ${e} eggs are used to make ${c} cookies. Which table shows the relationship between the number of eggs used and the number of cookies made?`),
+    [OK(tb(H,E.map((x,i)=>[x,C[i]]))),T(tb(H,E.map(x=>[x,x*c])),`Multiplied the eggs by ${c}. ${e} eggs make ${c} cookies.`),T(tb(H,E.map(x=>[x,c/e])),`${c/e} is cookies per egg, and it stays the same in every row.`),T(tb(H,C.map((x,i)=>[x,E[i]])),'The columns are switched.')],
+    `${e} eggs make ${c} cookies, so ${E[0]} eggs make ${C[0]}, ${E[1]} make ${C[1]}, ${E[2]} make ${C[2]}, ${E[3]} make ${C[3]}.`); });
+R6(2024,14,()=>{ const a=ri(1,4), b=ri(2,6); if(a===b) return A6(2024,14); const L=b*ri(4,12), X=V('x');
+  return tq(Pp(`A model of a classroom uses the scale ${a} ${a===1?'inch':'inches'}:${b} feet. The length of the actual classroom is ${L} feet. Which proportion could be used to find ${X}, the length of the model in inches?`),
+    [OK(`${F(X,L)} = ${F(a,b)}`),T(`${F(a,L)} = ${F(X,b)}`,'Inches and feet are mixed in each fraction.'),T(`${F(b,X)} = ${F(a,L)}`,'Inches and feet are mixed.'),T(`${F(a,X)} = ${F(a,L)}`,`${a} inches does not match ${L} feet.`)],
+    `Model inches over actual feet: <b>${F(X,L)} = ${F(a,b)}</b>.`); });
+R6(2025,36,()=>{ const g=ri(2,4), r=ri(1,5), b=ri(2,7); if(gcd(r,b)!==1||r===b) return A6(2025,36); const R=r*g, B=b*g;
+  return tq(Pp(`Skye is making a necklace. She uses ${R} red beads and ${B} black beads. Which ratio represents the number of red beads to the number of black beads Skye uses?`),
+    [OK(F(r,b)),T(F(b,r),'This is black to red.'),T(F(r,r+b),'This is red to all the beads.'),T(F(r+b,r),'This is all the beads to red.')],
+    `${F(R,B)} = <b>${F(r,b)}</b>.`); });
+
+/* ---------- 6.4A additive and multiplicative ---------- */
+R6(2022,1,()=>{ const k=ri(2,6), c=pick([4,8,12]), x=[0,1,2,3,4], m=(4+c)/4; if(m===k) return A6(2022,1);
+  const X=V('x'), Y=V('y'), tI=htab('Data Set I',[[X,...x],[Y,...x.map(v=>k*v)]]), tII=htab('Data Set II',[[X,...x],[Y,...x.map(v=>v+c)]]);
+  return tq(Pp(`The tables show the relationship between ${X} and ${Y} for each of two data sets.`)+tI+tII+Pp(`Which statements describe the relationship between ${X} and ${Y} in each of the data sets?`),
+    [OK(`Data Set I shows a multiplicative relationship in which ${Y} is ${k} times ${X}. Data Set II shows an additive relationship in which ${Y} is ${c} more than ${X}.`),
+     T(`Both data sets show additive relationships. In Data Set I, ${Y} is ${k-1} more than ${X}, and in Data Set II, ${Y} is ${c} more than ${X}.`,`In Data Set I, ${Y} is ${k-1} more than ${X} only when ${X} = 1.`),
+     T(`Both data sets show multiplicative relationships. In Data Set I, ${Y} is ${k} times ${X}, and in Data Set II, ${Y} is ${m} times ${X}.`,`In Data Set II, ${Y} is ${m} times ${X} only when ${X} = 4.`),
+     T(`Data Set I shows an additive relationship in which ${Y} is ${4*k-4} more than ${X}. Data Set II shows a multiplicative relationship in which ${Y} is ${m} times ${X}.`,'Each of these is true for only one pair.')],
+    `Data Set I: ${Y} = ${k}${X}. Data Set II: ${Y} = ${X} + ${c}. <b>Data Set I is multiplicative and Data Set II is additive.</b>`); });
+R6(2024,18,()=>{ const k=ri(2,9), X=V('x'), Y=V('y'), e1=`${Y} = ${k}${X}`, e2=`${Y} = ${X} + ${k}`;
+  return tq(Pp(`Which statement describes the relationship between ${X} and ${Y} in these two equations?`)+PC(e1+'<br>'+e2),
+    [OK(`In ${e1} the value of ${Y} is ${k} times the value of ${X}, and in ${e2} the value of ${Y} is ${k} more than the value of ${X}.`),T(`In ${e1} and ${e2}, the value of ${Y} is ${k} more than the value of ${X}.`,`${e1} multiplies.`),T(`In ${e1} and ${e2}, the value of ${Y} is ${k} times the value of ${X}.`,`${e2} adds.`),T(`In ${e1} the value of ${Y} is ${k} more than the value of ${X}, and in ${e2} the value of ${Y} is ${k} times the value of ${X}.`,'This switches the two equations.')],
+    `${k}${X} means ${k} times ${X}, and ${X} + ${k} means ${k} more than ${X}.`); });
+R6(2025,27,()=>{ const k=ri(2,9), X=V('x'), Y=V('y'), e1=`${Y} = ${k}${X}`, e2=`${Y} = ${X} + ${k}`;
+  return msX(Pp(`Which statements describe the relationships between ${X} and ${Y} in these two equations?`)+PC(e1+'<br>'+e2),
+    [{text:`The value of ${Y} in ${e1} is ${k} times the value of ${X}, and the value of ${Y} in ${e2} is ${k} more than the value of ${X}.`,correct:true},{text:`When ${X} is a positive number, both values of ${Y} will be positive.`,correct:true},
+     {text:`When ${X} is a negative number, both values of ${Y} will be negative.`,why:`If ${X} = ${MINUS}1, then ${X} + ${k} = ${k-1}, which is not negative.`},{text:`The value of ${Y} in both ${e1} and ${e2} is ${k} times the value of ${X}.`,why:`${e2} adds ${k}.`},{text:`The value of ${Y} in ${e1} is ${k} more than the value of ${X}, and the value of ${Y} in ${e2} is ${k} times ${X}.`,why:'This switches the two equations.'}],
+    `${k}${X} is ${k} times ${X}; ${X} + ${k} is ${k} more than ${X}. A positive ${X} gives a positive ${Y} in both.`); });
+
+/* ---------- 6.2E fraction bar as division ---------- */
+R6(2022,2,()=>{ const a=ri(5,20), b=ri(2,12), c=ri(2,6);
+  return tq(Pp(`Which expression is equivalent to ${F(a+' + '+b,c)}?`),
+    [OK(`(${a} + ${b}) ÷ ${c}`),T(`${a} + ${b} ÷ ${c}`,`The fraction bar divides the whole top, ${a} + ${b}.`),T(`${a} ÷ ${c} + ${b}`,`Both ${a} and ${b} are divided by ${c}.`),T(`${a} ÷ (${c} + ${b})`,`${b} is on top of the fraction bar.`)],
+    `The fraction bar groups the top: <b>(${a} + ${b}) ÷ ${c}</b>.`); });
+R6(2025,16,()=>{ const k=ri(3,9), n=k*ri(6,20), ld=`<span style="white-space:nowrap">${k}<span style="border-top:1.5px solid currentColor;border-left:1.5px solid currentColor;border-top-left-radius:6px;padding:0 3px;margin-left:2px">${n}</span></span>`;
+  return tq(Pp(`Liselle has ${n} strawberries. She puts an equal number of strawberries into each of ${k} baskets. Which expression does NOT represent the number of strawberries Liselle puts into each basket?`),
+    [OK(F(k,n)),T(`${n} ÷ ${k}`,`This divides ${n} by ${k}, so it does represent it.`),T(ld,`This is long division of ${n} by ${k}, so it does represent it.`),T(F(n,k),`This means ${n} ÷ ${k}, so it does represent it.`)],
+    `Each basket gets ${n} ÷ ${k}. <b>${F(k,n)}</b> means ${k} ÷ ${n}, so it does NOT represent it.`); });
+
+/* ---------- 6.3B size of a product ---------- */
+R6(2022,8,()=>{ const n=ri(12,99), big=pick([true,false]); let a,b; do{ b=ri(3,9); a=big?ri(b+1,2*b):ri(1,b-1); }while(gcd(a,b)!==1);
+  const f=F(a,b), S=[`The product is less than ${f}.`,`The product is greater than ${n}.`,`The product is between ${f} and ${n}.`,`The product is equal to ${n}.`], k=big?1:2;
+  return tq(Pp(`Which statement about ${n} multiplied by ${f} is true?`),[OK(S[k]),...S.filter((_,i)=>i!==k).map(s=>T(s,big?`${f} is greater than 1, so the product is greater than ${n}.`:`${f} is less than 1, so the product is less than ${n} but more than ${f}.`))],
+    `${f} is ${big?'greater':'less'} than 1, so ${n} × ${f} ${big?'is greater than '+n:'is less than '+n+' and greater than '+f}. <b>${S[k]}</b>`); });
+R6(2026,15,()=>{ const k=ri(3,12), V0=V('n'); let a,b; do{ b=ri(2,9); a=b+ri(1,5); }while(gcd(a,b)!==1); const c=ri(3,9), e=ri(b+1,12), z=pick([99,49,24]);
+  return tq(Pp(`In the expression shown, ${V0} represents a rational number.`)+PC(`${k}${V0}`)+Pp(`Which fraction can be substituted for ${V0} to give the expression a value greater than ${k}?`),
+    [OK(F(a,b)),T(F(c,c+ri(1,4)),`This fraction is less than 1, so ${k}${V0} is less than ${k}.`),T(F(e,e),`This fraction equals 1, so ${k}${V0} equals ${k}.`),T(F(z,z+1),`This fraction is just under 1, so ${k}${V0} is less than ${k}.`)],
+    `${k}${V0} is greater than ${k} when ${V0} is greater than 1: <b>${F(a,b)}</b>.`); });
+
+/* ---------- 6.5C fraction, decimal, percent ---------- */
+R6(2022,14,()=>{ const den=pick([20,25,50]), q=ri(Math.ceil(den*0.3),den-1); if(gcd(q,den)!==1) return A6(2022,14); const m=ri(3,9), p=q*m, t=den*m, g=pick([3,7].filter(x=>p%x===0&&t%x===0))||m;
+  const dv=q/den, pc=fmtN(dv*100)+'%', s=(a,b,c,d,e,f)=>`${F(a,b)} = ${F(c,d)} = ${e} = ${f}`, inv=t/p;
+  return tq(Pp(`At a workplace ${p} of the ${t} employees attended a meeting. Which statement shows values that are all equivalent to the fraction of employees who attended the meeting?`),
+    [OK(s(p,t,q,den,fmtN(dv),pc)),T(s(t,p,den,q,fmtN(r2(inv)),fmtN(Math.round(inv*100))+'%'),'This is all employees over the ones who attended.'),T(s(p,t,p/g,t/g,'0.'+String(p/g).padStart(2,'0').slice(0,2),String(p/g).padStart(2,'0').slice(0,2)+'%'),`${F(p/g,t/g)} is right, but ${p/g} is not the percent.`),T(s(t,p,t/g,p/g,fmtN(r2(den/100)),den+'%'),'This is flipped, and the decimal does not match.')],
+    `${F(p,t)} = ${F(q,den)} = ${fmtN(dv)} = <b>${pc}</b>.`); });
+R6(2026,27,()=>{ let d; do{ d=ri(12,96); }while(gcd(d,100)===1||d%10===0); const f=fr(d,100), m=pick([2,3]);
+  return tq(Pp(`Lilliana used the decimal ${fmtN(d/100)} to represent part of a whole. Which value is NOT equivalent to the decimal she used?`),
+    [OK(fmtN(d/10)+'%'),T(fHtml(f),`${fHtml(f)} = ${fmtN(d/100)}, so it is equivalent.`),T(d+'%',`${d}% = ${fmtN(d/100)}, so it is equivalent.`),T(F(f.n*m,f.d*m),`${F(f.n*m,f.d*m)} = ${fHtml(f)} = ${fmtN(d/100)}, so it is equivalent.`)],
+    `${fmtN(d/100)} = ${d}%, not ${fmtN(d/10)}%. <b>${fmtN(d/10)}%</b> is NOT equivalent.`); });
+
+/* ---------- 6.9C situations for equations and inequalities ---------- */
+R6(2022,16,()=>{ const k=ri(4,15), m=ri(3,12), X=V('x'), sg=pick(['≥','≤','&gt;','&lt;']);
+  const S={'≤':`Emily divided ${X} crayons into ${k} boxes, and there were at most ${m} crayons in each box.`,'&gt;':`Emily separated ${X} books on ${k} shelves, and there were more than ${m} books on each shelf.`,'≥':`Emily poured ${X} ounces of juice into ${k} cups, and each cup had no less than ${m} ounces of juice.`,'&lt;':`Emily shared ${X} cookies among ${k} people, and each person received less than ${m} cookies.`};
+  const W2={'≤':`"At most" means ≤.`,'&gt;':`"More than" means &gt;.`,'≥':`"No less than" means ≥.`,'&lt;':`"Less than" means &lt;.`};
+  return tq(Pp(`Which situation is best represented by the inequality ${F(X,k)} ${sg} ${m}?`),[OK(S[sg]),...Object.keys(S).filter(s=>s!==sg).map(s=>T(S[s],W2[s]))],
+    `${F(X,k)} is the amount in each of ${k} groups, and ${sg} matches <b>${W2[sg].replace(/ means.*$/,'')}</b>.`); });
+R6(2026,13,()=>{ const a=ri(5,30), b=a+ri(10,40), N=V('n');
+  return tq(Pp(`Which situation can be represented by the equation ${N} + ${a} = ${b}?`),
+    [OK(`A school with two hallways has ${b} classrooms. There are ${a} classrooms in one hallway. How many classrooms, ${N}, are in the other hallway?`),
+     T(`The number of chairs in the art room is ${a} less than the number of chairs in the music room. The art room has ${b} chairs. How many chairs, ${N}, are in the music room?`,`This is ${N} ${MINUS} ${a} = ${b}.`),
+     T(`There are ${b} pencils in each package. A teacher has ${a} packages of pencils. How many pencils, ${N}, does the teacher have?`,`This is ${N} = ${a} × ${b}.`),
+     T(`Katie has ${b} meals left on her school lunch cards. Each school lunch card has ${a} meals. How many lunch cards, ${N}, does Katie have left?`,`This is ${a}${N} = ${b}.`)],
+    `${a} classrooms plus the ${N} in the other hallway make ${b}: <b>${N} + ${a} = ${b}</b>.`); });
+
+/* ---------- 6.7C equivalent expressions ---------- */
+R6(2026,18,()=>{ const a=ri(2,9), b=ri(1,9), c=ri(2,30), X=V('x'), k=a*b-c, e=n=>`${a}${X} ${n<0?MINUS:'+'} ${Math.abs(n)}`; if(k===0||b-c===k||b===k) return A6(2026,18);
+  return tq(Pp('Which expression is equivalent to the expression shown?')+PC(`${a}(${X} + ${b}) ${MINUS} ${c}`),
+    [OK(e(k)),T(e(b-c),`Multiply ${b} by ${a} too.`),T(e(b),`Multiplied only ${X} by ${a} and left out ${MINUS}${c}.`),T(e(a*b+c),`Added ${c}. The expression subtracts it.`)],
+    `${a}(${X} + ${b}) = ${a}${X} + ${a*b}. ${a*b} ${MINUS} ${c} = ${num(k)}: <b>${e(k)}</b>.`); });
+
+/* ---------- 6.3A dividing by a fraction ---------- */
+R6(2022,19,()=>{ const n=ri(3,12); let a,b; do{ a=ri(1,7); b=ri(2,9); }while(a>=b||gcd(a,b)!==1);
+  return tq(Pp(`Which expression is equivalent to ${n} ÷ ${F(a,b)}?`),
+    [OK(`${n} • ${F(b,a)}`),T(`${F(1,n)} • ${F(a,b)}`,`Flip the fraction you divide by, ${F(a,b)}, not ${n}.`),T(`${F(1,n)} ÷ ${F(a,b)}`,`Keep ${n}. Multiply by the reciprocal of ${F(a,b)}.`),T(`${n} ÷ ${F(b,a)}`,'Flip the fraction AND change ÷ to •.')],
+    `Dividing by ${F(a,b)} is the same as multiplying by ${F(b,a)}: <b>${n} • ${F(b,a)}</b>.`); });
+
+/* ---------- 6.9A write an equation ---------- */
+R6(2022,27,()=>{ const k=ri(6,25), f=ri(8,30), T0=k*f, Fv=V('f');
+  return tq(Pp(`There are ${k} floors in a building. Each floor has the same number of offices. Altogether there are ${T0} offices in the building. Which equation can be used to find ${Fv}, the number of offices on each floor of this building?`),
+    [OK(`${k}${Fv} = ${T0}`),T(`${k} ${MINUS} ${Fv} = ${T0}`,`${k} floors each have ${Fv} offices, so multiply.`),T(`${F(Fv,k)} = ${T0}`,`${F(Fv,k)} divides. ${k} floors times ${Fv} offices make ${T0}.`),T(`${k} + ${Fv} = ${T0}`,'Multiply the floors by the offices on each floor.')],
+    `${k} floors × ${Fv} offices = ${T0}: <b>${k}${Fv} = ${T0}</b>.`); });
+R6(2024,30,()=>{ const a=ri(2,12), b=ri(10,45), X=V('x');
+  return tq(Pp(`There were ${b} people on a bus after ${a} people got off the bus. Which equation can be used to find ${X}, the total number of people on the bus before ${a} people got off?`),
+    [OK(`${X} ${MINUS} ${a} = ${b}`),T(`${F(X,a)} = ${b}`,'People got off, so subtract.'),T(`${a}${X} = ${b}`,'People got off, so subtract.'),T(`${X} + ${a} = ${b}`,'People got off, not on.')],
+    `Start with ${X}, ${a} get off, and ${b} are left: <b>${X} ${MINUS} ${a} = ${b}</b>.`); });
+
+/* ---------- 6.14H salaries over years ---------- */
+const JOBS=[['Marketing manager',[95,130]],['Financial analyst',[65,90]],['Journalist',[50,70]],['Film and video editor',[70,95]],['Technical writer',[65,85]],['Sound engineering technician',[55,75]],['Accountant',[70,90]],['Advertising sales agent',[50,65]],['Agricultural technician',[38,50]],['Acupuncturist',[60,80]]];
+function salQ(lead, ttl, jobs, ai, bi, yrs, hd){ const sal=jobs.map(j=>ri(j[1][0]*20,j[1][1]*20)*50); if(sal[ai]-sal[bi]<2000||new Set(sal).size<sal.length) return null; const d=sal[ai]-sal[bi], c=cash0;
+  return mq(Pp(lead)+dtab(ttl,[hd,(ttl.includes('Median')?'Median Annual Salary':'Salary')+' (dollars)'],jobs.map((j,i)=>[j[0],fmtN(sal[i])]))+Pp(`Based on the information in the table, how much more ${yrs===10?'money would':'will'} ${/^[aeiou]/i.test(jobs[ai][0])?'an':'a'} ${jobs[ai][0].toLowerCase()} earn than ${/^[aeiou]/i.test(jobs[bi][0])?'an':'a'} ${jobs[bi][0].toLowerCase()} over ${yrs===10?'':'a period of '}${yrs} years?`),
+    d*yrs,[W(d,'This is the difference for 1 year.'),W((sal[ai]+sal[bi])*yrs,'Added the salaries. Subtract them.'),W(sal[ai]+sal[bi],'Added the salaries for 1 year.'),W(d*(yrs-1),`This is ${yrs-1} years.`)],c,
+    `(${fmtN(sal[ai])} − ${fmtN(sal[bi])}) × ${yrs} = ${fmtN(d)} × ${yrs} = <b>${c(d*yrs)}</b>.`); }
+R6(2022,36,()=>salQ('The table shows the median annual salaries for two different jobs.','Median Annual Salaries',[JOBS[0],JOBS[1]],0,1,10,'Job')||A6(2022,36));
+R6(2025,26,()=>salQ('The average annual salaries for occupations in the media and communications field are shown in the table.','Media and Communications Annual Salaries',JOBS.slice(2,6),3,0,5,'Occupation')||A6(2025,26));
+R6(2026,7,()=>salQ('The table shows the median annual salaries for careers requiring different levels of education.','Median Annual Salaries',JOBS.slice(6,10),0,2,15,'Career')||A6(2026,7));
+
+/* ---------- 6.10B which equation/inequality is true ---------- */
+R6(2024,1,()=>{ const x=ri(2,9), k=ri(2,6), X=V('x'), a=ri(1,x-1), m=ri(2,5);
+  return tq(Pp(`Which equation is true when ${X} = ${x}?`),
+    [OK(`${k}${X} = ${k*x}`),T(`${m}${X} = ${m*x+ri(1,9)*m}`,`${m} × ${x} = ${m*x}.`),T(`${X} ${MINUS} ${a} = ${x+a}`,`${x} ${MINUS} ${a} = ${x-a}.`),T(`${X} ${MINUS} ${x} = ${MINUS}${2*x}`,`${x} ${MINUS} ${x} = 0.`)],
+    `${k} × ${x} = ${k*x}, so <b>${k}${X} = ${k*x}</b> is true.`); });
+R6(2023,23,()=>{ const b=pick([3,4,5,6,8]), a=b+ri(1,b-1); if(gcd(a,b)!==1) return A6(2023,23); const y=fr(a,b), Y=V('y'), c=fr(ri(1,b-1),b), s=fAdd(y,c);
+  const w1=fr(b+1,b), w2=r1(ri(1,4)/10), w3=fr(b,a);
+  return tq(Pp(`Which equation is true when ${Y} = ${F(a,b)}?`),
+    [OK(`${Y} + ${fHtml(c)} = ${fHtml(s,true)}`),T(`${fHtml(fr(a+1,b),true)} ${MINUS} ${Y} = 0`,`${fHtml(fr(a+1,b),true)} ${MINUS} ${F(a,b)} = ${fHtml(fr(1,b))}, not 0.`),T(`${fmtN(w2)} + ${Y} = ${fHtml(fAdd(y,fr(Math.round(w2*10)+1,10)))}`,`${fmtN(w2)} + ${F(a,b)} = ${fHtml(fAdd(y,fr(Math.round(w2*10),10)))}.`),T(`${F(b,a)}${Y} = 2`,`${F(b,a)} × ${F(a,b)} = 1, not 2.`)],
+    `${F(a,b)} + ${fHtml(c)} = ${fHtml(s)} = ${fHtml(s,true)}, so <b>${Y} + ${fHtml(c)} = ${fHtml(s,true)}</b> is true.`); });
+R6(2025,4,()=>{ const a=ri(2,8), b=ri(2,9), N=V('n'), top=b-a, k=ri(0,3), g=top+k;
+  return tq(Pp(`Which inequality is true for all values of ${N} where ${N} &lt; ${MINUS}${a}?`),
+    [OK(`${N} + ${b} &lt; ${num(g)}`),T(`${N} + ${b} &lt; ${num(top-ri(2,4))}`,`If ${N} is just under ${MINUS}${a}, ${N} + ${b} is just under ${num(top)}, which is not less than that.`),T(`${N} + ${b} &gt; ${num(top+1)}`,`${N} + ${b} is always less than ${num(top)}.`),T(`${N} + ${b} &lt; ${num(top-ri(5,9))}`,`If ${N} is just under ${MINUS}${a}, ${N} + ${b} is just under ${num(top)}.`)],
+    `${N} &lt; ${MINUS}${a}, so ${N} + ${b} &lt; ${num(top)}. Every such value is also less than ${num(g)}: <b>${N} + ${b} &lt; ${num(g)}</b>.`); });
+
+/* ---------- 6.2B absolute value ---------- */
+R6(2025,18,()=>{ const v=r2(ri(101,999)/100), s=pick([1,-1]);
+  return mq(Pp('What is the value of the expression shown?')+PC(`|${num(s*v)}|`),v,[W(-v,'Absolute value is never negative.'),W(-10*v,'Absolute value is never negative, and the decimal point moved.'),W(10*v,'The decimal point moved.')],num,
+    `Absolute value is the distance from 0: |${num(s*v)}| = <b>${fmtN(v)}</b>.`); });
+
+/* ---------- 6.14A comparing bank fees ---------- */
+R6(2024,23,()=>{ const q=ri(3,9), r=ri(3,9), oq=ri(2,6)*5, or=ri(2,6)*5, m=ri(3,12), c=ri(2,6); const Q=q*m+oq*c, R=r*m+or*c, d=R-Q; if(q===r||oq===or||d===0) return A6(2024,23);
+  const st=x=>x===0?'The total fees charged by Bank Q will be the same as those charged by Bank R.':`The total fees charged by Bank Q will be ${cash0(Math.abs(x))} ${x>0?'less':'more'} than those charged by Bank R.`;
+  const w=[(r-q)*m,(or-oq)*c,(r+or)-(q+oq)].filter(x=>x!==d);
+  return tq(Pp('The table shows the checking account fees at two banks.')+dtab('Checking Account Fees',['Type of Fee','Bank Q (dollars)','Bank R (dollars)'],[['Monthly maintenance fee',q,r],['Overdraft fee per check',oq,or]])+Pp(`A customer has a checking account for ${m} months and writes ${c} checks for amounts greater than the checking account balance. Which statement correctly compares the fees that Bank Q and Bank R will charge the customer?`),
+    [OK(st(d)),...w.map(x=>T(st(x),'This leaves out part of the fees. Add the monthly fees and the overdraft fees for each bank.')),T(st(0),`Bank Q: ${Q}. Bank R: ${R}. They are not the same.`)],
+    `Bank Q: ${q} × ${m} + ${oq} × ${c} = ${Q}. Bank R: ${r} × ${m} + ${or} × ${c} = ${R}. <b>${st(d)}</b>`,()=>T(st(d+pick([5,-5,10])),SLIP_WHY)); });
+/* Grade 7 Math supporting standards: new numbers (see regen-common.js). Questions with no numbers to change
+   (what similar figures must have, the definition of π) keep only their released version. */
+const A7=(y,q)=>REGEN[7]['STAAR Grade 7 Math '+y+', Q'+q]();
+const ex=(a,b,s)=>`${a}${V(s||'x')} ${b<0?MINUS:'+'} ${fmtN(Math.abs(b))}`;          // 5x + 75
+
+/* ---------- 7.13B budgets and percents ---------- */
+R7(2021,3,()=>{ const inc=ri(25,50)*100, pR=ri(20,32), pG=ri(8,15), rent=inc*pR/100, gro=inc*pG/100; if(!Number.isInteger(rent)||!Number.isInteger(gro)) return A7(2021,3);
+  const sav=ri(10,25)*10, car=ri(25,50)*10+ri(0,9), ut=ri(8,20)*10, n=pick([['Alberto','his'],['Lucia','her'],['Devon','his']]);
+  return mq(Pp(`${n[0]}’s monthly income is ${cash0(inc)}. Part of ${n[0]}’s monthly budget is shown in the table.`)+dtab('Monthly Budget',['Category','Amount of Money'],[['Rent',cash0(rent)],['Groceries',cash0(gro)],['Savings',cash0(sav)],['Car payment',cash0(car)],['Utilities',cash0(ut)]])+Pp(`What percentage of ${n[0]}’s income is used to pay for ${n[1]} rent and groceries?`),
+    pR+pG,[W(pR,'This is only the rent.'),W(Math.round((rent+gro)/(rent+gro+sav+car+ut)*100),'Divided by the budget total. Divide by the income.'),W(pG,'This is only the groceries.')],x=>x+'%',
+    `(${fmtN(rent)} + ${fmtN(gro)}) ÷ ${fmtN(inc)} = ${fmtN(rent+gro)} ÷ ${fmtN(inc)} = <b>${pR+pG}%</b>.`); });
+R7(2023,5,()=>{ const C=['Groceries','Gasoline','Cell phone','Rent','Entertainment','Utilities']; let v,t; do{ v=[ri(15,30)*10,ri(6,11)*10,ri(6,11)*10,ri(35,50)*10,ri(6,14)*10,ri(5,9)*10+5]; t=v.reduce((a,b)=>a+b); }while(v.filter(x=>x>t/10).length!==3||v.some(x=>Math.abs(x-t/10)<4));
+  return msX(Pp(`Rashad is preparing his monthly budget for college. The table shows Rashad’s budget.`)+dtab('Rashad’s Monthly Budget',['Category','Monthly Amount (dollars)'],C.map((c,i)=>[c,v[i]]))+Pp('Which categories represent more than 10% of the total budget?'),
+    C.map((c,i)=>v[i]>t/10?{text:c,correct:true}:{text:c,why:`${v[i]} is not more than 10% of ${fmtN(t)}, which is ${fmtN(t/10)}.`}),
+    `Total: ${fmtN(t)}. 10% of ${fmtN(t)} = ${fmtN(t/10)}. More than that: <b>${C.filter((_,i)=>v[i]>t/10).join(', ')}</b>.`); });
+
+/* ---------- 7.3A operations with rational numbers ---------- */
+R7(2021,10,()=>{ const d=fr(ri(2,6)*2+1,2), q=r2(ri(21,79)/10), p=r2(q*fVal(d)), dv=fVal(d);
+  return mq(Pp(`What is the value of the expression ${fmtN(p)} ÷ ${MINUS}${mixed(d)}?`),-q,[W(-r2(q/10),'The decimal point is in the wrong place.'),W(-r2(p/(Math.floor(dv)+1)),`Divided by ${Math.floor(dv)+1}. Divide by ${fmtN(dv)}.`),W(-r2(p/Math.floor(dv)),`Divided by ${Math.floor(dv)} and left out the ${F(1,2)}.`)],num,
+    `${mixed(d)} = ${fmtN(dv)}. ${fmtN(p)} ÷ ${fmtN(dv)} = ${fmtN(q)}, and a positive ÷ a negative is negative: <b>${num(-q)}</b>.`); });
+R7(2022,12,()=>{ const pl=pick([['Venus',224.7],['Mars',687],['Mercury',88]]), y=fr(ri(2,12)*2+1,2), d=r2(pl[1]*fVal(y));
+  return gq(Pp(`One year on ${pl[0]} is equivalent to ${fmtN(pl[1])} days on Earth. How many days on Earth, in decimal form, are equivalent to ${mixed(y)} years on ${pl[0]}?`),d,`${fmtN(pl[1])} × ${fmtN(fVal(y))} = <b>${fmtN(d)}</b> days.`,'','days'); });
+function decFrac(y,q){ const f=pick([fr(1,5),fr(2,5),fr(1,4),fr(3,4),fr(3,5),fr(1,2)]), v=fVal(f), a=r2(v+ri(1,9)/100+pick([0,0.1])); if(a>=1) return A7(y,q);
+  const ans=r2(a-v); return mq(Pp(`What is the value of ${fmtN(a)} ${MINUS} ${fHtml(f)}?`),ans,[W(r2(a-f.n/10),`Used ${f.n} tenths. ${fHtml(f)} = ${fmtN(v)}.`),W(r2(a-f.n/100),`Used ${f.n} hundredths. ${fHtml(f)} = ${fmtN(v)}.`),W(v,`This is ${fHtml(f)} as a decimal.`),W(r2(a+v),'Added. The expression subtracts.')],x=>x.toFixed(2),
+    `${fHtml(f)} = ${fmtN(v)}. ${fmtN(a)} − ${fmtN(v)} = <b>${ans.toFixed(2)}</b>.`); }
+R7(2024,2,()=>decFrac(2024,2)); R7(2025,23,()=>decFrac(2025,23));
+
+/* ---------- 7.10A write an equation or inequality ---------- */
+function opQ(prompt,a,b,c,ok,fmtC){ const X=V(arguments[6]||'x'), s=(m,k,op,sg)=>`${fmtN(m)}${X} ${sg} ${fmtN(k)} ${op} ${fmtC?fmtC(c):fmtN(c)}`;
+  const all=[[a,b,'+'],[b,a,'+']].flatMap(([m,k,sg])=>['≤','≥'].map(op=>[s(m,k,op,sg),m===a&&op===ok]));
+  return tq(prompt,[OK(all.find(x=>x[1])[0]),...all.filter(x=>!x[1]).map(x=>T(x[0],x[0].includes(fmtN(b)+X)?`The ${fmtN(a)} is multiplied by ${X}, not ${fmtN(b)}.`:`The sign should be ${ok}.`))],
+    `${fmtN(a)} for each one plus ${fmtN(b)}, ${ok==='≤'?'no more than':'at least'} ${fmtN(c)}: <b>${s(a,b,ok,'+')}</b>.`); }
+R7(2021,16,()=>{ const C=ri(12,30)*100, P=ri(2,6)*100, B=ri(3,8)*10; return opQ(Pp(`The greatest weight a moving truck can carry is ${fmtN(C)} pounds. The truck is loaded with a piano that weighs ${P} pounds. Boxes that weigh ${B} pounds each will also be loaded into the truck. Which inequality represents all possible values of ${V('x')}, the number of these boxes that can be loaded into the moving truck?`),B,P,C,'≤'); });
+R7(2022,37,()=>{ const g=ri(5,15)*5, p=ri(3,9), T0=ri(250,500); return opQ(Pp(`A principal has given a class ${cash0(g)} to help pay for a field trip to a zoo. The students in the class are selling pies for ${cash0(p)} each to earn the rest of the money they need. The field trip will cost a total of ${cash0(T0)}. Which inequality can be used to find ${V('p')}, the number of pies the class needs to sell in order to earn enough money to pay for the field trip?`),p,g,T0,'≥',null,'p'); });
+R7(2023,3,()=>{ const T0=ri(20,50), mon=ri(3,12), M=V('m'), e=(op,sg,ss)=>`${mon} ${sg} 4${M} ${op} ${T0}`;
+  return tq(Pp(`A student rode a bicycle fewer than ${T0} miles during a period of 5 days. The student rode ${mon} miles on Monday and ${M} miles each day from Tuesday through Friday. Which inequality represents all possible values of ${M}?`),
+    [OK(e('&lt;','+')),T(e('&gt;','+'),'"Fewer than" means &lt;.'),T(e('&gt;',MINUS),'The miles are added, and "fewer than" means &lt;.'),T(e('&lt;',MINUS),'The miles from Tuesday through Friday are added.')],
+    `${mon} miles plus 4 days of ${M} miles is fewer than ${T0}: <b>${e('&lt;','+')}</b>.`); });
+R7(2024,22,()=>{ const G=ri(3,10)*10, p=pick([0.99,1.99,2.99,1.49]), c=ri(2,8), X=V('x');
+  return tq(Pp(`Maggie has a ${cash0(G)} gift card that she will use to purchase games for her phone. Each game costs ${cash(p)}. She has a coupon code for ${cash0(c)} off her entire purchase. Which equation can be used to find ${X}, the maximum number of games Maggie can purchase?`),
+    [OK(`${G} = ${fmtN(p)}${X} ${MINUS} ${c}`),T(`${G} = ${fmtN(p)} ${MINUS} ${c}${X}`,`Each game costs ${cash(p)}, so ${fmtN(p)} is multiplied by ${X}.`),T(`${G} = ${fmtN(p)} + ${c}${X}`,`Each game costs ${cash(p)}, and the coupon is subtracted once.`),T(`${G} = ${fmtN(p)}${X} + ${c}`,'The coupon takes money off, so subtract it.')],
+    `${cash(p)} per game minus the ${cash0(c)} coupon equals ${cash0(G)}: <b>${G} = ${fmtN(p)}${X} ${MINUS} ${c}</b>.`); });
+R7(2025,28,()=>{ const o=ri(8,20)*5, b=ri(30,90)*10, n=ri(20,60), A=o*n+b, X=V('x'), e=(m,k,s)=>`${m}${X} ${s} ${k} = ${fmtN(A)}`;
+  return tq(Pp(`The employee offices and break room in an office building cover an area of ${fmtN(A)} square feet. Each employee office takes up ${o} square feet, and the break room takes up ${b} square feet. Which equation can be used to find ${X}, the number of employee offices?`),
+    [OK(e(o,b,'+')),T(e(b,o,'+'),`Each office is ${o} square feet, so ${o} is multiplied by ${X}.`),T(e(o,b,MINUS),'The break room area is added.'),T(e(b,o,MINUS),`Each office is ${o} square feet, and the break room is added.`)],
+    `${o} square feet per office plus the ${b}-square-foot break room: <b>${e(o,b,'+')}</b>.`); });
+
+/* ---------- 7.6E probability and its complement ---------- */
+function compQ(lead, tableOrList, ask, notAsk, n, tot){ const p=fr(n,tot), q=fr(tot-n,tot), one=fr(1,1);
+  const st=(a,b)=>`The probability of selecting ${ask} is ${fHtml(a)}, and the probability of selecting ${notAsk} is ${fHtml(b)}.`;
+  const r=n<tot-n?fr(n,tot-n):fr(tot-n,n), alt=shuffle([fr(1,4),fr(3,4),fr(1,2),fr(1,3),fr(2,3),fr(1,5),fr(4,5)]).find(f=>![p,q,r,fSub(one,r)].some(g=>fEq(f,g)));
+  return tq(lead+tableOrList+Pp('Which statement is true?'),[OK(st(p,q)),T(st(q,p),'The two probabilities are switched.'),T(st(r,fSub(one,r)),`Compared the ${n} to the others instead of to the total, ${tot}.`),T(st(alt,fSub(one,alt)),`These do not come from the counts. Divide ${n} by the total, ${tot}.`)],
+    `${n} of ${tot}: P = ${fHtml(p)}. Not: 1 − ${fHtml(p)} = ${fHtml(q)}. <b>${st(p,q)}</b>`); }
+R7(2021,17,()=>{ const v=[ri(4,15),ri(4,15),ri(4,15),ri(4,15)], tot=v.reduce((a,b)=>a+b), C=['pink','purple','yellow','blue'], i=ri(0,3);
+  if(2*v[i]===tot) return A7(2021,17);
+  return compQ(Pp('A teacher has a container of paper clips. She will randomly select one paper clip from the container.'),`<ul>${C.map((c,k)=>`<li>The container has ${v[k]} ${c} paper clips.</li>`).join('')}</ul>`,`a ${C[i]} paper clip`,`a paper clip that is not ${C[i]}`,v[i],tot); });
+R7(2022,33,()=>{ const S=['Circle','Pentagon','Rectangle','Square','Triangle'], v=S.map(()=>ri(3,14)), tot=v.reduce((a,b)=>a+b), i=ri(0,4); if(gcd(v[i],tot)===1||2*v[i]===tot) return A7(2022,33);
+  const art=/^[AEIOU]/.test(S[i])?'an':'a';
+  return compQ(Pp('A student has a set of cards. Each card has a picture of one shape. The table shows the number of cards that have a picture of each shape. The student will randomly select one card from the set.'),dtab('Shape Cards',['Shape','Number of Cards'],S.map((s,k)=>[s,v[k]])),`a card with a picture of ${art} ${S[i].toLowerCase()}`,`a card that is not a picture of ${art} ${S[i].toLowerCase()}`,v[i],tot); });
+
+/* ---------- 7.4B unit rates ---------- */
+R7(2021,22,()=>{ const n=ri(3,9), each=ri(20,90)/4*1, tot=r2(each*n); if(!Number.isInteger(tot)) return A7(2021,22); const N=nm();
+  return gq(Pp(`${N} paid ${cash0(tot)} for ${n} tickets to a hockey game. Each ticket cost the same amount. What was the cost of each ticket in dollars and cents?`),each.toFixed(2),`${fmtN(tot)} ÷ ${n} = <b>${cash(each)}</b>.`,'$'); });
+R7(2022,8,()=>{ const oz=[20,15,10,5], L=['W','X','Y','Z']; let pr; do{ pr=oz.map(o=>r2(o*ri(45,80)/100)); }while(new Set(pr.map((p,i)=>Math.round(p/oz[i]*1000))).size<4);
+  const u=pr.map((p,i)=>p/oz[i]), i=u.indexOf(Math.max(...u));
+  return tq(Pp('Imani compared the number of fluid ounces per bottle of sunscreen to the cost of four different brands of sunscreen. The information she gathered is shown in the table.')+dtab('Sunscreen Comparison',['Brand','Number of Fluid Ounces per Bottle','Cost'],L.map((l,k)=>[l,oz[k],cash(pr[k])]))+Pp('Based on the data in the table, which brand of sunscreen has the greatest cost per fluid ounce?'),
+    [OK('Brand '+L[i]),...L.filter((_,k)=>k!==i).map(l=>{ const k=L.indexOf(l); return T('Brand '+l,`Brand ${l} costs about ${cash(u[k])} per fluid ounce. Brand ${L[i]} costs about ${cash(u[i])}.`); })],
+    `Cost ÷ ounces: ${L.map((l,k)=>l+' ≈ '+cash(u[k])).join(', ')}. The greatest is <b>Brand ${L[i]}</b>.`); });
+R7(2023,36,()=>{ const n=ri(3,10), p=r2(ri(40,150)/100), t=r2(p*n);
+  return mq(Pp(`A shopper pays ${cash(t)} for ${n} pounds of potatoes. What is the price per pound for potatoes?`),p,[W(r2(t/(n+1)),`Divided by ${n+1}.`),W(r2(n/t),'Divided the pounds by the cost. Divide the cost by the pounds.'),W(r2(p+0.2),SLIP_WHY)],cash,
+    `${cash(t)} ÷ ${n} = <b>${cash(p)}</b> per pound.`); });
+
+/* ---------- 7.6A sample space ---------- */
+R7(2026,18,()=>{ const d=distinctInts(3,1,9).sort((a,b)=>a-b), all=[]; d.forEach(a=>d.forEach(b=>all.push(''+a+b)));
+  const sm=d.map(a=>''+a+a), cyc=[''+d[0]+d[1],''+d[1]+d[2],''+d[2]+d[0]], noRev=all.filter(x=>x[0]<=x[1]);
+  return tq(Pp('A computer program uses numerals from the list shown to create 2-digit numbers.')+PC(EM(d))+Pp('The program selects a numeral from the list at random and puts it in the tens place. Then the program selects a numeral from the same list at random a second time and puts it in the ones place. Which list includes all possible 2-digit numbers that the program can create?'),
+    [OK(EM(all)),T(EM(sm),'These use the same numeral twice only.'),T(EM(cyc),'This leaves out many numbers. There are 3 × 3 = 9.'),T(EM(noRev),`This leaves out numbers like ${''+d[1]+d[0]}. Order matters.`)],
+    `3 choices for the tens place × 3 for the ones place = 9 numbers: <b>${all.join(', ')}</b>.`); });
+
+/* ---------- 7.13F comparing sales ---------- */
+R7(2021,27,()=>{ const p=pick([10,15,20,25,30,35]), f=pick([fr(1,5),fr(1,4),fr(1,3),fr(1,10)]), P=ri(4,20)*(f.d*20/gcd(f.d*20,100))*5; const dX=P*p/100, dY=P*fVal(f); if(!Number.isInteger(dX)||!Number.isInteger(dY)||dX===dY) return A7(2021,27);
+  const sX=P-dX, sY=P-dY, best=sX<sY?'X':'Y', bS=Math.min(sX,sY), wS=Math.max(sX,sY), bd=best==='X'?dX:dY, wd=best==='X'?dY:dX, ot=best==='X'?'Y':'X';
+  return tq(Pp(`Two stores are having sales on cameras. At Store X all cameras are on sale for ${p}% off the original price. At Store Y all cameras are on sale for ${fHtml(f)} off the original price. Which store would have the better sale price for a camera with an original price of ${cash0(P)}?`),
+    [OK(`Store ${best}, because the sale price would be ${cash0(bS)}`),T(`Store ${ot}, because the sale price would be ${cash0(wS)}`,`${cash0(wS)} is the higher price.`),T(`Store ${ot}, because the sale price would be ${cash0(wd)}`,`${cash0(wd)} is the discount, not the sale price.`),T(`Store ${best}, because the sale price would be ${cash0(bd)}`,`${cash0(bd)} is the discount, not the sale price.`)],
+    `X: ${cash0(P)} − ${cash0(dX)} = ${cash0(sX)}. Y: ${cash0(P)} − ${cash0(dY)} = ${cash0(sY)}. <b>Store ${best}, ${cash0(bS)}</b>.`); });
+
+/* ---------- 7.11B which equation is true ---------- */
+function trueEq(y,q,x){ const X=V('x'), mk=()=>{ const t=ri(0,3), a=nonZero(-7,8), b=nonZero(-12,12); return t===0?[`${a===1?'':a===-1?MINUS:num(a)}${X} ${b<0?MINUS:'+'} ${Math.abs(b)}`,a*x+b]:t===1&&Math.abs(a)>1?[`${Math.abs(a)}(${X} ${b<0?MINUS:'+'} ${Math.abs(b)})`,Math.abs(a)*(x+b)]:t<=2?[`${Math.abs(b)} + ${X}`,Math.abs(b)+x]:[`${X} ${MINUS} ${Math.abs(b)}`,x-Math.abs(b)]; };
+  const g=mk(), ws=[]; let gd=0; while(ws.length<3&&gd++<50){ const w=mk(); const off=w[1]+nonZero(-9,9); if(w[0]!==g[0]&&!ws.some(z=>z[0]===w[0])) ws.push([w[0],off,w[1]]); }
+  return tq(Pp(`Which equation is true when ${X} = ${num(x)}?`),[OK(`${g[0]} = ${num(g[1])}`),...ws.map(w=>T(`${w[0]} = ${num(w[1])}`,`When ${X} = ${num(x)}, ${w[0]} = ${num(w[2])}.`))],
+    `Put in ${num(x)}: ${g[0].split(X).join('('+num(x)+')')} = ${num(g[1])}. <b>${g[0]} = ${num(g[1])}</b> is true.`); }
+R7(2021,28,()=>trueEq(2021,28,ri(2,6))); R7(2022,6,()=>trueEq(2022,6,ri(2,9))); R7(2023,29,()=>trueEq(2023,29,-ri(2,6))); R7(2026,34,()=>trueEq(2026,34,ri(8,15)));
+
+/* ---------- 7.4E unit conversions ---------- */
+R7(2021,29,()=>{ const g=ri(300,950), L=g*3.8, f=x=>nn(Math.round(x),0)+' L';
+  return mq(Pp(`During one month Andre used ${g} gallons of water at his home. There are approximately 3.8 liters in 1 gallon. Which measurement is closest to the number of liters Andre used during this month?`),Math.round(L),[W(r1(g/3.8),'Divided. A liter is smaller than a gallon, so there are more liters.'),W(Math.round(g*3.45),SLIP_WHY),W(r1(g/38),'Divided, and the decimal point moved.')],x=>Number.isInteger(x)?f(x):fmtN(x)+' L',
+    `${g} × 3.8 ≈ <b>${f(L)}</b>.`); });
+R7(2022,1,()=>{ const i=ri(6,40), mm=r2(i*25.4);
+  return mq(Pp(`The length of a ruler is ${i} inches. There are approximately 25.4 millimeters in 1 inch. Which measurement is closest to the length of the ruler in millimeters?`),mm,[W(r2(mm*10),'The decimal point moved one place right.'),W(r2(mm/10),'The decimal point moved one place left.'),W(r2(mm/100),'The decimal point moved two places left.')],x=>fmtN(x)+' mm',
+    `${i} × 25.4 = <b>${fmtN(mm)} mm</b>.`); });
+R7(2024,9,()=>{ const ft=ri(8,60), m=ft/3.28, f=x=>decStr(r2(x),2)+' m';
+  return mq(Pp(`A building has a height of ${ft} feet. There are approximately 3.28 feet in 1 meter. Which measurement is closest to the height of the building in meters?`),r2(m),[W(r2(ft-3.28),'Subtracted. Divide by 3.28.'),W(r2(ft*3.28),'Multiplied. A meter is longer than a foot, so there are fewer meters.'),W(r2(ft+3.28),'Added. Divide by 3.28.')],f,
+    `${ft} ÷ 3.28 ≈ <b>${f(m)}</b>.`); });
+R7(2026,5,()=>{ const ft=r1(ri(25,90)/10), cm=r2(ft*12*2.54), f=x=>decStr(r2(x),2)+' centimeters', pl=pick(['sunflower','young tree','corn plant']);
+  return mq(Pp(`A ${pl} is ${fmtN(ft)} feet tall. There are 12 inches in 1 foot. There are 2.54 centimeters in 1 inch. How tall is the ${pl} in centimeters?`),cm,[W(r2(ft*12/2.54),'Divided by 2.54. Multiply: an inch is longer than a centimeter.'),W(r2(ft*2.54),'Left out the 12 inches in each foot.'),W(r2((ft+12)*2.54),'Added 12. Multiply by 12.')],f,
+    `${fmtN(ft)} × 12 = ${fmtN(r2(ft*12))} inches. ${fmtN(r2(ft*12))} × 2.54 = <b>${f(cm)}</b>.`); });
+
+/* ---------- 7.13C net worth ---------- */
+R7(2021,31,()=>{ const it=[['Bank accounts',ri(20,60)*100],['Car (current value)',null],['Credit card debt',-ri(10,40)*50],['Real estate',ri(200,500)*100+ri(0,3)*25],['Student loans',-ri(10,50)*50],['Investments',ri(20,80)*100]], car=ri(50,200)*100+ri(0,9)*20;
+  const nw=it.reduce((s,x)=>s+(x[1]||0),0)+car, debts=it.filter(x=>x[1]<0).reduce((s,x)=>s-x[1],0), N=pick(['Avery','Jordan','Taylor']);
+  return mq(Pp(`The table shows ${N}’s net worth statement.`)+dtab('Net Worth Statement',['Item','Value'],it.map(x=>[x[0],x[1]===null?'?':x[1]<0?MINUS+'$'+fmtN(-x[1]):money0(x[1])]))+Pp(`${N}’s net worth is ${cash0(nw)}. Based on the information in the table, what is the current value of ${N}’s car?`),
+    car,[W(car-2*debts>0?car-2*debts:null,'Added the debts as if they were assets.'),W(car+2*it[2][1]*-1,'Treated the credit card debt as an asset.'),W(car-2*it[4][1]*-1>0?car-2*it[4][1]*-1:null,'Treated the student loans as an asset.')],cash0,
+    `The other items add to ${money0(nw-car)}. ${cash0(nw)} − ${money0(nw-car)} = <b>${cash0(car)}</b>.`); });
+R7(2024,23,()=>{ const H=ri(60,150)*1000, Mo=-ri(30,60)*Math.round(H/100), A=ri(5,15)*1000+ri(0,9)*100, Al=-ri(2,6)*1000-ri(0,9)*100, Ch=ri(2,9)*1000+ri(0,9)*100, Sv=ri(3,15)*1000+ri(0,9)*100; const nw=H+Mo+A+Al+Ch+Sv; if(nw<=0) return A7(2024,23);
+  return mq(Pp('The table shows each of Mr. Russo’s assets as a positive value and each of his liabilities as a negative value. The value of Mr. Russo’s savings account is not shown.')+dtab('Mr. Russo’s Net Worth Statement',['Item','Value (dollars)'],[['House (current value)',fmtN(H)],['Mortgage',num(Mo)],['Automobile (current value)',fmtN(A)],['Auto loan',num(Al)],['Checking account',fmtN(Ch)],['Savings account','?']])+Pp(`Mr. Russo’s net worth is ${cash0(nw)}. What is the current value of his savings account?`),
+    Sv,[W(H+A+Ch-Mo*0-nw>0?H+A+Ch-nw+(-Mo)+(-Al):null,'Added the liabilities instead of subtracting them.'),W(nw-(H+Mo+A+Al)>0&&nw-(H+Mo+A+Al)!==Sv?nw-(H+Mo+A+Al):null,'Left out the checking account.'),W(nw-Sv>0?nw-Sv:null,'This is the total of the other items.')],cash0,
+    `Other items: ${fmtN(H)} − ${fmtN(-Mo)} + ${fmtN(A)} − ${fmtN(-Al)} + ${fmtN(Ch)} = ${fmtN(nw-Sv)}. ${fmtN(nw)} − ${fmtN(nw-Sv)} = <b>${cash0(Sv)}</b>.`); });
+
+/* ---------- 7.10C situations for equations and inequalities ---------- */
+R7(2021,34,()=>{ const a=ri(100,300), r=ri(45,75), x=ri(3,8), T0=a+r*x, N=pick(['Jeremy','Nadia','Omar']), X=V('x'), he=N==='Nadia'?'She':'He', h=N==='Nadia'?'she':'he';
+  return tq(Pp('Which situation can be represented by this equation?')+PC(`${a} + ${r}${X} = ${T0}`),
+    [OK(`${N} is traveling to a location that is ${T0} miles away. ${he} has already traveled ${a} miles. What is ${X}, the number of hours that ${N} will need to travel at a speed of ${r} miles per hour to reach the location?`),
+     T(`${N} is traveling to a location that is ${T0} miles away. ${he} has already traveled ${a} miles. What is ${X}, the number of additional miles that ${N} will need to travel to reach the location?`,`That is ${a} + ${X} = ${T0}. Nothing is multiplied by ${r}.`),
+     T(`${N} is reading a book with ${T0} pages. ${he} has already read ${r} pages and will read ${a} pages per day. What is ${X}, the number of days that ${N} will need to read to finish the book?`,`That is ${r} + ${a}${X} = ${T0}.`),
+     T(`${N} is reading a book with ${T0} pages. ${he} has already read ${a+r} pages. What is ${X}, the number of pages ${N} has left to read to finish the book?`,`That is ${a+r} + ${X} = ${T0}.`)],
+    `${a} miles already, plus ${r} miles per hour for ${X} hours, makes ${T0}: the first trip situation.`); });
+R7(2022,25,()=>{ const a=r2(ri(4000,9000)/100), b=r2(ri(9000,19000)/100), x=ri(3,9), T0=r2(a*x+b), X=V('x'), c=cash;
+  return tq(Pp('Which situation is best represented by the following equation?')+PC(`${nn(a,2)}${X} + ${nn(b,2)} = ${nn(T0,2)}`),
+    [OK(`An office manager paid ${c(T0)} for computer equipment. The office manager bought one monitor for ${c(b)} and hard drives for ${c(a)} each. What is ${X}, the number of hard drives the office manager bought?`),
+     T(`An office manager paid ${c(T0)} to build a web site. The office manager bought a software package for ${c(a)} and paid an employee ${c(b)} for each hour she worked on the website. What is ${X}, the number of hours the employee worked on the website?`,`That is ${nn(b,2)}${X} + ${nn(a,2)} = ${nn(T0,2)}.`),
+     T(`A sales manager paid ${c(T0)} for advertising. The sales manager paid ${c(b)} per hour for consulting and received a ${c(a)} discount. What is ${X}, the number of hours the manager paid for consulting?`,`That is ${nn(b,2)}${X} − ${nn(a,2)} = ${nn(T0,2)}.`),
+     T(`A business owner paid a total of ${c(T0)} for two employees to work the same number of days. The business owner paid one employee ${c(a)}. The business paid a second employee ${c(b)} per day. What is ${X}, the number of days the employees worked?`,`That is ${nn(a,2)} + ${nn(b,2)}${X} = ${nn(T0,2)}.`)],
+    `${c(a)} for each of ${X} hard drives plus one ${c(b)} monitor makes ${c(T0)}.`); });
+R7(2026,15,()=>{ const m=ri(15,40), a=ri(2,4), b=ri(5,9), X=V('x');
+  return tq(Pp('Which situation could NOT be represented by this inequality?')+PC(`${a}${X} + ${b} ≤ ${m}`),
+    [OK(`Hannah has ${cash0(m)} to spend on school supplies. She will spend ${cash0(b)} on each notebook and ${cash0(a)} on one package of paper. What is ${X}, the greatest number of notebooks Hannah can buy?`),
+     T(`Keisha has ${cash0(m)} to spend at a fair. She spends ${cash0(b)} to get into the fair. She spends ${cash0(a)} on each ride ticket. What is ${X}, the greatest number of ride tickets Keisha can buy?`,`This is ${a}${X} + ${b} ≤ ${m}, so it can be represented.`),
+     T(`Keisha has ${cash0(m)} to spend at a fair. She spends ${cash0(b)} to buy a slice of pizza. She spends ${cash0(a)} to play each game. What is ${X}, the greatest number of games Keisha can play?`,`This is ${a}${X} + ${b} ≤ ${m}, so it can be represented.`),
+     T(`Hannah has ${cash0(m)} to spend on school supplies. She will spend ${cash0(b)} for one planner and ${cash0(a)} on each package of pencils. What is ${X}, the greatest number of packages of pencils Hannah can buy?`,`This is ${a}${X} + ${b} ≤ ${m}, so it can be represented.`)],
+    `In the notebook situation, ${cash0(b)} is spent on each notebook, so it would be ${b}${X} + ${a} ≤ ${m}. That one could NOT be represented.`); });
+
+/* ---------- 7.11C write and solve equations from geometry ---------- */
+R7(2022,18,()=>{ const F0=ri(40,130), a=ri(2,6), b=ri(5,30), X=V('x'), s=`(${a}${X} + ${b})`, k=pick([['supplementary',180],['complementary',90]]); if(k[1]===90&&F0>=80) return A7(2022,18);
+  const L=pick([['F','H'],['A','B'],['P','Q']]);
+  return tq(Pp(`Angle ${L[0]} and angle ${L[1]} are ${k[0]} angles. The measure of angle ${L[0]} is ${F0}°. The measure of angle ${L[1]} is ${s}°. Which equation can be used to find the value of ${X}?`),
+    [OK(`${F0} + ${s} = ${k[1]}`),T(`${F0} = ${a}${X} + ${b}`,`${k[0][0].toUpperCase()+k[0].slice(1)} angles add to ${k[1]}°. They are not equal.`),T(`${F0} + ${s} = ${k[1]===180?90:180}`,`${k[0][0].toUpperCase()+k[0].slice(1)} angles add to ${k[1]}°.`),T(`${F0} + ${s} = 360`,`${k[0][0].toUpperCase()+k[0].slice(1)} angles add to ${k[1]}°.`)],
+    `${k[0][0].toUpperCase()+k[0].slice(1)} angles add to ${k[1]}°: <b>${F0} + ${s} = ${k[1]}</b>.`); });
+R7(2023,22,()=>{ const P=ri(10,30)*2, w=ri(2,P/2-3), c=pick([1.5,2.5,3,3.5]), X=V('x');
+  return tq(Pp(`The perimeter of a rectangle is ${P} inches. The rectangle has a width of ${w} inches. The rectangle has a length of ${fmtN(c)}${X} inches. Which equation can be used to find the value of ${X}?`),
+    [OK(`${2*w} + ${fmtN(2*c)}${X} = ${P}`),T(`${w} + ${fmtN(c)}${X} = ${P}`,'This adds only one width and one length. A rectangle has two of each.'),T(`${w}(${fmtN(c)}${X}) = ${P}`,'This is the area. Perimeter adds all four sides.'),T(`${2*w}(${fmtN(2*c)}${X}) = ${P}`,'Perimeter adds the sides. Do not multiply them.')],
+    `2 widths + 2 lengths: 2(${w}) + 2(${fmtN(c)}${X}) = <b>${2*w} + ${fmtN(2*c)}${X} = ${P}</b>.`); });
+REGEN[7]['STAAR Grade 7 Math 2024, Q7']=()=>{ const k=ri(1,30), x=36-k, X=V('x');
+  return mq(Pp('The measures of the angles of a triangle are given.')+`<ul><li>The measure of angle ${V('A')} is (${X} + ${k})°.</li><li>The measure of angle ${V('B')} is twice the measure of angle ${V('A')}.</li><li>The measure of angle ${V('C')} is equal to the measure of angle ${V('B')}.</li></ul>`+Pp(`What is the value of ${X}?`),
+    x,[W(45-k,`Used 4 × (${X} + ${k}) = 180. Angle ${V('C')} equals angle ${V('B')}, which is twice angle ${V('A')}.`),W(72,`72° is the measure of angle ${V('B')}.`),W(36,`36° is the measure of angle ${V('A')}. Subtract ${k}.`)],num,
+    `(${X} + ${k}) + 2(${X} + ${k}) + 2(${X} + ${k}) = 180, so 5(${X} + ${k}) = 180, ${X} + ${k} = 36, and <b>${X} = ${x}</b>.`); };
+R7(2025,18,()=>{ const a=pick([40,50,70,80,100,110,130,140]), x=(180-a)/2, X=V('x'); if(a===60) return A7(2025,18);
+  return tq(Pp(`One angle of an isosceles triangle measures ${a}°, and each of the other angles measures ${X}°. What is the value of ${X}?`),
+    [OK(`${X} = ${x}`),T(`${X} = ${180-a/2}`,`Subtracted half of ${a} from 180.`),T(`${X} = ${a}`,`The two equal angles are the ${X}° angles, not ${a}°.`),T(`${X} = ${180-a}`,`Forgot to divide by 2. Two angles share ${180-a}°.`)],
+    `${a} + 2${X} = 180, so 2${X} = ${180-a} and <b>${X} = ${x}</b>.`); });
+
+/* ---------- 7.13A sales tax, 7.13E simple interest ---------- */
+R7(2022,22,()=>{ const P=ri(150,1200)-0.01*pick([0,0,1]), R=pick([6,6.25,7,7.5,8,8.25]), t=r2(P*R/100); return gq(Pp(`The price of a computer is ${cash(P)}. The sales tax rate is ${fmtN(R)}%. What is the sales tax on this computer in dollars and cents?`),t.toFixed(2),`${cash(P)} × ${dec(R/100)} = <b>${cash(t)}</b>.`,'$'); });
+R7(2026,24,()=>{ const P=ri(20,150), R=pick([6,7.5,8,8.25,6.25]), t=r2(P*R/100), it=pick(['ladder','toolbox','drill']);
+  return mq(Pp(`A ${it} sold at a hardware store costs ${cash(P)} plus ${fmtN(R)}% sales tax. What is the amount of sales tax paid on the ${it}?`),t,[W(r2(t*10),'The decimal point moved.'),W(r2(P/R),`Divided by ${fmtN(R)}. Multiply by ${dec(R/100)}.`),W(r2(P+t),'This is the total cost, not the tax.')],cash,
+    `${cash(P)} × ${dec(R/100)} = <b>${cash(t)}</b>.`); });
+R7(2022,32,()=>{ const P=ri(500,4000)*10, R=pick([2.5,3.5,4.25,5,6.5]), I=r2(P*R/100), N=nm();
+  return mq(Pp(`${N} has a loan of ${cash0(P)}. This loan has a simple interest rate of ${fmtN(R)}% per year. No payments will be made on the loan until the end of one year. How much interest will ${N} pay on this loan at the end of one year?`),I,[W(r2(I/12),'This is one month of interest.'),W(r2(I*10),'The decimal point moved.'),W(r2(P+I),'This is the loan plus the interest.')],cash,
+    `${cash0(P)} × ${dec(R/100)} × 1 = <b>${cash(I)}</b>.`); });
+
+/* ---------- 7.6C predictions ---------- */
+R7(2022,35,()=>{ const s=pick([10,20,25,40]), k=ri(2,s-2), N=s*ri(8,30), a=k*N/s; if(!Number.isInteger(a)) return A7(2022,35);
+  return gq(Pp(`A survey showed that ${k} out of ${s} homeowners in a neighborhood had cable television. If there were ${N} homeowners in the neighborhood, how many could be expected to have cable television?`),a,`${F(k,s)} × ${N} = <b>${a}</b> homeowners.`,'','homeowners'); });
+
+/* ---------- 7.5B π as a ratio ---------- */
+R7(2022,39,()=>{ const d=ri(5,30), C=V('C'), h=fmtN(d/2);
+  return tq(Pp(`The circumference of a circle is ${C} inches. The diameter of the circle is ${d} inches. Which expression best represents the value of π?`),
+    [OK(F(C,d)),T(F(d,C),'This is upside down. π = circumference ÷ diameter.'),T(F(C,h),`${h} is the radius. π = circumference ÷ diameter.`),T(F(h,C),'This uses the radius and is upside down.')],`π = circumference ÷ diameter: <b>${F(C,d)}</b>.`); });
+R7(2024,33,()=>{ const r=ri(3,25), c=V('c');
+  return tq(Pp(`A circle has a radius of ${r} inches. The circumference of the circle is ${c} inches. Which expression best represents the value of π?`),
+    [OK(F(c,2*r)),T(`${r}${c}`,'π = circumference ÷ diameter. Divide, do not multiply.'),T(F(c,r),`${r} is the radius. The diameter is ${2*r}.`),T(`${2*r}${c}`,'π = circumference ÷ diameter. Divide, do not multiply.')],`Diameter = 2 × ${r} = ${2*r}. π = <b>${F(c,2*r)}</b>.`); });
+
+/* ---------- 7.13D budgets over time ---------- */
+R7(2022,40,()=>{ const it=[['Mortgage payment',ri(60,140)*10],['Food',ri(40,90)*10],['Transportation',ri(20,50)*10],['Childcare',ri(30,80)*10],['Health insurance',ri(40,90)*10],['Miscellaneous',ri(20,70)*10]], m=it.reduce((s,x)=>s+x[1],0), y=m*12, B=V('b');
+  return tq(Pp('A monthly budget for a small family is shown.')+dtab('Family Budget',['Item','Amount'],it.map(x=>[x[0],cash0(x[1])]))+Pp(`Which equation can be used to find ${B}, the minimum amount of money the family must earn annually in order to meet this budget?`),
+    [OK(`${B} = ${cash0(m)} × 12`),T(`${B} = ${cash0(m)} × 52`,'The budget is monthly. There are 12 months, not 52 weeks, in a year.'),T(`${B} = ${cash0(y)} ÷ 52`,'This is the weekly amount.'),T(`${B} = ${cash0(y)} ÷ 365`,'This is the daily amount.')],
+    `Monthly total: ${cash0(m)}. One year is 12 months: <b>${B} = ${cash0(m)} × 12</b>.`); });
+R7(2026,32,()=>{ const it=[['Rent',ri(70,160)*10],['Groceries',ri(20,50)*10],['Utilities',ri(15,35)*10],['Other',ri(5,25)*10]], m=it.reduce((s,x)=>s+x[1],0), y=pick([2,3]);
+  return tq(Pp('The monthly budget for an individual is shown.')+dtab('Monthly Budget',['Expense','Amount (dollars)'],it.map(x=>[x[0],fmtN(x[1])]))+Pp(`Which expression can be used to determine the amount of money in dollars that the individual will need to pay the expenses in the monthly budget for ${y} years?`),
+    [OK(`${fmtN(m)} · ${12*y}`),T(`${fmtN(m)} · ${y}`,`${y} years is ${12*y} months.`),T(`${fmtN(it[0][1])} · ${y}`,'This is only the rent, and only for '+y+' months.'),T(`${fmtN(it[0][1])} · ${12*y}`,'This is only the rent.')],
+    `Monthly total: ${fmtN(m)}. ${y} years = ${12*y} months: <b>${fmtN(m)} · ${12*y}</b>.`); });
+
+/* ---------- 7.6D predictions from theoretical probability ---------- */
+R7(2023,6,()=>{ const a=ri(2,8), b=ri(2,8); if(a===b) return A7(2023,6); const k=ri(2,4), L=a*k, N=b*k, n=(a+b)*ri(1,3), ans=n*a/(a+b);
+  return mq(Pp(`A deck of cards contains ${L} cards with letters and ${N} cards with numbers. A card is pulled from the deck at random and replaced. This process is carried out ${n} times. What is a reasonable prediction for the number of times a card with a letter should be chosen?`),ans,[W(n-ans,'This is the prediction for number cards.'),W(Math.round(n*L/N)!==ans?Math.round(n*L/N):null,'Divided by the number cards, not by all the cards.'),W(L,'This is the number of letter cards in the deck.'),W(Math.round(ans/2)||1,SLIP_WHY)],num,
+    `${F(L,L+N)} × ${n} = <b>${ans}</b>.`); });
+R7(2026,6,()=>{ const C=['sugar','oatmeal','chocolate chip','gingerbread']; let v,t,n; do{ v=[ri(2,8),ri(2,8),ri(3,10),ri(1,3)].map(x=>x*6); t=v.reduce((a,b)=>a+b); n=pick([12,18,24,36]); }while(v.some(x=>x*n%t!==0)||new Set(v).size<4);
+  const e=v.map(x=>x*n/t), A=`Of the cookies received during the first lunch period,`, pairs=[[0,1],[1,3],[0,3],[2,3]];
+  const okP=pairs[ri(0,3)], badP=pairs.find(p=>p!==okP&&e[p[0]]+e[p[1]]!==e[okP[0]]+e[okP[1]]);
+  const wrongBig=v[2]!==e[2]?v[2]:e[2]+2;
+  return msX(Pp('The principal of a school ordered a box of cookies for the teachers. The box contains these cookies:')+`<ul>${C.map((c,i)=>`<li>${v[i]} ${c} cookies</li>`).join('')}</ul>`+Pp(`A cookie will be randomly selected for each teacher who enters the lunchroom. During the first lunch period, ${n} teachers will each receive a cookie. Based on this information, which statements are the best predictions?`),
+    [{text:`${A} ${e[okP[0]]+e[okP[1]]} will be ${C[okP[0]]} cookies or ${C[okP[1]]} cookies.`,correct:true},{text:`${A} ${e[3]} will be gingerbread cookies.`,correct:true},
+     {text:`${A} ${wrongBig} will be chocolate chip cookies.`,why:`${v[2]} is the number in the box. ${F(v[2],t)} × ${n} = ${e[2]}.`},{text:`${A} ${e[badP[0]]+e[badP[1]]+ri(1,3)} will be ${C[badP[0]]} cookies or ${C[badP[1]]} cookies.`,why:`${F(v[badP[0]]+v[badP[1]],t)} × ${n} = ${e[badP[0]]+e[badP[1]]}.`},{text:`${A} half will be ${C[1]} cookies.`,why:`${C[1][0].toUpperCase()+C[1].slice(1)} is ${F(v[1],t)} of the box, not half.`}],
+    `Total: ${t} cookies. Each prediction is (count ÷ ${t}) × ${n}: ${C.map((c,i)=>c+' '+e[i]).join(', ')}.`); });
+
+/* ---------- 7.4C constant of proportionality ---------- */
+R7(2023,33,()=>{ const k=ri(2,12), x=[ri(2,4)]; x.push(x[0]+2,x[0]+4);
+  return tq(Pp(`A table of ${V('x')}- and ${V('y')}-values is shown.`)+dtab('',[V('x'),V('y')],x.map(v=>[v,k*v]))+Pp(`What is the constant of proportionality that relates ${V('y')} to ${V('x')}?`),
+    [OK(String(k)),T(F(1,k),`This is ${V('x')} ÷ ${V('y')}. Find ${V('y')} ÷ ${V('x')}.`),T(F(1,2*k),`Use ${V('y')} ÷ ${V('x')}: ${k*x[0]} ÷ ${x[0]} = ${k}.`),T(String(2*k),`${2*k} is the change in ${V('y')} for 2 more ${V('x')}.`)],`${k*x[0]} ÷ ${x[0]} = <b>${k}</b>.`); });
+R7(2024,8,()=>{ const k=ri(8,25), t1=ri(2,5), t2=t1+ri(1,3);
+  return tq(Pp(`A diver had descended ${k*t1} feet underwater after ${t1} minutes. After ${t2} minutes, the diver had descended ${k*t2} feet underwater. What is the constant of proportionality that relates the number of feet descended, ${V('y')}, to the number of minutes, ${V('x')}?`),
+    [OK(String(k)),T(fHtml(fr(t2,t1)),`This compares the minutes. Divide feet by minutes.`),T(F(1,k),'This is minutes per foot.'),T(String(k*t2),`${k*t2} is the feet after ${t2} minutes, not the feet per minute.`)],`${k*t1} ÷ ${t1} = <b>${k}</b> feet per minute.`); });
+R7(2026,4,()=>{ const n=ri(3,12), p=pick([1.25,2.5,0.75,1.5,3.25]), t=r2(n*p);
+  return gq(Pp(`The cost of ${n} carnival tickets is ${cash(t)}. What is the constant of proportionality that relates the cost of the carnival tickets in dollars, ${V('y')}, to the number of carnival tickets purchased, ${V('x')}?`),fmtN(p),`${fmtN(t)} ÷ ${n} = <b>${fmtN(p)}</b>.`); });
+/* Grade 8 Math supporting standards: new numbers (see regen-common.js). Questions with no numbers to change
+   (what a rotation or reflection keeps the same, which geometry formula is not proportional) keep only their released version. */
+const xyT=(rows)=>dtab('',[V('x'),V('y')],rows.map(r=>[num(r[0]),num(r[1])]));
+
+/* ---------- 8.12A cheapest loan ---------- */
+R8(2021,4,()=>{ const P=ri(6,30)*1000; let o; do{ o=Array.from({length:4},()=>[ri(2,7),r1(ri(30,90)/10)]); }while(new Set(o.map(x=>Math.round(x[0]*x[1]*100))).size<4||new Set(o.map(x=>x[0])).size<4);
+  const I=o.map(x=>r2(P*x[0]*x[1]/100)), i=I.indexOf(Math.min(...I)), t=x=>`A ${x[0]}-year loan with ${/^8/.test(String(x[1]))?'an':'a'} ${fmtN(x[1])}% annual simple interest rate`;
+  return tq(Pp(`A customer will borrow ${cash0(P)} to buy a car. Which loan option would allow the customer to pay the least amount of interest?`),[OK(t(o[i])),...o.filter((_,k)=>k!==i).map(x=>T(t(x),`This loan costs ${cash(r2(P*x[0]*x[1]/100))} in interest, more than ${cash(I[i])}.`))],
+    `Interest = ${cash0(P)} × rate × years: ${o.map((x,k)=>cash(I[k])).join(', ')}. The least is <b>${t(o[i]).toLowerCase()}</b>.`); });
+
+/* ---------- 8.5H / 8.5F proportional or not ---------- */
+function propRows(k){ return distinctInts(4,-9,15).sort((a,b)=>a-b).map(x=>[x,r2(k*x)]); }
+function linRows(m,b){ return distinctInts(4,-8,12).sort((a,b)=>a-b).map(x=>[x,r2(m*x+b)]); }
+R8(2021,5,()=>{ const ks=[nonZero(-6,6),pick([-5.5,2.5,7.5,-3.5]),pick([1.5,4.5,-2.5])], m=nonZero(-4,4), b=nonZero(-9,9);
+  return tq(Pp(`Which table represents a non-proportional relationship between ${V('x')} and ${V('y')}?`),[OK(xyT(linRows(m,b))),...ks.map(k=>T(xyT(propRows(k)),`Every ${V('y')} ÷ ${V('x')} is ${fmtN(k)}, so this table is proportional.`))],
+    `In a proportional table, ${V('y')} ÷ ${V('x')} is the same in every row. In the non-proportional table, ${V('y')} = ${num(m)}${V('x')} ${b<0?MINUS:'+'} ${Math.abs(b)}, so the ratio changes.`); });
+R8(2023,7,()=>{ const k=pick([-0.25,-0.5,1.5,2.5,-2,0.75]), w=[[pick([2,3]),nonZero(-5,5)],[pick([1.5,2.5,3]),nonZero(-6,6)],[pick([-0.5,-1,1]),nonZero(-6,6)]];
+  return tq(Pp(`Which table shows a proportional relationship between ${V('x')} and ${V('y')}?`),[OK(xyT(propRows(k))),...w.map(([m,b])=>T(xyT(linRows(m,b)),`${V('y')} ÷ ${V('x')} is not the same in every row.`))],
+    `${V('y')} ÷ ${V('x')} = ${fmtN(r2(k))} in every row of the proportional table.`); });
+R8(2026,36,()=>{ const k=pick([1.5,2.5,0.5,3.5,1.25]), xs=[1,2,3,4], P=xs.map(x=>[x,k*x]), s=xs.map(x=>[2*x+1,2*x+1+1.5]), h=[[3,1.5],[5,2.5],[7,3.5],[10,4.5]], g=[[1,2.5],[2,4.5],[3,10],[4,15]];
+  const t=r=>dtab('',[V('x'),V('y')],r.map(z=>[fmtN(z[0]),fmtN(z[1])]));
+  return tq(Pp(`Which table shows a proportional relationship between ${V('x')} and ${V('y')}?`),[OK(t(P)),T(t(s),`${V('y')} is always ${V('x')} + 1.5, which is not proportional.`),T(t(h),`The last row breaks the pattern: ${F('4.5','10')} is not ${F(1,2)}.`),T(t(g),`${V('y')} ÷ ${V('x')} changes from row to row.`)],
+    `${V('y')} ÷ ${V('x')} = ${fmtN(k)} in every row: ${P.map(z=>fmtN(z[1])+' ÷ '+z[0]).join(', ')}.`); });
+R8(2024,26,()=>{ const a=ri(2,9), b=ri(2,20), c=ri(2,9), d=ri(2,9), X=V('x'), Y=V('y');
+  return tq(Pp(`Which equation represents a proportional relationship between ${X} and ${Y}?`),[OK(`${Y} = ${F(X,a)}`),T(`${Y} = ${X} + ${b}`,`Adding ${b} means (0, 0) is not on the line.`),T(`${Y} = ${c}(${X} + ${d})`,`This is ${c}${X} + ${c*d}, which does not go through (0, 0).`),T(`${Y} = ${d+b}`,`${Y} stays ${d+b}. It does not grow with ${X}.`)],
+    `${Y} = ${F(X,a)} is ${Y} = ${F(1,a)}${X}, so ${Y} ÷ ${X} is always ${F(1,a)}: <b>${Y} = ${F(X,a)}</b>.`); });
+R8(2025,12,()=>{ const inch=pick([fr(1,2),fr(1,4),fr(3,4)]), mi=ri(5,40), p=r2(ri(150,400)/100), off=ri(1,3), k=pick([2.25,4.25,3.75]);
+  const bad1=[[1,k],[3,r2(3*k)],[5,r2(5*k+1.5)]], bad2=[[1,3],[4,6],[8,9]], t=r=>dtab('',[V('x'),V('y')],r.map(z=>[fmtN(z[0]),fmtN(z[1])]));
+  return tq(Pp('Which situation represents a proportional relationship?'),[OK(`The key on a map indicates that ${fHtml(inch)} inch represents ${mi} miles.`),T(`Using a coupon to purchase bottles of apple juice for ${cash(p)} each reduces the total cost by ${cash0(off)}.00.`.replace('.00.00','.00'),'Taking off a fixed amount means 0 bottles would not cost $0.'),T(t(bad1),'The last row does not have the same '+V('y')+' ÷ '+V('x')+'.'),T(t(bad2),`${V('y')} ÷ ${V('x')} changes from row to row.`)],
+    `On a map, every inch stands for the same number of miles, so <b>the map key</b> is proportional.`); });
+R8(2025,36,()=>{ const m=pick([fr(1,2),fr(1,3),fr(2,3),fr(3,4)]), b=-pick([0.5,1.5,2,2.5]), X=V('x'), Y=V('y');
+  const S=[`The equation describes a non-proportional relationship, because the point (0, ${num(b)}) is a solution.`,`The equation describes a non-proportional relationship, because the slope is a fraction.`,`The equation describes a proportional relationship, because the point (0, 0) is a solution.`,`The equation describes a proportional relationship, because it has a constant slope of ${fHtml(m)}.`];
+  return tq(Pp(`Which statement about the equation ${Y} = ${fHtml(m)}${X} ${MINUS} ${fmtN(-b)} is true?`),[OK(S[0]),T(S[1],'A fraction slope can still be proportional. What matters is whether the line passes through (0, 0).'),T(S[2],`When ${X} = 0, ${Y} = ${num(b)}, so (0, 0) is not a solution.`),T(S[3],`Every line has a constant slope. A proportional line must also pass through (0, 0).`)],
+    `When ${X} = 0, ${Y} = ${num(b)}. The line does not pass through (0, 0): <b>${S[0]}</b>`); });
+
+/* ---------- 8.10B congruence ---------- */
+function congQ(lead){ const d=pick([1.5,2,3,4,0.5]), rot=pick(['90°','180°','270°']), dir=pick(['clockwise','counterclockwise']), u=ri(5,90), ax=pick(['x','y']);
+  const good=shuffle([`A rotation of ${rot} ${dir}`,`A reflection across the ${V(ax)}-axis`,`A translation of ${u} units ${pick(['down','up','to the left','to the right'])}`]);
+  return tq(Pp(lead),[OK(`A dilation by a scale factor of ${fmtN(d)}`),...good.map(g=>T(g,'Rotations, reflections, and translations keep the same size and shape.'))],
+    `A dilation by a scale factor of ${fmtN(d)} changes the size, so it does NOT preserve congruence.`); }
+R8(2021,12,()=>congQ('A transformation is applied to a figure to create a new figure on a coordinate grid. Which transformation does NOT preserve congruence?'));
+R8(2022,8,()=>congQ('A rectangle is graphed on a coordinate grid. Which transformation will result in a rectangle that is NOT congruent to the original rectangle?'));
+R8(2025,39,()=>congQ(`Quadrilateral JKLM is transformed to form quadrilateral J′K′L′M′. Which transformation does NOT preserve congruence?`));
+
+/* ---------- 8.5B tables from situations ---------- */
+R8(2021,13,()=>{ const c=ri(3,9), off=ri(1,4); if(c<=off) return AGAIN(2021,13); const xs=[3,9,12,24], tb=(f,x)=>dtab('Markers',['Sets of Markers Bought, '+V('x'),'Total Cost, '+V('y')],(x||xs).map(v=>[v,money0(f(v))]));
+  const x2=[9,12,15,24];
+  return tq(Pp(`A teacher bought markers at a cost of ${cash0(c)} per set. The teacher had a ${cash0(off)}-off coupon to use toward the total cost of the markers bought. Which table shows the relationship between ${V('x')}, the number of sets of markers bought by the teacher, and ${V('y')}, the total cost of the markers?`),
+    [OK(tb(v=>c*v-off)),T(tb(v=>c*v+off),'The coupon takes money off. Subtract it.'),T(tb(v=>(c-off)*v),`The ${cash0(off)} coupon comes off the total once, not off every set.`),T(tb(v=>c*(v-off)),`Took ${off} off the number of sets. The coupon takes ${cash0(off)} off the cost.`)],
+    `Cost = ${c}${V('x')} − ${off}: ${xs.map(v=>v+' sets → '+money0(c*v-off)).join(', ')}.`); });
+R8(2022,22,()=>{ const p=r2(ri(1000,2500)/100+0.95-ri(0,1)), s=ri(10,40), xs=[16,20,24,28], f=x=>nn(x,2), tb=g=>dtab('Cost of Books',['Sets of Books','Total Cost (dollars)'],xs.map(v=>[v,f(g(v))])); if(Math.abs(p-s)<1||Math.abs(p+2*s-s)<0.01) return AGAIN(2022,22);
+  return tq(Pp(`A teacher bought sets of books at a cost of ${cash(p)} per set. The teacher also paid a one-time shipping fee of ${cash0(s)}. Which table shows the relationship between the total cost of the books and the number of sets of books the teacher bought?`),
+    [OK(tb(v=>p*v+s)),T(tb(v=>s*v+p),'This multiplies the shipping fee by the sets.'),T(tb(v=>(p+s)*v),'The shipping fee is paid once, not for every set.'),T(tb(v=>p*v+s*2+p),SLIP_WHY)],
+    `Cost = ${fmtN(p)} × sets + ${s}: ${xs.map(v=>v+' → '+f(p*v+s)).join(', ')}.`); });
+
+/* ---------- 8.6A cylinder volume formulas ---------- */
+const sq2=v=>`(${fmtN(v)})<sup>2</sup>`;
+R8(2021,14,()=>{ const d=r2(ri(4,12)*0.5), h=r2(ri(6,20)*0.5); if(d===h) return AGAIN(2021,14); const r=d/2, Vv=V('V');
+  return tq(Pp(`The diameter of a cylinder is ${fmtN(d)} inches, and the height is ${fmtN(h)} inches. Which equation can be used to find ${Vv}, the volume of the cylinder in cubic inches?`),
+    [OK(`${Vv} = π${sq2(r)}(${fmtN(h)})`),T(`${Vv} = π${sq2(d)}(${fmtN(h)})`,'Used the diameter. Square the radius.'),T(`${Vv} = π${sq2(h)}(${fmtN(d)})`,'Switched the height and the diameter.'),T(`${Vv} = π${sq2(h/2)}(${fmtN(d)})`,'Halved the height. Halve the diameter to get the radius.')],
+    `r = ${fmtN(d)} ÷ 2 = ${fmtN(r)}. <b>${Vv} = π${sq2(r)}(${fmtN(h)})</b>.`); });
+R8(2022,15,()=>{ const d=ri(2,10)*2, h=ri(8,30), r=d/2, Vv=V('V');
+  return tq(Pp(`Fulgurites are pieces of glass in the shape of a cylinder produced when lightning strikes sand. A student found a fulgurite with a height of ${h} inches and a diameter of ${d} inches. Which equation can be used to find ${Vv}, the volume of the fulgurite in cubic inches?`),
+    [OK(`${Vv} = π${sq2(r)}(${h})`),T(`${Vv} = π${sq2(d)}(${h})`,'Used the diameter. Square the radius.'),T(`${Vv} = π(${d})(${h})`,'Used the diameter and did not square it.'),T(`${Vv} = π(${r})(${h})`,'Square the radius.')],
+    `r = ${r}. <b>${Vv} = π${sq2(r)}(${h})</b>.`); });
+R8(2023,31,()=>{ const r=r2(ri(150,700)/100), Vo=r2(ri(3000,30000)/100), H=V('h'), d=`π${sq2(r)}`;
+  return tq(Pp(`The volume of a cylinder is ${fmtN(Vo)} cubic inches, and the radius is ${fmtN(r)} inches. Which equation can be used to find ${H}, the height of the cylinder in inches?`),
+    [OK(`${H} = ${F(fmtN(Vo),d)}`),T(`${H} = ${F(fmtN(Vo),sq2(r))}`,'Left out π.'),T(`${H} = ${F(sq2(r),fmtN(Vo))}`,'Left out π, and the fraction is upside down.'),T(`${H} = ${F(d,fmtN(Vo))}`,'The fraction is upside down.')],
+    `${fmtN(Vo)} = π${sq2(r)}${H}, so <b>${H} = ${F(fmtN(Vo),d)}</b>.`); });
+R8(2024,12,()=>{ const r=ri(4,15), h=ri(3,8), Vv=V('V');
+  return tq(Pp(`A cylindrical swimming pool has a radius of ${r} feet and a height of ${h} ft. Which equation can be used to find ${Vv}, the volume of the swimming pool in cubic feet?`),
+    [OK(`${Vv} = π(${r})<sup>2</sup>(${h})`),T(`${Vv} = 2(${r})(${h})`,'This is not a volume formula.'),T(`${Vv} = (${r})<sup>2</sup>(${h})`,'Left out π.'),T(`${Vv} = 2π(${r})(${h})`,'This is the lateral surface area.')],
+    `<i>V</i> = π<i>r</i><sup>2</sup><i>h</i>: <b>${Vv} = π(${r})<sup>2</sup>(${h})</b>.`); });
+
+/* ---------- 8.2C scientific notation ---------- */
+const sci=(c,e)=>`${fmtN(c)} × 10<sup>${e<0?MINUS+(-e):e}</sup>`;
+function sciNum(){ const e=ri(4,8), digs=ri(2,4), c=r2(ri(Math.pow(10,digs-1),Math.pow(10,digs)-1)/Math.pow(10,digs-1)); if(c<1||c>=10||Number.isInteger(c)&&digs>1&&c%1===0&&false) return sciNum(); return {c:Math.round(c*1000)/1000,e,n:Math.round(c*Math.pow(10,e))}; }
+R8(2021,22,()=>{ const s=sciNum(), k=3, big=r2(s.c*1000)%1===0?s.c*1000:null; if(!big||s.e<4) return AGAIN(2021,22);
+  return tq(Pp(`The area of a piece of land is ${fmtN(s.n)} square meters. How is this number of square meters written in scientific notation?`),
+    [OK(sci(s.c,s.e)),T(sci(s.c,-s.e),'A large number has a positive exponent.'),T(sci(big,s.e-k),`${fmtN(big)} is not between 1 and 10.`),T(sci(big,-(s.e-k)),`${fmtN(big)} is not between 1 and 10, and the exponent should be positive.`)],
+    `Move the decimal point ${s.e} places: <b>${sci(s.c,s.e)}</b>.`); });
+R8(2022,9,()=>{ const s=sciNum(); return gq(Pp(`There are a total of ${fmtN(s.n)} books in a library. What is the value of the exponent when this number is written in scientific notation?`),s.e,`${fmtN(s.n)} = ${sci(s.c,s.e)}. The exponent is <b>${s.e}</b>.`); });
+R8(2024,27,()=>{ const s=sciNum(), it=pick([['The radius of the planet Neptune','miles'],['The distance from a city to a ship','meters'],['The height of a mountain range','inches']]);
+  return tq(Pp(`${it[0]} is approximately ${fmtN(s.n)} ${it[1]}. How is this number of ${it[1]} written in scientific notation?`),
+    [OK(sci(s.c,s.e)),T(sci(s.c/10,s.e+1),`${fmtN(s.c/10)} is less than 1.`),T(sci(s.c/10,-(s.e+1)),`${fmtN(s.c/10)} is less than 1, and a large number has a positive exponent.`),T(sci(s.c,-s.e),'A large number has a positive exponent.')],
+    `Move the decimal point ${s.e} places: <b>${sci(s.c,s.e)}</b>.`); });
+R8(2025,24,()=>{ const a=ri(11,99), e=6, n=a*1e6; if(a%10===0) return AGAIN(2025,24); const c=a/10;
+  return tq(Pp(`At its core, a star can reach temperatures as high as ${a} million degrees Fahrenheit, or ${fmtN(n)}°F. How is this temperature written in scientific notation?`),
+    [OK(sci(c,e+1)),T(sci(a,e),`${a} is not between 1 and 10.`),T(sci(a,-e),`${a} is not between 1 and 10, and a large number has a positive exponent.`),T(sci(c,-(e+1)),'A large number has a positive exponent.')],
+    `${fmtN(n)} = ${fmtN(c)} × 10,000,000 = <b>${sci(c,e+1)}</b>.`); });
+
+/* ---------- 8.12C why the balance grows ---------- */
+function growRows(d,r,yrs,simple){ const rows=[]; let b=0; for(let y=1;y<=yrs;y++){ const nb=r2(b+d), I=r2(nb*r/100); rows.push({y,b,nb,I,end:r2(nb+I)}); b=r2(nb+I); } return rows; }
+R8(2021,29,()=>{ const d=ri(2,10)*100, r=pick([3.2,4.5,5.5,6.4]), R=growRows(d,r,3);
+  return tq(Pp(`A teacher opened an investment account at a bank. At the end of each year, the bank paid ${fmtN(r)}% annual simple interest on the money in the account. The table shows the activity in the account for three years.`)+dtab('Investment Account Activity',['Year','Beginning Balance for Year','Amount Deposited at Beginning of Year','New Balance','Interest Rate','Interest Earned','Ending Balance for Year'],R.map(x=>[x.y,cash(x.b),cash(d),cash(x.nb),fmtN(r)+'%',cash(x.I),cash(x.end)]))+Pp('Which statement explains why the balance in this account has grown?'),
+    [OK('The balance in the account has grown because regular deposits were made to the account and interest was earned on the previous year’s balance.'),T('The balance in the account has grown only because regular deposits were made to the account.',`Interest was earned too: ${cash(R[0].I)}, ${cash(R[1].I)}, ${cash(R[2].I)}.`),T('The balance in the account has grown only because interest was earned on the account.',`A ${cash(d)} deposit was made every year too.`),T('There is not enough information to determine why the balance in the account has grown.','The table shows both the deposits and the interest.')],
+    `Each year adds a ${cash(d)} deposit and interest on the new balance, so <b>both the deposits and the interest</b> make it grow.`); });
+R8(2024,7,()=>{ const d=ri(1,6)*100, r=pick([2,3,4,5]), R=growRows(d,r,2), N=pick(['Shakira','Mateo','Priya']);
+  return tq(Pp(`${N} has an investment account that ${N==='Mateo'?'he':'she'} deposits ${cash(d)} into each year. The table shows the amount of interest ${N==='Mateo'?'he':'she'} earns in dollars and the ending balance each year.`)+dtab(`${N}’s Investment Account`,['Year','Deposit (dollars)',`Interest Earned (${r}%) (dollars)`,'Ending Balance (dollars)'],R.map(x=>[x.y,nn(d,2),nn(x.I,2),nn(x.end,2)]))+Pp(`${N} continues to deposit ${cash(d)} each year and earns the same interest rate for several years. Which statement about the ending balance each year is true?`),
+    [OK(`The balance increases by ${r}% of the sum of the prior year’s ending balance and ${cash(d)}.`),T(`The balance increases by ${r}% of the sum of ${cash(d)} and ${cash(R[0].end)} every year.`,`That is true only for year 2.`),T(`The balance increases by ${r}% of ${cash(d)} every year.`,`That is only the first year’s interest.`),T(`The balance increases by ${r}% of the prior year’s ending balance.`,`The ${cash(d)} deposit also earns interest.`)],
+    `Year 2: ${r}% of (${nn(R[0].end,2)} + ${nn(d,2)}) = ${nn(R[1].I,2)}. <b>The interest is ${r}% of the prior ending balance plus ${cash(d)}.</b>`); });
+R8(2026,15,()=>{ const d=ri(2,10)*100, r=pick([2.4,3.2,3.6,4.1]), R=growRows(d,r,5);
+  return tq(Pp(`An investment account earns ${fmtN(r)}% interest compounded annually. The table shows the deposits made to the account, the interest earned on the account, and the ending balance of the account for each year as the balance grows over time.`)+dtab('Investment Account',['Year','Deposit (dollars)','Interest Earned (dollars)','Ending Balance (dollars)'],R.map(x=>[x.y,nn(d,2),nn(x.I,2),nn(x.end,2)]))+Pp('Which statement best explains why the balance of the investment account will continue to increase over time?'),
+    [OK('The balance of the investment account will increase when deposits are made and when interest is earned.'),T('The balance of the investment account will increase only when deposits are made.','Interest is earned every year too.'),T('The balance of the investment account will increase only when interest is earned.',`A ${cash(d)} deposit is made every year too.`),T('There is no way to know why the balance of the investment account will continue to increase.','The table shows both the deposits and the interest.')],
+    `Each year adds a ${cash(d)} deposit and interest, so <b>both</b> make the balance grow.`); });
+
+/* ---------- 8.5A, 8.5E direct variation ---------- */
+R8(2023,39,()=>{ const n=ri(3,12), u=r2(ri(25,90)/100), t=r2(n*u), N=pick(['Jerri','Marcus','Ana']), fr0=pick([['oranges','orange'],['apples','apple'],['pears','pear']]); if(new Set([u,t,n,r2(t*n)].map(String)).size<4) return AGAIN(2023,39);
+  return tq(Pp(`${N} paid ${cash(t)} for ${n} ${fr0[0]}. Each ${fr0[1]} costs the same amount. Which function can be used to find the total cost in dollars, ${V('c')}, for purchasing ${V('n')} ${fr0[0]}?`),
+    [OK(`${V('c')} = ${fmtN(u)}${V('n')}`),T(`${V('c')} = ${fmtN(t)}${V('n')}`,`${cash(t)} is for ${n} ${fr0[0]}, not one.`),T(`${V('c')} = ${n}${V('n')}`,`${n} is the number of ${fr0[0]}.`),T(`${V('c')} = ${fmtN(r2(t*n))}${V('n')}`,`Multiplied ${fmtN(t)} by ${n}. Divide.`)],
+    `${cash(t)} ÷ ${n} = ${cash(u)} each: <b>${V('c')} = ${fmtN(u)}${V('n')}</b>.`); });
+R8(2022,40,()=>{ const k=ri(90,160)/1000, a=ri(600,1400), b=ri(500,1300); if(a===b) return AGAIN(2022,40); const ca=r2(a*k), cb=r2(b*k);
+  return mq(Pp(`The cost for electricity varies directly with the amount of kilowatt-hours of electricity used. The cost for using ${fmtN(a)} kilowatt-hours of electricity was ${cash(ca)}. What was the cost for using ${fmtN(b)} kilowatt-hours of electricity?`),cb,
+    [W(r2(ca*a/b),'The proportion is upside down.'),W(r2(ca+(b-a))>0?r2(ca+(b-a)):null,'Added the change in kilowatt-hours as dollars.'),W(r2(Math.abs(a-b)*k),`This is the cost of the ${Math.abs(a-b)} kilowatt-hour difference.`),W(r2(ca-(a-b)/100),SLIP_WHY)],cash,
+    `${cash(ca)} ÷ ${fmtN(a)} = ${fmtN(k)} per kilowatt-hour. ${fmtN(k)} × ${fmtN(b)} = <b>${cash(cb)}</b>.`); });
+R8(2024,23,()=>{ const x1=pick([fr(3,4),fr(2,3),fr(5,4),fr(3,2)]), k=fr(ri(10,90),pick([1,2])), y1=fMul(k,x1), x2=pick([fr(1,2),fr(1,4),fr(1,3),fr(5,2)]); if(fEq(x1,x2)) return AGAIN(2024,23); const y2=fMul(k,x2);
+  return tq(Pp(`The value of ${V('y')} is directly proportional to the value of ${V('x')}. When ${V('x')} = ${fHtml(x1)}, ${V('y')} = ${fHtml(y1,true)}. What is the value of ${V('y')} when ${V('x')} = ${fHtml(x2)}?`),
+    [OK(fHtml(y2,true)),T(fHtml(k,true),`${fHtml(k,true)} is the constant of proportionality, ${V('y')} ÷ ${V('x')}.`),T(fHtml(fMul(y1,fDiv(x1,x2)),true),'The proportion is upside down.'),T(fHtml(fMul(y1,x2),true),`Multiplied ${fHtml(y1,true)} by ${fHtml(x2)}. Find ${V('y')} ÷ ${V('x')} first.`)],
+    `k = ${fHtml(y1,true)} ÷ ${fHtml(x1)} = ${fHtml(k,true)}. ${fHtml(k,true)} × ${fHtml(x2)} = <b>${fHtml(y2,true)}</b>.`,()=>T(fHtml(fAdd(y2,fr(1,2)),true),SLIP_WHY)); });
+R8(2025,20,()=>{ const l=ri(2,6), h=l+ri(1,4), m=pick([1.5,2,2.5,3]), H=h*m, L=l*m, N=pick(['Malik','Jada','Luis']);
+  return mq(Pp(`${N} owns a lawn-mowing business. The number of lawns ${N==='Jada'?'she':'he'} mows varies directly with the number of hours ${N==='Jada'?'she':'he'} works. On Tuesday ${N==='Jada'?'she':'he'} mowed ${l} lawns in ${h} hours. How many lawns can ${N} mow on Wednesday if ${N==='Jada'?'she':'he'} works for ${fmtN(H)} hours?`),
+    L,[W(r2(H*h/l),'The proportion is upside down.'),W(r2(l+(H-h)),'Added the extra hours as lawns.'),W(r2(L+1),SLIP_WHY)],fmtN,
+    `${fmtN(H)} hours ÷ ${h} hours = ${fmtN(m)}, so ${N} can mow ${l} × ${fmtN(m)} = <b>${fmtN(L)}</b> lawns.`); });
+R8(2026,12,()=>{ const y1=pick([fr(2,3),fr(3,4),fr(1,2),fr(5,6)]), x1=pick([fr(9,4),fr(3,2),fr(5,2),fr(9,8)]), m=pick([fr(11,2),fr(7,2),fr(4,1),fr(3,1)]), x2=fMul(x1,m), y2=fMul(y1,m);
+  return tq(Pp(`The value of ${V('y')} varies directly with ${V('x')}. When ${V('y')} = ${fHtml(y1)}, ${V('x')} = ${fHtml(x1,true)}. What is the value of ${V('y')} when ${V('x')} = ${fHtml(x2,true)}?`),
+    [OK(fHtml(y2,true)),T(fHtml(x1,true),`${fHtml(x1,true)} is the first ${V('x')}-value.`),T(fHtml(m,true),`${fHtml(m,true)} is how many times bigger ${V('x')} got, not ${V('y')}.`),T(fHtml(fDiv(y1,m),true),`Divided by ${fHtml(m,true)}. ${V('x')} got bigger, so ${V('y')} does too.`)],
+    `${V('x')} is multiplied by ${fHtml(m,true)}, so ${V('y')} is too: ${fHtml(y1)} × ${fHtml(m,true)} = <b>${fHtml(y2,true)}</b>.`,()=>T(fHtml(fAdd(y2,fr(1,3)),true),SLIP_WHY)); });
+
+/* ---------- 8.8A, 8.8B equations and inequalities from situations ---------- */
+R8(2024,9,()=>{ const s=ri(800,2000), l=ri(15,60), f=ri(200,600), X=V('x'), e=(sg,op)=>`${fmtN(s)} ${sg} ${l}${X} ${op} ${f}${X}`;
+  return tq(Pp(`A tank starts off containing ${fmtN(s)} gallons of water, and ${l} gallons of water leaks from the tank every hour. At the same time, an empty pool is filled with water at a rate of ${f} gallons per hour. Which inequality represents all possible values for ${X}, the number of hours that have passed when the tank contains less water than the pool?`),
+    [OK(e(MINUS,'&lt;')),T(e('+','&gt;'),'Water leaks out, so subtract, and the tank has less, so use &lt;.'),T(e(MINUS,'&gt;'),'This is when the tank has more water than the pool.'),T(e('+','&lt;'),'Water leaks out of the tank, so subtract.')],
+    `Tank: ${fmtN(s)} − ${l}${X}. Pool: ${f}${X}. Tank less than pool: <b>${e(MINUS,'&lt;')}</b>.`); });
+R8(2022,42,()=>{ const a=ri(12,25), b=ri(5,a-3), c=ri(10,40), X=V('x'), N=['Krystal','Jondo'];
+  return tq(Pp('Which situation can be represented by this equation?')+PC(`${a}${X} = ${c} + ${b}${X}`),
+    [OK(`${N[0]} can make $${a} per hour by tutoring. ${N[1]} can make $${b} per hour by tutoring. ${N[1]} already has $${c}. How many hours, ${X}, would ${N[0]} and ${N[1]} need to tutor for them to have the same amount of money?`),
+     T(`${N[0]} reads ${b} pages per hour. ${N[1]} reads ${a} pages per hour. How many hours, ${X}, would it take for ${N[0]} and ${N[1]} to read the same number of pages?`,`This leaves out the ${c}.`),
+     T(`${N[0]} paid a deposit of $${c} plus $${a} per hour to rent a dining room at a restaurant. ${N[1]} paid $${b} per hour to rent a dining room at a restaurant. How many hours, ${X}, would it take for ${N[0]} and ${N[1]} to pay the same amount of money?`,`That is ${c} + ${a}${X} = ${b}${X}.`),
+     T(`${N[0]} installs ${b} tiles per hour. ${N[1]} installs ${c} tiles per hour and started with ${a} tiles already installed. How many hours, ${X}, would it take for ${N[0]} and ${N[1]} to install the same number of tiles?`,`That is ${b}${X} = ${a} + ${c}${X}.`)],
+    `${N[0]} earns ${a}${X}; ${N[1]} has ${c} and earns ${b}${X}. Same amount: ${a}${X} = ${c} + ${b}${X}, the tutoring situation.`); });
+R8(2026,21,()=>{ const a=ri(20,50), r1=ri(6,12), b=a+ri(10,30), r2_=ri(2,r1-2), X=V('x'), c=x=>'$'+x;
+  return tq(Pp('Which situation can be represented by this inequality?')+PC(`${a} + ${r1}${X} &gt; ${b} + ${r2_}${X}`),
+    [OK(`Carmen and Dante are each saving to purchase a new video game. Carmen has saved ${c(a)} and plans to save ${c(r1)} per week. Dante has saved ${c(b)} and plans to save ${c(r2_)} per week. After how many weeks, ${X}, will Carmen have saved more money than Dante?`),
+     T(`Carmen and Dante are each saving to purchase a new video game. Carmen has saved ${c(a)} and plans to save ${c(r1)} per week. Dante has saved ${c(b)} and plans to save ${c(r2_)} per week. After how many weeks, ${X}, will Dante have saved more money than Carmen?`,`That is ${b} + ${r2_}${X} &gt; ${a} + ${r1}${X}.`),
+     T(`Jasmine and Hunter are each making bracelets to sell. Jasmine has spent ${c(r1)} and plans to purchase ${a} additional beads. Hunter has spent ${c(r2_)} and plans to purchase ${b} additional beads. At what cost per bead, ${X}, will Jasmine have spent more than Hunter?`,`That is ${r1} + ${a}${X} &gt; ${r2_} + ${b}${X}.`),
+     T(`Jasmine and Hunter are each making bracelets to sell. Jasmine has spent ${c(r1)} and plans to purchase ${a} additional beads. Hunter has spent ${c(r2_)} and plans to purchase ${b} additional beads. At what cost per bead, ${X}, will Hunter have spent more than Jasmine?`,`That is ${r2_} + ${b}${X} &gt; ${r1} + ${a}${X}.`)],
+    `Carmen: ${a} + ${r1}${X}. Dante: ${b} + ${r2_}${X}. Carmen more than Dante: the first saving situation.`); });
+
+/* ---------- 8.2B estimate square roots ---------- */
+R8(2021,39,()=>{ const s=ri(7,15), n=s*s+ri(-3,8); if(isSq(n)) return AGAIN(2021,39); const r=Math.round(Math.sqrt(n));
+  return mq(Pp(`A student solved the equation ${V('x')}<sup>2</sup> = ${n} to find the length of the diagonal of a square in centimeters. Which measurement is closest to ${V('x')}, the length of the diagonal of this square, in centimeters?`),r,[W(Math.round(n/2),'Divided by 2. Take the square root.'),W(Math.round(n/3),'Divided by 3. Take the square root.'),W(Math.round(n/4),'Divided by 4. Take the square root.')],x=>x+' cm',
+    `${r}<sup>2</sup> = ${r*r}, which is close to ${n}: <b>${r} cm</b>.`); });
+R8(2023,9,()=>{ const n=ri(50,400); if(isSq(n)) return AGAIN(2023,9); const r=r1(Math.sqrt(n));
+  return mq(Pp(`The area of a square wall is ${n} square feet. Which measurement is closest to the side length in feet of this wall?`),r,[W(r1(n/2),'Divided by 2. Take the square root.'),W(r1(n/4),'Divided by 4. That uses the perimeter idea, not the area.'),W(r1(r*4),'This is the perimeter.')],x=>decStr(x,1)+' ft',
+    `√${n} ≈ <b>${decStr(r,1)} ft</b>.`); });
+
+/* ---------- 8.12G saving for college ---------- */
+R8(2022,14,()=>{ const C=[ri(3,6)*1000,ri(9,14)*1000,ri(24,32)*1000,ri(34,48)*1000], s=ri(5,30)*100, m=ri(3,12)*10, yrs=5, tot=s+m*60;
+  const L=['Public — 2 year (in state)','Public — 4 year (in state)','Public — 4 year (out of state)','Private — 4 year'];
+  const st=[[`afford the costs for one year at a private 4-year college`,C[3]],[`afford out-of-state costs for half a year at a 4-year public college`,C[2]/2],[`afford in-state costs for half a year at a public 4-year college`,C[1]/2],[`afford in-state costs for one year at a public 2-year college`,C[0]]];
+  const ok=st.filter(x=>x[1]<=tot); if(ok.length!==1) return AGAIN(2022,14);
+  return tq(Pp('The table shows the cost per year of attending different types of colleges.')+dtab('',['Type of College','Cost per Year (dollars)'],L.map((l,i)=>[l,fmtN(C[i])]))+Pp(`A student is planning to attend college in ${yrs} years. The student has saved ${cash0(s)} and plans to save another ${cash0(m)} per month over the next 60 months. Based on this information about the student’s plan, which statement about the possible choices for a college is true?`),
+    [OK('The student would be able to '+ok[0][0]+'.'),...st.filter(x=>x!==ok[0]).map(x=>T('The student would be able to '+x[0]+'.',`That costs ${cash0(x[1])}, more than the ${cash0(tot)} saved.`))],
+    `Saved: ${cash0(s)} + ${cash0(m)} × 60 = ${cash0(tot)}. <b>The student would be able to ${ok[0][0]}.</b>`); });
+
+/* ---------- 8.11B mean absolute deviation ---------- */
+function madQ(prompt, vals, fmtL, dp){ const n=vals.length, m=meanOf(vals), mad=vals.reduce((s,v)=>s+Math.abs(v-m),0)/n; if(Math.abs(mad*10-Math.round(mad*10))>1e-9) return null;
+  const f=x=>fmtN(r1(x)); return mq(prompt+PC(fmtL(vals)),r1(mad),[W(r1(m),'This is the mean.'),W(r1(median(vals))!==r1(m)?r1(median(vals)):null,'This is the median.'),W(r1(vals.reduce((s,v)=>s+Math.abs(v-m),0)),`Forgot to divide by ${n}.`),W(r1(mad+0.4),SLIP_WHY)],f,
+    `Mean: ${f(m)}. Distances: ${vals.map(v=>fmtN(r2(Math.abs(v-m)))).join(', ')}. Mean of the distances: <b>${f(mad)}</b>.`); }
+R8(2022,30,()=>madQ(Pp(`The list shows the weight in pounds of 6 puppies at birth.`),Array.from({length:6},()=>r1(ri(14,32)/10)),v=>v.map(fmtN).join(', '))||AGAIN(2022,30));
+R8(2026,35,()=>madQ(Pp(`The list shows the number of visitors to a museum on each of 5 days last week.`),sample(5,80,99),v=>EM(v))||AGAIN(2026,35));
+
+/* ---------- 8.10D area after a dilation ---------- */
+R8(2023,35,()=>{ const a=ri(4,40), k=pick([2,3,4,5]), R=V('r');
+  return mq(Pp(`Polygon A has an area of ${a}${R} square meters. Polygon A is dilated by a scale factor of ${k} to create Polygon B. What is the area in square meters of Polygon B?`),a*k*k,[W(a*k,`Multiplied by ${k}. Area grows by ${k}<sup>2</sup> = ${k*k}.`),W(a*k*k*k,`Multiplied by ${k}<sup>3</sup>. Area grows by ${k}<sup>2</sup>.`),W(a*2*k,`Multiplied by 2 × ${k}. Area grows by ${k}<sup>2</sup>.`)],x=>fmtN(x)+R+' square meters',
+    `Area is multiplied by ${k}<sup>2</sup> = ${k*k}: ${a} × ${k*k} = <b>${fmtN(a*k*k)}${R} square meters</b>.`); });
 return REGEN; })();
 /* ================= GRADE 6 PRACTICE GENERATORS ================= */
 /* ---------- RC1: numerical representations ---------- */
