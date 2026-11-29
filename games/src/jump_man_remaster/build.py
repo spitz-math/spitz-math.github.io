@@ -487,6 +487,9 @@ t = swap(t, "2 right: a new move and a heart back. Miss one", "2 right: a new mo
 t = swap(t, "S.fogOut?'The fog caught you! Right answers push it back, so keep going next time.':'Time!'", "S.fogOut?(S.answered<6?'The fog caught you! Take a running jump to climb faster.':'The fog caught you! Right answers push it back, so keep going next time.'):'Time!'")
 # ---- v38: small polish (welcome back after a reload, kinder low-score board line)
 t = swap(t, "/* ================= START / END", parts['V38'] + "\n/* ================= START / END")
+# ---- v39: final art pass (Kody 2026-11-29 "All"): see the V39 part of remaster.js
+t = swap(t, "/* ================= START / END", parts['V39'] + "\n/* ================= START / END")
+t = swap(t, "if(S.way||S.offer){ cam+=(P.h-cam)*Math.min(1,dt*6); return; }", "if(S.way||S.offer){ cam+=(P.h+wayCamT()-cam)*Math.min(1,dt*6); return; }")
 HOOKS = r"""<script>
 /* v35: the full test hooks stay only where tests run: a test copy opened from disk (name ends _mult, _test or _candidate, or
    it sits in the build's out/ folder), or localhost (QA checks). On the site __G.state() hands out a copy and the other
