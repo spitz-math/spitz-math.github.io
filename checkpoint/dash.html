@@ -4566,6 +4566,7 @@ function bankAsk(q,B){ B=B||BK; return new Promise(res=>{ const rid=++B.rid; con
 const MATHG={math6:6,math7:7,math8:8}, MBK={};
 const genOK=c=>c==='alg1'||!!MATHG[c];   // grade levels with Saved and Generated questions
 const gensOf=t=>!t?0:MATHG[QB.course]?((MBK[QB.course]||{}).gens||{})[t.k]||0:t.gens;
+const bankOf=t=>!t?[]:MATHG[QB.course]?(((MBK[QB.course]||{}).cat||[]).find(x=>x.k===t.k)||{bank:[]}).bank:(t.bank||[]);   // released questions in the bank file (with their "new numbers" flag)
 async function siteText(path){ let err=null;
   for(const u of [BANKRAW().replace(/warmup\/index\.html$/,path), BANKURL().replace(/warmup\/index\.html$/,path)+'?t='+Date.now()]){ try{ const r=await fetch(u,{cache:'no-store'}); if(r.ok) return await r.text(); err=err||new Error(r.status===404?'notfound':'HTTP '+r.status); }catch(e){ err=e; } }
   try{ const r=await viaServer(path); if(r.ok) return await r.text(); }catch(e){}
@@ -4692,8 +4693,7 @@ function fillFilters(){ const sel=$('#bkStd'), cur=sel.value, csel=$('#bkCat'), 
   const num=t=>QB.mode==='rel'?count(t):QB.mode==='saved'?QB.saved.filter(x=>x.std===t.k).length:gensOf(t);
   /* Saved and Generated questions: Algebra I (the question bank file) and Grades 6-8 Math (warmup/math, Practice only) */
   document.querySelectorAll('#bkSrc button').forEach(b=>b.hidden=!genOK(QB.course)&&b.dataset.v!=='rel');
-  const fr=document.querySelector('#bkGenMode button[data-v="fresh"]'); if(fr) fr.hidden=QB.course!=='alg1';
-  if(QB.course!=='alg1'&&QB.gmode!=='gen'){ QB.gmode='gen'; segSet('#bkGenMode','gen'); QB.genKey=''; }
+  /* "Released, new numbers": Algebra I and Grades 6-8 Math (the warmup/math templates, Kody 11/29) */
   if(MATHG[QB.course]&&QB.mode==='gen'&&!(MBK[QB.course]||{}).gens){ const c=QB.course; bankSay('Loading the '+esc(CRS().name)+' practice questions…');
     mathBank(c).then(()=>{ bankSay(''); if(QB.course===c&&QB.mode==='gen'){ fillFilters(); refreshView(); } }).catch(e=>{ bankSay('Could not load the '+esc(COURSES[c].name)+' practice questions: '+errText(e),'err'); over(null); }); }
   const cats=[...new Set(L.map(t=>t.cat))];
@@ -4702,7 +4702,7 @@ function fillFilters(){ const sel=$('#bkStd'), cur=sel.value, csel=$('#bkCat'), 
   if(QB.mode!=='gen') h+=`<option value="*">${topic?'All standards in this topic':'All standards'}</option>`;
   L.filter(t=>!topic||t.cat===topic).forEach(t=>{ if(t.cat!==last){ if(last!==-1) h+='</optgroup>'; last=t.cat; h+=`<optgroup label="${t.cat}. ${esc(C.cats[t.cat]||'')}">`; }
     const n=num(t);
-    h+=`<option value="${esc(t.k)}" ${QB.mode==='gen'&&!gensOf(t)&&!t.bank.some(b=>b.regen)?'disabled':''}>${esc(t.k)}  ${esc(t.label)}${t.r?' (R)':''}  [${n}]</option>`; });
+    h+=`<option value="${esc(t.k)}" ${QB.mode==='gen'&&!gensOf(t)&&!bankOf(t).some(b=>b.regen)?'disabled':''}>${esc(t.k)}  ${esc(t.label)}${t.r?' (R)':''}  [${n}]</option>`; });
   sel.innerHTML=h+'</optgroup>';
   if([...sel.options].some(o=>o.value===cur&&!o.disabled)) sel.value=cur; else if(QB.mode==='gen') sel.value=([...sel.options].find(o=>!o.disabled)||{}).value||'';
   const years=[...new Set((BK.cat||[]).flatMap(t=>t.bank.map(b=>b.year)).concat(Object.values(QB.tests).flatMap(l=>l.map(e=>e.year))).filter(Boolean))].sort((a,b)=>b-a);
@@ -4753,8 +4753,8 @@ async function genView(k,seq){ const key=k+'|'+QB.gmode+'|'+[...QB.years].join('
   if(MATHG[QB.course]&&!(MBK[QB.course]||{}).gens){ over('Loading the practice questions…'); return; }   // fillFilters started the load; it refreshes when ready
   if(QB.genKey!==key){ QB.genKey=key; QB.gen=[]; over('Making questions…');
     if(QB.gmode==='gen'){ await genMore(5,seq,true); return; }
-    const pool=(t?t.bank:[]).filter(b=>b.regen&&QB.years.has(b.year));
-    for(const b of pool){ const r=await bankAsk({op:'item',teks:k,mode:'fresh',i:b.i}); if(seq!==viewSeq) return;
+    const pool=bankOf(t).filter(b=>b.regen&&QB.years.has(b.year)), B=MATHG[QB.course]?MBK[QB.course]:BK;
+    for(const b of pool){ const r=await bankAsk({op:'item',teks:k,mode:'fresh',i:b.i},B); if(seq!==viewSeq) return;
       if(r.item) QB.gen.push({uid:'g'+(++QB.gid), from:'gen', fresh:true, year:b.year, q:qOf(b.src), std:k, item:r.item}); } }
   showGen(false); }
 async function genMore(n,seq,first){ const k=$('#bkStd').value; seq=seq||viewSeq; const btn=$('#bkMore'); btn.disabled=true; const start=QB.gen.length;
