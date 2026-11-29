@@ -18,6 +18,9 @@ for js in (q, c, k): assert '</script>' not in js
 m = once(m, '<script src="questions.js"></script>', GO + OPEN + '<script>\n' + q + '\n</script>')
 m = once(m, '<script src="scorecode.js"></script>', '<script>\n' + c + '\n</script>')
 m = once(m, '<script src="kit.js"></script>', '<script>\n' + k + '\n</script>')
+import base64 as _b64   # v32: the soundtrack goes inside the test copy too
+for k in ('funk_main', 'funk_king'):
+    m = once(m, "'audio/burger_blaster/%s.ogg'" % k, "'data:audio/ogg;base64,%s'" % _b64.b64encode(open(REPO + 'audio/burger_blaster/%s.ogg' % k, 'rb').read()).decode())
 m = m.replace('href="../fonts/bangers-inter-0413fc.css"', 'href="https://fonts.googleapis.com/css2?family=Bangers&family=Inter:wght@500;600;700;800&display=swap"')
 assert 'src="' not in ''.join(l for l in m.split('\n') if '<script src=' in l)
 open(out, 'w').write(m); print('built', out, len(m))

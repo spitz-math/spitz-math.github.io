@@ -176,4 +176,27 @@ CSS4 = """
 #bl-start .bl-input::placeholder{ font-size:22px; }
 """
 rep("</style>", CSS4 + "</style>", h.count("</style>"))
+# ===== v32: new soundtrack (Kody picked round-1 style A, funk band): OGG loops from music/make_bb_final.py, King's fort gets its own faster loop.
+#        The old code song still plays until the files have loaded (or if they can't), so the game never goes silent. =====
+JSM = r"""
+/* v32 soundtrack: "Food Fight Funk" (main, 71 s loop) and "King of the Grill" (King's fort, 31 s loop), see audio/burger_blaster/CREDITS.md */
+var BBM={ url:{ main:'audio/burger_blaster/funk_main.ogg', king:'audio/burger_blaster/funk_king.ogg' }, buf:{}, g:null, cur:null, src:null, fd:null, dk:null, last:0, tried:false, BASE:0.6 };
+function bbmLoad(a){ if(BBM.tried||!a) return; BBM.tried=true;
+  ['main','king'].forEach(function(k){ fetch(BBM.url[k]).then(function(r){ if(!r.ok) throw new Error('no '+k); return r.arrayBuffer(); })
+    .then(function(b){ return new Promise(function(res,rej){ a.decodeAudioData(b,res,rej); }); }).then(function(d){ BBM.buf[k]=d; }).catch(function(){}); }); }
+function bbmStop(t,fade){ if(!BBM.src) return; var s=BBM.src, fd=BBM.fd; BBM.src=null; BBM.cur=null;
+  try{ fd.gain.cancelScheduledValues(t); fd.gain.setValueAtTime(Math.max(0.0001,fd.gain.value),t); fd.gain.linearRampToValueAtTime(0.0001,t+fade); s.stop(t+fade+0.05); }catch(e){} }
+var bbSongStep=SONG.step;
+SONG.step=function(ctx,g,i,t,sd){ bbmLoad(ctx); BBM.last=ctx.currentTime;
+  if(!BBM.buf.main) return bbSongStep(ctx,g,i,t,sd);                                   // files still loading: the old code song
+  var want=(S&&S.started&&!S.over&&isBoss(S.level)&&BBM.buf.king)?'king':'main';
+  if(g!==BBM.g||want!==BBM.cur){ var same=(g===BBM.g), fade=same?0.8:0.05; bbmStop(t,fade);
+    var s=ctx.createBufferSource(), fd=ctx.createGain(), dk=ctx.createGain(); s.buffer=BBM.buf[want]; s.loop=true;
+    fd.gain.setValueAtTime(0.0001,t); fd.gain.linearRampToValueAtTime(1,t+fade); dk.gain.value=BBM.BASE;
+    s.connect(fd); fd.connect(dk); dk.connect(g.out); s.start(t); BBM.g=g; BBM.cur=want; BBM.src=s; BBM.fd=fd; BBM.dk=dk; }
+  BBM.dk.gain.setTargetAtTime(BBM.BASE*(SONG.busy()?1:0.6),ctx.currentTime,0.35); };              // reading a question: the band backs off
+window.__BBM=BBM;   /* test hook */
+setInterval(function(){ if(BBM.src&&AC&&AC.currentTime-BBM.last>2.5) bbmStop(AC.currentTime,0.3); },500);   // music turned off or the run ended
+"""
+rep("var KIT=SpitzKit.game(", JSM + "var KIT=SpitzKit.game(")
 open(dst, 'w').write(h); print('polish_patch ok', len(h))
