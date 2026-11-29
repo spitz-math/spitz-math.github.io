@@ -98,4 +98,16 @@ CSS = """
 #sz-ask #sz-askyes{ background:#FFC53D !important; }
 """
 rep("</style>", CSS + "</style>", h.count("</style>"))
+
+# ===== v28: Burger Blaster Deluxe (Kody's ChatGPT sheets 2026-11-29): new title painting (heroes on the edges, calm middle), logo on top in code =====
+import os as _os
+_here = _os.path.dirname(_os.path.abspath(__file__))
+_old = open(_os.path.join(_here, 'art/title_frame.webp.b64')).read().strip(); _new = open(_os.path.join(_here, 'art/title_deluxe.webp.b64')).read().strip(); _logo = open(_os.path.join(_here, 'art/logo.webp.b64')).read().strip()
+rep(_old, _new)
+rep('<title>Spitz Arcade - Burger Blaster</title>', '<title>Spitz Arcade - Burger Blaster Deluxe</title>')
+rep('<div class="bl-over" id="bl-start"><div class="bl-box">', '<div class="bl-over" id="bl-start"><img id="bb-logo" alt="Burger Blaster Deluxe" src="data:image/webp;base64,%s"><div class="bl-box">' % _logo)
+CSS2 = """
+#bb-logo{ position:absolute; left:50%; top:10px; width:840px; height:auto; transform:translateX(-50%); z-index:3; pointer-events:none; filter:drop-shadow(6px 8px 0 rgba(43,27,20,.35)); }
+"""
+rep("</style>", CSS2 + "</style>", h.count("</style>"))
 open(dst, 'w').write(h); print('polish_patch ok', len(h))
