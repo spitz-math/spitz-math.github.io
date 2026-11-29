@@ -64,6 +64,8 @@ window.SPITZ_TESTS=[
   {id:"sci8-2023", title:"Grade 8 Science 2023 Released Test", v:"0b0966108f", hidden:true},
   {id:"sci8-2026", title:"Grade 8 Science 2026 Released Test", v:"6662b90201", hidden:true},
   {id:"sci8-redesign", title:"Grade 8 Science Redesign Practice Test", v:"62f8d8546a", hidden:true},
+  {id:"sci8-cluster", title:"Grade 8 Science 2023 Cluster Practice Set", v:"346cddd6b4", hidden:true},
+  {id:"sci8-redesign24", title:"Grade 8 Science 2024 Redesign Practice Test", v:"7a9b5d4060", hidden:true},
   {id:"sci8-2021", title:"Grade 8 Science 2021 Released Test", v:"b83f98a890", hidden:true},
   {id:"sci8-2022", title:"Grade 8 Science 2022 Released Test", v:"467e2d2892", hidden:true},
   {id:"exit-ticket-11-3", title:"Exit Ticket 11/3", v:"2e834945e9"},
