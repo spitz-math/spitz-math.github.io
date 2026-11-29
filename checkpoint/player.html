@@ -326,6 +326,9 @@ ul.steps{margin:0 0 1.2em;padding-left:1.3em} ul.steps li{margin:.15em 0 .5em}
 .cgwrap{display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap}
 .cgplot{flex:0 1 auto;min-width:0}
 .cgline .cgplot{width:min(400px,100%)} .cgline svg.cgrid{width:100%}
+.cgttl{text-align:center;font-weight:700;margin-bottom:2px} .cgq1{display:flex;align-items:stretch} .cgq1>div:last-child{flex:1;min-width:0}
+.cgyl,.cgxl,.cgttl{user-select:none;-webkit-user-select:none} .cgyl{flex:none;width:1.4em;display:flex;align-items:center;justify-content:center} .cgyl span{writing-mode:vertical-rl;transform:rotate(180deg);white-space:nowrap;font-size:.92em}
+.cgxl{text-align:center;font-size:.92em;margin-top:-4px}
 svg.cgrid{width:min(440px,100%);height:auto;display:block;background:transparent;touch-action:none;user-select:none}
 svg.cgrid .gl{stroke:#d3d3d3;stroke-width:1}
 svg.cgrid text{fill:#222;font-size:8.5px;font-family:Verdana,sans-serif}
@@ -1039,7 +1042,7 @@ tr.ra-now{background:none!important;outline:0}
 <!-- Sign in -->
 <div class="endscreen" id="startScreen">
   <div class="resbar"><b class="wm"><svg class="burger wmb" viewBox="0 0 32 28" aria-hidden="true"><path d="M3 12C3 5 9 2 16 2s13 3 13 10z" fill="#f2a33a"/><g fill="#fff3c4"><ellipse cx="10" cy="6.5" rx="1.1" ry=".6"/><ellipse cx="16" cy="5" rx="1.1" ry=".6"/><ellipse cx="21.5" cy="7" rx="1.1" ry=".6"/><ellipse cx="13" cy="9" rx="1.1" ry=".6"/><ellipse cx="19" cy="9.5" rx="1.1" ry=".6"/></g><path d="M2 12.5h28l-2.5 3-3-2-3 2.5-3-2.5-3 2.5-3-2.5-3 2.5-3-2z" fill="#5fbf3a"/><rect x="2.5" y="15" width="27" height="3" rx="1.2" fill="#f7d13b"/><rect x="2" y="17.5" width="28" height="4.2" rx="2" fill="#7a3b1d"/><path d="M3 22h26c0 2.6-2.4 4-5 4H8c-2.6 0-5-1.4-5-4z" fill="#e8913a"/></svg>SPITZ <span>CHECKPOINT</span></b></div>
-  <div class="resbar2"><span>Practice Test Site</span><span id="siWho">Mr. Spitz · Algebra I · Chacon Middle School</span></div>
+  <div class="resbar2"><span>Practice Test Site</span><span id="siWho">Chacon Middle School</span></div>
   <div class="scroller"><div class="waves"></div><div class="endwrap">
     <form class="rescard sicard" id="startForm" autocomplete="off">
       <h1>Please Sign In</h1>
@@ -1322,13 +1325,13 @@ function build(it){
   hydrate(it,root); kbGrids(root); return root;
 }
 /* keyboard on the clickable coordinate grids: Tab to the grid, arrow keys move a cursor point, Enter or Space clicks there */
-function kbGrids(root){ root.querySelectorAll('svg[data-kb]').forEach(svg=>{ const [pad,cx,cy,xr,yr]=svg.dataset.kb.split(',').map(Number); let gx=0, gy=0;
+function kbGrids(root){ root.querySelectorAll('svg[data-kb]').forEach(svg=>{ const [pad,cx,cy,xr,yr,kx0,ky0,kys,kxs]=svg.dataset.kb.split(',').map(Number), x0=isNaN(kx0)?-xr:kx0, y0=isNaN(ky0)?-yr:ky0, ys=kys||1, xs=kxs||1; let gx=0, gy=0;
   svg.setAttribute('tabindex','0'); svg.setAttribute('aria-label',svg.getAttribute('aria-label')+'. Arrow keys move the cursor, Enter clicks the point.');
   const cur=document.createElementNS('http://www.w3.org/2000/svg','circle'); cur.setAttribute('class','kbcur'); cur.setAttribute('r',7); cur.style.display='none'; svg.appendChild(cur);
-  const sx=()=>pad+(gx+xr)*cx, sy=()=>pad+(yr-gy)*cy, show=()=>{ cur.setAttribute('cx',sx()); cur.setAttribute('cy',sy()); cur.style.display=''; svg.appendChild(cur); };
+  const sx=()=>pad+(gx-x0)*cx, sy=()=>pad+(yr-gy)*cy, show=()=>{ cur.setAttribute('cx',sx()); cur.setAttribute('cy',sy()); cur.style.display=''; svg.appendChild(cur); };
   svg.addEventListener('focus',()=>{ if(svg.matches(':focus-visible')) show(); }); svg.addEventListener('blur',()=>{ cur.style.display='none'; });
   svg.addEventListener('keydown',e=>{ if(e.target!==svg) return; const mv={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,1],ArrowDown:[0,-1]}[e.key];
-    if(mv){ e.preventDefault(); gx=Math.max(-xr,Math.min(xr,gx+mv[0])); gy=Math.max(-yr,Math.min(yr,gy+mv[1])); show(); return; }
+    if(mv){ e.preventDefault(); gx=Math.max(x0,Math.min(xr,gx+mv[0]*xs)); gy=Math.max(y0,Math.min(yr,gy+mv[1]*ys)); show(); return; }
     if(e.key!=='Enter'&&e.key!==' ') return; e.preventDefault(); const p=svg.createSVGPoint(); p.x=sx(); p.y=sy(); const c=p.matrixTransform(svg.getScreenCTM());
     cur.style.display='none'; const t=document.elementFromPoint(c.x,c.y); const tg=t&&svg.contains(t)?t:svg;
     tg.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true,clientX:c.x,clientY:c.y,view:window})); show(); svg.focus(); }); }); }
@@ -1728,30 +1731,32 @@ function buildGraphExp(it,root){
 }
 
 /* ---------- graph frame (non-square units allowed) ---------- */
-function cgrid({xr,yr,ys=1,lab=1,ylab=1,cell=24}){
-  // xr: x range ±xr (unit = cell px); yr: ±yr with one grid row every ys units
-  const cx=cell, cy=cell/ys, pad=22, W=2*xr*cx+2*pad, H=2*yr*cy+2*pad;
-  const X=v=>pad+(v+xr)*cx, Y=v=>pad+(yr-v)*cy;
-  let s=`<svg class="coord live cgrid" viewBox="0 0 ${W} ${H}" role="img" aria-label="Coordinate grid" data-kb="${pad},${cx},${cy},${xr},${yr}">
+function cgrid({xr,yr,ys=1,xs=1,lab=1,ylab=1,cell=24,x0=-xr,y0=-yr,snap=1,xsnap=1}){
+  // xr: x range x0..xr, default ±xr, with one grid column every xs units; yr: y0..yr, default ±yr, with one grid row every ys units; snap/xsnap: clicks land on y/x multiples of snap/xsnap
+  const cx=cell/xs, cy=cell/ys, pad=22, W=(xr-x0)*cx+2*pad, H=(yr-y0)*cy+2*pad;
+  const X=v=>pad+(v-x0)*cx, Y=v=>pad+(yr-v)*cy;
+  let s=`<svg class="coord live cgrid" viewBox="0 0 ${W} ${H}" role="img" aria-label="Coordinate grid" data-kb="${pad},${cx},${cy},${xr},${yr},${x0},${y0},${snap},${xsnap}">
    <defs><marker id="cax" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#d4206b"/></marker></defs>
-   <rect x="${X(-xr)}" y="${Y(yr)}" width="${2*xr*cx}" height="${2*yr*cy}" fill="#fff"/>`;
-  for(let q=-xr+1;q<xr;q++) s+=`<line class="gl" x1="${X(q)}" y1="${Y(yr)}" x2="${X(q)}" y2="${Y(-yr)}"/>`;
-  for(let q=-yr+ys;q<yr;q+=ys) s+=`<line class="gl" x1="${X(-xr)}" y1="${Y(q)}" x2="${X(xr)}" y2="${Y(q)}"/>`;
+   <rect x="${X(x0)}" y="${Y(yr)}" width="${(xr-x0)*cx}" height="${(yr-y0)*cy}" fill="#fff"/>`;
+  for(let q=x0+xs;q<xr;q+=xs) s+=`<line class="gl" x1="${X(q)}" y1="${Y(yr)}" x2="${X(q)}" y2="${Y(y0)}"/>`;
+  for(let q=y0+ys;q<yr;q+=ys) s+=`<line class="gl" x1="${X(x0)}" y1="${Y(q)}" x2="${X(xr)}" y2="${Y(q)}"/>`;
   s+=`<g class="shade"></g><g class="marks"></g>`;
-  s+=`<rect x="${X(-xr)}" y="${Y(yr)}" width="${2*xr*cx}" height="${2*yr*cy}" fill="none" stroke="#1a1ac4" stroke-width="1.6"/>`;
-  s+=`<line x1="${X(-xr)+3}" y1="${Y(0)}" x2="${X(xr)-3}" y2="${Y(0)}" stroke="#d4206b" stroke-width="2.4" marker-start="url(#cax)" marker-end="url(#cax)"/>`;
-  s+=`<line x1="${X(0)}" y1="${Y(yr)+3}" x2="${X(0)}" y2="${Y(-yr)-3}" stroke="#d4206b" stroke-width="2.4" marker-start="url(#cax)" marker-end="url(#cax)"/>`;
-  for(let q=-xr+1;q<xr;q++){ if(!q||q%lab) continue; s+=`<text x="${X(q)}" y="${Y(0)+12}" text-anchor="middle">${q}</text>`; }
-  for(let q=-yr+ys;q<yr;q+=ys){ if(!q||q%ylab) continue; s+=`<text x="${X(0)-4}" y="${Y(q)+3}" text-anchor="end">${q}</text>`; }
+  s+=`<rect x="${X(x0)}" y="${Y(yr)}" width="${(xr-x0)*cx}" height="${(yr-y0)*cy}" fill="none" stroke="#1a1ac4" stroke-width="1.6"/>`;
+  const q1=x0===0&&y0===0;   /* first quadrant: plain axes on the bottom and left edges, no arrows */
+  s+=q1?`<path d="M${X(0)} ${Y(yr)}V${Y(0)}H${X(xr)}" fill="none" stroke="#d4206b" stroke-width="2.4"/>`
+    :`<line x1="${X(x0)+3}" y1="${Y(0)}" x2="${X(xr)-3}" y2="${Y(0)}" stroke="#d4206b" stroke-width="2.4" marker-start="url(#cax)" marker-end="url(#cax)"/>`+
+     `<line x1="${X(0)}" y1="${Y(yr)+3}" x2="${X(0)}" y2="${Y(y0)-3}" stroke="#d4206b" stroke-width="2.4" marker-start="url(#cax)" marker-end="url(#cax)"/>`;
+  for(let q=x0+xs;q<xr;q+=xs){ if(!q||q%lab) continue; s+=`<text x="${X(q)}" y="${Y(0)+12}" text-anchor="middle">${q}</text>`; }
+  for(let q=y0+ys;q<yr;q+=ys){ if(!q||q%ylab) continue; s+=`<text x="${X(0)-4}" y="${Y(q)+3}" text-anchor="end">${q}</text>`; }
   s+=`<text x="${X(xr)+7}" y="${Y(0)+3}" class="axn">x</text><text x="${X(0)}" y="${Y(yr)-6}" text-anchor="middle" class="axn">y</text>`;
   s+=`<g class="handles"></g><g class="pts"></g></svg>`;
-  return {html:s,X,Y,xr,yr,cx,cy,pad,W,H};
+  return {html:s,X,Y,xr,yr,x0,y0,snap,xsnap,cx,cy,pad,W,H};
 }
 function cpos(svg,g,e){ const pt=svg.createSVGPoint(); pt.x=e.clientX; pt.y=e.clientY; const q=pt.matrixTransform(svg.getScreenCTM().inverse());
-  const fx=(q.x-g.pad)/g.cx-g.xr, fy=g.yr-(q.y-g.pad)/g.cy;
-  return {fx,fy,gx:Math.max(-g.xr,Math.min(g.xr,Math.round(fx))),gy:Math.max(-g.yr,Math.min(g.yr,Math.round(fy))),inside:Math.abs(fx)<=g.xr&&Math.abs(fy)<=g.yr}; }
+  const x0=g.x0??-g.xr, y0=g.y0??-g.yr, ys=g.snap||1, xs=g.xsnap||1, fx=(q.x-g.pad)/g.cx+x0, fy=g.yr-(q.y-g.pad)/g.cy;
+  return {fx,fy,gx:Math.max(x0,Math.min(g.xr,Math.round(fx/xs)*xs)),gy:Math.max(y0,Math.min(g.yr,Math.round(fy/ys)*ys)),inside:fx>=x0-.2*xs&&fx<=g.xr+.2*xs&&fy>=y0-.2*ys&&fy<=g.yr+.2*ys}; }
 function clipLine(g,a,b){ const dx=b[0]-a[0], dy=b[1]-a[1]; let t0=-1e9,t1=1e9;
-  [[-dx,a[0]+g.xr],[dx,g.xr-a[0]],[-dy,a[1]+g.yr],[dy,g.yr-a[1]]].forEach(([p,q])=>{ if(p===0) return; const t=q/p; if(p<0) t0=Math.max(t0,t); else t1=Math.min(t1,t); });
+  [[-dx,a[0]-(g.x0??-g.xr)],[dx,g.xr-a[0]],[-dy,a[1]-(g.y0??-g.yr)],[dy,g.yr-a[1]]].forEach(([p,q])=>{ if(p===0) return; const t=q/p; if(p<0) t0=Math.max(t0,t); else t1=Math.min(t1,t); });
   return [[a[0]+t0*dx,a[1]+t0*dy],[a[0]+t1*dx,a[1]+t1*dy]]; }
 function halfPoly(g,a,b,side){ const cr=p=>(b[0]-a[0])*(p[1]-a[1])-(b[1]-a[1])*(p[0]-a[0]), s=Math.sign(cr(side))||1;
   const sq=[[-g.xr,-g.yr],[g.xr,-g.yr],[g.xr,g.yr],[-g.xr,g.yr]], out=[];
@@ -1806,16 +1811,17 @@ function buildGraphIneq(it,root){
 }
 
 /* ---------- graph a line: select two points, a line connects them (no tool panel) ---------- */
+/* it.q1 = first-quadrant grid like the online form: {x, y, xs, ys, xlab, ylab, title} (x from 0 to x in steps of xs, y from 0 to y in steps of ys) */
 function buildCLine(it,root){
-  const id=it.n, g=cgrid({xr:it.R,yr:it.R}), w=document.createElement('div'); w.className='cgwrap cgline';
-  w.innerHTML=`<div class="cgplot">${g.html}</div>`;
+  const q=it.q1, id=it.n, g=q?cgrid({xr:q.x,yr:q.y,ys:q.ys||1,ylab:q.ys||1,xs:q.xs||1,lab:q.xs||1,x0:0,y0:0,snap:q.ys||1,xsnap:q.xs||1}):cgrid({xr:it.R,yr:it.R}), w=document.createElement('div'); w.className='cgwrap cgline';
+  w.innerHTML=q?`<div class="cgplot">${q.title?`<div class="cgttl">${q.title}</div>`:''}<div class="cgq1">${q.ylab?`<div class="cgyl"><span>${q.ylab}</span></div>`:''}<div>${g.html}${q.xlab?`<div class="cgxl">${q.xlab}</div>`:''}</div></div></div>`:`<div class="cgplot">${g.html}</div>`;
   const svg=w.querySelector('svg'), marks=svg.querySelector('.marks'), pts=svg.querySelector('.pts');
   const A=()=>S.answers[id]||(S.answers[id]={pts:[]});
   /* it.seg = the two endpoints of a line segment (plot two exact points; the points are joined by a segment, not a full line) */
   const lineOf=a=>{ marks.innerHTML=''; if(a&&a.pts.length===2){ const [e0,e1]=it.seg?a.pts:clipLine(g,a.pts[0],a.pts[1]); marks.appendChild(mk('line',{x1:g.X(e0[0]),y1:g.Y(e0[1]),x2:g.X(e1[0]),y2:g.Y(e1[1]),class:'cline'})); } };
   function draw(){ pts.innerHTML=''; const a=S.answers[id]; lineOf(a);
     if(a) a.pts.forEach((P,k)=>{ const el=ptEl(g,P,k); pts.appendChild(el);
-      dragOn(svg,g,el,(q,d)=>{ const np=d?[Math.max(-g.xr,Math.min(g.xr,P[0]+d[0])),Math.max(-g.yr,Math.min(g.yr,P[1]+d[1]))]:[q.gx,q.gy];
+      dragOn(svg,g,el,(q,d)=>{ const np=d?[Math.max(g.x0,Math.min(g.xr,P[0]+d[0]*g.xsnap)),Math.max(g.y0,Math.min(g.yr,P[1]+d[1]*g.snap))]:[q.gx,q.gy];
         const o=a.pts[1-k]; if(o&&o[0]===np[0]&&o[1]===np[1]) return; a.pts[k]=np; P=np; lineOf(a);
         el.querySelectorAll('circle').forEach(c=>{ c.setAttribute('cx',g.X(np[0])); c.setAttribute('cy',g.Y(np[1])); }); },()=>draw()); });
     if(a&&!a.pts.length) delete S.answers[id];
@@ -2367,7 +2373,9 @@ const lattice=(R,f)=>{ const P=[]; for(let x=-R;x<=R&&P.length<2;x++){ const y=f
       let region=null; for(let X=-it.R+0.5;X<it.R&&!region;X+=1) for(let Y=-it.R+0.5;Y<it.R&&!region;Y+=1) if(it.ineqs.every(q=>q.op[0]==='>'?Y>q.m*X+q.b:Y<q.m*X+q.b)) region=[X,Y];
       if(!region) throw new Error('the two inequalities have no region in common on the grid'); return {g,region}; }
     case 'cline': { if(it.seg){ const ok=Array.isArray(it.seg)&&it.seg.length===2&&it.seg.every(P=>Array.isArray(P)&&P.length===2&&P.every(v=>Number.isInteger(v)&&Math.abs(v)<R))&&(it.seg[0][0]!==it.seg[1][0]||it.seg[0][1]!==it.seg[1][1]);
-      if(!ok) throw new Error('seg must be two different whole-number grid points inside the grid (|x|, |y| < R)'); return {pts:it.seg.map(P=>P.slice())}; } const P=lattice(R,x=>it.eq[1]?(it.eq[2]-it.eq[0]*x)/it.eq[1]:null); if(P.length<2) throw new Error('the correct line does not go through two grid points'); return {pts:P}; }
+      if(!ok) throw new Error('seg must be two different whole-number grid points inside the grid (|x|, |y| < R)'); return {pts:it.seg.map(P=>P.slice())}; } const q=it.q1, P=q?[]:lattice(R,x=>it.eq[1]?(it.eq[2]-it.eq[0]*x)/it.eq[1]:null);
+      if(q) for(let x=0;x<=q.x&&P.length<2;x+=q.xs||1){ const y=it.eq[1]?(it.eq[2]-it.eq[0]*x)/it.eq[1]:null; if(y!=null&&y>=0&&y<=q.y&&Math.abs(y/(q.ys||1)-Math.round(y/(q.ys||1)))<1e-9) P.push([x,y]); }
+      if(P.length<2) throw new Error('the correct line does not go through two grid points'); return {pts:P}; }
     case 'graphexp': return {a:it.a,b:it.b,pts:[[0,it.a],[1,it.a*it.b]]};
     case 'numline': return it.mode==='ineq'?Object.assign({},it.answer):it.answer.slice();
     case 'filltable': return it.answer.map(String);
@@ -3284,6 +3292,9 @@ function render(){
   else why=`<h4 class="ok">How to solve it</h4>${rimg(it.n,'all')}`;
   /* student-friendly explanation (it.explain): used instead of TEA's pictures, which stay one click away below it */
   const X=it.explain, hasTEA=!!(TD.rationale&&TD.rationale[it.n])||!!it.rat||!!it.rubric; let xh='';
+  /* hasTEA = the item has rat, rubric or TD.rationale text (the xtea class is the same box). ratBy:'spitz' = the test's rat text was written by Spitz Checkpoint, not TEA (Redesign Practice Tests); TEA's own rubric or rationale keeps "from TEA". */
+  const spitzRat=String(TD.ratBy||'').toLowerCase()==='spitz'&&!!it.rat&&!it.rubric&&!(TD.rationale&&TD.rationale[it.n]);
+  const ratHead=spitzRat?'Explanation':'Explanation from TEA';
   if(X){ const xw=X.why||{}, chosenWrong=chosen.filter(k=>!correct.includes(k));
     if(e===null) xh+=`<div class="xwhy"><h4 class="no">You left this one blank</h4><p>Here is how to get it.</p></div>`;
     else if(e<it.max){ const parts=correct.length?chosenWrong.map(k=>xw[k]?`<p><b>${L[k]}:</b> ${xw[k]}</p>`:'').join(''):(X.miss?`<p>${X.miss}</p>`:'');
@@ -3295,12 +3306,12 @@ function render(){
     if(tips.length) xh+=`<div class="xcalc">${tips.map(([l,v])=>`<p><span class="xl">${l}:</span> ${v}</p>`).join('')}</div>`;
     const others=correct.length?Object.keys(xw).map(Number).filter(k=>!chosenWrong.includes(k)&&!correct.includes(k)):[];
     if(others.length) xh+=`<details class="xo"><summary>Why the other answer choices are wrong</summary>${others.map(k=>`<p><b>${L[k]}:</b> ${xw[k]}</p>`).join('')}</details>`;
-    if(hasTEA) xh+=`<details class="xtea"><summary>Explanation from TEA</summary>${why}</details>`;
+    if(hasTEA) xh+=`<details class="xtea"><summary>${ratHead}</summary>${why}</details>`;
   }
   m.innerHTML=`<div class="rvhead"><span class="inum">${it.n}</span><span class="rvst ${c}">${t}</span><span class="rvpts">${e===null?0:e} of ${it.max} point${it.max>1?'s':''}</span><span class="rvteks">${[it.teks,it.rs,it.cat?'Category '+it.cat:''].filter(Boolean).join(' · ')}</span></div><div class="rvact">Time on this question: <b>${fmtMs(ACT.items[it.n].ms)}</b> · Visits: <b>${ACT.items[it.n].visits}</b> · Answer changed: <b>${ACT.items[it.n].changes}</b> time${ACT.items[it.n].changes===1?'':'s'}</div>
     <div class="rvgrid"><section class="rvq-item"><h3>The question and your answer</h3><div class="rvclone" id="rvClone"></div>
       <div class="rvans"><div><b>Your answer:</b> ${show(it,a)}</div><div><b>Correct answer:</b> ${key(it)}</div></div></section>
-      <section class="rvwhy"><h3>${X?'Explanation':hasTEA?'Explanation from TEA':'Explanation'}</h3>${X?xh:hasTEA?why:'<p class="rvnone">There is no written explanation for this question yet. Compare your answer with the correct answer, then ask Mr. Spitz.</p>'}</section></div>
+      <section class="rvwhy"><h3>${X||!hasTEA?'Explanation':ratHead}</h3>${X?xh:hasTEA?why:'<p class="rvnone">There is no written explanation for this question yet. Compare your answer with the correct answer, then ask Mr. Spitz.</p>'}</section></div>
     <div class="rvfoot"><button class="sbtn" id="rvPrev" ${cur===0?'disabled':''}>‹ Previous</button><button class="sbtn" id="rvNext" ${cur===ITEMS.length-1?'disabled':''}>Next ›</button></div>`;
   const src=cache[it.n]||build(it); const cl=src.cloneNode(true); cl.querySelectorAll('[id]').forEach(x=>{ if(!x.closest('svg')) x.removeAttribute('id'); }); cl.querySelectorAll('mark.hl').forEach(x=>x.replaceWith(...x.childNodes));
   if(it.type==='mc'||it.type==='ms') cl.querySelectorAll('.choice').forEach(ch=>{ const k=+ch.dataset.k; if(correct.includes(k)) ch.classList.add('rv-right'); else if(chosen.includes(k)) ch.classList.add('rv-wrong'); });
@@ -3396,6 +3407,15 @@ const APP=window.SPITZ_APP||null;
 const params=new URLSearchParams(location.search);
 const testOrder=L=>{ const yr=t=>{ const m=/^alg1-(\d{4})$/.exec(t.id); return m?+m[1]:null; }; return L.map((t,i)=>({t,i})).sort((a,b)=>{ const A=yr(a.t), B=yr(b.t); if(A!=null&&B!=null) return B-A; if(A!=null) return -1; if(B!=null) return 1; return a.i-b.i; }).map(o=>o.t); }; // released tests newest year first, then the rest in list order
 const allTests=testOrder(window.SPITZ_TESTS||[]), tests=allTests.filter(t=>!t.hidden);   // hidden tests stay reachable with ?test=<id>
+const practiceTests=tests.filter(t=>!/^exit-ticket/.test(t.id));   // exit tickets are for class sessions, so they stay off the practice list
+const escP=t=>String(t==null?'':t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+/* practice list grouped by subject (grade order), newest year first inside each group */
+const SUBJ=[['math6','Grade 6 Math'],['math7','Grade 7 Math'],['math8','Grade 8 Math'],['alg1','Algebra I'],['rla6','Grade 6 Reading'],['rla7','Grade 7 Reading'],['rla8','Grade 8 Reading'],['sci8','Grade 8 Science'],['ss8','Grade 8 Social Studies']];
+const subjOf=t=>{ const k=String(t.id).split('-')[0], i=SUBJ.findIndex(x=>x[0]===k); return i<0?SUBJ.length:i; };
+const yrOf=t=>{ const m=/-(\d{4})$/.exec(t.id); return m?+m[1]:null; };
+function practiceOptions(L){ const g=SUBJ.map(()=>[]).concat([[]]); L.forEach((t,i)=>g[subjOf(t)].push({t,i}));
+  return g.map((G,n)=>{ if(!G.length) return ''; G.sort((a,b)=>{ const A=yrOf(a.t), B=yrOf(b.t); if(A!=null&&B!=null) return B-A; if(A!=null) return -1; if(B!=null) return 1; return a.i-b.i; });
+    return `<optgroup label="${n<SUBJ.length?SUBJ[n][1]:'Other'}">`+G.map(o=>`<option value="${escP(o.t.id)}">${escP(o.t.title)}</option>`).join('')+'</optgroup>'; }).join(''); }
 const fixed=APP?null:(params.get('test')||(tests.length===1?tests[0].id:null));
 const pick=$('#stuTest'), shown=$('#siTestName');
 /* class periods: a session's teacher has their own list (from the server); the file version offers 1st to 9th */
@@ -3411,7 +3431,7 @@ const setWho=r=>{ $('#siWho').textContent=r&&r.by?[r.by,r.subject,SCHOOL].filter
 if(APP){ pick.closest('.sif').hidden=true; $('#siSesRow').hidden=false; $('#siPractice').hidden=false; askName(false);
   $('#stuSession').addEventListener('input',()=>{ if(!$('#siNameRow').hidden){ askName(false); $('#siErr').hidden=true; setWho(null); } }); }
 else if(fixed){ const t=allTests.find(t=>t.id===fixed); shown.textContent=t?t.title:fixed; shown.hidden=false; pick.hidden=true; }
-else { pick.innerHTML='<option value="" hidden></option>'+tests.map(t=>`<option value="${t.id}">${t.title}</option>`).join(''); pick.hidden=false; shown.hidden=true; }
+else { pick.innerHTML='<option value="" hidden></option>'+practiceOptions(practiceTests); pick.hidden=false; shown.hidden=true; }
 const err=(t,focus)=>{ $('#siErr').textContent=t; $('#siErr').hidden=false; $('#siBtn').disabled=false; if(focus) focus.focus(); };
 function load(id,done){
   window.SPITZ_TESTID=id; window.SPITZ_BASE=window.SPITZ_ROOT+'tests/'+id+'/';
