@@ -35,9 +35,9 @@ html:root{ --rk-word:"Inter",system-ui,sans-serif; --rk-word-scale:1; --rk-ink:#
 .sr-garage{ display:flex; gap:12px; flex-wrap:wrap; justify-content:center; margin:6px auto 8px; max-width:600px; }   /* two rows of five, so the cars on the title painting stay clear */
 .sr-car{ width:104px; height:80px; border-radius:16px; border:5px solid #0B0718; background:var(--c); cursor:pointer; font-size:28px; line-height:1; padding:0; box-shadow:inset 0 -16px 0 rgba(11,7,24,.22); }
 .sr-car.on{ outline:5px solid #FFFFFF; outline-offset:3px; } .sr-car.off{ filter:saturate(.35) brightness(.6); } .sr-car:focus-visible{ outline:3px solid #3DE0FF; outline-offset:2px; }
-.sr-car.pic{ background:#2A2450 center/auto 88% no-repeat; box-shadow:none; } .sr-car.pic.off{ filter:brightness(.62) saturate(.7); }
+.sr-car.pic{ background:#2A2450 center/auto 88% no-repeat; box-shadow:none; } .sr-car.pic.off{ filter:none; background-color:#5A5470; background-blend-mode:multiply; }
 body.sr-driving .sz-fs{ display:none; }
-.sr-garcap{ text-align:center; font:800 26px Inter,sans-serif; color:#C6B8F0; margin:0 0 14px; min-height:32px; } .sr-garnext{ display:block; font:700 22px Inter,sans-serif; color:#FFD21F; margin-top:2px; }
+.sr-garcap{ text-align:center; font:800 26px Inter,sans-serif; color:#C6B8F0; margin:0 0 14px; min-height:32px; } .sr-car.off{ position:relative; display:inline-flex; flex-direction:column; align-items:center; justify-content:center; gap:0; } .sr-car .sr-lk{ font-size:22px; line-height:1; } .sr-car .sr-need{ font:800 20px/1 Inter,sans-serif; color:#FFD21F; text-shadow:0 2px 0 #0B0718,0 0 6px #0B0718; margin-top:4px; }
 </style>
 <script src="../../../kit.js"></script>
 <script src="../../../questions.js"></script>
@@ -214,9 +214,9 @@ var garage=(function(){ var row=document.createElement('div'), cap=document.crea
   go.parentNode.insertBefore(row,go); go.parentNode.insertBefore(cap,go);
   function top(){ var t=0, b=RK.best.get(); try{ t=+localStorage.getItem(CARKEY+'_top')||0; if(b>t){ t=b; localStorage.setItem(CARKEY+'_top',String(b)); } }catch(e){ t=b; } return Math.max(t,b); }   /* cars you unlock stay unlocked on later days */
   function open(k){ return top()>=k.need; }
-  function say(k){ var nx=CARS.filter(function(c){ return !open(c); })[0], hint=document.createElement('span'); hint.className='sr-garnext'; cap.textContent=open(k)?'Your car: '+k.nm:'🔒 '+k.nm+': score '+k.need.toLocaleString('en-US')+' in one run to unlock'; hint.textContent=nx?'Score '+nx.need.toLocaleString('en-US')+' in one run to unlock '+nx.nm+' 🔒':'Every car unlocked!'; if(open(k)) cap.appendChild(hint); }   /* always says how the next car unlocks */
-  function draw(){ row.innerHTML=''; if(!open(myCar)) myCar=CARS[0]; CARS.forEach(function(k){ var b=document.createElement('button'), ok=open(k); b.type='button'; b.className='sr-car'+(k===myCar?' on':'')+(ok?'':' off'); b.style.setProperty('--c',k.c); var spn=k.sp||'me_'+k.id; if(window.SRCARS&&SRCARS[spn]){ b.className+=' pic'; b.style.backgroundImage='url('+SRCARS[spn]+')'; } b.setAttribute('aria-label',k.nm+(ok?'':', locked')); b.setAttribute('aria-pressed',k===myCar?'true':'false'); b.textContent=ok?'':'🔒';
-      b.addEventListener('click',function(){ if(open(k)){ myCar=k; try{ localStorage.setItem(CARKEY,k.id); }catch(e){} draw(); } else say(k); }); b.addEventListener('mouseenter',function(){ say(k); }); b.addEventListener('mouseleave',function(){ say(myCar); }); row.appendChild(b); }); say(myCar); }
+  function say(k){ cap.textContent='Your car: '+k.nm; }   /* one fixed line; locked cars show their score on the tile itself, so nothing moves on hover */
+  function draw(){ row.innerHTML=''; if(!open(myCar)) myCar=CARS[0]; CARS.forEach(function(k){ var b=document.createElement('button'), ok=open(k); b.type='button'; b.className='sr-car'+(k===myCar?' on':'')+(ok?'':' off'); b.style.setProperty('--c',k.c); var spn=k.sp||'me_'+k.id; if(window.SRCARS&&SRCARS[spn]){ b.className+=' pic'; b.style.backgroundImage='url('+SRCARS[spn]+')'; } b.setAttribute('aria-label',k.nm+(ok?'':', locked')); b.setAttribute('aria-pressed',k===myCar?'true':'false'); if(!ok){ b.innerHTML='<span class="sr-lk">🔒</span><span class="sr-need">'+(k.need/1000)+'K</span>'; b.title='Score '+k.need.toLocaleString('en-US')+' in one run to unlock '+k.nm; }
+      b.addEventListener('click',function(){ if(open(k)){ myCar=k; try{ localStorage.setItem(CARKEY,k.id); }catch(e){} draw(); } }); row.appendChild(b); }); say(myCar); }
   draw(); return { draw:draw }; })();
 $('sz-mus').addEventListener('click',function(){ KIT.musicToggle(); }); KIT.musBtn();
 
