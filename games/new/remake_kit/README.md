@@ -2,7 +2,7 @@
 
 The things every remake kept rebuilding by hand, in one file: **title screen, box-free HUD, the question card (2 questions plus a spare), upgrade pick, pause box, sound and feel hooks, run extras, end screen**. Pulled on 2026-11-26 from Star Swarm HD v71, Football Buds BLITZ v78, Jump Man v15, Burger Blaster v2 and Rook & Ruin v81.
 
-Around the file sit four time savers: **a starter game** (`new_game.py`), **the `_mult` test copy builder** (`build_mult.py`), **the look test** (`look.html`, `look_sheet.js`) and **the math rule test** (`tools/qa/adapters/_mathrule.js`).
+Around the file sit five time savers: **a starter game** (`new_game.py`), **the `_mult` test copy builder** (`build_mult.py`), **the look test** (`look.html`, `look_sheet.js`), **the math rule test** (`tools/qa/adapters/_mathrule.js`) and **the test-copy tools** (`devkit.js`: T tuning panel, G flag a moment).
 
 It sits on top of `games/kit.js` and does not replace or change it. kit.js still does music, confetti, the "Press F" hint, the controls card and the end-screen count-up. This file adds the remake layer and restyles the kit's key caps to match the game.
 
@@ -14,6 +14,7 @@ It sits on top of `games/kit.js` and does not replace or change it. kit.js still
 | `new_game.py` | Starts a remake: copies the starter with your name, prefix and save key. |
 | `build_mult.py` | Builds Kody's self-contained `_mult` test copy from a kit game page. |
 | `look.html`, `look_sheet.js`, `looks/example.json` | The look test: the kit's screens in a game's colours and fonts, before any gameplay code. |
+| `devkit.js` | Test copies only: T opens a tuning panel, G flags a moment with an exact replay. Switches itself off on spitzmath.com. |
 | `tools/qa/adapters/remake_kit.js` | The Gameplay checks for it (13 tests). |
 | `tools/qa/adapters/_mathrule.js` | The math rule as a ready test: six bots, five promises. Any game's adapter plugs in. |
 
@@ -177,6 +178,22 @@ The limits are built in: nothing flashes, shake and hit-stop switch off with red
 
 - `RK.ask({ onYes, when })`: the "Start a new game?" box on Shift+R, with Y and N.
 - F toggles full screen. `RK.fit()` scales the stage to the window.
+
+## Test-copy tools: tuning panel (T) and flag a moment (G)
+
+`devkit.js` goes in **test copies only**. It cuts the note, new version, replay loop: Kody tunes numbers himself while he plays, and shows exactly what felt off instead of describing it. First used on the Hill Climb grey-box toys (2026-11-29; `/mnt/project-files/downloads/gameplay_trial/hill_climb_toys.html`, source and bot scripts in `/mnt/project-files/tools/devkit/`).
+
+- **T, the tuning panel.** Sliders for the game's gameplay numbers, grouped. Changes apply while playing and stay after a reload. Green means changed. "Copy settings" gives one line with only the changed numbers (`hill_climb_toys / toy3_dive: dive=4.5, hill=200`) for Kody to paste in the thread. That line goes straight into the game's defaults.
+- **G, flag a moment.** The game pauses and asks "What felt off?". It keeps the last 15 seconds (a state snapshot taken once a second plus every input bit since), the slider values and a small screenshot. "Watch replay" plays it back exactly. "Save flags file" downloads `<game>_flags.json` to Kody's Downloads, where a thread reads it from his approved Downloads folder and loads it with "Open flags file" or `SpitzDev.loadFlags(json)`.
+- **On spitzmath.com it does nothing:** sliders return their defaults, no panel, no keys, no recording. Still take it out at go-live.
+
+Wiring (about 20 lines in a game):
+
+1. Load `devkit.js` before the game script (`build_mult.py` inlines it like any local script).
+2. Put each number Kody might tune in a set: `var T = SpitzDev.tune('main', { speed:{v:300, min:100, max:600, step:10, label:'Run speed', group:'Player'} })`, and read `T.speed` in the game. Several sets are fine (one per mode or toy); `SpitzDev.use('<set>')` picks the one the panel shows.
+3. For exact replays the simulation runs on a **fixed step** and keeps **all of its state in one JSON-friendly object** with no `Math.random` inside the simulation (use a seeded hash). Effects that only draw may stay random.
+4. `SpitzDev.init({ game:'<save key>', canvas, hz:120, seconds:15, getState, setState, pause:function(on){}, info:function(){ return { when:'leg 3, 41 s' }; }, onReplayEnd, keys:{ tune:'KeyT', flag:'KeyG' } })`. Change `keys` if the game already uses T or G.
+5. Every fixed step: `var bits = SpitzDev.step(liveInputBits); step(bits);`. Up to 4 input bits; during a replay `step` hands back the recorded bits. Call `SpitzDev.reset()` when a new run starts, and skip the game's own keys while `SpitzDev.busy()` (the note box is open).
 
 ## Give the game its own look
 
