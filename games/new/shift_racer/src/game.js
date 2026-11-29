@@ -109,19 +109,30 @@ function engine(on){ if(SIM) return; var a=ENG||on?RK.ac():null; if(!a) return;
   ENG.lo.s.playbackRate.setTargetAtTime(0.75+1.3*rpm+(nit?0.2:0),t,0.04); ENG.hi.s.playbackRate.setTargetAtTime(0.6+0.75*rpm+gear*0.03+(nit?0.12:0),t,0.04);
   ENG.lo.g.gain.setTargetAtTime(Math.sqrt(1-w),t,0.08); ENG.hi.g.gain.setTargetAtTime(Math.sqrt(w),t,0.08);
   ENG.out.gain.setTargetAtTime(on&&!RK.muted()?(0.34+0.12*rpm-(off?0.12:0))*RK.vol('fx'):0,t,0.07); }
-/* the song from the live game ("Redline", driving electro-rock): kit.js plays it, N switches it off */
-var RC_CH=[[82.41,[329.63,493.88]],[65.41,[261.63,392.00]],[98.00,[392.00,587.33]],[73.42,[293.66,440.00]]], RC_LEAD=[[0,659.25,3],[3,587.33,1],[4,493.88,4],[8,587.33,2],[10,659.25,2],[12,739.99,4]];
-var SONG={ get level(){ return 0.1*RK.vol('music'); }, echo:0.32, want:function(){ return !!S&&S.started&&!S.over; }, busy:function(){ return !!S&&S.phase==='drive'; }, sd:function(){ return 0.107; },
-  voice:function(f,t0,dur){ tone(f,f,t0,dur,'triangle',0.1); },
-  step:function(ctx,g,i,t,sd){ var bar=Math.floor(i/16), c=RC_CH[bar%4], k=i%16;
-    if(k%4===0) KIT.mKick(ctx,g.out,t,0.75,170,48);
-    if(k%2===0) KIT.mNote(ctx,g.out,'sawtooth',c[0]*(k%4===2?2:1),t,sd*1.6,0.22,520,null);
-    if(k===4||k===12){ KIT.mHit(ctx,g,g.act,t,0.12,0.3,1300); KIT.mHit(ctx,g,g.act,t+0.012,0.1,0.18,1800); }
-    if(k%2===1) KIT.mHit(ctx,g,g.act,t,0.025,0.06,8000);
-    if(k===0||k===3||k===6||k===10) c[1].forEach(function(f){ KIT.mNote(ctx,g.act,'sawtooth',f/2,t,sd*(k===10?4:1.6),0.05,1500,null); });
-    if(bar%8>=4) RC_LEAD.forEach(function(m){ if(m[0]===k) KIT.mNote(ctx,g.act,'square',m[1],t,m[2]*sd*0.95,0.05,2600,g.echo); }); } };
+/* the race song "Turbo Nights" (music.js SRM, made by sound/music/make_shift_song.py): a 77 s dance-pop house loop and a police chase
+   layer of exactly the same length. Both start together and loop on the same sample, so they stay in step; the chase layer fades in
+   while police are on you and back out when you lose them. It plays only during a run, backs off while a question is up, N turns it off. */
+/* 0.15 = old "Redline" code song loudness (RMS 0.012) +1.6 dB; the chase layer adds about 2 dB */
+var MUS_LVL=0.15, /* = the old Redline code song (RMS 0.012) +1.6 dB; the chase layer adds about 2 dB */ MUSX={buf:null,ing:false,src:null};
+function musBufs(a){ if(MUSX.buf||MUSX.ing||typeof SRM==='undefined') return; MUSX.ing=true; var got={}, left=2;
+  ['race','chase'].forEach(function(k){ var t=atob(SRM[k]), u=new Uint8Array(t.length); for(var q=0;q<t.length;q++) u[q]=t.charCodeAt(q);
+    a.decodeAudioData(u.buffer,function(b){ got[k]=b; if(--left===0) MUSX.buf=got; },function(){}); }); }
+function musStop(a){ var m=MUSX.src; if(!m) return; MUSX.src=null; m.g.gain.setTargetAtTime(0,a.currentTime,0.2); setTimeout(function(){ try{ m.r.stop(); m.c.stop(); m.g.disconnect(); }catch(e){} },1400); }
+setInterval(function(){ var a=RK&&RK.ac(); if(!a||SIM) return; var want=!!S&&S.started&&!S.over&&!RK.muted()&&!KIT.musicOff()&&RK.vol('music')>0;
+  if(!want){ musStop(a); return; }
+  if(a.state!=='running') return;                                                     // browsers hold sound until the first click or key press
+  musBufs(a); if(!MUSX.buf) return;
+  var t=a.currentTime;
+  if(!MUSX.src){ var g=a.createGain(), cg=a.createGain(), L=SRM.len/SRM.rate, t0=t+0.05; g.gain.value=0.0001; g.connect(a.destination); cg.gain.value=0; cg.connect(g);
+    var mk=function(b,to){ var s=a.createBufferSource(); s.buffer=b; s.loop=true; s.loopStart=0; s.loopEnd=L; s.connect(to); s.start(t0); return s; };
+    MUSX.src={g:g,cg:cg,r:mk(MUSX.buf.race,g),c:mk(MUSX.buf.chase,cg)}; }
+  MUSX.src.g.gain.setTargetAtTime(MUS_LVL*RK.vol('music')*(S.phase==='drive'?1:0.45),t,0.35);   // reading a question: it backs off so they can think
+  MUSX.src.cg.gain.setTargetAtTime(S.cop?1:0,t,S.cop?0.4:0.9); },150);
+/* test hook: is the song playing, how loud are the race and chase gains (cop:true/false fakes a chase for the check) */
+window.__srMusic=function(cop){ if(cop!=null) S.cop=cop?{gap:200,x:car.x,warn:0,wait:99,heat:1,away:0}:null; var m=MUSX.src;
+  return {decoded:!!MUSX.buf, playing:!!m, race:m?m.g.gain.value:0, chase:m?m.cg.gain.value:0, len:MUSX.buf?[MUSX.buf.race.length,MUSX.buf.chase.length]:null}; };
 
-var KIT=SpitzKit.game({ ac:function(){ return RK?RK.ac():null; }, muted:function(){ return RK?RK.muted():true; }, song:function(){ return SONG; }, confetti:'sr-confetti', toast:'sr-toast', colors:['#FF3DB4','#FFE14D','#3DE0FF','#FFFFFF','#3DFFB0'] });
+var KIT=SpitzKit.game({ ac:function(){ return RK?RK.ac():null; }, muted:function(){ return RK?RK.muted():true; }, voice:function(f,t0,dur){ tone(f,f,t0,dur,'triangle',0.1); }, confetti:'sr-confetti', toast:'sr-toast', colors:['#FF3DB4','#FFE14D','#3DE0FF','#FFFFFF','#3DFFB0'] });
 var RK=SpitzRemake.make({ pre:'sr', S:function(){ return S; }, save:save, next:nextQuestion, hub:'../../../../arcade/', suffix:QS?QS.suffix:'', music:KIT, toast:KIT.toast, streak:[[2,1.5],[4,2],[6,3]] });
 var CONTROLS='ARROWS/AD=Lanes. Up shifts, Down brakes | Space=Shift gears, then nitro | 1234=Answer';
 
