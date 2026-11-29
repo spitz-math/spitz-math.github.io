@@ -2172,10 +2172,15 @@ function sceneTick(dt,warping){ var k=REDUCE?0.25:warping?6:1, i, o, L;
   for(L=0;L<1;L++){ var list=SCN.objs; for(i=0;i<list.length;i++){ o=list[i]; o.y+=o.v*dt*k; if(o.y-o.c.height/2>H+60){ o.y=-o.c.height/2-40-Math.random()*o.gap; o.x=o.rx(); } } }
   if(SCN.fade>0) SCN.fade=Math.max(0,SCN.fade-dt/0.9);
   if(SCN.storm&&SCN.storm.length&&!REDUCE&&!SCN.low&&gt>SCN.nextGlow){ var cl=SCN.storm[Math.floor(Math.random()*SCN.storm.length)]; SCN.glow={x:cl[0],y:cl[1],t0:gt}; SCN.nextGlow=gt+3.5+Math.random()*3; } }
+/* v77 speed (2026-11-29 site bug check: 12 fps at 6x CPU): the baked sky is already screen size x 1.08, so copy it 1:1 at a whole-pixel spot.
+   Drawn at a fractional spot the browser resampled all 1.1 million sky pixels every frame, about half the frame on a slow Chromebook. Same picture. */
+function skyAt(c,dx,dy){ var m=cx.getTransform?cx.getTransform():null;
+  if(m&&m.b===0&&m.c===0&&Math.abs(c.width-W*1.08*m.a)<2&&Math.abs(c.height-H*1.08*m.d)<2){ cx.setTransform(1,0,0,1,Math.round(m.e+dx*m.a),Math.round(m.f+dy*m.d)); cx.drawImage(c,0,0); cx.setTransform(m); }
+  else cx.drawImage(c,dx,dy,W*1.08,H*1.08); }
 function drawBg(){ var c=SCN.bg, i, o, px=S&&S.started&&!REDUCE?(ship.x/W-0.5):0, warping=(gt-warpAt<1.5||!!(fork&&fork.rushAt&&!fork.done))&&S&&S.started;
   if(!c) cx.drawImage(bg,0,0,W,H);
-  else { var dx=-(W*0.04)-px*W*0.035, dy=-(H*0.04)+(REDUCE?0:Math.sin(gt*0.05)*H*0.02); cx.drawImage(c,dx,dy,W*1.08,H*1.08);
-    if(SCN.prev&&SCN.fade>0){ cx.globalAlpha=SCN.fade; cx.drawImage(SCN.prev,dx,dy,W*1.08,H*1.08); cx.globalAlpha=1; } }
+  else { var dx=-(W*0.04)-px*W*0.035, dy=-(H*0.04)+(REDUCE?0:Math.sin(gt*0.05)*H*0.02); skyAt(c,dx,dy);
+    if(SCN.prev&&SCN.fade>0){ cx.globalAlpha=SCN.fade; skyAt(SCN.prev,dx,dy); cx.globalAlpha=1; } }
   if(!SCN.off.objs) for(i=0;i<SCN.objs.length;i++){ o=SCN.objs[i]; cx.globalAlpha=o.a; cx.drawImage(o.c,o.x-o.c.width/2-px*o.par*2,o.y-o.c.height/2); } cx.globalAlpha=1;
   drawFxBack();
   if(SCN.glow){ var u=(gt-SCN.glow.t0)/1.1; if(u>=1) SCN.glow=null; else { o=SCN.glow; add(1); cx.globalAlpha=Math.sin(Math.PI*u)*0.34; cx.drawImage(LGT.cyan,o.x-300,o.y-190,600,380); cx.globalAlpha=1; add(0); } }
@@ -2346,12 +2351,13 @@ $('sw-volf').addEventListener('input',function(){ volSet(MUSV,this.value/100); S
 addEventListener('blur',pauseAway);
 document.addEventListener('visibilitychange',function(){ if(document.hidden) pauseAway(); });
 
-/* the frame loop. If a Chromebook cannot keep up (two frames in three slower than 45 ms over 180 frames), the near scenery and most light pools turn off */
-var lastF=now(), slowN=0, frameN=0;
+/* the frame loop. If a Chromebook cannot keep up (two frames in three slower than 45 ms), the near scenery and most light pools turn off.
+   v77 speed: it decides after 2 seconds of play (after a 1.5 s settle), not after 180 frames (16 s of slideshow at 11 fps on a slow machine). */
+var lastF=now(), slowN=0, frameN=0, lowT=0, lowSkip=1.5;
 function loop(){ var t=now(), raw=(t-lastF)/1000, dt=Math.min(0.05,raw); lastF=t; if(!paused) update(dt); trauma=Math.max(0,trauma-dt*2.5);   /* v68 feel check: the shake dies down on real time, also during a hit-stop, behind a question card and after the ship is destroyed (it used to rattle at full strength for the whole 1.4 s) */
   render();
   if(S.started&&!S.over&&!frozen&&!away) hdGovern(raw);   /* v68: the bloom + vignette pass steps down by itself on a machine that is not keeping up */
-  if(S.started&&!S.over&&!frozen&&!SCN.low){ frameN++; if(raw>0.045) slowN++; if(frameN>=180){ if(slowN>120){ SCN.low=true; PXF.lightBudget=120000; } frameN=0; slowN=0; } }
+  if(S.started&&!S.over&&!frozen&&!away&&!SCN.low){ if(lowSkip>0) lowSkip-=raw; else { frameN++; lowT+=Math.min(raw,0.25); if(raw>0.045) slowN++; if(lowT>=2){ if(slowN>frameN*0.66){ SCN.low=true; PXF.lightBudget=120000; } frameN=0; slowN=0; lowT=0; } } }
   requestAnimationFrame(loop); }
 /* the run clock (v38: it only times the run for the speed bonus and the hidden boss limit). It stops while a question is up, for at most CFG.cardFree seconds a question (and CFG.pickFree for the
    upgrade pick), so reading a question never eats the fight, and sitting on a card is no way to stall. */
