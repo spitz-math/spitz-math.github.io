@@ -23,9 +23,20 @@ logo.save(os.path.join(D, 'logo_cut.png')); open(os.path.join(H, 'logo.webp.b64'
 # --- title painting: 16:9, keep the King's crown and the rooftops ---
 t = Image.open(os.path.join(D, 'title_painting.png')).convert('RGB').crop((0, 140, 1536, 1004)).resize((1920, 1080), Image.LANCZOS)
 t.save(os.path.join(D, 'title_cut.jpg'), quality=90); open(os.path.join(H, 'title_deluxe.webp.b64'), 'w').write(b64(t, 86))
-# --- hub card 400x220: painting, logo on the right ---
-c = Image.open(os.path.join(D, 'hubcard_painting.png')).convert('RGB').crop((0, 100, 1536, 945)).resize((400, 220), Image.LANCZOS).convert('RGBA')
+# --- hub card 400x220: painting with code sun rays in the sky (v29, Kody: "looks very empty"), logo on the right ---
+a = np.asarray(Image.open(os.path.join(D, 'hubcard_painting.png')).convert('RGB')).astype(np.float32)
+sky = np.array([106, 247, 207.])
+m = (np.sqrt(((a - sky) ** 2).sum(-1)) < 40).astype(np.uint8) * 255                       # only the flat sky gets rays
+m = np.asarray(Image.fromarray(m).filter(ImageFilter.MinFilter(3)).filter(ImageFilter.GaussianBlur(1.2))) / 255.
+yy, xx = np.mgrid[0:m.shape[0], 0:m.shape[1]]; cx, cy = 470, 380                          # rays burst from the burger's hit
+ray = (((np.degrees(np.arctan2(yy - cy, xx - cx)) % 360) // 8) % 2 == 0).astype(np.uint8) * 255
+ray = np.asarray(Image.fromarray(ray).filter(ImageFilter.GaussianBlur(1.5))) / 255.
+dist = np.hypot(xx - cx, yy - cy); fall = np.clip(dist / 200, 0, 1); vig = np.clip((dist - 500) / 1100, 0, 1)
+out = a + (np.array([215, 255, 236.]) - a) * (ray * m * 0.42 * fall)[..., None]
+out = out + (np.array([60, 205, 175.]) - out) * ((1 - ray) * m * (0.10 + 0.35 * vig))[..., None]
+c = Image.fromarray(np.clip(out, 0, 255).astype(np.uint8)).crop((0, 100, 1536, 945)).resize((400, 220), Image.LANCZOS).convert('RGBA')
 lw = 205; lg = logo.resize((lw, round(lw * logo.height / logo.width)), Image.LANCZOS)
-c.alpha_composite(lg, (400 - lw - 6, 16))
+sh = Image.new('RGBA', lg.size, (43, 27, 20, 0)); sh.putalpha(lg.split()[3].point(lambda v: int(v * .5)))
+c.alpha_composite(sh, (400 - lw - 3, 20)); c.alpha_composite(lg, (400 - lw - 6, 16))
 c = c.convert('RGB'); c.save(os.path.join(H, '../../../cards/burger_blaster.webp'), 'WEBP', quality=88, method=6); c.save(os.path.join(D, 'hubcard_cut.png'))
 print('logo', logo.size, 'title', t.size, 'card', c.size)
