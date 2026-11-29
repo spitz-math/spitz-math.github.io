@@ -78,21 +78,37 @@ function noise(t0,vol,ms,hp,lp){ if(SIM||RK.muted()||RK.vol('fx')<=0) return; va
   for(var i=0;i<n;i++) d[i]=(Math.random()*2-1)*Math.pow(1-i/n,2);
   var s=a.createBufferSource(), f=a.createBiquadFilter(), g=a.createGain(); s.buffer=buf; f.type=lp?'lowpass':'highpass'; f.frequency.value=lp||hp||1800; g.gain.value=(vol||0.5)*RK.vol('fx'); s.connect(f); f.connect(g); g.connect(a.destination); s.start(a.currentTime+t0); }
 var C6=1046.5, E5=659.25;
-var SND={ star:function(){ tone(C6,C6,0,0.08,'triangle',0.12); tone(1568,1568,0.06,0.16,'triangle',0.1); },
-  gold:function(){ tone(220,660,0,0.3,'triangle',0.09); tone(C6,C6,0.25,0.25,'triangle',0.11); },
-  crash:function(){ noise(0,0.4,200,0,600); tone(140,50,0,0.22,'sawtooth',0.12); },
-  shift:function(){ tone(260,420,0,0.08,'triangle',0.06); },
-  perfect:function(){ tone(C6,C6,0,0.08,'triangle',0.1); tone(1568,1568,0.07,0.2,'triangle',0.09); },
-  nitro:function(){ noise(0,0.2,420,0,900); tone(220,880,0,0.45,'triangle',0.09); },
-  bog:function(){ tone(150,95,0,0.28,'triangle',0.09); },
-  close:function(n){ noise(0,0.14,180,0,1600); var f=E5*(1+0.12*Math.min(n||1,5)); tone(f,f,0.04,0.16,'triangle',0.08); },
-  light:function(go){ if(go){ tone(880,880,0,0.4,'triangle',0.12); tone(1318.5,1318.5,0,0.4,'sine',0.05); } else tone(440,440,0,0.16,'triangle',0.1); },
-  siren:function(){ tone(740,740,0,0.22,'triangle',0.04); tone(587,587,0.24,0.22,'triangle',0.04); },
-  flag:function(){ tone(523,523,0,0.12,'triangle',0.11); tone(659,659,0.1,0.12,'triangle',0.11); tone(784,784,0.2,0.3,'triangle',0.11); },
-  lock:function(){ tone(320,280,0,0.05,'triangle',0.1); tone(320,280,0.08,0.05,'triangle',0.1); } };
+/* Sound (2026-11-29, Kody's picks): a real engine (E6 at low revs blending into E13 as the revs and gears climb), arcade effects for the rest.
+   Gear shifts make no click: the engine dropping in pitch is the shift. Samples come from sound.js (SRS_PACK). */
+var SRS_B=null, SRS_N=0;
+function srsBuf(){ if(SRS_B) return SRS_B; var a=RK.ac(); if(!a||typeof SRS_PACK==='undefined') return null; var R=SRS_PACK.rate, B={}, k, i, u, d, s;
+  function bytes(b64){ var t=atob(b64), n=t.length, o=new Uint8Array(n); for(var q=0;q<n;q++) o[q]=t.charCodeAt(q); return o; }
+  for(k in SRS_PACK.fx){ u=bytes(SRS_PACK.fx[k]); B[k]=a.createBuffer(1,u.length,R); d=B[k].getChannelData(0); for(i=0;i<u.length;i++){ s=u[i]/127.5-1; d[i]=(s<0?-1:1)*(Math.pow(256,Math.abs(s))-1)/255; } }
+  for(k in SRS_PACK.eng){ u=new Int16Array(bytes(SRS_PACK.eng[k]).buffer); B[k]=a.createBuffer(1,u.length,R); d=B[k].getChannelData(0); for(i=0;i<u.length;i++) d[i]=u[i]/32768; }
+  return SRS_B=B; }
+function sfx(name,vol){ if(SIM||RK.muted()||RK.vol('fx')<=0) return; var B=srsBuf(); if(!B||!B[name]) return; var a=RK.ac(), s=a.createBufferSource(), g=a.createGain();
+  s.buffer=B[name]; s.playbackRate.value=0.98+Math.random()*0.04; g.gain.value=(vol==null?1:vol)*RK.vol('fx'); s.connect(g); g.connect(a.destination); s.start(); }
+var SND={ star:function(){ sfx('star'); }, gold:function(){ sfx('gold'); },
+  crash:function(){ sfx('crash'); sfx('screech',0.8); },
+  shift:function(){},
+  perfect:function(){ sfx('perfect'); },
+  nitro:function(){ sfx('nitro'); },
+  bog:function(){ sfx('bog'); }, land:function(){ sfx('land'); }, pad:function(){ sfx('pad'); }, ramp:function(){ sfx('ramp'); }, draft:function(){ sfx('draft'); },
+  close:function(n){ sfx('close',0.85+0.06*Math.min(n||1,5)); },
+  light:function(go){ if(go){ sfx('go'); sfx('launch'); } else sfx('red'); },
+  siren:function(){ SRS_N=(SRS_N%3)+1; sfx('siren'+SRS_N); },
+  flag:function(){ sfx('flag'); }, escape:function(){ sfx('escape'); }, tick:function(){ sfx('tick'); }, win:function(){ sfx('win'); },
+  lock:function(){ sfx('lock'); } };
 var ENG=null;
-function engine(on){ if(SIM) return; var a=ENG||on?RK.ac():null; if(!a) return; if(!ENG){ var o=a.createOscillator(), g=a.createGain(), lp=a.createBiquadFilter(); o.type='sawtooth'; lp.type='lowpass'; lp.frequency.value=380; g.gain.value=0; o.connect(lp); lp.connect(g); g.connect(a.destination); o.start(); ENG={o:o,g:g}; }
-  var r=S&&S.r; ENG.o.frequency.setTargetAtTime(46+(r?Math.max(0,r.rpm)*64+r.gear*7+Math.min(r.cc,5)*4:0),a.currentTime,0.05); ENG.g.gain.setTargetAtTime(on&&!RK.muted()?0.022*RK.vol('fx'):0,a.currentTime,0.1); }
+function engine(on){ if(SIM) return; var a=ENG||on?RK.ac():null; if(!a) return;
+  if(!ENG){ var B=srsBuf(); if(!B) return; var out=a.createGain(); out.gain.value=0; out.connect(a.destination);
+    var mk=function(b){ var s=a.createBufferSource(), g=a.createGain(); s.buffer=b; s.loop=true; g.gain.value=0; s.connect(g); g.connect(out); s.start(0,Math.random()*b.duration); return {s:s,g:g}; };
+    ENG={out:out,lo:mk(B.E6),hi:mk(B.E13)}; }
+  var r=S&&S.r, t=a.currentTime, rpm=r?Math.max(0,Math.min(1,r.rpm)):0, gear=r?r.gear:1, nit=r&&r.nitro>0?1:0, off=r&&(r.bog>0||r.stall>0)?1:0,
+    lvl=Math.min(1,((gear-1)+rpm)/4.2), w=Math.max(0,Math.min(1,(lvl-0.22)/0.35));
+  ENG.lo.s.playbackRate.setTargetAtTime(0.75+1.3*rpm+(nit?0.2:0),t,0.04); ENG.hi.s.playbackRate.setTargetAtTime(0.6+0.75*rpm+gear*0.03+(nit?0.12:0),t,0.04);
+  ENG.lo.g.gain.setTargetAtTime(Math.sqrt(1-w),t,0.08); ENG.hi.g.gain.setTargetAtTime(Math.sqrt(w),t,0.08);
+  ENG.out.gain.setTargetAtTime(on&&!RK.muted()?(0.34+0.12*rpm-(off?0.12:0))*RK.vol('fx'):0,t,0.07); }
 /* the song from the live game ("Redline", driving electro-rock): kit.js plays it, N switches it off */
 var RC_CH=[[82.41,[329.63,493.88]],[65.41,[261.63,392.00]],[98.00,[392.00,587.33]],[73.42,[293.66,440.00]]], RC_LEAD=[[0,659.25,3],[3,587.33,1],[4,493.88,4],[8,587.33,2],[10,659.25,2],[12,739.99,4]];
 var SONG={ get level(){ return 0.1*RK.vol('music'); }, echo:0.32, want:function(){ return !!S&&S.started&&!S.over; }, busy:function(){ return !!S&&S.phase==='drive'; }, sd:function(){ return 0.107; },
@@ -322,7 +338,7 @@ function step(dt){ if(!S||!S.started||S.over) return; if(!SIM&&(RK.busy()||RK.fx
   if(r.stall>0){ r.stall-=dt; r.rpm=0; }   /* a crash spins the car out: a second with no drive */
   var rate=1/CFG.GT[r.gear-1]*(r.bog>0?0.45:1)*(r.nitro>0?1.5:1); r.rpm=Math.min(1,r.rpm+rate*dt); r.bog=Math.max(0,r.bog-dt);
   if(r.rpm>=0.999){ limT+=dt; if(limT>1.0&&r.gear<r.maxGear) autoShift(); } else limT=0;
-  if(r.air>0){ r.air-=dt; if(r.air<=0){ r.air=0; J.squat=gt; if(!SIM){ RK.fx.shake(0.22); SND.bog(); puff(car.x-18,'#C9C4E0',5); puff(car.x+18,'#C9C4E0',5); } } }
+  if(r.air>0){ r.air-=dt; if(r.air<=0){ r.air=0; J.squat=gt; if(!SIM){ RK.fx.shake(0.22); SND.land(); puff(car.x-18,'#C9C4E0',5); puff(car.x+18,'#C9C4E0',5); } } }
   r.nitro=Math.max(0,r.nitro-dt); r.ccT=Math.max(0,r.ccT-dt); if(r.ccT===0) r.cc=0;
   wantM=r.nitro>0?CFG.nitM:1; multV+=(wantM-multV)*Math.min(1,dt*3);
   sandK+=((onPatch('sand')?0.6:1)-sandK)*Math.min(1,dt*6);
@@ -340,7 +356,7 @@ function step(dt){ if(!S||!S.started||S.over) return; if(!SIM&&(RK.busy()||RK.fx
     if(!o.out) o.x+=(laneX(o.lane)-o.x)*Math.min(1,dt*3.2);
     if(!SIM&&o.truck&&!o.on&&!o.jam&&!S.saidDraft&&!S.cop&&o.d-r.pd>200&&o.d-r.pd<620&&gt-(J.banT||-9)>3&&gt-(J.goT||0)>3.4){ S.saidDraft=1; J.banT=gt; RK.fx.banner('Truck ahead!','tuck in close behind it: your nitro bar fills',{kind:'good',ms:2600}); }
     if(!SIM&&o.sw&&!S.saidBlink&&o.d-r.pd<700&&gt-(J.banT||-9)>3&&gt-(J.goT||0)>3.4){ S.saidBlink=1; J.banT=gt; RK.fx.banner('Blinker!','a car with a flashing arrow is about to change lanes',{kind:'bad',ms:2600}); }
-    if(o.truck&&!o.on&&!o.jam&&!o.out&&Math.abs(o.x-car.x)<26&&r.nitro<=0&&r.stall<=0){ var bh=o.d-o.len/2-r.pd-CARL/2; if(bh>CFG.draft.near&&bh<CFG.draft.far){ drafting=1; S.boost=Math.min(100,S.boost+CFG.draft.fill*dt); o.dr=(o.dr||0)+dt; if(o.dr>=0.45&&!o.drp){ o.drp=1; S.drafts=(S.drafts||0)+1; var dp=add(CFG.draft.pay); pop(car.x,r.pd+90,'Draft! +'+dp,'good'); if(!SIM) tone(300,520,0,0.25,'sine',0.06); } } }
+    if(o.truck&&!o.on&&!o.jam&&!o.out&&Math.abs(o.x-car.x)<26&&r.nitro<=0&&r.stall<=0){ var bh=o.d-o.len/2-r.pd-CARL/2; if(bh>CFG.draft.near&&bh<CFG.draft.far){ drafting=1; S.boost=Math.min(100,S.boost+CFG.draft.fill*dt); o.dr=(o.dr||0)+dt; if(o.dr>=0.45&&!o.drp){ o.drp=1; S.drafts=(S.drafts||0)+1; var dp=add(CFG.draft.pay); pop(car.x,r.pd+90,'Draft! +'+dp,'good'); if(!SIM) SND.draft(); } } }
     if(o.on) o.v=o.v0; else { var b=blockerV(o); o.v=b?Math.min(o.v0,b.v*0.95):o.v0; var wb=rbNear(o.d+o.len/2,130,0); if(wb&&wb.gap!==o.lane) o.v=0; } o.d+=o.v*dt; dd=o.d-r.pd; dx=Math.abs(o.x-car.x);
     if(dd>40&&dd<o.len/2+95&&dx<25&&car.v>o.v+30) o.th=1;
     if(!o.pass&&gt>inv&&dx<38&&Math.abs(dd)<(CARL+o.len)/2-7) crash(o);
@@ -352,8 +368,8 @@ function step(dt){ if(!S||!S.started||S.over) return; if(!SIM&&(RK.busy()||RK.fx
     if(gt>inv&&Math.abs(car.x-laneX(w.lane))<38&&r.pd+CARL/2>w.d0&&r.pd-CARL/2<w.d1) { crash(null,w.rb?w.gap:w.lane===0?1:NL-2); break; } }
   for(i=0;i<patches.length;i++){ var p=patches[i]; if(p.hit||r.pd<p.d-20||r.pd>p.d+p.len||car.x<RX+LW*p.l0+6||car.x>RX+LW*(p.l1+1)-6) continue;
     if(p.type==='oil'){ p.hit=1; if(gt>inv){ var dir=r.lane===0?1:r.lane===NL-1?-1:(Math.random()<0.5?-1:1); r.lane+=dir; lockT=gt+0.45; r.cc=0; r.ccT=0; pop(car.x,r.pd+70,'Oil!','bad'); if(!SIM) SND.bog(); } }
-    else if(p.type==='ramp'){ p.hit=1; if(r.stall<=0&&car.v>120){ r.air=CFG.air; inv=Math.max(inv,gt+CFG.air+0.12); r.gs.air++; S.airs=(S.airs||0)+1; heatAdd(CFG.heat.air); S.boost=Math.min(100,S.boost+10); var ap=add(CFG.ramp); pop(car.x,r.pd+90,'Big air! +'+ap,'gold'); J.punch=gt; if(!SIM){ tone(330,990,0,0.35,'triangle',0.09); RK.fx.shake(0.15); } } }
-    else if(p.type==='pad'){ p.hit=1; S.boost=Math.min(100,S.boost+CFG.pad); pop(car.x,r.pd+80,'Boost pad! Nitro +'+CFG.pad,'gold'); J.punch=gt; if(!SIM){ tone(520,1040,0,0.22,'triangle',0.08); RK.fx.shake(0.12); for(var pe=0;pe<10&&parts.length<90;pe++) parts.push({x:car.x+(Math.random()-0.5)*40,d:r.pd+10,vx:(Math.random()-0.5)*120,vd:-60-Math.random()*260,t:0.45,c:pe%2?'#3DE0FF':'#FFFFFF'}); } }
+    else if(p.type==='ramp'){ p.hit=1; if(r.stall<=0&&car.v>120){ r.air=CFG.air; inv=Math.max(inv,gt+CFG.air+0.12); r.gs.air++; S.airs=(S.airs||0)+1; heatAdd(CFG.heat.air); S.boost=Math.min(100,S.boost+10); var ap=add(CFG.ramp); pop(car.x,r.pd+90,'Big air! +'+ap,'gold'); J.punch=gt; if(!SIM){ SND.ramp(); RK.fx.shake(0.15); } } }
+    else if(p.type==='pad'){ p.hit=1; S.boost=Math.min(100,S.boost+CFG.pad); pop(car.x,r.pd+80,'Boost pad! Nitro +'+CFG.pad,'gold'); J.punch=gt; if(!SIM){ SND.pad(); RK.fx.shake(0.12); for(var pe=0;pe<10&&parts.length<90;pe++) parts.push({x:car.x+(Math.random()-0.5)*40,d:r.pd+10,vx:(Math.random()-0.5)*120,vd:-60-Math.random()*260,t:0.45,c:pe%2?'#3DE0FF':'#FFFFFF'}); } }
     else if(p.type==='shield'){ p.hit=1; S.shield=1; pop(car.x,r.pd+70,'Bumper shield!','gold'); if(!SIM) SND.gold(); } }
   var reach=S.lv.magnet?LW+30:36;
   for(i=0;i<stars.length;i++){ var s=stars[i]; if(!s.got&&Math.abs(s.x-car.x)<reach&&Math.abs(s.d-r.pd)<46){ s.got=1; var pts=add(s.gold?CFG.gold:CFG.star); S.starsGot++; r.gs.stars++; S.boost=Math.min(100,S.boost+(s.gold?12:6));
@@ -362,7 +378,7 @@ function step(dt){ if(!S||!S.started||S.over) return; if(!SIM&&(RK.busy()||RK.fx
   /* The Getaway: the police hold a steady speed. Drive faster than them and the gap grows; every crash lets them close. Caught = 5 seconds off the clock. */
   var c=S.cop; if(c){ var HT=CFG.heat; if(c.wait>0) c.wait-=dt; else c.gap=Math.min(CFG.copMax,c.gap+(car.v-(c.heat?HT.V[c.heat-1]*CFG.GR[r.maxGear-1]:CFG.copV)*CFG.V)*dt*(c.heat?HT.K:CFG.copK));   /* the police give you 4 seconds to get moving */
     c.x+=(car.x-c.x)*Math.min(1,dt*3);
-    if(c.heat&&c.gap>=CFG.copMax-1){ c.away+=dt; if(c.away>=HT.away){ var hp=add(HT.pay*c.heat); S.heatLv=c.heat; S.escapes=(S.escapes||0)+1; S.cop=null; S.left+=HT.time; pop(car.x,r.pd+90,'Lost them! +'+hp+' and +'+HT.time+' s','gold'); if(!SIM){ tone(660,1320,0,0.3,'triangle',0.09); RK.fx.banner('Lost them!','heat level '+S.heatLv,{kind:'good',ms:1200}); } } } else if(c.heat) c.away=Math.max(0,c.away-dt);
+    if(c.heat&&c.gap>=CFG.copMax-1){ c.away+=dt; if(c.away>=HT.away){ var hp=add(HT.pay*c.heat); S.heatLv=c.heat; S.escapes=(S.escapes||0)+1; S.cop=null; S.left+=HT.time; pop(car.x,r.pd+90,'Lost them! +'+hp+' and +'+HT.time+' s','gold'); if(!SIM){ SND.escape(); RK.fx.banner('Lost them!','heat level '+S.heatLv,{kind:'good',ms:1200}); } } } else if(c.heat) c.away=Math.max(0,c.away-dt);
     if(c.heat&&S.cop&&c.gap<=0){ S.busts++; S.left-=HT.bust; S.heatLv=Math.max(0,c.heat-2); S.cop=null; inv=gt+1.2; pop(car.x,r.pd+90,'Busted! −'+HT.bust+' s','bad'); saveT=9; if(!SIM){ RK.fx.shake(0.6); RK.fx.stop(60); SND.crash(); J.ram=gt; } }
     else if(!S.cop){ }
     else if(c.gap<=0){ S.busts++; S.left-=CFG.bust; c.gap=CFG.copStart*0.8; inv=gt+1.2; pop(car.x,r.pd+90,'Rammed! −'+CFG.bust+' s','bad'); saveT=9; if(!SIM){ RK.fx.shake(0.6); RK.fx.stop(60); SND.crash(); J.ram=gt; } }
@@ -371,13 +387,13 @@ function step(dt){ if(!S||!S.started||S.over) return; if(!SIM&&(RK.busy()||RK.fx
   for(i=parts.length-1;i>=0;i--){ var q=parts[i]; q.t-=dt; q.x+=q.vx*dt; q.d+=q.vd*dt; if(q.t<=0) parts.splice(i,1); }
   if(r.stall>0&&!SIM&&parts.length<70&&Math.random()<0.5) parts.push({x:car.x+(Math.random()-0.5)*30,d:r.pd+10,vx:(Math.random()-0.5)*60,vd:60+Math.random()*80,t:0.5,c:'#8A86A8'});
   if(r.pd>=r.L){ flagReached(); return; }
-  if(!SIM&&S.left<=5&&Math.ceil(S.left)!==J.tick){ J.tick=Math.ceil(S.left); tone(660,660,0,0.09,'triangle',0.07); }
+  if(!SIM&&S.left<=5&&Math.ceil(S.left)!==J.tick){ J.tick=Math.ceil(S.left); SND.tick(); }
   if(S.left<=0){ S.left=0; endRun(false); return; }
   if(!SIM&&(saveT+=dt)>2){ saveT=0; save(); } }
 function flagReached(){ var r=S.r, np=CFG.plan.length, p;
   if(!r.gdone&&GOALS[r.goal].end&&r.gs.crashes===0) goalHit();
   S.flags++; p=add(CFG.flag);
-  if(r.n>=np-1){ var tb=add(CFG.win), sb=add(Math.ceil(S.left)*CFG.perSec); S.phase='win'; S.pitT=SIM?0:1.6; slow=REDUCE?0:1.6; if(!SIM){ RK.fx.banner('State line! +'+(tb+sb).toLocaleString('en-US'),Math.ceil(S.left)+' seconds left on the clock',{kind:'good',ms:1600}); SND.flag(); } save(); return; }
+  if(r.n>=np-1){ var tb=add(CFG.win), sb=add(Math.ceil(S.left)*CFG.perSec); S.phase='win'; S.pitT=SIM?0:1.6; slow=REDUCE?0:1.6; if(!SIM){ RK.fx.banner('State line! +'+(tb+sb).toLocaleString('en-US'),Math.ceil(S.left)+' seconds left on the clock',{kind:'good',ms:1600}); SND.win(); } save(); return; }
   var t=bonusTime(r.n+1); S.left=Math.min(CFG.cap,S.left+t);
   J.fw=gt; if(!SIM){ SND.flag(); RK.fx.banner((S.flags===3?'Bronze medal! ':S.flags===6?'Silver medal! ':'')+'Flag '+(r.n+1)+'! +'+p.toLocaleString('en-US'),'+'+t+' seconds. '+medalNext(S.flags),{kind:'good',ms:S.flags===3||S.flags===6?1700:1200}); var pt=KIT.stagePoint?KIT.stagePoint($('sr-canvas'),480,200):[960,400]; KIT.confetti(pt[0],pt[1],40,2.2); }
   if(SIM){ newStretch(r.n+1); return; }
