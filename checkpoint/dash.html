@@ -2740,7 +2740,7 @@ async function oeBankShow(on){ if(!OE) return; $('#oeBankBtn').hidden=!OE.mine; 
   const keep=OEB.mounted&&QB.ready&&!!QB.frameReady&&OEB.for===OE;   /* back to the bank from a question: it stays where the teacher left it */
   OE.view='bank'; oeRenderItems(); oeBankMount(); QB.mine=true;
   if(keep){ viewPost({op:'added',added:addedUids()}); return; } OEB.for=OE;
-  const c=oeBankCourse(); if(c&&c!==QB.course){ QB.course=c; $('#bkCourse').value=c; if(c!=='alg1'&&QB.mode!=='rel'){ QB.mode='rel'; segSet('#bkSrc','rel'); } $('#bkCat').value=''; $('#bkStd').value='*'; QB.genKey=''; }
+  const c=oeBankCourse(); if(c&&c!==QB.course){ QB.course=c; $('#bkCourse').value=c; if(!genOK(c)&&QB.mode!=='rel'){ QB.mode='rel'; segSet('#bkSrc','rel'); } $('#bkCat').value=''; $('#bkStd').value='*'; QB.genKey=''; }
   else if(!QB.course){ QB.course=bkCourseFor(); $('#bkCourse').value=QB.course; }
   try{ if(!TP.index.length) TP.index=await campusTests(); }catch(e){}
   if(!QB.loading){ QB.loading=qbLoad(); return; }
@@ -2748,7 +2748,7 @@ async function oeBankShow(on){ if(!OE) return; $('#oeBankBtn').hidden=!OE.mine; 
   try{ await viewFrame(); }catch(e){ over('The preview could not start: '+errText(e)); return; }
   if(QB.ready){ fillFilters(); refreshView(); } }
 $('#oeBankBtn').onclick=()=>oeBankShow($('#oeBank').hidden); $('#oeBankX').onclick=()=>oeBankShow(false);
-$('#oeCourse').addEventListener('change',()=>{ if(!$('#oeBank').hidden&&OEB.mounted&&QB.ready){ const c=oeBankCourse(); if(c&&c!==QB.course){ QB.course=c; $('#bkCourse').value=c; if(c!=='alg1'&&QB.mode!=='rel'){ QB.mode='rel'; segSet('#bkSrc','rel'); } $('#bkCat').value=''; $('#bkStd').value='*'; QB.genKey=''; fillFilters(); refreshView(); } } });
+$('#oeCourse').addEventListener('change',()=>{ if(!$('#oeBank').hidden&&OEB.mounted&&QB.ready){ const c=oeBankCourse(); if(c&&c!==QB.course){ QB.course=c; $('#bkCourse').value=c; if(!genOK(c)&&QB.mode!=='rel'){ QB.mode='rel'; segSet('#bkSrc','rel'); } $('#bkCat').value=''; $('#bkStd').value='*'; QB.genKey=''; fillFilters(); refreshView(); } } });
 /* why a released question can't go in a teacher's test ('' = it can) */
 function oeStaarNo(e){ const q=e&&e.item; if(!q) return 'That question is not in the list anymore.';
   if(!OE_STAAR_OK.includes(q.type)||/"fn:/.test(JSON.stringify(q))) return 'This kind of question ('+(OE_TYPES[q.type]||q.label||q.type)+') can only be on campus tests for now.';
@@ -4270,7 +4270,8 @@ function BANKSANDBOX(){   // runs inside the sandboxed frame; must not use anyth
   const G=window.__GEN, post=m=>parent.postMessage(Object.assign({bank:'__TOK__'},m),'*');
   if(!G||!G.B||!G.R){ post({op:'ready',err:'That file loaded, but it is not the question bank (no questions inside).'}); return; }
   const CATN={RC1:1,RC2:2,RC3:3,RC4:4,RC5:5}, ORDER=['RC1','RC2','RC3','RC4','RC5'];
-  const newCode=(k,c)=>{ const m=String(k).match(/^A\.(\d+)([A-Z])$/); return m?'A1.'+c+'.'+m[1]+'.'+m[2]:k; };
+  const newCode=(k,c)=>{ let m=String(k).match(/^A\.(\d+)([A-Z])$/); if(m) return 'A1.'+c+'.'+m[1]+'.'+m[2];
+    m=String(k).match(/^([678])\.(\d+)([A-Z])$/); return m?m[1]+'.'+c+'.'+m[2]+'.'+m[3]:k; };   // A.2C -> A1.1.2.C; 6.4B -> 6.2.4.B (like the released tests)
   const COLOR=/\b(orange|blue|gr[ae]y|green|red|purple)\b/i, GRAPHWORDS=/graph|grid|shown|plotted|plane|line/i;
   const dp=new DOMParser(), esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
   const vars=h=>String(h).replace(/<i>([\s\S]*?)<\/i>/g,'<var>$1</var>');
@@ -4324,7 +4325,7 @@ function BANKSANDBOX(){   // runs inside the sandboxed frame; must not use anyth
     const bl=blocks(p);
     if(raw.svg){ const fig=fixSvg(raw.svg,keep,'fig',340); if(bl.length>1&&GRAPHWORDS.test(text(bl[0]))) bl.splice(1,0,fig); else bl.push(fig); }
     const it={teks:newCode(teks,cat), cat:cat||null, rs:r.r?'Readiness':'Supporting', src:src};
-    if(raw.kind==='griddable'){ const a=Number(String(raw.answerText).replace(/,/g,'').replace(/−/g,'-'));
+    if(raw.kind==='griddable'){ const a=Number(String(raw.answerText).replace(/,/g,'').replace(/−/g,'-').replace(/^\$/,''));
       if(!isFinite(a)) return {skip:'Its answer ('+raw.answerText+') is not a number.'};
       bl.push('<p>Enter your answer in the box provided.</p>'); Object.assign(it,{type:'eq',label:'Equation editor',answer:a}); }
     else if(raw.kind==='multiselect'){ const ch=raw.choices||[], ans=ch.map((c,i)=>c&&c.correct?i:-1).filter(i=>i>=0);
@@ -4537,12 +4538,12 @@ const teksNum=k=>{ const m=String(k).match(/^(\d+)\.([A-Z])(viii|vii|vi|ix|iv|v|
 const BANKURL=()=>(TP.gh&&TP.gh.pages||ROOT).replace(/checkpoint\/?$/,'')+'warmup/index.html';
 const BANKRAW=()=>(TP.gh&&TP.gh.raw||'https://raw.githubusercontent.com/spitz-math/spitz-math.github.io/main/checkpoint/').replace(/checkpoint\/?$/,'')+'warmup/index.html';
 function bankSay(t,cls){ say($('#bkMsg'),t,cls); }
-async function bankLoad(html,from){
+async function bankLoad(html,from,B,tail){ B=B||BK;
   const a=html.search(/<script>/i), b=html.lastIndexOf('</'+'script>');
   if(a<0||b<a) throw new Error('That file has no script in it, so it is not the question bank.');
-  const gen=html.slice(a+8,b).replace(/<\/(script)/gi,'<\\/$1');
-  if(BK.frame){ BK.frame.remove(); BK.frame=null; }
-  const tok=Math.random().toString(36).slice(2); BK.tok=tok; BK.ready=false; BK.cat=null;
+  const gen=html.slice(a+8,b).replace(/<\/(script)/gi,'<\\/$1')+(tail?'\n'+tail:'');
+  if(B.frame){ B.frame.remove(); B.frame=null; }
+  const tok=Math.random().toString(36).slice(2); B.tok=tok; B.ready=false; B.cat=null;
   const fake='var __F=new Proxy(function(){},{get:function(t,k){ return k===Symbol.toPrimitive?function(){ return ""; }:__F; },apply:function(){ return __F; },construct:function(){ return __F; },set:function(){ return true; }});';
   const names='document,window,localStorage,sessionStorage,navigator,location,setTimeout,setInterval,clearTimeout,clearInterval,addEventListener,alert,print,confirm,requestAnimationFrame,history';
   const srcdoc='<!DOCTYPE html><html><body><scr'+'ipt>'+fake+'<\/script>'
@@ -4550,14 +4551,30 @@ async function bankLoad(html,from){
     +'<scr'+'ipt>('+BANKSANDBOX.toString().split('__TOK__').join(tok)+')();<\/script></body></html>';
   const f=document.createElement('iframe'); f.style.display='none'; f.setAttribute('aria-hidden','true'); f.setAttribute('sandbox','allow-scripts');
   const ready=new Promise((res,rej)=>{ const tm=setTimeout(()=>rej(new Error('The question bank did not start (it took more than 20 seconds).')),20000);
-    BK.onReady=m=>{ clearTimeout(tm); m.err?rej(new Error(m.err)):res(m); }; });
-  f.srcdoc=srcdoc; document.body.appendChild(f); BK.frame=f;
-  const m=await ready; BK.ready=true; BK.cat=m.teks; BK.from=from; return m; }
-addEventListener('message',e=>{ const m=e.data; if(!m||!BK.tok||m.bank!==BK.tok||!BK.frame||e.source!==BK.frame.contentWindow) return;
-  if(m.op==='ready'){ if(BK.onReady) BK.onReady(m); return; }
-  const w=BK.wait[m.rid]; if(w){ delete BK.wait[m.rid]; w(m); } });
-function bankAsk(q){ return new Promise(res=>{ const rid=++BK.rid; const tm=setTimeout(()=>{ delete BK.wait[rid]; res({err:'The question bank did not answer.'}); },15000);
-  BK.wait[rid]=m=>{ clearTimeout(tm); res(m); }; BK.frame.contentWindow.postMessage(Object.assign({bank:BK.tok,rid},q),'*'); }); }
+    B.onReady=m=>{ clearTimeout(tm); m.err?rej(new Error(m.err)):res(m); }; });
+  f.srcdoc=srcdoc; document.body.appendChild(f); B.frame=f;
+  const m=await ready; B.ready=true; B.cat=m.teks; B.from=from; return m; }
+addEventListener('message',e=>{ const m=e.data; if(!m||!m.bank) return;
+  const B=[BK].concat(Object.values(MBK)).find(x=>x.tok&&m.bank===x.tok&&x.frame&&e.source===x.frame.contentWindow); if(!B) return;
+  if(m.op==='ready'){ if(B.onReady) B.onReady(m); return; }
+  const w=B.wait[m.rid]; if(w){ delete B.wait[m.rid]; w(m); } });
+function bankAsk(q,B){ B=B||BK; return new Promise(res=>{ const rid=++B.rid; const tm=setTimeout(()=>{ delete B.wait[rid]; res({err:'The question bank did not answer.'}); },15000);
+  B.wait[rid]=m=>{ clearTimeout(tm); res(m); }; B.frame.contentWindow.postMessage(Object.assign({bank:B.tok,rid},q),'*'); }); }
+/* Grades 6-8 Math practice questions (Kody 11/29): the same practice makers as the Grades 6-8 Math warm-up generator
+   (warmup/math/index.html), one sandboxed frame per grade (setGrade picks the grade), loaded the first time Saved or
+   Generated is opened for that grade. Released Grade 6-8 questions still come from the full released tests only. */
+const MATHG={math6:6,math7:7,math8:8}, MBK={};
+const genOK=c=>c==='alg1'||!!MATHG[c];   // grade levels with Saved and Generated questions
+const gensOf=t=>!t?0:MATHG[QB.course]?((MBK[QB.course]||{}).gens||{})[t.k]||0:t.gens;
+async function siteText(path){ let err=null;
+  for(const u of [BANKRAW().replace(/warmup\/index\.html$/,path), BANKURL().replace(/warmup\/index\.html$/,path)+'?t='+Date.now()]){ try{ const r=await fetch(u,{cache:'no-store'}); if(r.ok) return await r.text(); err=err||new Error(r.status===404?'notfound':'HTTP '+r.status); }catch(e){ err=e; } }
+  try{ const r=await viaServer(path); if(r.ok) return await r.text(); }catch(e){}
+  throw err||new Error('notfound'); }
+function mathBank(c){ const B=MBK[c]||(MBK[c]={frame:null,tok:null,ready:false,cat:null,wait:{},rid:0,p:null,gens:null});
+  if(!B.p) B.p=(async()=>{ const txt=await siteText('warmup/math/index.html');
+    await bankLoad(txt,'GitHub (warmup/math/index.html)',B,'if(typeof setGrade==="function") setGrade('+MATHG[c]+');');
+    const g={}; (B.cat||[]).forEach(t=>g[t.k]=t.gens); B.gens=g; return B; })().catch(e=>{ B.p=null; throw e; });
+  return B.p; }
 
 const fnBack=s=>s.replace(/"fn:((?:[^"\\]|\\.)*)"/g,(q,src)=>'('+JSON.parse('"'+src+'"')+')');
 const shuffle=a=>{ a=a.slice(); for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; };
@@ -4615,7 +4632,7 @@ const isSaved=e=>e.from!=='gen'?false:QB.saved.some(x=>x.bid===bidOf(e));
 
 /* ---------- loading ---------- */
 function bkOpenPage(){ oeBankUnmount(); $('#bkpage').hidden=false; $('#tpage').hidden=true; $('#mpage').hidden=true; $('#bkBack').textContent=QB.mine?'Back to My sessions':'Back to Tests'; cartLoad(); renderCart();
-  QB.course=QB.cart.length?entryCourse(QB.cart[0]):COURSES[store('qbCourse')]?store('qbCourse'):bkCourseFor(); $('#bkCourse').value=QB.course; if(QB.course!=='alg1') QB.mode='rel';
+  QB.course=QB.cart.length?entryCourse(QB.cart[0]):COURSES[store('qbCourse')]?store('qbCourse'):bkCourseFor(); $('#bkCourse').value=QB.course; if(!genOK(QB.course)) QB.mode='rel';
   if(!$('#bkTitle').value.trim()) $('#bkTitle').value=defTitle(QB.course); bkIdAuto();
   if(!QB.loading) QB.loading=qbLoad(); else if(QB.ready) Promise.all([loadUsage(),loadSaved()]).then(()=>{ fillFilters(); if(!QB.cartView) refreshView(); renderCart(); }); }
 /* a teacher starts on the grade level they teach (the Subject column on Teachers); anyone else on Algebra I */
@@ -4672,16 +4689,20 @@ async function bankStd(k){ if(QB.bankCache[k]) return QB.bankCache[k];
 function fillFilters(){ const sel=$('#bkStd'), cur=sel.value, csel=$('#bkCat'), ccur=csel.value, C=CRS(), L=stdList(); let h='', last=-1;
   const tcount=k=>Object.values(QB.tests).reduce((a,l)=>a+l.filter(e=>e.std===k&&e.course===QB.course).length,0);   // 8.10A is Grade 8 Math and Social Studies
   const count=t=>t.bank.filter(b=>!QB.testYears.has(b.year)).length+tcount(t.k);
-  const num=t=>QB.mode==='rel'?count(t):QB.mode==='saved'?QB.saved.filter(x=>x.std===t.k).length:t.gens;
-  /* Saved and Generated questions come from the question bank file, which is Algebra I only */
-  document.querySelectorAll('#bkSrc button').forEach(b=>b.hidden=QB.course!=='alg1'&&b.dataset.v!=='rel');
+  const num=t=>QB.mode==='rel'?count(t):QB.mode==='saved'?QB.saved.filter(x=>x.std===t.k).length:gensOf(t);
+  /* Saved and Generated questions: Algebra I (the question bank file) and Grades 6-8 Math (warmup/math, Practice only) */
+  document.querySelectorAll('#bkSrc button').forEach(b=>b.hidden=!genOK(QB.course)&&b.dataset.v!=='rel');
+  const fr=document.querySelector('#bkGenMode button[data-v="fresh"]'); if(fr) fr.hidden=QB.course!=='alg1';
+  if(QB.course!=='alg1'&&QB.gmode!=='gen'){ QB.gmode='gen'; segSet('#bkGenMode','gen'); QB.genKey=''; }
+  if(MATHG[QB.course]&&QB.mode==='gen'&&!(MBK[QB.course]||{}).gens){ const c=QB.course; bankSay('Loading the '+esc(CRS().name)+' practice questions…');
+    mathBank(c).then(()=>{ bankSay(''); if(QB.course===c&&QB.mode==='gen'){ fillFilters(); refreshView(); } }).catch(e=>{ bankSay('Could not load the '+esc(COURSES[c].name)+' practice questions: '+errText(e),'err'); over(null); }); }
   const cats=[...new Set(L.map(t=>t.cat))];
   csel.innerHTML='<option value="">All topics</option>'+cats.map(c=>`<option value="${c}">${c}. ${esc(C.cats[c]||'')}  [${L.filter(t=>t.cat===c).reduce((a,t)=>a+num(t),0)}]</option>`).join('');
   csel.value=cats.includes(+ccur)?ccur:''; const topic=+csel.value||0;
   if(QB.mode!=='gen') h+=`<option value="*">${topic?'All standards in this topic':'All standards'}</option>`;
   L.filter(t=>!topic||t.cat===topic).forEach(t=>{ if(t.cat!==last){ if(last!==-1) h+='</optgroup>'; last=t.cat; h+=`<optgroup label="${t.cat}. ${esc(C.cats[t.cat]||'')}">`; }
     const n=num(t);
-    h+=`<option value="${esc(t.k)}" ${QB.mode==='gen'&&!t.gens&&!t.bank.some(b=>b.regen)?'disabled':''}>${esc(t.k)}  ${esc(t.label)}${t.r?' (R)':''}  [${n}]</option>`; });
+    h+=`<option value="${esc(t.k)}" ${QB.mode==='gen'&&!gensOf(t)&&!t.bank.some(b=>b.regen)?'disabled':''}>${esc(t.k)}  ${esc(t.label)}${t.r?' (R)':''}  [${n}]</option>`; });
   sel.innerHTML=h+'</optgroup>';
   if([...sel.options].some(o=>o.value===cur&&!o.disabled)) sel.value=cur; else if(QB.mode==='gen') sel.value=([...sel.options].find(o=>!o.disabled)||{}).value||'';
   const years=[...new Set((BK.cat||[]).flatMap(t=>t.bank.map(b=>b.year)).concat(Object.values(QB.tests).flatMap(l=>l.map(e=>e.year))).filter(Boolean))].sort((a,b)=>b-a);
@@ -4691,7 +4712,7 @@ const segSet=(sel,v)=>document.querySelectorAll(sel+' button').forEach(b=>b.setA
 document.querySelectorAll('#bkSrc button').forEach(b=>b.onclick=()=>{ if(QB.mode===b.dataset.v) return; QB.mode=b.dataset.v; segSet('#bkSrc',QB.mode); fillFilters(); refreshView(); });
 document.querySelectorAll('#bkGenMode button').forEach(b=>b.onclick=()=>{ if(QB.gmode===b.dataset.v) return; QB.gmode=b.dataset.v; segSet('#bkGenMode',QB.gmode); QB.genKey=''; refreshView(); });
 $('#bkStd').onchange=()=>refreshView(); $('#bkCat').onchange=()=>{ fillFilters(); refreshView(); };
-$('#bkCourse').onchange=e=>{ const old=QB.course; QB.course=e.target.value; keep('qbCourse',QB.course); if(QB.course!=='alg1'&&QB.mode!=='rel'){ QB.mode='rel'; segSet('#bkSrc','rel'); }
+$('#bkCourse').onchange=e=>{ const old=QB.course; QB.course=e.target.value; keep('qbCourse',QB.course); if(!genOK(QB.course)&&QB.mode!=='rel'){ QB.mode='rel'; segSet('#bkSrc','rel'); }
   if($('#bkTitle').value.trim()===''||$('#bkTitle').value.startsWith(COURSES[old].title+':')){ $('#bkTitle').value=defTitle(QB.course); bkIdAuto(); cartSave(); }
   $('#bkCat').value=''; $('#bkStd').value='*'; QB.genKey=''; fillFilters(); refreshView(); }; $('#bkHideUsed').onchange=e=>{ keep('qbHideUsed',e.target.checked); refreshView(); }; $('#bkType').onchange=()=>refreshView(); $('#bkSort').onchange=()=>refreshView();
 $('#bkMore').onclick=()=>genMore(5); $('#bkRegen').onclick=()=>{ QB.genKey=''; refreshView(); };
@@ -4727,8 +4748,9 @@ function sendPage(append,empty){ const part=QB.view.slice(QB.shown,QB.shown+PAGE
   over(null); }
 /* generated questions (kept until "Start over" or another standard) */
 async function genView(k,seq){ const key=k+'|'+QB.gmode+'|'+[...QB.years].join(',');
-  const t=stdInfo(k); $('#bkGenHint').textContent=!t?'':QB.gmode==='gen'?(t.gens?plural(t.gens,'kind')+' of practice question for this standard. Each click makes new ones.':'No practice questions for this standard.'):'Released questions for this standard, with new numbers.';
+  const t=stdInfo(k), ng=gensOf(t); $('#bkGenHint').textContent=!t?'':QB.gmode==='gen'?(ng?plural(ng,'kind')+' of practice question for this standard. Each click makes new ones.':'No practice questions for this standard.'):'Released questions for this standard, with new numbers.';
   $('#bkMore').hidden=QB.gmode!=='gen';
+  if(MATHG[QB.course]&&!(MBK[QB.course]||{}).gens){ over('Loading the practice questions…'); return; }   // fillFilters started the load; it refreshes when ready
   if(QB.genKey!==key){ QB.genKey=key; QB.gen=[]; over('Making questions…');
     if(QB.gmode==='gen'){ await genMore(5,seq,true); return; }
     const pool=(t?t.bank:[]).filter(b=>b.regen&&QB.years.has(b.year));
@@ -4736,7 +4758,8 @@ async function genView(k,seq){ const key=k+'|'+QB.gmode+'|'+[...QB.years].join('
       if(r.item) QB.gen.push({uid:'g'+(++QB.gid), from:'gen', fresh:true, year:b.year, q:qOf(b.src), std:k, item:r.item}); } }
   showGen(false); }
 async function genMore(n,seq,first){ const k=$('#bkStd').value; seq=seq||viewSeq; const btn=$('#bkMore'); btn.disabled=true; const start=QB.gen.length;
-  for(let i=0;i<n;i++){ const r=await bankAsk({op:'item',teks:k,mode:'gen',avoid:QB.gen.concat(QB.saved).map(e=>e.item.stem)}); if(seq!==viewSeq){ btn.disabled=false; return; }
+  let B=BK; if(MATHG[QB.course]){ try{ B=await mathBank(QB.course); }catch(e){ btn.disabled=false; bankSay('Could not load the practice questions: '+errText(e),'err'); over(null); return; } }
+  for(let i=0;i<n;i++){ const r=await bankAsk({op:'item',teks:k,mode:'gen',avoid:QB.gen.concat(QB.saved).map(e=>e.item.stem)},B); if(seq!==viewSeq){ btn.disabled=false; return; }
     if(r.item) QB.gen.push({uid:'g'+(++QB.gid), from:'gen', year:0, q:0, std:k, item:r.item}); else { if(!QB.gen.length) bankSay(esc(r.skip||r.err||'Could not make a question.'),'err'); break; } }
   btn.disabled=false;
   if(first||QB.cartView) showGen(false); else { const add=QB.gen.slice(start); QB.view=QB.gen.slice(); QB.shown=QB.view.length; $('#bkCount').innerHTML=`<b>${QB.gen.length}</b> question${QB.gen.length===1?'':'s'} made`;
