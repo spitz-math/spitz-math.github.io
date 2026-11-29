@@ -129,3 +129,9 @@ Go-live steps: GO_LIVE.md. Gameplay check adapter draft: qa_adapter_jump_man.js.
 - v41 game feel pass (spitz-game-feel, 2026-11-29): V41 part, CSS only, on top of the v27 juice (which already covers the tower).
   Right answer tile pops (scale overshoot + green glow), wrong tile nudges sideways; a lost heart rings pink and shakes in the left
   panel, refilled hearts ring gold one after another. Reduce motion: no pop, nudge or shake. Tests: tests/v41.js (7 checks).
+- v42 balance check fixes (Kody 2026-11-29 "all of those should be fixed", reviews/balance_super_jump_man_v41_2026-11-29/RESULTS.md):
+  V42 part. WAY_MIN_S 20 (bots: skilled all right 20-22 questions, was 38-50; slower all right 16-20, unchanged); a save in mid-fall
+  keeps S.fallH (plus a save on pagehide) and a reload stands you on the highest ledge at or below it; the 6 s idle sign says
+  "MOVE! ROCKS ARE FALLING" in a Rockfall stretch; restart box: Y blocked, Yes needs a second tap in 3 s (game only, kit untouched);
+  a pop explains the Wall Kick goal; the stuck fog slowdown lasts 8 s per stuck spot, only while keys are pressed, and its hint says
+  "fog slowed for 8 s". Tests: tests/v42.js (7 checks).

@@ -1214,7 +1214,7 @@ function drawNudge(){ if(!S.started||S.over||S.way||S.offer||banner) return; var
       cx.fillStyle='#1B1328'; cx.fillRect(x-20,y-26,40,20); cx.fillRect(x-28,y-8,56,8); cx.fillRect(x-20,y,40,8); cx.fillRect(x-12,y+8,24,8); cx.fillRect(x-4,y+16,8,6);
       cx.fillStyle='#FFC23D'; cx.fillRect(x-14,y-22,28,16); cx.fillRect(x-22,y-6,44,6); cx.fillRect(x-14,y,28,6); cx.fillRect(x-6,y+6,12,8); } }
   if((S.idleT||0)>NUDGE_S){ var py=Math.round(sy(P.h))-170+bob; panel(W/2-250,py-40,500,62); cx.textAlign='center'; cx.fillStyle='#FFC23D'; cx.font='400 34px '+DF;
-    cx.fillText(fogOn()?'CLIMB! THE FOG IS COMING ↑':'CLIMB! RUN AND JUMP ↑',W/2,py+2); } }
+    cx.fillText(S.rockOn&&!S.rush?'MOVE! ROCKS ARE FALLING ↑':fogOn()?'CLIMB! THE FOG IS COMING ↑':'CLIMB! RUN AND JUMP ↑',W/2,py+2); } }   /* v42: rocks named */
 /* v13 (Kody's v12 notes): "two questions and a spare third if needed"; rocks take a heart (never the last one);
    the fog climbs faster near the end and keeps up with climbers who have every move ("once i had all the upgrades i was
    FLYING and never in any danger"). lateK runs 0 -> 1 from 1:30 into the round to the end; each learned move adds speed
@@ -1922,6 +1922,44 @@ setInterval(function(){ if(!S||!S.started||S.over){ heartsSeen41=null; return; }
     else for(var k2=heartsSeen41;k2<h;k2++) (function(k3,n){ setTimeout(function(){ heartRing41(k3,'gain'); },n*90); })(k2,k2-heartsSeen41); }
   heartsSeen41=h; },80);
 window.__G41={ ring:heartRing41 };
+
+/* ================= v42 (Kody 2026-11-29 "all of those should be fixed": balance check of v41, reviews/balance_super_jump_man_v41_2026-11-29) =================
+   1 WAYSTONE PACE: a Waystone is never sooner than 20 s of climbing after the last one (it moves up a floor). A skilled climber got 38-50
+     questions a run; bots now: skilled all right 20-22, slower all right 16-18 (was 16-20).
+   2 a reload in mid-fall keeps the fall: the save notes how low you have fallen below your last ledge (and saves as the page closes);
+     on reload you stand on the highest ledge at or below that height, not back on the ledge you jumped from.
+   3 standing still: the 6 s idle sign says "MOVE! ROCKS ARE FALLING" in a Rockfall stretch (it only spoke of the fog before).
+   4 restart box (Shift+R): the Y key does nothing; "Yes" needs a second tap within 3 s ("Tap again to start over"). This game only:
+     the shared kit is untouched.
+   5 when the Wall Kick goal appears, a pop says how to do one.
+   6 the stuck slowdown (fog at 40%) lasts 8 s per stuck spot and only while you are pressing keys; its hint says so on screen. */
+WAY_MIN_S=20;
+/* 2 */
+var save42=save;
+save=function(){ try{ if(S&&S.started&&!S.over&&P&&!P.on&&!S.way&&!S.offer){ var lp=plats[S.pi||0]; S.fallH=(lp&&P.h<lp.h-40)?Math.round(P.h):null; } else if(S) S.fallH=null; }catch(e){}
+  return save42.apply(this,arguments); };
+addEventListener('pagehide',function(){ try{ if(S&&S.started&&!S.over&&!STALE&&localStorage.getItem(KEY)!==null) save(); }catch(e){} });   /* only a run that is still saved: a wipe or a new game stays wiped */
+var resetTower42=resetTower;
+resetTower=function(){ resetTower42.apply(this,arguments);
+  if(S&&S.started&&!S.over&&S.fallH!=null){ var i=S.pi||0, fh=S.fallH; S.fallH=null;
+    if(plats[i]&&fh<plats[i].h){ while(i>0&&plats[i].h>fh+1) i--; var p=plats[i]; S.pi=i; P.on=p; P.h=p.h; P.x=p.floor?W/2:cxAt(p,gt); P.lastI=i; P.vx=0; P.vy=0; cam=P.h; } } };
+/* 3 (the idle sign after 6 s already existed; on the shared test machine it showed late) now names the rocks in a Rockfall stretch: see drawNudge */
+/* 4 */
+(function(){ var y=$('sz-askyes'), armed=0, T=null; if(!y) return; var label=y.textContent.replace(/\s*\(Y\)\s*$/,''); y.textContent=label;
+  function disarm(){ armed=0; clearTimeout(T); y.textContent=label; y.classList.remove('arm42'); }
+  addEventListener('keydown',function(e){ var a=$('sz-ask'); if(!a||a.hidden) return; if((e.key||'').toLowerCase()==='y'){ e.preventDefault(); e.stopImmediatePropagation(); } },true);
+  addEventListener('click',function(e){ if(!e.target||e.target.id!=='sz-askyes') return; if(armed) { disarm(); return; }
+    e.preventDefault(); e.stopImmediatePropagation(); armed=1; y.textContent='Tap again to start over'; y.classList.add('arm42'); clearTimeout(T); T=setTimeout(disarm,3000); },true);
+  new MutationObserver(function(){ var a=$('sz-ask'); if(a&&a.hidden&&armed) disarm(); }).observe($('sz-ask'),{attributes:true,attributeFilter:['hidden']});
+  window.__G42ask=function(){ return {armed:armed,label:y.textContent}; }; })();
+/* 5 */
+var makeGoal42=makeGoal;
+makeGoal=function(k){ var g=makeGoal42.apply(this,arguments); if(k==='bounce'&&S&&S.started&&!S.over&&P) setTimeout(function(){ if(!S.over) pop(P.x,P.h+260,'WALL KICK GOAL','jump just as you hit a side wall','#7CF0FF',true); },400); return g; };
+/* 6 */
+var STUCK_FOG_S=8;
+fogSpeed=function(){ var slow=STUCK_HINT>0&&stuckT>=STUCK_HINT&&stuckT<STUCK_HINT+STUCK_FOG_S&&gt-inputAt<2; return fogSpeed37()*(slow?STUCK_FOG:1); };
+var pop42=pop; pop=function(x,h,t,s){ if(t==='RUN, THEN JUMP') s='fog slowed for 8 s'; return pop42.apply(this,[x,h,t,s].concat([].slice.call(arguments,4))); };
+window.__G42={ fallH:function(){ return S.fallH; } };
 
 /* ================= START / END ================= */
 document.querySelectorAll('.jm-len').forEach(function(b){ b.addEventListener('click',function(){ document.querySelectorAll('.jm-len').forEach(function(x){ x.classList.toggle('on',x===b); }); S.len=+b.dataset.len; timerDraw(); }); });

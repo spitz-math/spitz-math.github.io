@@ -494,6 +494,8 @@ t = swap(t, "/* ================= START / END", parts['V38'] + "\n/* ===========
 t = swap(t, "/* ================= START / END", parts['V39'] + "\n/* ================= START / END")
 # ---- v41: game feel pass (answer tile pop/nudge, heart rings): see the V41 part of remaster.js
 t = swap(t, "/* ================= START / END", parts['V41'] + "\n/* ================= START / END")
+# ---- v42: balance check fixes (Kody 2026-11-29 "all of those should be fixed"): see the V42 part of remaster.js
+t = swap(t, "/* ================= START / END", parts['V42'] + "\n/* ================= START / END")
 t = swap(t, "if(S.way||S.offer){ cam+=(P.h-cam)*Math.min(1,dt*6); return; }", "if(S.way||S.offer){ cam+=(P.h+wayCamT()-cam)*Math.min(1,dt*6); return; }")
 HOOKS = r"""<script>
 /* v35: the full test hooks stay only where tests run: a test copy opened from disk (name ends _mult, _test or _candidate, or
