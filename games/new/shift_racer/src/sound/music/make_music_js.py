@@ -18,5 +18,10 @@ for key, wav, ch, q in (('race', 'race_loop.wav', 2, '2'), ('chase', 'chase_laye
 js = ('/* Shift Racer Turbo race song "Turbo Nights" (sound/music/make_shift_song.py + make_music_js.py). Original; instruments FluidR3_GM SoundFont (MIT).\n'
       '   race = 77 s dance-pop house loop (124 BPM, G major), chase = police chase layer, same length, faded in by game.js while police are on you. */\n'
       'var SRM={"rate":48000,"len":%d,"race":"%s",\n"chase":"%s"};\n' % (out['len'], out['race'], out['chase']))
-open(os.path.join(here, '..', '..', 'music.js'), 'w').write(js)
+old = os.path.join(here, '..', '..', 'music.js')
+if os.path.exists(old) and os.environ.get('NEW_RACE') != '1':   # keep the approved race loop byte-for-byte (Vorbis bytes differ each encode)
+    import re
+    prev = re.search(r'"race":"([^"]*)"', open(old).read()).group(1)
+    js = js.replace(out['race'], prev)
+open(old, 'w').write(js)
 print('music.js', len(js) // 1024, 'KB, len', out['len'])

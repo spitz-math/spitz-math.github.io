@@ -25,8 +25,9 @@ GM = dict(bass=38, piano=0, pad=89, lead=80, bell=11, sax=65)
 MIX = {'sax': (-21.5, 0.0, 0.26, 6000), 'lead': (-22.5, 0.0, 0.32, 4500), 'bell': (-29.0, 0.2, 0.30, 6000),
        'piano': (-25.0, -0.15, 0.18, 6000), 'pad': (-31.0, 0.15, 0.25, 3500), 'bass': (-22.0, 0.0, 0.0, 2200),
        'drums': (-21.5, 0.0, 0.08, 8000)}
-CHASE_GM = dict(cbass=38, cstab=65, csaw=81)
+CHASE_GM = dict(cbass=38, cstab=65, csaw=81, siren=80, trem=48)
 CHASE_MIX = {'cbass': (-23.0, 0.0, 0.0, 1800), 'cstab': (-24.0, 0.25, 0.20, 5500), 'csaw': (-28.0, -0.25, 0.25, 4000),
+             'siren': (-25.0, 0.0, 0.22, 4500), 'trem': (-27.0, -0.3, 0.15, 5000),
              'drums': (-21.0, 0.0, 0.06, 8000)}
 
 
@@ -68,21 +69,41 @@ def song():
 
 
 def chase():
-    """Same length, same chords: harder drums, rolling 16th bass, sax stabs, saw drive. Faded in by the game during HEAT."""
+    """Same length, same chords; faded in by the game during HEAT. v2 (Kody 2026-11-29: louder, more panic):
+    two-tone 'siren' synth (5th <-> root above, in 8ths), tremolo strings in 16ths, rising chord-tone runs into every 4th bar,
+    rolling 16th bass, sax stabs, power-chord saw, driving snare 8ths + toms, crash every 4 bars."""
     s = Song(124, 4, PROG, seed=17)
     for bar, ch in enumerate(PROG):
         b0, r = bar * 4, r1.low(r1.ROOT[ch], n('E2'))
         for k in range(16):
             if k % 4 != 2:                                      # leave the house off-beat bass room
-                s.add('cbass', b0 + k * 0.25, 0.2, r + 12 * (k % 2), 84 if k % 4 == 0 else 68)
+                s.add('cbass', b0 + k * 0.25, 0.2, r + 12 * (k % 2), 86 if k % 4 == 0 else 70)
         for p in tri(ch, n('G4')):
-            s.add('cstab', b0 + 0, 0.3, p, 88)
-            s.add('cstab', b0 + 0.75, 0.3, p, 80)
+            s.add('cstab', b0 + 0, 0.3, p, 92)
+            s.add('cstab', b0 + 0.75, 0.3, p, 84)
         for k in range(8):
             for p in (r + 12, r + 19):                         # root + fifth saw drive (power chord, no thirds)
-                s.add('csaw', b0 + k * 0.5, 0.42, p, 70 if k % 2 else 82)
-        s.drums(bar, {SNARE: '....x.......x...', RIDE: 'x.x.x.x.x.x.x.x.', TOM_LO: '..............o.' if bar % 4 == 3 else '................',
-                      KICK: '......o.......o.'})
+                s.add('csaw', b0 + k * 0.5, 0.42, p, 74 if k % 2 else 86)
+        fifth, top = r1.low(r1.ROOT[ch], n('C6')) - 5, r1.low(r1.ROOT[ch], n('C6'))
+        for k in range(8):                                      # the two-tone siren: 5th below, root, 5th below, root ...
+            s.add('siren', b0 + k * 0.5, 0.46, fifth if k % 2 == 0 else top, 84)
+        v = tri(ch, n('E4'))
+        if bar % 4 == 3:                                        # rising run of chord tones into the next phrase
+            run = [x + 12 * o for o in (0, 1) for x in v] + [v[0] + 24, v[1] + 24]
+            for k in range(8):
+                for p in v[:2]:
+                    s.add('trem', b0 + k * 0.25, 0.22, p, 80)
+            for k, p in enumerate(run):
+                s.add('trem', b0 + 2 + k * 0.25, 0.22, p, 86 + k)
+        else:
+            for k in range(16):
+                for p in v[:2]:
+                    s.add('trem', b0 + k * 0.25, 0.22, p, 82 if k % 4 == 0 else 70)
+        s.drums(bar, {SNARE: 'o.-.x.-.o.-.x.-.', RIDE: 'x.x.x.x.x.x.x.x.', KICK: '......o.......o.',
+                      TOM_LO: '..............o.' if bar % 2 == 1 else '................',
+                      TOM_HI: '............o...' if bar % 4 == 3 else '................'})
+        if bar % 4 == 0:
+            s.add('drums', b0, 1.0, CRASH, 90)
     return s
 
 
@@ -97,10 +118,10 @@ if __name__ == '__main__':
     comment = 'Shift Racer Turbo (Spitz Arcade). Original audio. Instruments: FluidR3_GM SoundFont (c) Frank Wen, MIT license.'
     s = song(); c = chase()
     print('race  out-of-key / long non-chord:', in_check(s, ['lead', 'bell', 'sax', 'piano', 'bass']))
-    print('chase out-of-key / long non-chord:', in_check(c, ['cbass', 'cstab', 'csaw']))
+    print('chase out-of-key / long non-chord:', in_check(c, ['cbass', 'cstab', 'csaw', 'siren', 'trem']))
     x = render_song(s, 'race_loop', 'Shift Racer Turbo - Turbo Nights (race loop)', GM, MIX, OUT, echo_beats=0.75, feedback=0.3, target_lufs=-16.0)
     y = render_song(c, 'chase_layer', 'Shift Racer Turbo - Turbo Nights (police chase layer)', CHASE_GM, CHASE_MIX, OUT,
-                    echo_beats=0.75, feedback=0.25, target_lufs=-19.0)
+                    echo_beats=0.75, feedback=0.25, target_lufs=-17.0)
     assert x.shape == y.shape
     both = x + y
     print('race+chase together: %.1f LUFS, peak %.1f dBFS' % (lufs(both), 20 * np.log10(np.abs(both).max())))
