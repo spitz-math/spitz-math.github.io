@@ -37,6 +37,7 @@ const A = {
 
   /* Finish the tray with real keys, then pull back on the slingshot and let go: a real mouse drag across the canvas. */
   async act(pg) {
+    await pg.waitForFunction(() => !__G.state().trayDue, null, { timeout: 5000 }).catch(() => {});   /* v27: a new fort's card comes after its name banner */
     for (let i = 0; i < 6; i++) {
       const t = await pg.evaluate(() => { const T = __G.state().tray; return T ? { r: T.q ? T.q.choices.findIndex(c => c.ok) : -1, done: !!T.done } : null; });
       if (!t) break;
@@ -80,6 +81,7 @@ const A = {
 
     { name: 'question card: guards (fresh card, miss waits, right moves on, reload keeps the miss)', async run(r) {
       const pg = await r.page('chromebook'); await A.open(pg); await pg.fill('#bl-nameinput', 'Test S'); await pg.click('#bl-go');
+      await pg.waitForFunction(() => __G.state().tray, null, { timeout: 8000 }).catch(() => {});   /* v27: the fort name shows for about a second before the card */
       await pg.keyboard.press('Digit1'); await sleep(60);
       r.check('a key in the first moment of a fresh card does not answer it (double tap on the clear banner)', 0, (await A.snapshot(pg)).answered);
       await sleep(600); const t = await tray(pg); await pg.keyboard.press('Digit' + ((t.r + 1) % t.n + 1)); await sleep(300);

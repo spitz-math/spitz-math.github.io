@@ -1,0 +1,101 @@
+"""v27 final art pass (Kody 2026-11-29: "All." on the 14-item art pass list). Runs after art_patch.py.
+usage: python3 polish_patch.py in.html out.html"""
+import sys
+src, dst = sys.argv[1], sys.argv[2]
+h = open(src).read()
+def rep(a, b, n=1):
+    global h; c = h.count(a); assert c == n, (c, a[:90]); h = h.replace(a, b)
+
+# 1. every fort shows its name banner for about a second BEFORE the card drops in (it used to sit hidden under the card,
+#    with stray letters like "ND!" poking out). Firing waits meanwhile (S.trayDue), as it already did for the King.
+rep("if(code==='king'&&!FASTSIM&&!RM){ S.tray=null; S.trayDue=1; save(); setTimeout(function(){ if(!S.over&&!S.won&&!S.clearing&&!S.tray&&S.trayDue&&fortOf(S.level).d==='king') trayOpen(); },1150); } else trayOpen();",
+    "if(!FASTSIM){ var lv0=S.level; S.tray=null; S.trayDue=1; save(); setTimeout(function(){ if(!S.over&&!S.won&&!S.clearing&&!S.tray&&S.trayDue&&S.level===lv0) trayOpen(); },code==='king'?1150:1100); } else trayOpen();")
+rep("function trayOpen(){ S.trayDue=0;", "function trayOpen(){ if(banner&&!banner.stars&&banner.t<110) banner.t=110; S.trayDue=0;")
+
+# 2. the Castle looks like a castle: two stone towers with lookouts, a stone gate with a Muncher and TNT inside,
+#    and a wall walk on top with a guard hut and boulders. Built from the approved block art only.
+rep("wall:function(){ return [430,function(x){ var h=180+Math.floor(r()*60); blk('stone',x+20,GY-h/2,40,h); blk('stone',x+410,GY-h/2,40,h); blk('wood',x+215,GY-h-ROOF/2,430,ROOF); t=GY-h-ROOF;",
+    "wall:function(){ return [430,function(x){ var th=3+(r()<0.5?1:0); [x+32,x+398].forEach(function(tx){ var tt=col(tx,GY,'stone',th); blk('wood',tx,tt-ROOF/2,84,ROOF); mun(tx,tt-ROOF-MUNCH_R); });"
+    " blk('stone',x+128,GY-75,POST,150); blk('stone',x+302,GY-75,POST,150); blk('stone',x+215,GY-150-ROOF/2,300,ROOF); t=GY-150-ROOF;"
+    " mun(x+180,GY-MUNCH_R,0); tnt(x+252,GY); t2=hut(x+215,t,r()<0.5?'glass':'wood',110,90); rock(x+108,t); rock(x+322,t); tip='Storm the castle!'; }]; },\n      wallOld:function(){ return [430,function(x){ var h=180+Math.floor(r()*60); blk('stone',x+20,GY-h/2,40,h); blk('stone',x+410,GY-h/2,40,h); blk('wood',x+215,GY-h-ROOF/2,430,ROOF); t=GY-h-ROOF;")
+
+# 3. the win moment: the fed King becomes the painted happy King, bouncing on the roof; his painted crown flips up
+#    off his head and lands back on it (was: he faded out and a flat drawn crown fell)
+rep("J.kingLanded=0; J.crown=null;", "J.kingLanded=0; J.crown=null; J.happy=null;")
+rep("if(m.hp<=0){ SND.crown(); J.slowUntil=now()+1300; J.crown={", "if(m.hp<=0){ SND.crown(); J.slowUntil=now()+1300; J.happy={x:m.position.x,t0:now()}; J.crown={")
+rep("function drawMuncher(m,t){ var c=cx, x=m.position.x, y=m.position.y, k=1, a=1, INK='#2B1B14';",
+    "function drawMuncher(m,t){ var c=cx, x=m.position.x, y=m.position.y, k=1, a=1, INK='#2B1B14'; if(m.king&&J.happy&&SPRok) return;")
+rep("  if(J.crown){ var cr=J.crown; if(!RM){",
+    """  if(J.happy&&SPRok){ var hk=J.happy, el=(now()-hk.t0)/1000, q5=SPRL.k5, s5=2.0, w5=q5[2]*s5, h5=q5[3]*s5, kx=Math.max(760,Math.min(W-230,hk.x)), fade=Math.min(1,el/0.25),
+      bo=RM?0:Math.abs(Math.sin(el*5.2))*46*Math.max(0,1-el/3.4), sq=RM?1:1+0.06*Math.cos(el*10.4)*Math.max(0,1-el/3.4), cl=38, cp=RM?1:Math.min(1,Math.max(0,(el-0.15)/1.25));
+    c.save(); c.globalAlpha=fade; c.translate(kx,GY-bo); c.scale(1/sq,sq);
+    if(cp<1){ c.save(); c.beginPath(); c.rect(-w5/2-20,-h5+cl*s5,w5+40,h5); c.clip(); c.drawImage(SPR,q5[0],q5[1],q5[2],q5[3],-w5/2,-h5,w5,h5); c.restore();
+      var cy=-h5-4*300*cp*(1-cp); c.save(); c.translate(0,cy+cl*s5/2); c.rotate(cp*Math.PI*4); c.drawImage(SPR,q5[0]+42,q5[1],74,cl,-37*s5,-cl*s5/2,74*s5,cl*s5); c.restore(); }
+    else c.drawImage(SPR,q5[0],q5[1],q5[2],q5[3],-w5/2,-h5,w5,h5);
+    c.restore(); dirty=true; }
+  if(J.crown&&!(J.happy&&SPRok)){ var cr=J.crown; if(!RM){""")
+
+# 4. the King's meter says "FEED HIM 3 MORE" inside its own dark pill (it sat on a cloud), and his special-burger hint sits lower
+rep("bw=kmax*74+34, bx0=W/2-bw/2, by0=150;", "bw=kmax*74+34+330, bx0=W/2-bw/2, by0=150;")
+rep("canvasText(kfed>=kmax?'FULL!':'FEED HIM '+(kmax-kfed)+' MORE',W/2,by0+112,34,kfed>=kmax?'#FFC53D':'#FFF4DC'); }",
+    "canvasText(kfed>=kmax?'FULL!':'FEED HIM '+(kmax-kfed)+' MORE',bx0+kmax*74+34+165,by0+35,36,kfed>=kmax?'#FFC53D':'#FFF4DC'); }")
+rep("fortOf(S.level).d==='king'?322:S.wind?252:210", "fortOf(S.level).d==='king'?282:S.wind?262:210")
+
+# 7. wind: a dark sign with a gold arrow that grows with the wind (was a thin white arrow on a cream cloud); hidden while a fort clears
+rep("if(S.wind){ var wl=Math.abs(S.wind)*2400, wd=S.wind>0?1:-1, wy=162; cx.save();",
+    """if(S.wind&&!S.clearing){ var wl=Math.abs(S.wind)*2400, wd=S.wind>0?1:-1, wy=172, pw2=wl+190, px2=W/2-pw2/2;
+      cx.save(); cx.fillStyle='rgba(43,27,20,.86)'; cx.strokeStyle='#2B1B14'; cx.lineWidth=5; cx.beginPath(); if(cx.roundRect) cx.roundRect(px2,wy-34,pw2,68,34); else cx.rect(px2,wy-34,pw2,68); cx.fill(); cx.stroke(); cx.restore();
+      canvasText('WIND',wd>0?px2+62:px2+pw2-62,wy+15,32,'#FFF4DC');
+      var ax=wd>0?px2+124:px2+pw2-124; cx.save(); cx.lineCap='round'; cx.strokeStyle='#05030C'; cx.lineWidth=15; cx.beginPath(); cx.moveTo(ax,wy); cx.lineTo(ax+wd*(wl-10),wy); cx.stroke(); cx.strokeStyle='#FFC53D'; cx.lineWidth=8; cx.stroke();
+      cx.fillStyle='#FFC53D'; cx.strokeStyle='#05030C'; cx.lineWidth=4; cx.lineJoin='round'; cx.beginPath(); cx.moveTo(ax+wd*(wl+22),wy); cx.lineTo(ax+wd*(wl-12),wy-19); cx.lineTo(ax+wd*(wl-12),wy+19); cx.closePath(); cx.fill(); cx.stroke(); cx.restore(); }
+    if(false){ var wl=0, wd=1, wy=0; cx.save();""")
+
+# 8. FORT CLEAR! and the other banners get a soft dark glow so they read over clouds
+rep("c.save(); c.globalAlpha=al; c.translate(W/2,360); c.scale(sc,sc);",
+    "c.save(); c.globalAlpha=al; c.translate(W/2,360); c.scale(sc,sc); c.save(); c.scale(1.7,0.62); var bgl=c.createRadialGradient(0,10,30,0,10,300); bgl.addColorStop(0,'rgba(43,27,20,.24)'); bgl.addColorStop(1,'rgba(43,27,20,0)'); c.fillStyle=bgl; c.fillRect(-300,-300,600,600); c.restore();")
+
+# 9 (+4, 8). clouds fade back while they drift under the score, the King's meter, the wind sign or a banner
+rep("CLDS.forEach(function(o){ if(!RM) o.x+=o.v*wd*dt; var w=o.r[2]; if(o.x>W+20) o.x=-w-20; else if(o.x<-w-20) o.x=W+20; c.drawImage(",
+    """var zs=[[W-640,0,W,215]]; if(S&&S.started&&!S.over&&(S.wind||fortOf(S.level).d==='king')) zs.push([W/2-430,100,W/2+430,300]); if(banner) zs.push([W/2-560,190,W/2+560,480]);
+  CLDS.forEach(function(o){ if(!RM) o.x+=o.v*wd*dt; var w=o.r[2]; if(o.x>W+20) o.x=-w-20; else if(o.x<-w-20) o.x=W+20;
+    var ov=0; zs.forEach(function(z){ var ix=Math.max(0,Math.min(o.x+w,z[2])-Math.max(o.x,z[0])), iy=Math.max(0,Math.min(o.y+o.r[3],z[3])-Math.max(o.y,z[1])); ov=Math.max(ov,ix*iy/(w*o.r[3])); });
+    var ta=1-0.55*Math.min(1,ov*2.2); o.a=o.a==null?ta:o.a+(ta-o.a)*Math.min(1,dt*5); if(Math.abs(ta-o.a)>0.01) dirty=true; c.globalAlpha=o.a; c.drawImage(""")
+rep("o.y,w,o.r[3]); }); }", "o.y,w,o.r[3]); c.globalAlpha=1; }); }")
+
+# 5. the end picture is drawn again when the art finishes loading (after a reload on the end screen it was blank)
+rep("  try{ var ea=$('bb-endart'), eg=ea.getContext('2d'); eg.clearRect(0,0,300,300); if(SPRok){",
+    "  bbEndArt(); try{ var ea=null; if(false){")
+rep("function showEnd(celebrate){", """function bbEndArt(){ try{ var ea=$('bb-endart'), eg=ea.getContext('2d'); eg.clearRect(0,0,300,300); if(SPRok){ var en=S.won?'k5':'m1', eq=SPRL[en], es=Math.min(290/eq[2],290/eq[3]); eg.drawImage(SPR,eq[0],eq[1],eq[2],eq[3],150-eq[2]*es/2,296-eq[3]*es,eq[2]*es,eq[3]*es); } }catch(e){} }
+function showEnd(celebrate){""")
+rep("SPR.onload=function(){ SPRok=true; };", "SPR.onload=function(){ SPRok=true; try{ if(!$('bl-end').hidden) bbEndArt(); }catch(e){} };")
+
+# 6. the card always ends left of the fort (graph cards covered a Muncher at 1366 wide); shorter footer, one line
+rep("trayReadyAt=now()+450; save(); trayRender(); }", "trayReadyAt=now()+450; save(); trayRender(); }\n"
+    "function bbPlaceTray(){ var el=$('bb-tray'); if(!el||el.hidden||!engine) return; el.style.removeProperty('left'); var par=el.offsetParent; if(!par) return; var k=par.clientWidth/W, fl=1e9;\n"
+    "  blocks.forEach(function(b){ fl=Math.min(fl,b.position.x-(b.w||40)/2); }); munchers.forEach(function(m){ if(m.state==='hungry') fl=Math.min(fl,m.position.x-(m.king?KING_R:MUNCH_R)-6); }); if(fl>=1e9) return;\n"
+    "  var half=el.offsetWidth*0.8/2+12, maxC=fl*k-24-half, minC=half+14; if(el.offsetLeft>maxC) el.style.setProperty('left',Math.round(Math.max(minC,maxC))+'px','important'); }")
+rep("  el.hidden=false; var sn=0;", "  el.hidden=false; bbPlaceTray(); var sn=0;")
+rep("'Right answer = special burger (up to '+SPEC_MAX+'). Wrong = it stays plain. You keep every burger.'", "'Right = special burger. Wrong = plain burger. You keep every burger.'")
+
+# 10. end screen: fact groups that were never asked are left out, the groups sit in two tidy columns
+rep("$('bl-endtopics').innerHTML=Object.keys(S.topics).map(function(k){ var t=S.topics[k]; return",
+    "$('bl-endtopics').innerHTML=Object.keys(S.topics).filter(function(k){ return S.topics[k][1]>0; }).map(function(k){ var t=S.topics[k]; return")
+
+CSS = """
+/* ===== v27 final art pass ===== */
+#bl-end .bl-topics{ display:grid !important; grid-template-columns:repeat(2,max-content); gap:4px 44px !important; }
+#bl-end .bl-topics .bb-prac{ grid-column:1 / -1; }
+.spz-hub b{ color:#FFF4DC !important; }
+#bl-end .spz-code a{ background:#C42F21 !important; color:#FFF4DC !important; border:3px solid #2B1B14; box-shadow:3px 3px 0 #2B1B14; }
+#bl-start .sz-ctl svg{ --sz-mark:#E2382C; overflow:visible; }
+#bl-start .sz-ctl svg rect{ stroke:#2B1B14; stroke-width:3.5; }
+#sz-ask{ background:rgba(43,27,20,.6) !important; }
+#sz-ask::before, #sz-ask::after{ display:none !important; }
+#sz-ask .bl-box{ background:#FFF4DC !important; color:#2B1B14 !important; border:7px solid #2B1B14 !important; border-radius:30px !important; box-shadow:16px 16px 0 rgba(43,27,20,.85) !important; padding:48px 64px !important; transform:rotate(-.8deg); }
+#sz-ask h2{ color:#E2382C !important; font:400 84px/1.05 'Bangers',sans-serif !important; letter-spacing:.03em; -webkit-text-stroke:2px #2B1B14; text-shadow:4px 4px 0 #2B1B14; }
+#sz-ask .bl-sub{ color:#6E5440 !important; font:700 32px/1.3 var(--body) !important; }
+#sz-ask .sz-askrow button{ background:#FFFFFF !important; color:#2B1B14 !important; border:5px solid #2B1B14 !important; box-shadow:6px 6px 0 #2B1B14; }
+#sz-ask #sz-askyes{ background:#FFC53D !important; }
+"""
+rep("</style>", CSS + "</style>", h.count("</style>"))
+open(dst, 'w').write(h); print('polish_patch ok', len(h))

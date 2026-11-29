@@ -4,7 +4,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms)); let bad=0; const ok=(n,c,d)=>{
 (async()=>{ const b=await chromium.launch(); const pg=await b.newPage({viewport:{width:1366,height:620}}); const errs=[]; pg.on('pageerror',e=>errs.push(e.message));
  const F='file://'+path.resolve(process.argv[2]);
  await pg.goto(F+'?set=slope'); await pg.evaluate(()=>localStorage.clear()); await pg.reload(); await sleep(400);
- await pg.fill('#bl-nameinput','T S'); await pg.click('#bl-go'); await sleep(500);
+ await pg.fill('#bl-nameinput','T S'); await pg.click('#bl-go'); await pg.waitForFunction(()=>__G.state().tray,null,{timeout:4000}).catch(()=>{}); await sleep(500);
  // miss: wrong answer, wait 7 s: card still showing the miss
  let r=await pg.evaluate(()=>__G.state().tray.q.choices.findIndex(c=>c.ok)); await pg.keyboard.press(String(((r+1)%4)+1)); await sleep(7000);
  let s=await pg.evaluate(()=>({done:__G.state().tray&&__G.state().tray.done,foot:document.querySelector('#bb-tray .foot').textContent}));
@@ -27,7 +27,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms)); let bad=0; const ok=(n,c,d)=>{
  s=await pg.evaluate(()=>({over:__G.state().over,won:__G.state().won,end:!document.getElementById('bl-end').hidden}));
  s.early=early; ok('Space skips the King win to the end screen after 2 s (not at 1.2 s)',!s.early&&s.over&&s.won&&s.end,JSON.stringify(s));
  // out of burgers: ends within ~3.5 s of the world going quiet; kind line on a rough run
- await pg.goto(F+'?set=mult'); await pg.evaluate(()=>localStorage.clear()); await pg.reload(); await sleep(400); await pg.fill('#bl-nameinput','T S'); await pg.click('#bl-go'); await sleep(400);
+ await pg.goto(F+'?set=mult'); await pg.evaluate(()=>localStorage.clear()); await pg.reload(); await sleep(400); await pg.fill('#bl-nameinput','T S'); await pg.click('#bl-go'); await pg.waitForFunction(()=>__G.state().tray,null,{timeout:4000}).catch(()=>{}); await sleep(400);
  await pg.evaluate(()=>{ const S=__G.state(); S.tray=null; document.getElementById('bb-tray').hidden=true; S.burgers=0; }); const t0=Date.now();
  await pg.waitForFunction(()=>__G.state().over,null,{timeout:10000}).catch(()=>{}); const dt=Date.now()-t0;
  s=await pg.evaluate(()=>document.getElementById('bl-endwhy').textContent); ok('out of burgers ends quickly',dt<4000,dt+' ms'); ok('kind line after a rough run',/Try again/.test(s),s);
