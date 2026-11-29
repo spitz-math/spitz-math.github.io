@@ -126,3 +126,6 @@ Go-live steps: GO_LIVE.md. Gameplay check adapter draft: qa_adapter_jump_man.js.
   round jingle again, even on a lost card). Checkpoint chime waits 80 ms and is skipped when a Waystone opens; softer (lowpass 3.2 kHz).
   Fog hit louder (-40 -> -32 LUFS); own sounds for the fog rising, the Rockfall warning and a rock to the head; right answer = rising
   3-note triangle chime, wrong = soft low 2-note dip (about 3 dB under the right one). Tests: tests/v40.js (6 checks).
+- v41 game feel pass (spitz-game-feel, 2026-11-29): V41 part, CSS only, on top of the v27 juice (which already covers the tower).
+  Right answer tile pops (scale overshoot + green glow), wrong tile nudges sideways; a lost heart rings pink and shakes in the left
+  panel, refilled hearts ring gold one after another. Reduce motion: no pop, nudge or shake. Tests: tests/v41.js (7 checks).

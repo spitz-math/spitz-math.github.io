@@ -1888,6 +1888,41 @@ save=function(){ if(fresh39&&S&&S.started&&!S.over){ if(sig()===sigLoad39) retur
 ['keydown','pointerdown','touchstart'].forEach(function(ev){ addEventListener(ev,function(e){ if(e.isTrusted!==false) fresh39=false; },true); });
 window.__G39={fresh:function(){ return fresh39; }, rock:function(){ return AL&&ready(AL.rocks[1])?rock39(AL.rocks[1]):null; }, sky:function(i){ return sky39(i); }, rune:rune39, wayCam:function(){ return WAY_CAM; }};
 
+/* ================= v41 game feel pass (spitz-game-feel, 2026-11-29): presentation only, on top of the v27 juice =================
+   The v27 layer already covers jumps, springs, gems, combos, Summit Rush, bonks, fog hits, crumbles and the Waystone reward.
+   What was missing were the two moments students watch most closely, and both sit OUTSIDE the tower canvas, so they are CSS:
+   1 the answer tile: a right answer pops (scale up with overshoot, soft green glow); a wrong one gets a gentle side nudge only
+   2 the hearts in the left panel: a lost heart gives a short pink ring and a small shake; hearts filled back get a gold ring each
+   Reduce motion: no pop, nudge or shake; the rings stay (they do not move anything). Nothing here reads or changes rules. */
+(function(){ var css=document.createElement('style'); css.textContent=[
+  '@keyframes jmfPop{0%{transform:scale(1)}45%{transform:scale(1.075)}70%{transform:scale(0.985)}100%{transform:scale(1)}}',
+  '@keyframes jmfGlow{0%{box-shadow:6px 6px 0 #0B0F1C,0 0 0 0 rgba(91,227,154,.75)}100%{box-shadow:6px 6px 0 #0B0F1C,0 0 0 22px rgba(91,227,154,0)}}',
+  '@keyframes jmfNudge{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}55%{transform:translateX(5px)}80%{transform:translateX(-2px)}}',
+  '#jm-q .jm-ch.jmf-pop{ animation:jmfPop .26s ease-out, jmfGlow .5s ease-out; z-index:2; }',
+  '#jm-q .jm-ch.jmf-nudge{ animation:jmfNudge .3s ease-out; }',
+  '@keyframes jmfRing{0%{transform:translate(-50%,-50%) scale(.45);opacity:.95}100%{transform:translate(-50%,-50%) scale(1.5);opacity:0}}',
+  '@keyframes jmfShake{0%,100%{transform:translate(-50%,-50%)}30%{transform:translate(calc(-50% - 4px),-50%)}65%{transform:translate(calc(-50% + 3px),-50%)}}',
+  '.jmf-ring{ position:fixed; pointer-events:none; border-radius:50%; border:4px solid; box-sizing:border-box; animation:jmfRing .55s ease-out forwards; z-index:30; }',
+  '.jmf-ring.lost{ border-color:#FF8FB8; } .jmf-ring.gain{ border-color:#FFC23D; }',
+  '.jmf-ring.lost.shake{ animation:jmfRing .55s ease-out forwards, jmfShake .25s ease-out; }',
+  '@media (prefers-reduced-motion: reduce){ #jm-q .jm-ch.jmf-pop, #jm-q .jm-ch.jmf-nudge{ animation:none; } .jmf-ring.lost.shake{ animation:jmfRing .55s ease-out forwards; } }'
+  ].join('\n'); document.head.appendChild(css); })();
+var markAnswered40=markAnswered;
+markAnswered=function(i,fresh){ var r=markAnswered40.apply(this,arguments);
+  if(fresh&&S.q&&!RM()){ var b=$('jm-choices').querySelectorAll('.jm-ch')[i]; if(b){ var cl=S.q.choices[i]&&S.q.choices[i].ok?'jmf-pop':'jmf-nudge';
+      b.classList.remove('jmf-pop','jmf-nudge'); void b.offsetWidth; b.classList.add(cl); setTimeout(function(){ b.classList.remove(cl); },600); } }
+  return r; };
+var heartsSeen41=null;
+function heartRing41(k,kind){ var cv=document.getElementById('jmr-sl'); if(!cv) return; var R=cv.getBoundingClientRect(); if(!R.width) return;
+  var s=R.width/352, d=document.createElement('div'); d.className='jmf-ring '+kind+(kind==='lost'&&!RM()?' shake':'');
+  var sz=Math.round(96*s); d.style.width=d.style.height=sz+'px'; d.style.left=Math.round(R.left+(48+k*90+38)*s)+'px'; d.style.top=Math.round(R.top+(446+35)*s)+'px';
+  document.body.appendChild(d); setTimeout(function(){ d.remove(); },650); }
+setInterval(function(){ if(!S||!S.started||S.over){ heartsSeen41=null; return; } var h=S.hearts|0;
+  if(heartsSeen41!==null&&h!==heartsSeen41&&!document.hidden){ if(h<heartsSeen41) for(var k=h;k<heartsSeen41;k++) heartRing41(k,'lost');
+    else for(var k2=heartsSeen41;k2<h;k2++) (function(k3,n){ setTimeout(function(){ heartRing41(k3,'gain'); },n*90); })(k2,k2-heartsSeen41); }
+  heartsSeen41=h; },80);
+window.__G41={ ring:heartRing41 };
+
 /* ================= START / END ================= */
 document.querySelectorAll('.jm-len').forEach(function(b){ b.addEventListener('click',function(){ document.querySelectorAll('.jm-len').forEach(function(x){ x.classList.toggle('on',x===b); }); S.len=+b.dataset.len; timerDraw(); }); });
 $('jm-nameinput').addEventListener('input',function(){ $('jm-go').disabled=!this.value.trim(); });
