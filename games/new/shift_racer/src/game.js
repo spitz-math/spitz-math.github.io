@@ -112,8 +112,8 @@ function engine(on){ if(SIM) return; var a=ENG||on?RK.ac():null; if(!a) return;
 /* the race song "Turbo Nights" (music.js SRM, made by sound/music/make_shift_song.py): a 77 s dance-pop house loop and a police chase
    layer of exactly the same length. Both start together and loop on the same sample, so they stay in step; the chase layer fades in
    while police are on you and back out when you lose them. It plays only during a run, backs off while a question is up, N turns it off. */
-/* 0.15 = old "Redline" code song loudness (RMS 0.012) +1.6 dB; the chase layer adds about 2 dB */
-var MUS_LVL=0.15, /* = the old Redline code song (RMS 0.012) +1.6 dB; the chase layer adds about 2 dB */ MUSX={buf:null,ing:false,src:null};
+/* 0.15 = old "Redline" code song loudness (RMS 0.012) +1.6 dB; the chase layer (x1.25) adds about 3 dB */
+var MUS_LVL=0.15, /* = the old Redline code song (RMS 0.012) +1.6 dB; the chase layer (x1.25) adds about 3 dB */ MUSX={buf:null,ing:false,src:null};
 function musBufs(a){ if(MUSX.buf||MUSX.ing||typeof SRM==='undefined') return; MUSX.ing=true; var got={}, left=2;
   ['race','chase'].forEach(function(k){ var t=atob(SRM[k]), u=new Uint8Array(t.length); for(var q=0;q<t.length;q++) u[q]=t.charCodeAt(q);
     a.decodeAudioData(u.buffer,function(b){ got[k]=b; if(--left===0) MUSX.buf=got; },function(){}); }); }
@@ -127,7 +127,7 @@ setInterval(function(){ var a=RK&&RK.ac(); if(!a||SIM) return; var want=!!S&&S.s
     var mk=function(b,to){ var s=a.createBufferSource(); s.buffer=b; s.loop=true; s.loopStart=0; s.loopEnd=L; s.connect(to); s.start(t0); return s; };
     MUSX.src={g:g,cg:cg,r:mk(MUSX.buf.race,g),c:mk(MUSX.buf.chase,cg)}; }
   MUSX.src.g.gain.setTargetAtTime(MUS_LVL*RK.vol('music')*(S.phase==='drive'?1:0.45),t,0.35);   // reading a question: it backs off so they can think
-  MUSX.src.cg.gain.setTargetAtTime(S.cop?1:0,t,S.cop?0.4:0.9); },150);
+  MUSX.src.cg.gain.setTargetAtTime(S.cop?1.25:0,t,S.cop?0.4:0.9); },150);
 /* test hook: is the song playing, how loud are the race and chase gains (cop:true/false fakes a chase for the check) */
 window.__srMusic=function(cop){ if(cop!=null) S.cop=cop?{gap:200,x:car.x,warn:0,wait:99,heat:1,away:0}:null; var m=MUSX.src;
   return {decoded:!!MUSX.buf, playing:!!m, race:m?m.g.gain.value:0, chase:m?m.cg.gain.value:0, len:MUSX.buf?[MUSX.buf.race.length,MUSX.buf.chase.length]:null}; };
