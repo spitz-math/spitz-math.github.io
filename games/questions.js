@@ -1720,13 +1720,13 @@ function makeSys(PFX){
   function siRev(m,b){ var a=R(Math.abs(m.n),m.d); return 'y = '+num(b)+(m.n>0?' + ':' '+MINUS+' ')+coef(a,'x'); }   // y = 4 − 3x
   function fill(out,cand){ var seen={}; out.forEach(function(c){ seen[c.key]=1; });
     shuffle(cand).forEach(function(c){ if(c&&out.length<4&&!seen[c.key]){ seen[c.key]=1; out.push(c); } }); return out; }
-  var RED='#FF4B4B', BLUE='#4DA3FF';
-  /* graph: window −6..6, same grid as the other sets. Line 1 red, line 2 blue; a second copy of the same line is drawn dashed on top */
-  function graphSVG(L1,L2,same){ var S=380, u=S/12, X=function(x){ return ((x+6)*u).toFixed(1); }, Y=function(y){ return ((6-y)*u).toFixed(1); }, h='';
-    for(var i=-6;i<=6;i++){ h+='<line x1="'+X(i)+'" y1="0" x2="'+X(i)+'" y2="'+S+'" stroke="#2A3142" stroke-width="2"/><line x1="0" y1="'+Y(i)+'" x2="'+S+'" y2="'+Y(i)+'" stroke="#2A3142" stroke-width="2"/>'; }
-    h+='<line x1="0" y1="'+Y(0)+'" x2="'+S+'" y2="'+Y(0)+'" stroke="#C9D1E0" stroke-width="3"/><line x1="'+X(0)+'" y1="0" x2="'+X(0)+'" y2="'+S+'" stroke="#C9D1E0" stroke-width="3"/>';
-    [-4,-2,2,4].forEach(function(n){ h+='<text x="'+X(n)+'" y="'+(+Y(0)+24)+'" text-anchor="middle" font-size="20" fill="#9BA5B8"'+FONT+'>'+num(n)+'</text>'+
-      '<text x="'+(+X(0)-8)+'" y="'+(+Y(n)+7)+'" text-anchor="end" font-size="20" fill="#9BA5B8"'+FONT+'>'+num(n)+'</text>'; });
+  var RED='#E0262B', BLUE='#1C64D9';
+  /* graph: window −6..6 on a WHITE card (Kody, 2026-11-30: dark graphs looked off on bright game cards). Line 1 red, line 2 blue; a second copy of the same line is drawn dashed on top */
+  function graphSVG(L1,L2,same){ var S=380, u=S/12, X=function(x){ return ((x+6)*u).toFixed(1); }, Y=function(y){ return ((6-y)*u).toFixed(1); }, h='<rect x="0" y="0" width="'+S+'" height="'+S+'" rx="14" fill="#FFFFFF"/>';
+    for(var i=-6;i<=6;i++){ h+='<line x1="'+X(i)+'" y1="0" x2="'+X(i)+'" y2="'+S+'" stroke="#D3D9E3" stroke-width="2"/><line x1="0" y1="'+Y(i)+'" x2="'+S+'" y2="'+Y(i)+'" stroke="#D3D9E3" stroke-width="2"/>'; }
+    h+='<line x1="0" y1="'+Y(0)+'" x2="'+S+'" y2="'+Y(0)+'" stroke="#3B4252" stroke-width="3"/><line x1="'+X(0)+'" y1="0" x2="'+X(0)+'" y2="'+S+'" stroke="#3B4252" stroke-width="3"/>';
+    [-4,-2,2,4].forEach(function(n){ h+='<text x="'+X(n)+'" y="'+(+Y(0)+24)+'" text-anchor="middle" font-size="20" fill="#3B4252" stroke="#FFFFFF" stroke-width="5" paint-order="stroke"'+FONT+'>'+num(n)+'</text>'+
+      '<text x="'+(+X(0)-8)+'" y="'+(+Y(n)+7)+'" text-anchor="end" font-size="20" fill="#3B4252" stroke="#FFFFFF" stroke-width="5" paint-order="stroke"'+FONT+'>'+num(n)+'</text>'; });
     function ln(L,col,w,dash){ return '<line x1="'+X(-7)+'" y1="'+Y(yAt(L,-7))+'" x2="'+X(7)+'" y2="'+Y(yAt(L,7))+'" stroke="'+col+'" stroke-width="'+w+'" stroke-linecap="round"'+(dash?' stroke-dasharray="14 12"':'')+'/>'; }
     h+=same? ln(L1,RED,10)+ln(L2,BLUE,5,true) : ln(L1,RED,6)+ln(L2,BLUE,6);
     return '<svg class="'+PFX+'-graph" width="'+S+'" height="'+S+'" viewBox="0 0 '+S+' '+S+'" role="img" aria-label="'+(same?'Graph of one red line with a blue dashed line on top of it':'Graph of two lines, one red and one blue')+'">'+h+'</svg>'; }
