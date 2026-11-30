@@ -288,4 +288,10 @@ rep("if(engine&&S.started&&!S.over){ var ls=liveSpec();",
 # 7. the song fades out with the run instead of playing on for 2-3 s over the end screen
 rep("SONG.step=function(ctx,g,i,t,sd){ BBM.last=ctx.currentTime;", "SONG.step=function(ctx,g,i,t,sd){ if(S&&S.over){ if(BBM.src) bbmStop(ctx.currentTime,0.6); return; } BBM.last=ctx.currentTime;")
 rep("function endRun(){ if(!S.won&&!S.over) bbSting('over',0.7);", "function endRun(){ if(!S.won&&!S.over) bbSting('over',0.7); try{ if(BBM.src&&AC) bbmStop(AC.currentTime,0.8); }catch(err){}")
+
+# ---- v36 (Kody 2026-11-29 8:04 PM: "the burger I get from the question flickers and takes forever to get into my pile") ----
+# Cause: draw() asked for the next frame (dirty=true) but the loop cleared dirty right AFTER draw, so the +1 burger only got the
+# 120 ms keep-alive redraw (about 8 fps = flicker), and it moved 1/60 s per DRAW, so its 0.6 s trip took about 4 s.
+rep("if(dirty||anim||t-lastDraw>120){ draw(t); lastDraw=t; dirty=false; }", "if(dirty||anim||J.fly.length||t-lastDraw>120){ dirty=false; draw(t); lastDraw=t; }")
+rep("J.fly=J.fly.filter(function(f){ f.t+=1/60;", "var bbFdt=Math.min(0.05,Math.max(0,(now()-(J.flyLast||now()))/1000)); J.flyLast=now(); J.fly=J.fly.filter(function(f){ f.t+=bbFdt;")
 open(dst, 'w').write(h); print('polish_patch ok', len(h))
