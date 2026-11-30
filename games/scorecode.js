@@ -196,31 +196,35 @@ function button(link,code){ return prefilled()? '<a href="'+link+'" target="_bla
      New games: keep settings under their own name (spitz_set_<game>_...), never under the run's KEY. */
   var SETTING=/_(t|mute|muted|vol|volume|music|sfx|fx|settings|setting|prefs|opts|options|best|seen|tut|tutorial|help|owner)$/;
   var run=function(k){ return k.indexOf(key)===0&&!SETTING.test(k); };   /* KEY may carry the set and topics after it */
-  var isRun=function(v){ if(v==null) return true; try{ var o=JSON.parse(v); return !!o&&typeof o==='object'&&!Array.isArray(o); }catch(e){ return false; } };
+  /* a plain number, true/false or a list saved under the KEY is a setting or a best, not a run; anything else (an object, or text that
+     isn't JSON) is treated as a run, gets a time stamp and expires like before (ChatGPT review 2026-11-30) */
+  var isRun=function(v){ if(v==null) return true; try{ var o=JSON.parse(v); return !!o&&typeof o==='object'&&!Array.isArray(o); }catch(e){ return true; } };
   try{ var ls=window.localStorage;
     Object.keys(ls).filter(run).forEach(function(k){ if(!isRun(ls.getItem(k))) return;
       var t=+ls.getItem(k+'_t')||0, limit=20*60e3;
       if(!t||Date.now()-t>limit){ ls.removeItem(k); ls.removeItem(k+'_t'); } });
+    if(Storage.prototype.setItem.__spitz) return;   /* this file loaded twice: the first copy already guards the run */
     var set=Storage.prototype.setItem, del=Storage.prototype.removeItem;
     /* One tab plays the run (2026-11-30: a second open tab saved its old copy over the real game every second in BLITZ, bringing back a
        missed question or erasing points). The newest tab to open the game owns the run. An older tab's saves are dropped and it says
        "This game is open in another tab", with a button that reloads it onto the newest save. */
-    var TAB=Math.random().toString(36).slice(2,10), OWN='spitz_tab_'+key+((/[?&]set=([a-z0-9]+)/.exec(location.search)||['',''])[1]?'_'+/[?&]set=([a-z0-9]+)/.exec(location.search)[1]:''), note=null;   /* one owner per game and question set */
+    var TAB=Math.random().toString(36).slice(2,10), SETQ=(String((/[?&]set=([^&#]*)/.exec(location.search)||['',''])[1]).toLowerCase().match(/[a-z0-9_-]+/g)||[]).join('_'), OWN='spitz_tab_'+key+(SETQ?'_'+SETQ:''), note=null;   /* one owner per game and question set */
     function mine(){ try{ var v=ls.getItem(OWN); return !v||v.split('|')[0]===TAB; }catch(e){ return true; } }
     function claim(){ try{ set.call(ls,OWN,TAB+'|'+Date.now()); }catch(e){} }
     function other(){ if(note){ note.hidden=false; return; } if(!document.body){ document.addEventListener('DOMContentLoaded',other); return; }
-      note=document.createElement('div'); note.id='sz-tabnote'; note.setAttribute('role','alertdialog');
+      note=document.createElement('div'); note.id='sz-tabnote'; note.setAttribute('role','alertdialog'); note.setAttribute('aria-modal','true'); note.setAttribute('aria-label','This game is open in another tab');
       note.style.cssText='position:fixed;inset:0;z-index:2147483646;display:flex;align-items:center;justify-content:center;background:rgba(8,10,20,.94);font:700 22px/1.4 Inter,system-ui,sans-serif;color:#fff;text-align:center;padding:24px';
       note.innerHTML='<div style="max-width:620px"><div style="font-size:34px;font-weight:800;margin-bottom:12px">This game is open in another tab</div>'+
         '<div style="color:#D6DAE8;margin-bottom:22px">Your run keeps going there. Close this tab, or play here instead and this tab picks up from the newest save.</div>'+
         '<button type="button" style="font:800 24px/1 Inter,system-ui,sans-serif;padding:16px 30px;border-radius:14px;border:0;background:#FFB020;color:#111;cursor:pointer">Play here instead</button></div>';
       note.querySelector('button').addEventListener('click',function(){ location.reload(); });
-      document.body.appendChild(note); }
+      document.body.appendChild(note); try{ note.querySelector('button').focus({preventScroll:true}); }catch(e){} }
     claim();
     addEventListener('storage',function(e){ if(e.key===OWN&&!mine()) other(); });
     addEventListener('pageshow',function(e){ if(e.persisted&&!mine()) other(); });
     Storage.prototype.setItem=function(k,v){ if(this===ls&&run(k)&&!mine()){ other(); return; }
       set.call(this,k,v); if(this===ls&&run(k)&&isRun(v)) try{ set.call(this,k+'_t',String(Date.now())); watch(k,v); }catch(e){} };
+    Storage.prototype.setItem.__spitz=1;
     Storage.prototype.removeItem=function(k){ if(this===ls&&run(k)&&!mine()){ other(); return; } return del.call(this,k); };
   }catch(e){}
 
