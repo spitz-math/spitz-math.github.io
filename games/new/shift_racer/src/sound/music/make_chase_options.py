@@ -57,6 +57,18 @@ def opt_a():
          'strings': (-28, 0.1, 0.3, 4000), 'drums': (-20.5, 0, 0.06, 8000)}
 
 
+def opt_a2():
+    """A + the two-note alarm from C (Kody 2026-11-29 6:15 PM: "a with the alarm built in?"). The alarm is E<->F on Em/C/Am,
+    and D#<->E on the B bars (leading tone pulling home) so it never rubs against B major's F#."""
+    s, gm, mix = opt_a()
+    for bar, ch in enumerate(s.prog):
+        lo, hi = (n('D#5'), n('E5')) if ch[0] == 'B' else (n('E5'), n('F5'))
+        for k in range(8):
+            s.add('alarm', bar * 4 + k * 0.5, 0.45, lo if k % 2 == 0 else hi, 86)
+    gm = dict(gm, alarm=80); mix = dict(mix, alarm=(-24.5, 0.25, 0.2, 4000))
+    return s, gm, mix
+
+
 def opt_b():
     P = ['Em', 'F', 'Em', 'F'] * 4
     s = Song(124, 4, P, seed=32)
@@ -123,7 +135,9 @@ def mp3(z, name):
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
     race = render_song(ms.song(), 'race_loop', 'race', ms.GM, ms.MIX, OUT, echo_beats=0.75, feedback=0.3, target_lufs=-16.0)
-    for key, f in (('A_pursuit', opt_a), ('B_clock', opt_b), ('C_alarm', opt_c)):
+    import sys
+    opts = {'A_pursuit': opt_a, 'B_clock': opt_b, 'C_alarm': opt_c, 'A2_pursuit_alarm': opt_a2}
+    for key, f in ((k, opts[k]) for k in (sys.argv[1:] or opts)):
         s, gm, mix = f()
         y = render_song(s, 'chase_' + key, key, gm, mix, OUT, echo_beats=0.75, feedback=0.25, target_lufs=-14.5)
         for _ in range(3):                                   # match loudness: 1.5 dB above the race loop, soft-limited
