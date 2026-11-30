@@ -1913,16 +1913,16 @@ function forGame(PFX){
     return keep(fresh(),0); }
   /* no repeats back to back (Kody, 2026-11-30): a question that matches one of the last few, picture and choices included, is drawn again,
      and when the link has more than one kind of question the same kind doesn't come twice in a row (it would look like the same question) */
-  var recent=[], kinds=0; picked.forEach(function(t){ kinds+=t[2].length; });
+  var recent=[], seenKind={}; picked.forEach(function(t){ t[2].forEach(function(k){ seenKind[k]=1; }); }); var kinds=Object.keys(seenKind).length;
   function sig(q){ return q.prompt+'|'+(q.visual||'')+'|'+q.choices.map(function(c){ return c.key||c.html; }).sort().join('/'); }
   function fresh(){ var q; for(var n=0;n<20;n++){ if(!topicBag.length) topicBag=bag.slice().sort(function(){ return Math.random()-0.5; });
       var t=topicBag.pop(), list=t[2], type; do{ type=list[Math.floor(Math.random()*list.length)]; }while(type===lastType&&list.length>1);
       if(type===lastType&&kinds>1&&id!=='mult'&&n<10){ topicBag.unshift(t); continue; }   /* put it back for later, so topic weights stay the same */
-      lastType=type;
       q=dedupe(Q.build(type)); q.topic=t[1];
-      var s=sig(q); if(recent.indexOf(s)>=0&&n<19) continue; recent.push(s); if(recent.length>8) recent.shift();
-      if(id!=='mult') return q;
-      var k=Math.min(q.data.a,q.data.b)+'x'+Math.max(q.data.a,q.data.b); if(k!==lastFact){ lastFact=k; return q; } }
+      var s=sig(q); if(recent.indexOf(s)>=0&&n<19){ topicBag.unshift(t); continue; }
+      if(id==='mult'){ var k=Math.min(q.data.a,q.data.b)+'x'+Math.max(q.data.a,q.data.b); if(k===lastFact&&n<19) continue; lastFact=k; }
+      lastType=type; recent.push(s); if(recent.length>8) recent.shift();   /* only a question that is handed out counts as asked */
+      return q; }
     return q; }
   /* bonus waves print the answers on small targets: no pictures, short labels */
   function fits(q,max){ return !q.visual&&q.choices.every(function(c){ return plain(c.html).length<=max; }); }
