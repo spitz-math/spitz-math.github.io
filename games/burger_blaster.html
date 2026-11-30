@@ -634,11 +634,12 @@ $('bl-shop').addEventListener('click',function(e){ var b=e.target.closest('.bl-b
 
 /* ================= THE ROOFTOP: towers, Munchers, physics (Matter.js) ================= */
 var DF="'Spitz Digits', 'Bangers', Inter, sans-serif";   // digits come from Luckiest Guy so a 1 never looks like a 7 (Kody, 2026-10-11)
+var BBT={wood:40,glass:10,stone:85,tnt:1.0,mhp:4.5,tntRel:1.2};   /* v38 toughness (Kody: TNT rarely went off, one burger cleared a fort, boulders broke) */
 var M=window.Matter, W=1664, H=936, GY=846, FX=430;                         // GY = top of the roof
 var SL={x:250,y:GY-176}, PULL=140, VMAX=23, GRAV=0.001*(1000/60)*(1000/60);   // GRAV = px per step² that Matter adds each step
-var MAT={ wood:{d:0.0012,hp:18,pts:100,fric:0.8}, glass:{d:0.0008,hp:6,pts:50,fric:0.5}, stone:{d:0.0026,hp:48,pts:150,fric:0.9}, tnt:{d:0.0011,hp:4,pts:200,fric:0.8}, rock:{d:0.004,hp:60,pts:150,fric:0.6} };
+var MAT={ wood:{d:0.0012,hp:BBT.wood,pts:100,fric:0.8}, glass:{d:0.0008,hp:BBT.glass,pts:50,fric:0.5}, stone:{d:0.0026,hp:BBT.stone,pts:150,fric:0.9}, tnt:{d:0.0011,hp:BBT.tnt,pts:200,fric:0.8}, rock:{d:0.004,hp:1e9,pts:150,fric:0.6} };
 var PATTY=[{r:28,d:0.004},{r:30,d:0.0046},{r:32,d:0.0052},{r:35,d:0.0058}];
-var MUNCH_R=28, MUNCH_HP=2;   // a light knock is enough to bonk a Muncher (Kody: falling pieces didn't squish them fast enough)
+var MUNCH_R=28, MUNCH_HP=BBT.mhp;   // a light knock is enough to bonk a Muncher (Kody: falling pieces didn't squish them fast enough)
 var engine=null, world=null, blocks=[], munchers=[], flying=[], statics=[], parts2=[], pops=[], trail=[], lastTrail=[], kill=[], punch=[], booms=[], rings=[], splits=[];
 var SPECS=['slider','hot','bomb'], SPEC={ slider:{name:'Sliders',tip:'split into 3',c:'#58C7FF'}, hot:{name:'Hot Sauce',tip:'zoom',c:'#FF6A3D'}, bomb:{name:'Onion Bomb',tip:'explode',c:'#C9A6FF'} };
 var shotStep=0, levelStart=0, clearAt=0, nextAt=0, banner=null, dirty=true, loadAnim=0, lastShotAt=0, stepN=0;
@@ -749,6 +750,8 @@ function oldDef(n,slot){ var d={statics:[],blocks:[],munchers:[],tip:''}, r=rng(
   /* tippy little crate stacks on the open roof between the forts */
   for(var gx=525;gx<1024;gx+=34){ if(r()<0.7) continue; var hgt=1+Math.floor(r()*2), ok=true; for(var q=0;q<hgt;q++) if(!free(gx,GY-15-q*30,30,30)) { hgt=q; break; }
     for(q=0;q<hgt;q++){ var o2={m:r()<0.65?'wood':'glass',x:gx,y:GY-15-q*30,w:30,h:30,a:0}; d.blocks.push(o2); placed.push(o2); } if(hgt) gx+=6; }
+  if(slot>0&&!d.munchers.some(function(m){ return m.k; })){ var tw=(n===202||n===205)?2:1, ms=d.munchers.slice().sort(function(){ return r()-0.5; });
+    for(var ti=0;ti<ms.length&&tw>0;ti++){ var dxs=[-75,75,-110,110]; for(var di=0;di<dxs.length;di++){ var tx=ms[ti].x+dxs[di]; if(free(tx,GY-25,50,50)){ var o3={m:'tnt',x:tx,y:GY-25,w:50,h:50,a:0}; d.blocks.push(o3); placed.push(o3); tw--; break; } } } }
   var nm=d.munchers.filter(function(m){ return !m.k; }).length, king=d.munchers.filter(function(m){ return m.k; })[0];
   d.par=king?king.hp+1:Math.max(1,Math.ceil(nm/2));   // 3 stars = about one shot for every two Munchers
   return d; }
@@ -793,11 +796,11 @@ function hurt(x,o,rel){
     if(o.kind==='burger'){ if(o.id!==x.safeFrom) feed(x,'fed'); return; }
     if((rel-0.6)*weight(o)>MUNCH_HP) feed(x,'bonk'); return; }
   if(x.kind!=='block'||x.dead) return;
-  var dmg=Math.max(0,rel-1.0)*weight(o); if(rel>1.2) SND[{tnt:'wood',rock:'stone'}[x.mat]||x.mat](rel);
+  var dmg=Math.max(0,rel-1.0)*weight(o); if(x.mat==='tnt'&&o.kind==='burger'&&rel>BBT.tntRel) dmg=99; if(rel>1.2) SND[{tnt:'wood',rock:'stone'}[x.mat]||x.mat](rel);
   if(damage(x,dmg)&&o.kind==='burger') punch.push([o,o.velocity.x,o.velocity.y]); }
 function damage(x,dmg){ if(dmg<=0||x.dead) return false; x.hp-=dmg; dirty=true; if(x.hp>0) return false;
   x.dead=true; kill.push(x); S.smashed++; award(x.w*x.h<1200?MAT[x.mat].pts/2:MAT[x.mat].pts,x.position.x,x.position.y,'+','#FFF7EC',x.w*x.h<1200); SND.smash({tnt:'wood',rock:'stone'}[x.mat]||x.mat); shards(x);
-  if(x.mat==='tnt') booms.push({x:x.position.x,y:x.position.y,R:240,at:stepN+5,big:1});
+  if(x.mat==='tnt') S.tntN=(S.tntN||0)+1; if(x.mat==='tnt') booms.push({x:x.position.x,y:x.position.y,R:240,at:stepN+5,big:1});
   return true; }
 /* points for anything a shot does; each extra thing in the same shot adds 10% (up to double) */
 function award(base,x,y,label,color,quiet){ S.combo++; var mul=Math.min(2,1+0.1*(S.combo-1)), pts=Math.round(base*U('mult')*mul*mulNow()); S.score+=pts;

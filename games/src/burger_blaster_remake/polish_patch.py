@@ -310,4 +310,19 @@ CSS6 = """
 #bl-end .spz-code .b{ text-align:left; }
 """
 rep("</style>", CSS6 + "</style>", h.count("</style>"))
+
+# ---- v38 (Kody 2026-11-30 8:00 AM: "rarely saw a TNT go off; a well placed burger often cleared a fort like it was nothing; I often broke boulders before getting them to roll") ----
+# Boulders can't break (they roll and crush), TNT goes off on any burger hit or a hard knock, and the forts and Munchers are a bit sturdier,
+# so the TNT and the boulder become the smart shot instead of any burger doing it all.
+rep("var MAT={ wood:{d:0.0012,hp:18,pts:100,fric:0.8}, glass:{d:0.0008,hp:6,pts:50,fric:0.5}, stone:{d:0.0026,hp:48,pts:150,fric:0.9}, tnt:{d:0.0011,hp:4,pts:200,fric:0.8}, rock:{d:0.004,hp:60,pts:150,fric:0.6} };",
+    "var MAT={ wood:{d:0.0012,hp:BBT.wood,pts:100,fric:0.8}, glass:{d:0.0008,hp:BBT.glass,pts:50,fric:0.5}, stone:{d:0.0026,hp:BBT.stone,pts:150,fric:0.9}, tnt:{d:0.0011,hp:BBT.tnt,pts:200,fric:0.8}, rock:{d:0.004,hp:1e9,pts:150,fric:0.6} };")
+rep("var MUNCH_R=28, MUNCH_HP=2;", "var MUNCH_R=28, MUNCH_HP=BBT.mhp;")
+rep("var dmg=Math.max(0,rel-1.0)*weight(o);", "var dmg=Math.max(0,rel-1.0)*weight(o); if(x.mat==='tnt'&&o.kind==='burger'&&rel>BBT.tntRel) dmg=99;")
+rep("if(x.mat==='tnt') booms.push(", "if(x.mat==='tnt') S.tntN=(S.tntN||0)+1; if(x.mat==='tnt') booms.push(")
+rep("var M=window.Matter, W=1664,", "var BBT={wood:40,glass:10,stone:85,tnt:1.0,mhp:4.5,tntRel:1.2};   /* v38 toughness (Kody: TNT rarely went off, one burger cleared a fort, boulders broke) */\nvar M=window.Matter, W=1664,")
+# every fort after the first gets a TNT crate (two in the hard forts) on the roof right beside a Muncher's tower, where an aimed shot meets it
+rep("  var nm=d.munchers.filter(function(m){ return !m.k; }).length, king=d.munchers.filter(function(m){ return m.k; })[0];",
+    "  if(slot>0&&!d.munchers.some(function(m){ return m.k; })){ var tw=(n===202||n===205)?2:1, ms=d.munchers.slice().sort(function(){ return r()-0.5; });\n"
+    "    for(var ti=0;ti<ms.length&&tw>0;ti++){ var dxs=[-75,75,-110,110]; for(var di=0;di<dxs.length;di++){ var tx=ms[ti].x+dxs[di]; if(free(tx,GY-25,50,50)){ var o3={m:'tnt',x:tx,y:GY-25,w:50,h:50,a:0}; d.blocks.push(o3); placed.push(o3); tw--; break; } } } }\n"
+    "  var nm=d.munchers.filter(function(m){ return !m.k; }).length, king=d.munchers.filter(function(m){ return m.k; })[0];")
 open(dst, 'w').write(h); print('polish_patch ok', len(h))
