@@ -178,7 +178,7 @@ SND.way=function(){ [523.25,783.99,1046.5].forEach(function(f,i){ tone(f,f,i*0.0
 function openWay(){ S.way={i:P.on.i,got:0,n:0,res:[]}; keys.l=keys.r=keys.j=false; ptr={}; jumpQ=false; dashQ=false; P.vx=0; SND.way();
   newQ(); save(); hud(); nudge(); }
 function closeWay(){ if(S.over||!S.way) return; var w=S.way, r=w.got; S.way=null; S.ways++; S.nextWay=nextWayAfter(w.i); S.q=null; S.qDone=false; S.bonus+=r*20+(r>=WAY_NEED?300:0);
-  if(r>=WAY_NEED){ SND.goal(); var q=stagePoint(cv,P.x,sy(P.h)-80); confetti(q[0],q[1],60,2.4); }   /* v40: a lost Waystone always ends on a wrong answer, which already thudded */
+  if(r>=WAY_NEED){ (SND.wayWon||SND.goal)(); var q=stagePoint(cv,P.x,sy(P.h)-80); confetti(q[0],q[1],60,2.4); }   /* v40: a lost Waystone always ends on a wrong answer, which already thudded */
   var healed=r>=WAY_NEED&&wayHeal(); S.offer=makeOffer().concat([r,healed?1:0]); showOffer(); showQ(); save(); hud();
   if(r>0&&fogOn()) pop(P.x,P.h+300,'FOG PUSHED BACK',r+' right answer'+(r===1?'':'s'),'#7CF0FF'); }
 /* the reward is fixed: the next move in order, then the boosts in turn (each up to 3 times), then points */
@@ -1183,3 +1183,24 @@ var STUCK_FOG_S=8;
 fogSpeed=function(){ var slow=STUCK_HINT>0&&stuckT>=STUCK_HINT&&stuckT<STUCK_HINT+STUCK_FOG_S&&gt-inputAt<2; return fogSpeed37()*(slow?STUCK_FOG:1); };
 var pop42=pop; pop=function(x,h,t,s){ if(t==='RUN, THEN JUMP') s='fog slowed for 8 s'; return pop42.apply(this,[x,h,t,s].concat([].slice.call(arguments,4))); };
 window.__G42={ fallH:function(){ return S.fallH; } };
+//@@ V43
+/* ================= v43 (Kody 2026-11-29 "make the stings"): three chiptune stings built from the song "Sky Climb" =================
+   Same instruments as the song (square lead + triangle, triangle bass an octave down), C major, the lead motif G-E-G-A-G.
+   Unison and octaves only, every note in the key. They replace three stock Pixel Arcade sounds, so the big moments quote the game's
+   own tune: a won Waystone (short, 1.0 s), the end-of-run win (2.3 s), and the fog ending (1.9 s, gentle, lands on C major).
+   Goals keep the pack's "extra life" sound, so a goal and a Waystone no longer sound the same. */
+(function(){
+  var G5=783.99,E5=659.25,A5=880,C6=1046.5,D6=1174.66,E6=1318.51,G6=1567.98,D5=587.33,C5=523.25,B5=987.77;
+  function lead(f,t,d,v){ tone(f,f,t,d,'square',0.045*v); tone(f,f,t,d,'triangle',0.1*v); }
+  function bass(f,t,d,v){ tone(f,f,t,d,'triangle',0.16*v); }
+  function play(notes,bs,v){ if(muted) return; notes.forEach(function(n){ lead(n[0],n[1],n[2],v); }); (bs||[]).forEach(function(n){ bass(n[0],n[1],n[2],v); }); }
+  /* Waystone won: the motif, quick, up to C */
+  SND.wayWon=function(){ var u=0.075; play([[G5,0,u*1.4],[E5,u,u*1.4],[G5,u*2,u*1.4],[A5,u*3,u*1.4],[C6,u*4,0.55]],[[261.63,u*4,0.5]],0.41); };
+  /* win: the motif at song speed, a climb to G6, then home on C6 over a C bass octave */
+  SND.win=function(){ var u=0.1; play([[G5,0,u*2.6],[E5,u*3,u*0.9],[G5,u*4,u*1.8],[A5,u*6,u*1.8],[G5,u*8,u*1.8],[C6,u*10,u*0.9],[E6,u*11,u*0.9],[G6,u*12,u*1.8],[E6,u*14,u*0.9],[C6,u*15,0.85]],
+      [[130.81,0,u*2.6],[110,u*4,u*3.6],[87.31,u*8,u*1.8],[98,u*10,u*4.6],[130.81,u*15,0.85],[261.63,u*15,0.85]],1.08); };
+  /* fog ending: the motif slowed, stepping down G-E-D-C over A-F-G-C: a soft "next time", not a buzzer */
+  SND.over=function(){ var u=0.16; play([[G5,0,u*0.9],[E5,u,u*0.9],[G5,u*2,u*0.9],[A5,u*3,u*1.8],[G5,u*5,u*0.9],[E5,u*6,u*0.9],[D5,u*7,u*0.9],[C5,u*8,0.6]],
+      [[220,u*3,u*1.8],[174.61,u*5,u*1.8],[196,u*7,u*0.9],[130.81,u*8,0.6]],0.57); };
+  window.__G43={ wayWon:SND.wayWon, win:SND.win, over:SND.over };
+})();

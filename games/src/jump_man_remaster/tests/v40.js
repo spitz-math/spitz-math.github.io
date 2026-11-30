@@ -19,13 +19,13 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
    await new Promise(r=>setTimeout(r,400)); const s2=window.__snd||0; __G40.snd.way(); __G40.snd.gold(); await new Promise(r=>setTimeout(r,250)); return {alone:a, goldThenWay:w, wayThenGold:(window.__snd||0)-s2}; });
  ok(g1.alone>=1&&g1.goldThenWay===g1.wayThenGold&&g1.goldThenWay<=1,'the checkpoint chime is skipped when a Waystone opens with it',g1);
  // count the result sounds through a Waystone
- await p.evaluate(()=>{ window.__c={goal:0,learn:0,miss:0,correct:0}; Object.keys(window.__c).forEach(k=>{ const f=__G40.snd[k]; __G40.snd[k]=function(){ window.__c[k]++; return f.apply(this,arguments); }; }); });
+ await p.evaluate(()=>{ window.__c={goal:0,learn:0,miss:0,correct:0,wayWon:0}; Object.keys(window.__c).forEach(k=>{ const f=__G40.snd[k]; __G40.snd[k]=function(){ window.__c[k]++; return f.apply(this,arguments); }; }); });
  async function way(right){ await p.evaluate(()=>{ const G=__G,S=G.state(),P=G.man(); G.gen(S.nextWay*200+3000); const q=G.plats()[S.nextWay]; P.on=q; P.h=q.h; P.x=300; P.vx=0; P.vy=0; P.lastI=q.i-1; S.pi=q.i-1; });
    for(let k=0;k<4;k++){ const st=await p.waitForFunction(()=>{ const S=__G.state(); return (S.way&&S.q&&!S.qDone)?'q':S.offer?'offer':null; },null,{timeout:8000}).then(h=>h.jsonValue());
      if(st==='offer') break; await sleep(500); const w=await p.evaluate(r=>__G.state().q.choices.findIndex(c=>r?c.ok:!c.ok),right); await p.keyboard.press(String(w+1)); await sleep(2300);
      if(await p.evaluate(()=>!!__G.state().offer)) break; await p.keyboard.press('Enter'); await sleep(500); }
    await sleep(1200); await p.evaluate(()=>{ if(__G.state().offer) __G.pick(); }); await sleep(500); return p.evaluate(()=>Object.assign({},window.__c)); }
- const lost=await way(false); ok(lost.miss===2&&lost.goal===0&&lost.learn===0,'a lost Waystone: one dip per wrong answer, no extra thud, no jingle on the card',lost);
+ const lost=await way(false); ok(lost.miss===2&&lost.goal===0&&lost.learn===0&&lost.wayWon===0,'a lost Waystone: one dip per wrong answer, no extra thud, no jingle on the card',lost);
  await p.evaluate(()=>{ Object.keys(window.__c).forEach(k=>window.__c[k]=0); }); await sleep(300);
- const won=await way(true); ok(won.goal===1&&won.learn===1&&won.correct===2,'a won Waystone: two chimes, the jingle once, then a short learned sound',won);
+ const won=await way(true); ok(won.goal===0&&won.wayWon===1&&won.learn===1&&won.correct===2,'a won Waystone: two chimes, the Sky Climb sting once (v43), then a short learned sound',won);
  ok(errs.length===0,'no page errors',errs.slice(0,3)); console.log(fails?fails+' FAILED':'ALL PASS'); await b.close(); process.exit(fails?1:0); })();

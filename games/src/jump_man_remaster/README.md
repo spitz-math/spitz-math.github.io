@@ -135,3 +135,7 @@ Go-live steps: GO_LIVE.md. Gameplay check adapter draft: qa_adapter_jump_man.js.
   "MOVE! ROCKS ARE FALLING" in a Rockfall stretch; restart box: Y blocked, Yes needs a second tap in 3 s (game only, kit untouched);
   a pop explains the Wall Kick goal; the stuck fog slowdown lasts 8 s per stuck spot, only while keys are pressed, and its hint says
   "fog slowed for 8 s". Tests: tests/v42.js (7 checks).
+- v43 stings (Kody 2026-11-29 "make the stings"): V43 part, built after the sound block with V40. Three code stings from the "Sky Climb"
+  lead motif (G-E-G-A-G, C major, square + triangle like the song, unison/octaves only): SND.wayWon (Waystone won, 1.0 s, -35 LUFS,
+  goals keep the pack "life"), SND.win (2.3 s, -24, the loudest moment as before), SND.over (fog ending, 1.9 s, -35, was -40).
+  Listen file downloads/jump_man/v43_stings_old_then_new.mp3. tests/v40.js counts the new Waystone sting.
