@@ -25,6 +25,7 @@ var css=[
 '.sz-ask .sz-askrow button{ height:96px; padding:0 44px; border-radius:22px; font:800 32px/1 Inter,system-ui,sans-serif; background:var(--panel); border:3px solid var(--border); color:var(--text); }',
 '.sz-ask #sz-askyes{ background:var(--sz-mark); border-color:var(--sz-mark); color:#111; }',
 '.sz-askwait{ opacity:.5; cursor:wait; }',
+'[id$="-askyes"].sz-armed{ outline:4px solid #fff; outline-offset:3px; }',
 '[class$="-logo"]{ cursor:pointer; }',
 /* the F hint */
 '.sz-fs{ position:fixed; left:50%; bottom:16px; transform:translateX(-50%); transform-origin:50% 100%; z-index:9999; display:flex; white-space:nowrap; align-items:center; gap:10px; padding:10px 20px 10px 12px; border-radius:999px;',
@@ -67,6 +68,35 @@ function askBlock(e){ var b=e.target&&e.target.closest?e.target.closest('[id$="-
   else if(!soon){ if(e.type!=='mouseup') askDown=Date.now(); return; }
   e.preventDefault(); e.stopImmediatePropagation(); }
 ['pointerdown','mousedown','mouseup','click'].forEach(function(n){ document.addEventListener(n,askBlock,true); });
+/* Yes takes two deliberate presses in every game (2026-11-30). One stray Y, or a mash of clicks on the Yes spot, wiped runs in Super Jump Man,
+   Burger Blaster and BLITZ, and each game was patching its own box a different way. Now the first Y (or click on Yes) only arms the box:
+   the button says "Press again to start over". A second press 0.6 to 5 s later starts the new game. Presses closer together than 0.6 s
+   (a mash, or a held key) never count, so hammering one spot can't wipe a run. N, Esc and No work as before. */
+var ARM_GAP=600, ARM_FOR=5000, armT=0, armLast=0, armBtn=null, armHtml='';
+/* A game that already asks twice on its own (BLITZ's askArm, Super Jump Man's "Tap again") keeps its own box, so nobody needs three presses:
+   mark the Yes button data-own-confirm, or the kit notices the game changing the Yes text itself and steps aside. */
+function own(b){ return b.__szOwn||b.hasAttribute('data-own-confirm')||typeof window.askArm!=='undefined'; }
+function askYes(){ var l=document.querySelectorAll('[id$="-askyes"]'); for(var i=0;i<l.length;i++){ var b=l[i]; if(b.offsetParent||b.getClientRects().length) return b; } return null; }
+/* a game's own two-press box still gets the mash rule: a press under 0.6 s after the last one never counts */
+function ownPress(){ var now=Date.now(), mash=now-armLast<ARM_GAP; armLast=now; return !mash; }
+function setYes(b,html){ b.innerHTML=html; b.__szKit=b.innerHTML; }   /* the observer runs later, so it compares against what the kit wrote */
+function disarm(){ if(armBtn&&!armBtn.__szOwn){ setYes(armBtn,armHtml); armBtn.classList.remove('sz-armed'); } armBtn=null; armT=0; }
+function watchYes(){ if(!window.MutationObserver) return; [].forEach.call(document.querySelectorAll('[id$="-askyes"]'),function(b){ if(b.__szWatch) return; b.__szWatch=1;
+  new MutationObserver(function(){ if(b.innerHTML!==b.__szKit&&Date.now()-yesPress<400){ b.__szOwn=1; b.classList.remove('sz-armed'); } }).observe(b,{childList:true,characterData:true,subtree:true}); }); }
+/* only a text change right after a press on Yes counts (a box that just resets its label when it opens is not its own confirm) */
+var yesPress=0; ['pointerdown','click'].forEach(function(n){ addEventListener(n,function(e){ watchYes(); if(e.target&&e.target.closest&&e.target.closest('[id$="-askyes"]')) yesPress=Date.now(); },true); });
+addEventListener('keydown',function(e){ if(e.key==='y'||e.key==='Y'){ watchYes(); yesPress=Date.now(); } },true);
+if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',watchYes); else watchYes();
+function armPress(b){ var now=Date.now(), mash=now-armLast<ARM_GAP; armLast=now;
+  if(armT&&!mash&&now-armT<=ARM_FOR){ disarm(); return true; }   /* the second, deliberate press: let the game start over */
+  if(armBtn!==b){ disarm(); armBtn=b; armHtml=b.innerHTML; }
+  armT=now; b.classList.add('sz-armed'); setYes(b,'Press again to start over'); return false; }
+document.addEventListener('click',function(e){ var b=e.target&&e.target.closest?e.target.closest('[id$="-askyes"]'):null; if(!b) return;
+  if(own(b)?!ownPress():!armPress(b)){ e.preventDefault(); e.stopImmediatePropagation(); } },true);
+addEventListener('keydown',function(e){ if(e.key!=='y'&&e.key!=='Y') return; if(e.ctrlKey||e.metaKey||e.altKey) return; var b=askYes(); if(!b) return;
+  if(e.target&&/^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return;
+  if(e.repeat||Date.now()-askOpen<300||(own(b)?!ownPress():!armPress(b))){ e.preventDefault(); e.stopImmediatePropagation(); } },true);
+setInterval(function(){ if(armBtn&&!askYes()) disarm(); },250);
 var JINGLE=[[392.00,0,0.12],[523.25,0.13,0.12],[659.25,0.26,0.12],[783.99,0.40,0.34],[659.25,0.78,0.12],[783.99,0.92,0.7]];
 
 /* the shared music engine: synthesized, no audio files. It plays only during a run, sits under the sound effects
@@ -116,7 +146,12 @@ function game(env){
   /* confetti (always on, even with reduced motion): pieces move by elapsed time, not by frame, so a slow Chromebook doesn't leave them
      hanging in the air, and the loop restarts itself if a frame is ever dropped. The layer is drawn at half size (960x540) to save work. */
   var parts=[], craf=0, cfLast=0, cfSeen=0, CFC=env.colors||['#FF3DB4','#B6FF3D','#2DE2E6','#FF8A1F','#FFF04D','#C77DFF','#FFFFFF'];
+  /* 2026-11-30: while the game's question card is open (env.card() says so) the confetti is cleared and its layer hidden, so pieces never
+     fly across the answers. A game passes card:function(){ return <card is open>; } to SpitzKit.game. */
+  function cardUp(){ try{ return !!(env.card&&env.card()); }catch(e){ return false; } }
+  function cfShow(on){ var cv=$(env.confetti); if(cv) cv.style.visibility=on?'':'hidden'; }
   function cfStep(ts){ craf=0; cfSeen=Date.now(); var cv0=$(env.confetti), c=cv0.getContext('2d'), k=cv0.width/1920, f=cfLast?Math.min(3,(ts-cfLast)/16.67):1; cfLast=ts;
+    if(cardUp()){ parts=[]; cfShow(false); } else cfShow(true);
     c.setTransform(1,0,0,1,0,0); c.clearRect(0,0,cv0.width,cv0.height);
     try{ parts=parts.filter(function(p){ return p.life<p.max&&p.y<1120; });
       var drag1=Math.pow(0.985,f), drag2=Math.pow(0.992,f);

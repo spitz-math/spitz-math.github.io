@@ -15,7 +15,7 @@
    No live game loads this file yet. A remake's build inlines it, the same way kit.js is inlined into test copies. */
 (function(){
 'use strict';
-var VERSION=3;
+var VERSION=4;
 
 function esc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 function plain(h){ return String(h||'').replace(/<[^>]*>/g,'').replace(/\s+/g,' ').trim(); }
@@ -370,7 +370,7 @@ function make(env){
     document.addEventListener('keydown',function(e){ if(el.hidden) return; var c=document.getElementById(P+'-confirm'); if(c&&!c.hidden) return; if(e.key==='Enter'&&!e.repeat){ e.preventDefault(); again(); } });
     function late(){ setTimeout(function(){ backLink(el); },0); }
     if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',late); else late();
-    return { el:el, open:function(){ return !el.hidden; }, hide:function(){ el.hidden=true; },
+    var api={ el:el, open:function(){ return !el.hidden; }, hide:function(){ el.hidden=true; },
       show:function(d){ var s=S(); $('endname').textContent=s.name||''; $('endscore').textContent=(d.score||0).toLocaleString('en-US'); $('endmedal').textContent=d.headline||''; $('endgoal').textContent=d.goal||'';
         $('endstats').innerHTML=(d.stats||[]).map(function(r){ return '<div class="rk-stat"><span class="l">'+esc(r[0])+'</span><span class="v">'+esc(r[1]).replace(/^([\d:,.]+(?: \/ [\d,]+)?)\s+(\D.*)$/,'$1 <small>$2</small>')+'</span></div>'; }).join('');
         var tp=d.topics||{}, tk=Object.keys(tp).filter(function(k){ return tp[k][1]>0; }); $('endtopics').hidden=tk.length<2;   /* per-topic row: only when more than one topic was asked */
@@ -379,6 +379,13 @@ function make(env){
         if(!code){ $('endcode').textContent=d.code||''; el.querySelector('.rk-code').hidden=!d.code; $('endnote').hidden=!d.code; }
         var b=$('again'); b.disabled=true; setTimeout(function(){ b.disabled=false; },1200);
         shownAt=Date.now(); el.hidden=false; } };
+    /* under 30% right, big "0 / 8", "0%" and "0" tiles read as a scolding (Burger Blaster, Jump Man 2026-11-29): drop the zero tiles and,
+       unless the game wrote its own line, say what helps next run. d.keepZero:true keeps them. */
+    var rawShow=api.show; api.show=function(d){ d=d||{}; var s=S()||{}, n=+s.answered||0, acc=n?(+s.correct||0)/n:1;
+      if(n>=3&&acc<0.3&&!d.keepZero){ d=Object.assign({},d); d.stats=(d.stats||[]).filter(function(r){ return !/^(0|0%|0 \/ \d+)(\s|$)/.test(String(r[1])); });
+        if(!d.goal) d.goal='Right answers power up your run. Take your time on each question next run.'; }
+      el.classList.toggle('rk-low',n>=3&&acc<0.3); return rawShow(d); };
+    return api;
   };
 
   /* ======================= "Start a new game?" (Shift+R) =======================
@@ -418,7 +425,8 @@ function make(env){
   var CHIME={ open:[[523,0,0.14,'triangle',0.07]], right:[[659,0,0.16,'sine',0.14],[880,0.09,0.26,'sine',0.14]], wrong:[[330,0,0.18,'triangle',0.09],[262,0.12,0.3,'triangle',0.09]],
     next:[[440,0,0.07,'triangle',0.05]], pick:[[523,0,0.14,'sine',0.11],[659,0.08,0.14,'sine',0.11],[784,0.16,0.3,'sine',0.11]], tick:[[880,0,0.05,'triangle',0.04]] };
   var asked=window.__rkSnd=[];   /* tests read which sounds were asked for */
-  RK.snd=function(n){ asked.push(n); if(asked.length>50) asked.shift(); if(muted||VOL.fx<=0) return;
+  var lastSnd={};   /* one play per sound per 120 ms: two code paths asking for the same sound at once played it twice (Super Jump Man Waystones, 2026-11-29) */
+  RK.snd=function(n){ var now=Date.now(); if(lastSnd[n]&&now-lastSnd[n]<(env.sndGap||120)) return; lastSnd[n]=now; asked.push(n); if(asked.length>50) asked.shift(); if(muted||VOL.fx<=0) return;
     try{ if(env.snd&&env.snd[n]){ env.snd[n](); return; } (CHIME[n]||[]).forEach(function(x){ note(x[0],x[1],x[2],x[3],x[4]); }); }catch(e){} };
 
   /* ======================= FEEL =======================
@@ -428,11 +436,14 @@ function make(env){
      RK.fx.stop(60)              hit-stop: RK.fx.frozen() is true for that many ms; the game's loop skips its update.
      Nothing here flashes: no full-screen white, nothing faster than 3 a second. */
   RK.fx=(function(){
-    var trauma=0, rafOn=false, lastT=0, target=null, stopUntil=0, pops=0, queue=[], showing=null, bTimer=0;
-    function el(){ return target||(target=document.getElementById(env.shake||P+'-canvas')); }
+    var trauma=0, rafOn=false, lastT=0, target=null, stopUntil=0, pops=0, queue=[], showing=null, bTimer=0, ox=0, oy=0, live=[], said={};
+    /* the shake moves ONE element: the world canvas (env.shake, default <pre>-canvas). Draw the HUD in RK.hud or on another canvas, never on
+       the shaken one, or it shakes too (Shift Racer, 2026-11-29). env.shake:false moves nothing: read RK.fx.offset() and translate your world draw. */
+    function el(){ if(env.shake===false) return null; return target||(target=document.getElementById(env.shake||P+'-canvas')); }
     function tick(ts){ var dt=lastT?Math.min(0.1,(ts-lastT)/1000):0; lastT=ts; trauma=Math.max(0,trauma-dt*1.6); var e=el();
-      if(e){ if(trauma>0.01&&!reduce()){ var k=trauma*trauma*18, t=ts/1000; e.style.translate=((Math.sin(t*47)+Math.sin(t*31+1))*k/2).toFixed(1)+'px '+((Math.sin(t*41+2)+Math.sin(t*29))*k/2).toFixed(1)+'px'; } else e.style.translate=''; }
-      if(trauma>0.01) requestAnimationFrame(tick); else { rafOn=false; lastT=0; } }
+      if(trauma>0.01&&!reduce()){ var k=trauma*trauma*18, t=ts/1000; ox=Math.round((Math.sin(t*47)+Math.sin(t*31+1))*k/2); oy=Math.round((Math.sin(t*41+2)+Math.sin(t*29))*k/2); } else { ox=0; oy=0; }
+      if(e) e.style.translate=ox||oy?ox+'px '+oy+'px':'';
+      if(trauma>0.01) requestAnimationFrame(tick); else { rafOn=false; lastT=0; ox=0; oy=0; if(e) e.style.translate=''; } }
     var layer=add('<div class="rk-fx" id="'+P+'-fx" aria-hidden="true"></div>'), ban=add('<div class="rk-banner" id="'+P+'-banner" role="status" hidden><b></b><span></span></div>');
     function next(){ if(showing||!queue.length) return; if(RK.busy()){ clearTimeout(bTimer); bTimer=setTimeout(next,250); return; }
       showing=queue.shift(); ban.className='rk-banner'+(showing.kind?' '+showing.kind:''); ban.firstChild.textContent=showing.text; ban.lastChild.textContent=showing.sub||''; ban.hidden=false;
@@ -442,11 +453,23 @@ function make(env){
       shake:function(a){ trauma=Math.min(1,trauma+(a==null?0.4:a)); if(!rafOn&&!reduce()){ rafOn=true; requestAnimationFrame(tick); } },
       stop:function(ms){ if(!reduce()) stopUntil=Math.max(stopUntil,Date.now()+Math.min(200,ms||60)); },
       frozen:function(){ return Date.now()<stopUntil; },
-      pop:function(x,y,text,kind){ if(pops>=14) return; pops++; var s=document.createElement('span'); s.className='rk-pop'+(kind?' '+kind:''); s.textContent=text; s.style.left=x+'px'; s.style.top=y+'px'; layer.appendChild(s);
+      /* pops near each other never pile up (BLITZ, Burger Blaster, Shift Racer 2026-11-29): a "+N" landing on a fresh "+M" of the same kind
+         becomes one "+(N+M)" that pops again; any other pop nearby lifts above the last one. o.merge:false keeps a pop on its own. */
+      pop:function(x,y,text,kind,o){ o=o||{}; var now=Date.now(), num=/^\+\d[\d,]*$/.test(String(text)); live=live.filter(function(p){ return p.s.parentNode&&now-p.t<700; });
+        var near=live.filter(function(p){ return Math.abs(p.x-x)<160&&Math.abs(p.y0-y)<90; });
+        if(num&&o.merge!==false){ var m=near.filter(function(p){ return p.num&&p.kind===(kind||''); })[0];
+          if(m){ m.v+=+String(text).replace(/\D/g,''); m.s.textContent='+'+m.v.toLocaleString('en-US'); m.t=now; if(m.a){ try{ m.a.currentTime=Math.min(m.a.currentTime,120); }catch(e){} } return; } }
+        if(near.length) y=Math.min.apply(null,near.map(function(p){ return p.y; }))-56;
+        if(pops>=14) return; pops++; var s=document.createElement('span'); s.className='rk-pop'+(kind?' '+kind:''); s.textContent=text; s.style.left=x+'px'; s.style.top=y+'px'; layer.appendChild(s);
+        var rec={ s:s, x:x, y:y, y0:near.length?near[0].y0:y, t:now, num:num, kind:kind||'', v:num?+String(text).replace(/\D/g,''):0 }; live.push(rec);
         var done=function(){ pops--; if(s.parentNode) s.parentNode.removeChild(s); };
-        if(s.animate){ var a=s.animate(reduce()?[{opacity:1},{opacity:1,offset:0.8},{opacity:0}]:[{opacity:0,translate:'-50% -30%',scale:'0.7'},{opacity:1,translate:'-50% -90%',scale:'1.15',offset:0.18},{opacity:1,translate:'-50% -150%',scale:'1',offset:0.7},{opacity:0,translate:'-50% -190%',scale:'1'}],{duration:850,easing:'ease-out'}); a.onfinish=done; a.oncancel=done; } else setTimeout(done,850); },
-      banner:function(text,sub,o){ o=o||{}; if((showing&&showing.text===text)||queue.some(function(q){ return q.text===text; })) return; if(queue.length>=3) queue.shift(); queue.push({text:text,sub:sub,kind:o.kind,ms:o.ms}); next(); },
+        if(s.animate){ var a=s.animate(reduce()?[{opacity:1},{opacity:1,offset:0.8},{opacity:0}]:[{opacity:0,translate:'-50% -30%',scale:'0.7'},{opacity:1,translate:'-50% -90%',scale:'1.15',offset:0.18},{opacity:1,translate:'-50% -150%',scale:'1',offset:0.7},{opacity:0,translate:'-50% -190%',scale:'1'}],{duration:850,easing:'ease-out'}); rec.a=a; a.onfinish=done; a.oncancel=done; } else setTimeout(done,850); },
+      /* o.limit: show this banner at most that many times a run (teaching lines like "RIVAL CANNON!" showed 40 times a game in BLITZ). RK.fx.reset() on a new run. */
+      banner:function(text,sub,o){ o=o||{}; if((showing&&showing.text===text)||queue.some(function(q){ return q.text===text; })) return;
+        if(o.limit){ said[text]=(said[text]||0)+1; if(said[text]>o.limit) return; } if(queue.length>=3) queue.shift(); queue.push({text:text,sub:sub,kind:o.kind,ms:o.ms}); next(); },
       clear:function(){ queue=[]; clearTimeout(bTimer); ban.hidden=true; showing=null; trauma=0; },
+      reset:function(){ this.clear(); said={}; },
+      offset:function(){ return [ox,oy]; },
       showing:function(){ return showing?showing.text:''; } };
   })();
 
@@ -531,6 +554,58 @@ function make(env){
     ['keydown','pointerdown'].forEach(function(n){ addEventListener(n,function(){ lastIn=Date.now(); if(!el.hidden) el.hidden=true; },true); });
     setInterval(function(){ var on=(!o.when||o.when())&&!RK.busy(); if(!on){ lastIn=Date.now(); el.hidden=true; return; } el.hidden=Date.now()-lastIn<(o.after||6)*1000; },500);
     return { el:el, reset:function(){ lastIn=Date.now(); el.hidden=true; } }; };
+  /* ======================= THE FIXES EVERY GAME KEPT RE-DOING (2026-11-30) =======================
+     The Nov 29 launch passes on five games found the same bugs again and again. These pieces fix them once, here.
+
+     RK.loop({ update:function(dt){...}, draw:function(){...} }).start()
+       ONE game loop. Fixed 60 Hz steps (what the devkit's exact replay needs), the step clamps after a hidden tab, and update is skipped
+       while a window is up or during a hit-stop (pass paused:fn to change that). Calling RK.loop again returns the same loop and start()
+       twice does nothing, so Play again can never double the speed. The next frame is asked for before draw runs, so an error or an early
+       return in draw never drops frames (Burger Blaster's +1 burger redrew 8 times a second). RK.loop().fps() = frames in the last second.
+     RK.canvas(cv, { w:1920, h:1080, steps:[1,0.75,0.5] })
+       Sizes the canvas to what the screen really shows (a 1920 canvas on a 1366 Chromebook fills 2x the pixels: BLITZ), and steps down
+       one size when the loop runs under 40 fps for 3 s (Star Swarm, Shift Racer). c.begin() returns the context scaled to 1920x1080, so
+       draw code never changes. RK.px(v) rounds to whole pixels: a big drawImage at a fractional x or y is the #1 slow-Chromebook cost.
+     While a card, pick, pause or the new-game box is up, the page gets class rk-modal: confetti, banners, pops and anything with class
+       rk-hide-on-card hide, so nothing lands on the answers (BLITZ touchdown confetti, Burger Blaster fort confetti).
+     RK.setting('shake', 0) / RK.setting('shake')  settings live under spitz_set_<prefix>_<name>, never under the run's save key, so the
+       20-minute saved-run cleanup can't wipe them (Star Swarm's volume).
+     RK.spend(function(S){ S.burgers--; })  take the cost and save BEFORE the animation, so a reload mid-shot, mid-fall or mid-breakaway
+       can't undo it (Burger Blaster F5, Jump Man mid-fall, BLITZ breakaway). Give it back on purpose if you must, never by accident.
+     RK.isTest()  true on test copies and localhost, false on spitzmath.com: gate URL tuning (?lens=, ?curv=, ?skip=) with it (Shift Racer). */
+  var theLoop=null;
+  RK.loop=function(o){ if(theLoop) return theLoop; o=o||{};
+    var STEP=o.step||1/60, acc=0, last=0, on=false, id=0, fr=[], slowFor=0, lastDown=0;
+    function frame(ts){ if(!on) return; id=requestAnimationFrame(frame);   /* asked first: nothing below can drop the next frame */
+      var dt=last?Math.min(0.1,(ts-last)/1000):0; last=ts; fr.push(ts); while(fr.length&&ts-fr[0]>1000) fr.shift();
+      var paused=o.paused?o.paused():(RK.busy()||RK.fx.frozen());
+      if(!paused&&o.update){ acc+=dt; var n=0; while(acc>=STEP&&n<6){ o.update(STEP); acc-=STEP; n++; } if(n===6) acc=0; } else acc=0;
+      if(o.draw) o.draw();
+      /* slow machine: under 40 fps for 3 s in play, step every RK.canvas down one size (then wait 4 s before trying again) */
+      if(canvases.length&&!paused&&!document.hidden&&ts>4000){ slowFor=fr.length<40?slowFor+dt:0;
+        if(slowFor>3&&ts-lastDown>4000){ slowFor=0; lastDown=ts; canvases.forEach(function(c){ c.down(); }); } } }
+    theLoop={ start:function(){ if(on) return theLoop; on=true; last=0; acc=0; id=requestAnimationFrame(frame); return theLoop; },
+      stop:function(){ on=false; cancelAnimationFrame(id); }, running:function(){ return on; }, fps:function(){ return fr.length; } };
+    return theLoop; };
+  var canvases=[];
+  RK.canvas=function(cv,o){ o=o||{}; var W=o.w||1920, H=o.h||1080, steps=o.steps||[1,0.75,0.5], lvl=0, ctx=cv.getContext('2d', o.ctx||undefined), c={ cv:cv, ctx:ctx, k:1 };
+    function size(){ var r=cv.getBoundingClientRect(), dpr=Math.min(window.devicePixelRatio||1,2), fit=r.width?Math.min(1,r.width*dpr/W):1;
+      var k=Math.max(steps[steps.length-1],Math.min(fit,steps[lvl])); k=Math.round(k*100)/100;
+      if(k!==c.k||cv.width!==Math.round(W*k)){ c.k=k; cv.width=Math.round(W*k); cv.height=Math.round(H*k); if(o.pixel) ctx.imageSmoothingEnabled=false; if(o.onResize) o.onResize(c); } }
+    c.begin=function(){ ctx.setTransform(c.k,0,0,c.k,0,0); return ctx; };
+    c.down=function(){ if(lvl>=steps.length-1) return false; lvl++; size(); return true; };
+    c.level=function(){ return lvl; }; c.resize=size;
+    addEventListener('resize',function(){ setTimeout(size,60); }); document.addEventListener('fullscreenchange',function(){ setTimeout(size,150); });
+    size(); setTimeout(size,0); canvases.push(c); return c; };
+  RK.px=function(v){ return Math.round(v); };
+  RK.setting=function(name,v){ var k='spitz_set_'+P+'_'+name; try{ if(v===undefined){ var x=localStorage.getItem(k); return x===null?undefined:JSON.parse(x); } localStorage.setItem(k,JSON.stringify(v)); }catch(e){} return v; };
+  RK.spend=function(fn){ try{ fn(S()); }finally{ save(); } };
+  RK.isTest=isTest;
+  /* nothing on top of a window: hide confetti, banners and pops while one is up */
+  if(!document.getElementById('rk-css2-'+P)){ var st2=document.createElement('style'); st2.id='rk-css2-'+P;
+    st2.textContent='body.rk-modal [id$="-confetti"], body.rk-modal .rk-banner, body.rk-modal .rk-fx, body.rk-modal .rk-hide-on-card{ visibility:hidden !important; }'; document.head.appendChild(st2); }
+  setInterval(function(){ if(document.body) document.body.classList.toggle('rk-modal',RK.busy()); },100);
+
   document.addEventListener('keydown',function(e){ if(e.target&&e.target.tagName==='INPUT') return; if(e.ctrlKey||e.metaKey||e.altKey||e.repeat) return;
     if(e.key==='m'||e.key==='M'){ var on=RK.mute(); if(env.toast) env.toast(on?'Sound off':'Sound on'); }
     else if((e.key==='n'||e.key==='N')&&env.music&&env.music.musicToggle&&!idOpen('confirm')) env.music.musicToggle(); });
@@ -540,6 +615,7 @@ function make(env){
     var d=document, r=d.documentElement; try{ if(d.fullscreenElement||d.webkitFullscreenElement) (d.exitFullscreen||d.webkitExitFullscreen).call(d); else (r.requestFullscreen||r.webkitRequestFullscreen).call(r); }catch(x){} } });
   return RK;
 }
-window.SpitzRemake={ make:make, version:VERSION, arrow:arrow, explainOnce:explainOnce };
+function isTest(){ return !/(^|\.)spitzmath\.com$/.test(location.hostname); }
+window.SpitzRemake={ make:make, version:VERSION, arrow:arrow, explainOnce:explainOnce, isTest:isTest };
 if(window.SpitzKit) window.SpitzKit.remake=make;
 })();

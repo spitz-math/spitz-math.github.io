@@ -214,6 +214,37 @@ Set these on `:root` (the F hint sits outside the stage). Anything not set keeps
 
 Sizes are set so no kit text is under 11px on a 1366 by 620 Chromebook screen. Keep `--rk-word` text in mixed case when the font is Pixelify Sans (its capitals are hard to read).
 
+## The fixes every game kept re-doing (v4, 2026-11-30)
+
+The Nov 29 launch passes on Star Swarm HD, Super Jump Man, Burger Blaster, BLITZ and Shift Racer Turbo found the same bugs in game after game, and each thread patched its own copy a different way. These are fixed once here (or in kit.js / scorecode.js, so every game gets them):
+
+| Bug that kept coming back | Fixed once in | What a game does |
+| --- | --- | --- |
+| Shift+R "Yes" (one Y, or a mash of clicks) wiped the run | `games/kit.js`: Yes needs two presses 0.6 to 5 s apart; faster presses never count | Nothing. A game with its own two-press Yes (BLITZ, Super Jump Man) keeps it: the kit sees the game change the Yes text and steps aside, keeping only the 0.6 s mash rule. Or mark the button `data-own-confirm` |
+| A second open tab saved its old copy over the run | `games/scorecode.js`: the newest tab owns the run, an older tab's saves are dropped and it says "This game is open in another tab" | Nothing |
+| Saved settings (KEY_vol) wiped by the 20-minute cleanup | `games/scorecode.js`: only a saved JSON object under KEY is a run; KEY_vol, KEY_mute, KEY_settings ... are left alone | New games: `RK.setting(name, value)` |
+| A new game's run never expired (its KEY missing from scorecode.js) | `games/scorecode.js`: `<script src="scorecode.js" data-save="my_game_v1">` | Put `data-save` on the tag (the starter does) |
+| End screen harsh near 0% | `games/scorecode.js` board line under 30% says what helps; `RK.end` drops zero tiles under 30% | Nothing (`keepZero:true` to keep them) |
+| Reload undid a miss, a fall, a missed shot | `RK.spend(fn)`: take the cost and save before the animation | Call it where the cost becomes certain |
+| Confetti, banners, pops over the question card | the page gets class `rk-modal` while a window is up; confetti, banners, pops and `.rk-hide-on-card` hide | Tag any own overlay `rk-hide-on-card`. A classic (non-RK) game passes `card:function(){ return <card open>; }` to `SpitzKit.game` and kit.js clears its confetti while the card is up |
+| Shake moved the HUD | `RK.fx` shakes only the world canvas; `env.shake:false` + `RK.fx.offset()` to shake inside your own draw | Keep the HUD off the shaken canvas |
+| Score pops piled up | `RK.fx.pop`: "+N" on a fresh "+M" merges into one total, other pops nearby stack upward | Nothing (`{merge:false}` to opt out) |
+| Banners every second | `RK.fx.banner(text, sub, { limit:2 })`; `RK.fx.reset()` on a new run | Give teaching banners a limit |
+| Sounds played twice | `RK.snd` plays a name once per 120 ms | Nothing |
+| Doubled or dropped game loops (flicker, double speed after Play again) | `RK.loop({ update, draw }).start()`: one loop, fixed 60 Hz steps, next frame asked for first | Use it instead of your own requestAnimationFrame |
+| 12-20 fps at 6x slowdown | `RK.canvas(cv)`: canvas sized to the screen, steps down when slow; `RK.px()` for whole-pixel blits | Draw through `c.begin()` |
+| Test URL settings worked on the live site | `RK.isTest()` / `SpitzRemake.isTest()` | Gate tuning params with it |
+
+```js
+var loop = RK.loop({ update:function(dt){ step(dt); }, draw:draw }).start();   // once; Play again never starts a second loop
+var view = RK.canvas(document.getElementById('xx-canvas'));                    // in draw(): var c = view.begin();  ... draw in 1920x1080
+RK.spend(function(S){ S.burgers--; S.fly = { ... }; });                        // the shot is paid for and saved before it flies
+RK.fx.banner('RIVAL CANNON!', 'they keep coming', { limit:2 });
+RK.setting('shake', 0.5); var sh = RK.setting('shake');
+```
+
+The repeat-bug checks (`tools/qa/adapters/_common.js`, below) prove each of these by playing.
+
 ## What is checked
 
 `node tools/qa/run.js remake_kit` (about 7 minutes) plays the demo with real keys and clicks. `QA_ONLY=pause node tools/qa/run.js remake_kit` runs only the tests with that word in the name.
@@ -231,6 +262,7 @@ Sizes are set so no kit text is under 11px on a 1366 by 620 Chromebook screen. K
 11. Sound and feel: chimes on answers, pops and banners capped, shake fades, hit-stop capped, M mutes, reduce-motion keeps the screen still.
 12. Run extras: streak steps, best today (and not yesterday's), the idle nudge, the line to chase.
 13. The math rule (below).
+14. The repeat-bug checks from `_common.js`: Shift+R mash, reload after a miss, second tab, settings survive, nothing over the answers, one loop, whole-pixel blits.
 
 ## The math rule as a ready test
 

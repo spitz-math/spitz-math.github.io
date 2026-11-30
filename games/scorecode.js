@@ -187,14 +187,41 @@ function button(link,code){ return prefilled()? '<a href="'+link+'" target="_bla
     football_buds:'football_buds_game_v3', hoop_buds:'hoop_buds_game_v1', dash:'dash_facts_game_v3', skate:'skate_game_v1', mini_golf:'mini_golf_v1',
     fishing:'go_fish_v1', brick_breaker:'brick_breaker_v1', burger_shop:'burger_shop_v1', burger_blaster:'burger_blaster_v1', rocket_buds:'rocket_buds_v1',
     paint_royale:'paint_royale_v1', snake_arena:'snake_arena_v1', brawl_buds:'brawl_buds_v1', pinball:'pinball_v1', hill_climb:'hill_climb_v1', fit_check:'fit_check_v1', dig_buds:'dig_buds_v10', rook_and_ruin:'bladebound_v3' };
-  var f=(location.pathname.split('/').pop()||'').replace(/\.html?$/,'').replace(/_(mult|v\d|test)$/,''), key=K[f]; if(!key) return;
-  var run=function(k){ return k.indexOf(key)===0&&!/_(mute|t)$/.test(k); };   /* KEY may carry the set and topics after it */
+  var f=(location.pathname.split('/').pop()||'').replace(/\.html?$/,'').replace(/_(mult|v\d|test)$/,''), key=K[f];
+  /* a new game can name its KEY on this file's script tag instead of in K: <script src="scorecode.js" data-save="my_game_v1"> (2026-11-30) */
+  try{ var me0=document.currentScript; if(me0&&me0.getAttribute('data-save')) key=me0.getAttribute('data-save'); }catch(e){}
+  if(!key) return;
+  /* A setting saved next to the run (KEY_vol, KEY_mute, KEY_settings ...) is not a run, so the 20-minute cleanup leaves it alone
+     (2026-11-30: Star Swarm's volume key star_swarm_v2_vol was wiped with the run). Only a saved JSON object counts as a run.
+     New games: keep settings under their own name (spitz_set_<game>_...), never under the run's KEY. */
+  var SETTING=/_(t|mute|muted|vol|volume|music|sfx|fx|settings|setting|prefs|opts|options|best|seen|tut|tutorial|help|owner)$/;
+  var run=function(k){ return k.indexOf(key)===0&&!SETTING.test(k); };   /* KEY may carry the set and topics after it */
+  var isRun=function(v){ if(v==null) return true; try{ var o=JSON.parse(v); return !!o&&typeof o==='object'&&!Array.isArray(o); }catch(e){ return false; } };
   try{ var ls=window.localStorage;
-    Object.keys(ls).filter(run).forEach(function(k){ var st={}; try{ st=JSON.parse(ls.getItem(k))||{}; }catch(e){}
+    Object.keys(ls).filter(run).forEach(function(k){ if(!isRun(ls.getItem(k))) return;
       var t=+ls.getItem(k+'_t')||0, limit=20*60e3;
       if(!t||Date.now()-t>limit){ ls.removeItem(k); ls.removeItem(k+'_t'); } });
-    var set=Storage.prototype.setItem;
-    Storage.prototype.setItem=function(k,v){ set.call(this,k,v); if(this===ls&&run(k)) try{ set.call(this,k+'_t',String(Date.now())); watch(k,v); }catch(e){} };
+    var set=Storage.prototype.setItem, del=Storage.prototype.removeItem;
+    /* One tab plays the run (2026-11-30: a second open tab saved its old copy over the real game every second in BLITZ, bringing back a
+       missed question or erasing points). The newest tab to open the game owns the run. An older tab's saves are dropped and it says
+       "This game is open in another tab", with a button that reloads it onto the newest save. */
+    var TAB=Math.random().toString(36).slice(2,10), OWN='spitz_tab_'+key+((/[?&]set=([a-z0-9]+)/.exec(location.search)||['',''])[1]?'_'+/[?&]set=([a-z0-9]+)/.exec(location.search)[1]:''), note=null;   /* one owner per game and question set */
+    function mine(){ try{ var v=ls.getItem(OWN); return !v||v.split('|')[0]===TAB; }catch(e){ return true; } }
+    function claim(){ try{ set.call(ls,OWN,TAB+'|'+Date.now()); }catch(e){} }
+    function other(){ if(note){ note.hidden=false; return; } if(!document.body){ document.addEventListener('DOMContentLoaded',other); return; }
+      note=document.createElement('div'); note.id='sz-tabnote'; note.setAttribute('role','alertdialog');
+      note.style.cssText='position:fixed;inset:0;z-index:2147483646;display:flex;align-items:center;justify-content:center;background:rgba(8,10,20,.94);font:700 22px/1.4 Inter,system-ui,sans-serif;color:#fff;text-align:center;padding:24px';
+      note.innerHTML='<div style="max-width:620px"><div style="font-size:34px;font-weight:800;margin-bottom:12px">This game is open in another tab</div>'+
+        '<div style="color:#D6DAE8;margin-bottom:22px">Your run keeps going there. Close this tab, or play here instead and this tab picks up from the newest save.</div>'+
+        '<button type="button" style="font:800 24px/1 Inter,system-ui,sans-serif;padding:16px 30px;border-radius:14px;border:0;background:#FFB020;color:#111;cursor:pointer">Play here instead</button></div>';
+      note.querySelector('button').addEventListener('click',function(){ location.reload(); });
+      document.body.appendChild(note); }
+    claim();
+    addEventListener('storage',function(e){ if(e.key===OWN&&!mine()) other(); });
+    addEventListener('pageshow',function(e){ if(e.persisted&&!mine()) other(); });
+    Storage.prototype.setItem=function(k,v){ if(this===ls&&run(k)&&!mine()){ other(); return; }
+      set.call(this,k,v); if(this===ls&&run(k)&&isRun(v)) try{ set.call(this,k+'_t',String(Date.now())); watch(k,v); }catch(e){} };
+    Storage.prototype.removeItem=function(k){ if(this===ls&&run(k)&&!mine()){ other(); return; } return del.call(this,k); };
   }catch(e){}
 
   /* Answer log for Kody's Class Stats page (2026-10-16). Every game saves its run right after an answer, so when a save shows
@@ -297,6 +324,8 @@ function boardLine(gameId,S){ var g=GAMES[gameId]; if(!BOARD||!g||g[2]!=='points
   if(!(mine>0)) return '';
   /* no rank brag for a run that is mostly guesses (2026-11-17 health check: a bot with 18% right was told "#3" on boards with 1-2 names) */
   /* the board only takes runs with at least FLOOR right (Kody, 2026-11-22), so a run under it gets told how to get on instead */
+  /* far under the floor, the % reads as a scolding (Burger Blaster and Jump Man checks 2026-11-29): say what helps instead (2026-11-30) */
+  if((+S.answered||0)>=5&&(+S.correct||0)/S.answered<0.3) return '🎯 Right answers power up your run. Take your time on each question: the '+name+' board opens at '+Math.round(FLOOR*100)+'% right.';
   if((+S.answered||0)>=5&&(+S.correct||0)/S.answered<FLOOR) return '🎯 Get '+Math.round(FLOOR*100)+'% right to make the '+name+' board. You got '+Math.round(100*(+S.correct||0)/S.answered)+'%.';
   top.forEach(function(e,i){ if(e.v>=mine) rank++; if(e.n&&e.n===me&&!mineOn) mineOn={ v:e.v, r:i+1 }; });
   if(mineOn&&mineOn.v>=mine) return '🏆 You\'re #'+mineOn.r+' on the '+name+' board with '+mineOn.v.toLocaleString()+(mineOn.r===1?'. Beat your own record!':'. Beat it to move up!');
