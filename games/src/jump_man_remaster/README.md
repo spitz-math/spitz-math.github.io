@@ -155,3 +155,4 @@ Go-live steps: GO_LIVE.md. Gameplay check adapter draft: qa_adapter_jump_man.js.
   top of the wall before a thorn stretch scrolls in; a hit throws 10 chips and flashes that wall stretch red for 0.35 s (RM: no chips/flash).
   Zone box (Kody: "black box is extending outside of the box"): the v39 fill ran from x 30 to 322 over a gold frame whose inside is
   46-313; now fillRect(46,34,268,94). Tests: tests/v46.js (window.__G46). Note: the tower is W=1054 wide (tests at the right wall use x 1034).
+- v47 (Kody 2026-11-30 'height text getting covered by the thorns'): floor height labels move from x 22 to 60 when left thorns are at that floor.
