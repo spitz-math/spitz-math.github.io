@@ -53,6 +53,7 @@ h1{font-family:var(--display);font-weight:400;margin:0;line-height:1;text-align:
   animation:sway var(--ms) ease-in-out infinite;will-change:transform}
 .sub{margin:8px 0 0;text-align:center;font:400 clamp(8px,.9vw,11px)/1.4 var(--pixel);letter-spacing:.14em;text-transform:uppercase;color:var(--pink);text-shadow:0 0 8px var(--pink)}
 .upd{justify-self:end;margin:0;text-align:right;font:400 11px/1.8 var(--pixel);letter-spacing:.06em;text-transform:uppercase;color:var(--dim)}
+.upd .when{white-space:nowrap}
 
 /* two columns: game list | board */
 .hall{display:grid;grid-template-columns:minmax(260px,330px) minmax(0,1fr);gap:20px;align-items:start}
@@ -226,7 +227,9 @@ $('games').addEventListener('click',function(e){ var b=e.target.closest('.game')
 
 fetch('data/leaderboard.json?t='+Date.now(),{ cache:'no-store' }).then(function(r){ if(!r.ok) throw r; return r.json(); })
   .then(function(d){ data=d&&d.games?d:{ games:{} };
-    $('upd').textContent=data.updated?'Updated '+new Date(data.updated).toLocaleString(undefined,{ month:'short', day:'numeric', hour:'numeric', minute:'2-digit' }):'No scores posted yet.'; })
+    // the date and time sit in one nowrap span, so a narrow header breaks after "Updated", never inside the time
+    if(data.updated){ const u=$('upd'), t=document.createElement('span'); t.className='when'; t.textContent=new Date(data.updated).toLocaleString(undefined,{ month:'short', day:'numeric', hour:'numeric', minute:'2-digit' }); u.textContent='Updated '; u.append(t); }
+    else $('upd').textContent='No scores posted yet.'; })
   .catch(function(){ $('upd').textContent='Couldn’t load the scores. Refresh to try again.'; })
   .then(function(){ var h=decodeURIComponent((location.hash||'').slice(1)), ids=list().map(function(g){ return g.id; });
     sel=ids.indexOf(h)>=0?h:(ids.filter(function(id){ return data.games[id]&&data.games[id].top&&data.games[id].top.length; })[0]||ids[0]||null);
