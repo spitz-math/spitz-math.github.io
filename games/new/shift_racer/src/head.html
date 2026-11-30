@@ -19,6 +19,15 @@ button:focus-visible,a:focus-visible{ outline:4px solid var(--rk-accent); outlin
 #stage{ position:absolute; left:0; top:0; width:1920px; height:1080px; transform-origin:0 0; overflow:hidden; background:#070B1C; }
 #sr-canvas{ position:absolute; left:0; top:0; width:1920px; height:1080px; }
 #sr-confetti{ position:absolute; left:0; top:0; width:1920px; height:1080px; z-index:18; pointer-events:none; }
+/* stretch card between flags: drawn in the page (not the 960x540 canvas) so its words stay sharp at any screen size */
+#sr-stretch{ position:absolute; left:0; top:352px; width:1920px; height:288px; z-index:3; pointer-events:none; }
+#sr-stretch .bd{ position:absolute; inset:0; background:rgba(20,18,28,.88); clip-path:polygon(0 40px,100% 0,100% 248px,0 288px); }
+#sr-stretch .ed{ position:absolute; inset:0; background:#FFD21F; clip-path:polygon(0 40px,100% 0,100% 10px,0 50px); }
+#sr-stretch .tx{ position:absolute; left:0; right:0; top:58px; text-align:center; transform:rotate(-1.19deg); white-space:nowrap; }
+#sr-stretch .k{ font:800 30px/1 Inter,system-ui,sans-serif; letter-spacing:1px; color:#FFD21F; }
+#sr-stretch .n{ margin-top:14px; font:400 92px/1 'Spitz Digits','Racing Sans One',Inter,sans-serif; color:#fff; }
+#sr-stretch .w{ margin-top:12px; font:700 30px/1.1 Inter,system-ui,sans-serif; color:#E2DEEE; }
+#sr-stretch .w:empty{ display:none; }
 .sr-toast{ position:absolute; left:50%; top:150px; transform:translateX(-50%); z-index:30; padding:16px 30px; border-radius:4px; background:#fff; color:#0E1016; font:800 30px/1 Inter,sans-serif; }
 
 /* ---- this game's look: set the --rk-* variables here (README.md lists them; looks/example.json is a worked example) ---- */
@@ -39,6 +48,11 @@ html:root{ --rk-word:"Inter",system-ui,sans-serif; --rk-word-scale:1; --rk-ink:#
 .rk-banner.gold b{ color:#FFD21F !important; } .rk-banner.bad b{ color:#FF6B6B !important; }
 .rk-banner span{ font:600 28px/1.25 Inter,system-ui,sans-serif !important; color:#D6D6E2 !important; text-shadow:none !important; margin-top:6px; }
 .rk-banner span:empty{ display:none; }
+/* Start button: the same slanted race plate as the banners, yellow and loud like the logo (Kody 2026-11-30: it looked out of place) */
+#sr-go{ height:92px; min-width:340px; padding:0 64px; border-radius:6px; transform:skewX(-10deg); background:#FFD21F; color:#14141C; font:italic 900 46px/1 Inter,system-ui,sans-serif; letter-spacing:1px; text-transform:uppercase;
+  box-shadow:0 0 0 4px #08080E, 0 9px 0 4px #08080E, 0 14px 26px rgba(0,0,0,.45); }
+#sr-go:not(:disabled):hover{ background:#FFE14D; }
+#sr-go:disabled{ background:#2A2A36; color:#8C8CA0; box-shadow:0 0 0 4px #08080E, 0 9px 0 4px #08080E; }
 
 .sr-garage{ display:flex; gap:12px; flex-wrap:wrap; justify-content:center; margin:6px auto 8px; max-width:600px; }   /* two rows of five, so the cars on the title painting stay clear */
 .sr-car{ width:104px; height:80px; border-radius:16px; border:5px solid #0B0718; background:var(--c); cursor:pointer; font-size:28px; line-height:1; padding:0; box-shadow:inset 0 -16px 0 rgba(11,7,24,.22); }
@@ -56,5 +70,6 @@ body.sr-driving .sz-fs{ display:none; }
 <div id="stage">
   <canvas id="sr-canvas" width="960" height="540" aria-label="Shift Racer Turbo. Left and Right or A and D change lanes. Space shifts gears. Dodge traffic and reach each flag before the clock runs out."></canvas>
   <canvas id="sr-confetti" width="960" height="540" aria-hidden="true"></canvas>
+  <div id="sr-stretch" hidden aria-hidden="true"><div class="bd"></div><div class="ed"></div><div class="tx"><div class="k"></div><div class="n"></div><div class="w"></div></div></div>
   <div class="sr-toast" id="sr-toast" hidden></div>
 </div>
