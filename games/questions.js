@@ -1688,6 +1688,119 @@ function makeIcpt(PFX){
       shuffle(q.choices); q.visual=q.visual||''; delete q.check; return q; } throw new Error('generator failed: '+type); }
   return { build:build }; }
 
+function makeSys(PFX){
+  /* ================= QUESTION GENERATOR: systems of equations (2026-11-30, Kody's picks) =================
+     Quick, one-look skills: read where two lines cross, and say how many solutions a system has (one, none or infinitely many),
+     from a graph or from two equations in y = mx + b. Every line passes through grid points, so a crossing lands on a grid corner.
+     Wrong choices: x and y swapped, a sign slip, a point on only one line; parallel vs same line vs crossing. */
+  var MINUS='−';
+  function gcd(a,b){ a=Math.abs(a); b=Math.abs(b); while(b){ var t=a%b; a=b; b=t; } return a; }
+  function R(n,d){ if(d<0){ n=-n; d=-d; } var g=gcd(n,d)||1; return {n:n/g,d:d/g}; }
+  function ri(a,b){ return a+Math.floor(Math.random()*(b-a+1)); }
+  function nz(a,b){ var v; do{ v=ri(a,b); }while(v===0); return v; }
+  function pick(a){ return a[Math.floor(Math.random()*a.length)]; }
+  function shuffle(a){ for(var i=a.length-1;i>0;i--){ var j=Math.floor(Math.random()*(i+1)), t=a[i]; a[i]=a[j]; a[j]=t; } return a; }
+  function num(n){ return n<0? MINUS+(-n) : ''+n; }
+  function frac(n,d){ return '<span class="'+PFX+'-fr"><span>'+n+'</span><span>'+d+'</span></span>'; }
+  function fmtR(r){ return r.d===1? num(r.n) : (r.n<0?MINUS:'')+frac(Math.abs(r.n),r.d); }
+  function coef(r,v){ if(r.d===1&&r.n===1) return v; if(r.d===1&&r.n===-1) return MINUS+v; return fmtR(r)+v; }
+  function sgn(v){ return v>0? ' + '+v : v<0? ' '+MINUS+' '+(-v) : ''; }
+  function pt(x,y){ return '('+num(x)+', '+num(y)+')'; }
+  function eq(h){ return '<span class="'+PFX+'-eq">'+h+'</span>'; }
+  function P(x,y,why){ var h=pt(x,y); return {html:h,val:{x:x,y:y},why:why||'',key:h}; }
+  function T(h,val,why){ return {html:h,val:val,why:why||'',key:h}; }
+  var FONT=' font-family="Inter,sans-serif" font-weight="800"';
+  /* slopes whose lines hit grid points: whole numbers and halves/thirds */
+  var SLOPES=[1,-1,2,-2,3,-3].map(function(n){ return R(n,1); }).concat([[1,2],[-1,2],[1,3],[-1,3],[3,2],[-3,2],[2,3],[-2,3]].map(function(a){ return R(a[0],a[1]); }));
+  function rEq(a,b){ return a.n*b.d===b.n*a.d; }
+  function yAt(L,x){ return L.m.n*(x-L.px)/L.m.d+L.py; }               /* line = slope m through (px, py) */
+  function bOf(L){ return yAt(L,0); }
+  function onL(L,x,y){ return (y-L.py)*L.m.d===L.m.n*(x-L.px); }       /* exact, no decimals */
+  function siStr(m,b){ return 'y = '+coef(m,'x')+sgn(b); }
+  function siRev(m,b){ var a=R(Math.abs(m.n),m.d); return 'y = '+num(b)+(m.n>0?' + ':' '+MINUS+' ')+coef(a,'x'); }   // y = 4 − 3x
+  function fill(out,cand){ var seen={}; out.forEach(function(c){ seen[c.key]=1; });
+    shuffle(cand).forEach(function(c){ if(c&&out.length<4&&!seen[c.key]){ seen[c.key]=1; out.push(c); } }); return out; }
+  var RED='#FF4B4B', BLUE='#4DA3FF';
+  /* graph: window −6..6, same grid as the other sets. Line 1 red, line 2 blue; a second copy of the same line is drawn dashed on top */
+  function graphSVG(L1,L2,same){ var S=380, u=S/12, X=function(x){ return ((x+6)*u).toFixed(1); }, Y=function(y){ return ((6-y)*u).toFixed(1); }, h='';
+    for(var i=-6;i<=6;i++){ h+='<line x1="'+X(i)+'" y1="0" x2="'+X(i)+'" y2="'+S+'" stroke="#2A3142" stroke-width="2"/><line x1="0" y1="'+Y(i)+'" x2="'+S+'" y2="'+Y(i)+'" stroke="#2A3142" stroke-width="2"/>'; }
+    h+='<line x1="0" y1="'+Y(0)+'" x2="'+S+'" y2="'+Y(0)+'" stroke="#C9D1E0" stroke-width="3"/><line x1="'+X(0)+'" y1="0" x2="'+X(0)+'" y2="'+S+'" stroke="#C9D1E0" stroke-width="3"/>';
+    [-4,-2,2,4].forEach(function(n){ h+='<text x="'+X(n)+'" y="'+(+Y(0)+24)+'" text-anchor="middle" font-size="20" fill="#9BA5B8"'+FONT+'>'+num(n)+'</text>'+
+      '<text x="'+(+X(0)-8)+'" y="'+(+Y(n)+7)+'" text-anchor="end" font-size="20" fill="#9BA5B8"'+FONT+'>'+num(n)+'</text>'; });
+    function ln(L,col,w,dash){ return '<line x1="'+X(-7)+'" y1="'+Y(yAt(L,-7))+'" x2="'+X(7)+'" y2="'+Y(yAt(L,7))+'" stroke="'+col+'" stroke-width="'+w+'" stroke-linecap="round"'+(dash?' stroke-dasharray="14 12"':'')+'/>'; }
+    h+=same? ln(L1,RED,10)+ln(L2,BLUE,5,true) : ln(L1,RED,6)+ln(L2,BLUE,6);
+    return '<svg class="'+PFX+'-graph" width="'+S+'" height="'+S+'" viewBox="0 0 '+S+' '+S+'" role="img" aria-label="Graph of two lines, one red and one blue">'+h+'</svg>'; }
+  /* a line that stays readable in the window: it must cross at least 6 units of x inside −6..6 */
+  function inView(L){ var n=0; for(var x=-6;x<=6;x++){ var y=yAt(L,x); if(y>=-6&&y<=6) n++; } return n>=6; }
+  /* lines that look clearly different (at least ~25° apart) */
+  function apart(a,b){ return Math.abs(Math.atan(a.n/a.d)-Math.atan(b.n/b.d))>0.44; }
+
+  var ONE='One solution', NONE='No solution', INF='Infinitely many solutions', TWO='Two solutions';
+  var HOW={ one:'The lines cross at one point, so there is <span class="c-ans">one solution</span>.',
+    none:'The lines are parallel (same slope, different y-intercepts). They never meet, so there is <span class="c-ans">no solution</span>.',
+    inf:'Both equations make the same line. Every point on it works, so there are <span class="c-ans">infinitely many solutions</span>.' };
+  function countChoices(kind,why){ var all={one:T(ONE,'one',why.one),none:T(NONE,'none',why.none),inf:T(INF,'inf',why.inf)};
+    var right=all[kind]; right.why=''; var out=[right]; ['one','none','inf'].forEach(function(k){ if(k!==kind) out.push(all[k]); });
+    out.push(T(TWO,'two','Two straight lines can cross at most once.')); return out; }
+  /* pick a system: kind one / none / inf. Lines are {m, px, py}; b is the y-intercept (a whole number for the equation questions) */
+  function system(kind,wholeB){ for(var t=0;t<200;t++){
+      var m1=pick(SLOPES), x0=ri(-4,4), y0=ri(-4,4), L1={m:m1,px:x0,py:y0}, L2;
+      if(kind==='one'){ var m2=pick(SLOPES); if(!apart(m1,m2)) continue; L2={m:m2,px:x0,py:y0}; }
+      else if(kind==='none'){ var d=pick([-4,-3,-2,2,3,4]); L2={m:m1,px:x0,py:y0+d}; }
+      else { var k=pick([-2,-1,1,2])*m1.d; L2={m:m1,px:x0+k,py:y0+k*m1.n/m1.d}; }
+      if(!inView(L1)||!inView(L2)) continue;
+      if(wholeB&&(bOf(L1)!==Math.round(bOf(L1))||bOf(L2)!==Math.round(bOf(L2))||Math.abs(bOf(L1))>9||Math.abs(bOf(L2))>9)) continue;
+      return [L1,L2]; } return null; }
+  function kindOf(L1,L2){ if(!rEq(L1.m,L2.m)) return 'one'; return onL(L1,L2.px,L2.py)? 'inf' : 'none'; }   /* the check: slopes and a shared point */
+
+  var GEN={
+  sysPoint:function(){ var s=system('one',false); if(!s) return null; var L1=s[0], L2=s[1], x=L1.px, y=L1.py;
+    if(x===0&&y===0) return null;
+    var b1=bOf(L1), b2=bOf(L2), cand=[];
+    if(x!==y) cand.push(P(y,x,'Order matters: x comes first, then y. Go across to x, then up or down to y.'));
+    if(x!==0) cand.push(P(-x,y,'Check the sign of x: left of the y-axis is negative, right is positive.'));
+    if(y!==0) cand.push(P(x,-y,'Check the sign of y: below the x-axis is negative, above is positive.'));
+    [[L1,b1],[L2,b2]].forEach(function(a){ if(a[1]===Math.round(a[1])&&Math.abs(a[1])<=6&&!(x===0&&y===a[1])) cand.push(P(0,a[1],'That’s where one line crosses the y-axis. The solution is where the two lines cross each other.')); });
+    return { topic:'Point of intersection', prompt:'What is the solution to the system? Find where the lines cross.', visual:graphSVG(L1,L2,false), data:{x:x,y:y},
+      check:function(v){ return !!v&&v.x!==undefined&&onL(L1,v.x,v.y)&&onL(L2,v.x,v.y); },
+      choices:fill([P(x,y)],cand),
+      explain:'The red and blue lines cross at <span class="c-ans">'+pt(x,y)+'</span>. That point is on both lines, so it is the solution.' }; },
+  sysGraph:function(){ var kind=pick(['one','one','none','inf']), s=system(kind,false); if(!s) return null; var L1=s[0], L2=s[1];
+    var why={ one:'The lines cross, so they share exactly one point.',
+      none:'No solution means the lines never meet. These lines cross.',
+      inf:'Infinitely many means both are the same line. These are different lines.' };
+    if(kind==='none'){ why.one='These lines never cross. They are parallel: same steepness, never touching.'; why.inf='They are two different lines that never touch, not the same line.'; }
+    if(kind==='inf'){ why.one='The lines don’t cross at just one point: they sit right on top of each other.'; why.none='The lines do meet. They are the same line, so they touch everywhere.'; }
+    return { topic:'Solutions from a graph', prompt:'The red line and the blue line make a system. How many solutions does it have?',   /* the same words for every kind, so the prompt gives nothing away */
+      visual:graphSVG(L1,L2,kind==='inf'), data:{kind:kind},
+      check:function(v){ return v===kindOf(L1,L2); },
+      choices:countChoices(kind,why), explain:HOW[kind] }; },
+  sysEq:function(){ var kind=pick(['one','none','inf']), s=system(kind,true); if(!s) return null; var L1=s[0], L2=s[1], b1=bOf(L1), b2=bOf(L2);
+    if(kind==='one'&&Math.random()<0.4){ b2=b1; L2={m:L2.m,px:0,py:b1}; }   /* same y-intercept, different slopes: still one solution */
+    /* the same line twice is often written the other way round (y = 3 + 2x); other systems get that order sometimes too, so the order alone gives nothing away */
+    var e1=siStr(L1.m,b1), e2=Math.random()<(kind==='inf'?0.5:0.3)&&b2!==0? siRev(L2.m,b2) : siStr(L2.m,b2);
+    var why={ one:'Different slopes mean the lines cross once.',
+      none:'No solution needs the same slope. These slopes are different.',
+      inf:'Infinitely many needs the same slope and the same y-intercept.' };
+    if(kind==='one'&&b1===b2){ why.inf='Same y-intercept, but the slopes are different, so they are different lines. They cross once, at (0, '+num(b1)+').'; why.none='The slopes are different, so the lines cross once.'; }
+    if(kind==='none'){ why.one='Same slope means the lines are parallel, so they can’t cross once.'; why.inf='Same slope, but the y-intercepts are different, so they are different lines.'; }
+    if(kind==='inf'){ why.one='Same slope and same y-intercept: it’s the same line twice.'; why.none='Same slope, but the y-intercept is the same too, so they are the same line, not parallel.'; }
+    var how={ one:'The slopes are different, so the lines cross once: <span class="c-ans">one solution</span>.',
+      none:'Same slope, different y-intercepts: parallel lines never meet, so there is <span class="c-ans">no solution</span>.',
+      inf:'Same slope and same y-intercept: it’s the same line, so there are <span class="c-ans">infinitely many solutions</span>.' };
+    return { topic:'Solutions from equations', prompt:'How many solutions? '+eq(e1)+' and '+eq(e2), data:{kind:kind},
+      check:function(v){ return v===kindOf(L1,L2); },
+      choices:countChoices(kind,why), explain:how[kind] }; }
+  };
+  function build(type){ for(var tries=0;tries<400;tries++){ var q=GEN[type](); if(!q||q.choices.length!==4) continue;
+      if(new Set(q.choices.map(function(c){ return c.key; })).size!==4) continue;
+      if(!q.check(q.choices[0].val)) continue;                                                  // the answer must pass the independent check
+      if(q.choices.slice(1).some(function(c){ return q.check(c.val); })) continue;              // and no distractor may pass it
+      if(q.choices.slice(1).some(function(c){ return !c.why; })) continue;
+      q.type=type; q.choices.forEach(function(c,i){ c.ok=i===0; });
+      shuffle(q.choices); q.visual=q.visual||''; delete q.check; return q; } throw new Error('generator failed: '+type); }
+  return { build:build }; }
+
 var SETS={
   /* whole: one mixed set of facts 0–12; links can't pick single fact groups (Kody, 2026-10-30). The groups stay so the end screen shows which tables need work */
   mult:{ name:'Multiplication facts', make:makeMult, big:true, whole:true, topics:[['f03','Facts 0–3',['Facts 0–3'],1],['f46','Facts 4–6',['Facts 4–6'],2],['f79','Facts 7–9',['Facts 7–9'],3],['f1012','Facts 10–12',['Facts 10–12'],2]] },
@@ -1711,7 +1824,9 @@ var SETS={
   /* added 2026-11-17 (Kody's overnight pick) */
   dr:{ name:'Domain & range', make:makeDomRng, topics:[['pts','Pairs and tables',['drPairs','drTable','drMap']],['graph','From a graph',['drSeg','drDots']],['story','Word problems',['drStory']]] },
   rate:{ name:'Rate of change', make:makeRoc, topics:[['table','From a table',['rcTable']],['graph','From a graph',['rcGraph']],['story','Word problems',['rcStory']],['compare','Compare rates',['rcCompare']]] },
-  icpt:{ name:'Intercepts', make:makeIcpt, topics:[['graph','From a graph',['icGraph']],['table','From a table',['icTable']],['eq','From y = mx + b',['icEq']],['mean','What it means',['icMean']]] }
+  icpt:{ name:'Intercepts', make:makeIcpt, topics:[['graph','From a graph',['icGraph']],['table','From a table',['icTable']],['eq','From y = mx + b',['icEq']],['mean','What it means',['icMean']]] },
+  /* added 2026-11-30 (Kody): read the point where two lines cross, and how many solutions from a graph or from two y = mx + b equations */
+  sys:{ name:'Systems of equations', make:makeSys, topics:[['point','Point of intersection',['sysPoint'],2],['graph','Solutions from a graph',['sysGraph']],['eq','Solutions from equations',['sysEq']]] }
 };
 
 /* Teacher settings: Mr. Spitz changes these on topics.html (the teacher control panel), which saves data/topics.json in the repo.
