@@ -1029,7 +1029,7 @@ var towerHud39=towerHud; towerHud=function(t,live){ if(banner){ banner39(t); var
 
 /* 7 moving ledges: the arrows sit just outside each end and nudge the way the ledge is going */
 var drawPlat39=drawPlat;
-drawPlat=function(p,py,z){ var amp=p.amp; if(!amp||p.kind) return drawPlat39(p,py,z); p.amp=0; drawPlat39(p,py,z); p.amp=amp; if(p.goneAt) return;
+drawPlat=function(p,py,z){ var amp=p.amp; if(!amp||p.kind) return drawPlat39(p,py,z); var c0=p.cx; p.cx=cxAt(p,gt); if(window.__G44) __G44.plat[p.i]=p.cx; p.amp=0; try{ drawPlat39(p,py,z); } finally { p.amp=amp; p.cx=c0; } if(p.goneAt) return;   /* v44: draw the ledge where it really is (v39 drew moving ledges frozen at their centre) */
   var px=Math.round(cxAt(p,gt)-p.w/2), y=Math.round(py)+14, dir=Math.cos(gt*(p.spd||1)+(p.ph||0)), nl=dir<0?-4:0, nr=dir>0?4:0;
   arr39(px-10+nl,y,-1); arr39(px+p.w+10+nr,y,1); };
 function arr39(x,y,d){ var M=[[0,0],[1,-1],[1,0],[1,1],[2,-2],[2,-1],[2,0],[2,1],[2,2]], cs=4;   /* a 3-column pixel triangle pointing d */
@@ -1053,8 +1053,9 @@ var drawWaystone39=drawWaystone;
 drawWaystone=function(x,py,done,active){ Q39.push(function(){ var r=rune39(!done); if(!r) return drawWaystone39(x,py,done,active);
   cx.imageSmoothingEnabled=false; cx.drawImage(r,Math.round(x-r.width/2),Math.round(py-r.height+4));
   if(active){ var L='#1B1328', ns=waySlots(S.way), x0=x-ns*10; for(var k=0;k<ns;k++){ cx.fillStyle=L; cx.fillRect(x0+2+k*20,py-130,16,16); var rr=S.way?S.way.res[k]:undefined; cx.fillStyle=rr===1?'#FFC23D':rr===0?'#FF6B6B':'#3A3550'; cx.fillRect(x0+4+k*20,py-128,12,12); } } }); };
-var drawGem39=drawGem; drawGem=function(gx,gy,gold){ Q39.push(function(){ drawGem39(gx,gy,gold); }); };
-var drawMan39=drawMan; drawMan=function(x,y,ghost){ if(!flushed39){ flushed39=true; var q=Q39; Q39=[]; q.forEach(function(f){ f(); }); } return drawMan39(x,y,ghost); };
+var drawGem39=drawGem; drawGem=function(gx,gy,gold){ Q39.push(function(){ G44.gemA=cx.globalAlpha; drawGem39(gx,gy,gold); }); };
+var G44={gemA:1,plat:{}}; window.__G44=G44;   /* v44 test hooks: alpha a gem was drawn at, and where each moving ledge was drawn */
+var drawMan39=drawMan; drawMan=function(x,y,ghost){ if(!flushed39){ flushed39=true; var q=Q39; Q39=[]; cx.save(); cx.globalAlpha=1; q.forEach(function(f){ f(); }); cx.restore(); } return drawMan39(x,y,ghost); };   /* v44: full strength even when the first drawMan is a faint speed-trail copy */
 
 /* 11 the first-jump arrow stays off the idle sign */
 var drawNudge39=drawNudge; drawNudge=function(){ if((S.idleT||0)>NUDGE_S&&(S.jumps||0)<3){ var j=S.jumps; S.jumps=3; drawNudge39(); S.jumps=j; return; } drawNudge39(); };

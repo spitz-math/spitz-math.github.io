@@ -139,3 +139,8 @@ Go-live steps: GO_LIVE.md. Gameplay check adapter draft: qa_adapter_jump_man.js.
   lead motif (G-E-G-A-G, C major, square + triangle like the song, unison/octaves only): SND.wayWon (Waystone won, 1.0 s, -35 LUFS,
   goals keep the pack "life"), SND.win (2.3 s, -24, the loudest moment as before), SND.over (fog ending, 1.9 s, -35, was -40).
   Listen file downloads/jump_man/v43_stings_old_then_new.mp3. tests/v40.js counts the new Waystone sting.
+- v44 fixes (Kody 2026-11-29 "arrows are on platforms that are not moving; gems and waystones are fading in and out"), in the V39 part:
+  (1) the v39 moving-ledge wrapper zeroed p.amp to hide the old arrows, which also made cxAt() return the still centre, so moving
+  ledges were DRAWN frozen while the arrows (and collisions) moved. Now it also sets p.cx to the real position while drawing.
+  (2) gems and Waystones are queued and drawn on the first drawMan call, which is a faint speed-trail copy when running fast
+  (globalAlpha 0.08-0.13), so they faded. The flush now draws at alpha 1. Tests: tests/v44.js (hooks window.__G44).
