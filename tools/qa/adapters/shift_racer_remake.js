@@ -6,7 +6,8 @@
 const { sleep } = require('../lib/harness');
 const { mathRule } = require('./_mathrule');
 
-const URL = 'games/new/shift_racer/src/game.html';
+/* make(URL): the same checks for the source page and for the live page games/shift_racer.html (adapters/shift_racer.js) */
+function make(URL) {
 const snap = pg => pg.evaluate(() => { const S = __G.state(), r = S.r || {};
   return { started: !!S.started, over: !!S.over, won: !!S.won, phase: S.phase, score: S.score, n: S.n, left: S.left, answered: S.answered, correct: S.correct, crashes: S.crashes, flags: S.flags,
     lane: r.lane, gear: r.gear, maxGear: r.maxGear, pd: Math.round(r.pd || 0), v: Math.round(__G.car().v), x: Math.round(__G.car().x), boost: S.boost, shield: S.shield,
@@ -142,4 +143,7 @@ const A = {
     }),
   ],
 };
-module.exports = A;
+return A;
+}
+module.exports = make('games/new/shift_racer/src/game.html');
+module.exports.make = make;

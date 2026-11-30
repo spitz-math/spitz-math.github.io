@@ -142,7 +142,7 @@ var KIT=SpitzKit.game({ ac:function(){ return RK?RK.ac():null; }, muted:function
    only the world, so the gear bar, police mirror, heat meter and combo stay still */
 (function(){ var d=document.createElement('div'); d.id='sr-shk'; d.hidden=true; document.body.appendChild(d); })();
 function shk(){ var e=document.getElementById('sr-shk'), t=e&&e.style.translate; if(!t) return [0,0]; var m=t.split(' '); return [(parseFloat(m[0])||0)/2,(parseFloat(m[1])||0)/2]; }
-var RK=SpitzRemake.make({ shake:'sr-shk', pre:'sr', S:function(){ return S; }, save:save, next:nextQuestion, hub:'../../../../arcade/', suffix:QS?QS.suffix:'', music:KIT, toast:KIT.toast, streak:[[2,1.5],[4,2],[6,3]] });
+var RK=SpitzRemake.make({ shake:'sr-shk', pre:'sr', S:function(){ return S; }, save:save, next:nextQuestion, hub:/\/games\/new\//.test(location.pathname)?'../../../../arcade/':'../arcade/', suffix:QS?QS.suffix:'', music:KIT, toast:KIT.toast, streak:[[2,1.5],[4,2],[6,3]] });
 var CONTROLS='ARROWS/WASD=Lanes. Up shifts, Down brakes | Space=Shift gears, then nitro | 1234=Answer';
 
 var title=RK.title({ name:NAME, logo:LOGO, tagline:TAGLINE, controls:CONTROLS, onStart:function(name){ S=fresh(name); S.started=true; begin(); newStretch(0); save(); play(true); } });
@@ -203,7 +203,7 @@ var pick=RK.pick({ title:'Tune-up', options:function(){ return (S.offer||[]).map
   onPick:tuneUp, done:function(){ lights(); } });
 function tuneUp(id){ if(id==='shield') S.shield=1; else if(id==='time') S.left=Math.min(CFG.cap,S.left+5); else S.lv[id]=(S.lv[id]||0)+1; S.offer=null; }
 
-var end=RK.end({ name:NAME, logo:LOGO, onAgain:function(){ S=fresh(S.name); save(); toTitle(); } });
+var end=RK.end({ name:NAME, logo:LOGO, gameId:'shift_racer', onAgain:function(){ S=fresh(S.name); save(); toTitle(); } });
 /* the restart box: Y is ignored for 1 s after Shift+R, a held key never counts, and Y has to be pressed twice (the button says so), so mashing cannot erase a run */
 var askAt=0, askArm=0; function askLabel(t){ var b=$('sr-askyes'); if(b) b.textContent=t; }
 window.addEventListener('keydown',function(e){ var box=$('sr-confirm'); if(!box) return;

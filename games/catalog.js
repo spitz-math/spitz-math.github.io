@@ -16,7 +16,7 @@ window.SpitzGames=[
    '<rect x="136" y="26" width="20" height="8"/><rect x="132" y="30" width="4" height="8"/><rect x="156" y="30" width="4" height="8"/><rect x="140" y="34" width="4" height="4" fill="#03050C"/><rect x="148" y="34" width="4" height="4" fill="#03050C"/></g>'+
    '<rect x="98" y="34" width="4" height="22" fill="#A6FF4D"/>'+
    '<g fill="#3DE0FF"><rect x="96" y="62" width="8" height="8"/><rect x="92" y="70" width="16" height="8"/><rect x="84" y="78" width="32" height="8"/><rect x="80" y="86" width="8" height="8"/><rect x="112" y="86" width="8" height="8"/></g><rect x="96" y="90" width="8" height="10" fill="#FF9A2E"/>'},
-  {id:'shift_racer',name:'Shift Racer',d:'Fuel up and race',font:"'Racing Sans One'",paper:'#0B0B0D',panel:'#17171B',acc:'#FFD60A',
+  {id:'shift_racer',name:'Shift Racer Turbo',d:'Nitro through traffic',font:"'Racing Sans One'",paper:'#0B0B0D',panel:'#17171B',acc:'#FFD60A',
    art:'<rect width="200" height="110" fill="#222228"/><rect x="0" y="0" width="22" height="110" fill="#17171B"/><rect x="178" y="0" width="22" height="110" fill="#17171B"/>'+
    '<g fill="#E8322E"><rect x="22" y="0" width="6" height="14"/><rect x="22" y="28" width="6" height="14"/><rect x="22" y="56" width="6" height="14"/><rect x="22" y="84" width="6" height="14"/><rect x="172" y="0" width="6" height="14"/><rect x="172" y="28" width="6" height="14"/><rect x="172" y="56" width="6" height="14"/><rect x="172" y="84" width="6" height="14"/></g>'+
    '<g fill="#F6F6F8"><rect x="22" y="14" width="6" height="14"/><rect x="22" y="42" width="6" height="14"/><rect x="22" y="70" width="6" height="14"/><rect x="172" y="14" width="6" height="14"/><rect x="172" y="42" width="6" height="14"/><rect x="172" y="70" width="6" height="14"/>'+
@@ -181,7 +181,7 @@ window.SpitzGames=[
      for NEW_DAYS days, and the game sorts up with the new ones. at = when it went live (UTC). */
   var UPDATED={ hoop_buds:{ at:'2026-10-30T16:00', what:'New: points & All-Pro', more:'Now with a real points score, All-Pro mode and 3 challenges every game' },
     pinball:{ at:'2026-11-09T18:15', what:'New: All-Pro & challenges', more:'All-Pro mode, 3 challenges every game and double points in the last 30 seconds' },
-    shift_racer:{ at:'2026-11-09T18:15', what:'New: police chases', more:'Outrun the police, plus All-Pro mode, 3 challenges and double points in the last 30 seconds' },
+    shift_racer:{ at:'2026-11-30T16:00', what:'New: Shift Racer Turbo', more:'Rebuilt from the ground up: drive from behind the car, nitro that smashes traffic, police chases, 8 stretches and 6 cars to unlock' },   /* Kody 2026-11-30 "push the game/update live to the site" */
     skate:{ at:'2026-11-09T18:15', what:'New: special tricks', more:'Fill the Special meter for triple-point tricks, plus All-Pro mode, 3 challenges and a double-points finish' },
     snake_arena:{ at:'2026-11-17T14:30', what:'New: full-screen arena', more:'A full-screen arena, Rivals that each hunt their own way, All-Pro mode, 3 challenges and double points in the last 30 seconds' } };
   var now=Date.now(), G=window.SpitzGames;
@@ -196,7 +196,7 @@ window.SpitzGames=[
 /* Real screenshots on the cards (2026-10-24): a game listed in SHOTS shows a picture from the game itself (games/cards/<id>.webp, 400x220)
    instead of its drawing. Take a game out of the list to bring its drawing back (kept in g.drawn). */
 (function(){
-  var SHOTS=['brawl_buds','brick_breaker','burger_blaster','fishing','football_buds','hill_climb','hoop_buds','pinball','rocket_buds','jump_man_multiplication','rook_and_ruin','skate','star_swarm'];
+  var SHOTS=['brawl_buds','brick_breaker','burger_blaster','fishing','football_buds','hill_climb','hoop_buds','pinball','rocket_buds','jump_man_multiplication','rook_and_ruin','shift_racer','skate','star_swarm'];
   /* pictures also ready in games/cards/ (busier at card size, so they keep their drawings for now): burger_shop, fit_check, paint_royale, snake_arena, splat_range */
   var me=document.currentScript&&document.currentScript.src, base=me?me.replace(/catalog\.js(\?.*)?$/,''):'/games/';
   window.SpitzGames.forEach(function(g){ if(SHOTS.indexOf(g.id)<0) return; g.drawn=g.art;
