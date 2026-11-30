@@ -18,20 +18,20 @@ function nextQuestion(){ if(QS) return QS.next();
 
 /* ---------------- every number that tunes the game ---------------- */
 var CFG={ start:45, cap:55, V:400, GR:[0.36,0.54,0.70,0.86,1], GT:[0.9,1.1,1.4,1.7,2.0], LO:0.62, PZ:[0.70,0.61,0.52], PZEND:0.98, TV:95,
-  nitM:1.9, nitT:[3.0,3.8,4.6], pace:232, own:0.42, crashKeep:0.05, crashBog:1.3, stall:1.3, inv:0.9,
+  nitM:2.3, nitT:[3.4], smash:150, smashCost:1.2, smashHeat:12, pace:232, own:0.42, crashKeep:0.05, crashBog:1.3, stall:1.3, inv:0.9,
   flag:1000, ramp:150, air:0.95, pad:35, close:100, closeN:12, fast:[1,1,1,1,1.25,1.5], fastN:2, oncK:2, rb:[0.3,0.55,0.8], perfect:50, star:50, gold:150, goal:500, win:5000, perSec:100, dist:12,
   pitNitro:[0,40,100], draft:{near:50, far:430, fill:48, pay:100}, jamAt:[0.3,0.56,0.82], swerve:0.14, copV:0.68, copWait:4, copMax:260, copStart:160, bust:5, copK:0.5,
   /* heat: flashy driving fills it from stretch 2; full = a police chase. Their speed is a share of YOUR top unlocked gear, so clean driving always escapes. */
   heat:{close:9, nitro:14, air:8, crash:22, V:[0.74,0.80,0.86], K:0.3, start:215, away:3.5, bust:2, pay:500, time:2},
   /* the 8 stretches: length, traffic gap, pace (the flag before it adds length/pace seconds), and what is new. Only 1, 7 and 8 are fixed; the rest roll scenery, hazard and goal. */
-  plan:[ {len:9500, gap:430, pace:0,   scen:'forest', goal:'perfect3'},
-         {len:11000,gap:390, pace:300, pick:1, trucks:1},
-         {len:12000,gap:360, pace:325, haz:1},
-         {len:12500,gap:330, pace:350, trucks:1, jam:1},
-         {len:13000,gap:320, pace:380, works:1},
-         {len:12000,gap:290, pace:420, haz:1, trucks:1},   /* 13500 -> 12000 (balance check v29: stretch 6 felt like a grind) */
-         {len:11500,gap:800, pace:410, scen:'sunrise', breather:1},
-         {len:19000,gap:280, pace:490, scen:'getaway', trucks:1, cop:1} ] };
+  plan:[ {len:10900, gap:430, pace:0,   scen:'forest', goal:'perfect3'},
+         {len:12600,gap:390, pace:390, pick:1, trucks:1},
+         {len:13800,gap:360, pace:420, haz:1},
+         {len:14400,gap:330, pace:455, trucks:1, jam:1},
+         {len:14900,gap:320, pace:495, works:1},
+         {len:13800,gap:290, pace:545, haz:1, trucks:1},   /* 13500 -> 12000 (balance check v29); v32: all lengths x1.15 and paces x1.3 because nitro, smash and the car stats made every run much faster */
+         {len:13200,gap:800, pace:535, scen:'sunrise', breather:1},
+         {len:21800,gap:280, pace:635, scen:'getaway', trucks:1, cop:1} ] };
 var SPD=1; CFG.V*=SPD; CFG.TV*=SPD; CFG.pace*=SPD; CFG.dist/=SPD; CFG.copK/=SPD; CFG.heat.K/=SPD; CFG.plan.forEach(function(p){ p.len=Math.round(p.len*SPD); p.gap=Math.round(p.gap*SPD); if(p.pace) p.pace*=SPD; });   /* test knob only (?spd=1.3): it made the bots crash a third more, so speed feel comes from denser road texture instead */
 var NL=4, LW=76, RX=(960-NL*LW)/2, W=960, H=540, PY=420, CARL=74;
 var TESTBOX=/^(localhost|127\.0\.0\.1)$/.test(location.hostname)||(location.protocol==='file:'&&/_(mult|test|candidate)/.test(location.pathname));
@@ -52,13 +52,16 @@ var HAZ={ ice:'Ice patches', sand:'Sand drifts', oil:'Oil slicks', night:'Headli
 var GOALS={ perfect3:{t:'3 perfect shifts',n:3,k:'perfect'}, close3:{t:'3 near-misses',n:3,k:'close'}, stars5:{t:'5 stars',n:5,k:'stars'}, combo3:{t:'a ×3 near-miss combo',n:3,k:'combo'},
   gear5:{t:'Drive in 5th gear',n:1,k:'top'}, air2:{t:'2 big jumps',n:2,k:'air'}, nitro1:{t:'Fire your nitro',n:1,k:'nitro'}, clean:{t:'No crashes to the flag',n:1,k:'clean',end:true} };
 var GOALROLL=['air2','close3','stars5','combo3','clean','nitro1','perfect3','gear5'];
-var TUNE={ zone:{name:'Wide green',desc:'A bigger green zone for perfect shifts.',icon:'🟢',max:2}, tank:{name:'Big nitro',desc:'Nitro burns almost a second longer.',icon:'🔥',max:2},
-  shield:{name:'Bumper shield',desc:'Blocks your next crash.',icon:'🛡️',max:1}, magnet:{name:'Star magnet',desc:'Grab stars from the next lane over.',icon:'🧲',max:1}, time:{name:'+5 seconds',desc:'Five more seconds on the clock.',icon:'⏱️',max:99} };
+/* v32 (Kody: "the upgrades don't feel noticeable"): every tune-up is something you FEEL: more speed or more nitro */
+var TUNE={ hot:{name:'Hotter nitro',desc:'Nitro goes 25% faster.',icon:'🔥',max:2}, tank:{name:'Longer nitro',desc:'Nitro lasts 1.5 seconds longer.',icon:'⛽',max:2},
+  fill:{name:'Quick fill',desc:'Your nitro bar fills 40% faster.',icon:'⚡',max:2}, top:{name:'Top speed',desc:'Every gear goes 8% faster.',icon:'🏁',max:2},
+  shield:{name:'Bumper shield',desc:'Blocks your next crash.',icon:'🛡️',max:1}, time:{name:'+5 seconds',desc:'Five more seconds on the clock.',icon:'⏱️',max:99} };
 
-var CARS=[ {id:'sun',nm:'Sunburst',c:'#FFD21F',need:0}, {id:'red',nm:'Redline',c:'#FF4B4B',need:0}, {id:'blue',nm:'Blue Streak',c:'#3D8BFF',need:0},
-  {id:'mint',nm:'Mint Flash',c:'#3DFFB0',need:0},
-  {id:'tuner',nm:'Night Tuner',c:'#2A5BFF',need:15000,sp:'tuner'}, {id:'charger',nm:'Black Muscle',c:'#3A3A44',need:30000,sp:'charger'}, {id:'lowrider',nm:'Lowrider',c:'#8A2BD0',need:45000,sp:'lowrider'},
-  {id:'hotrod',nm:'Hot Rod',c:'#E0202A',need:60000,sp:'hotrod'}, {id:'monster',nm:'Monster Truck',c:'#FF7A1F',need:85000,sp:'monster'}, {id:'super',nm:'Supercar',c:'#7CFF2A',need:120000,sp:'super'} ], CARKEY='shift_racer_car', myCar=CARS[0];
+/* v32: every car drives differently. top = top speed, nit = extra nitro speed, nl = extra nitro seconds, fill = nitro bar fill rate, smash = rams traffic out of the way */
+var CARS=[ {id:'sun',nm:'Sunburst',c:'#FFD21F',need:0,top:1.03,fill:1.1,say:'All-rounder'}, {id:'red',nm:'Redline',c:'#FF4B4B',need:0,top:1.07,say:'Top speed +7%'}, {id:'blue',nm:'Blue Streak',c:'#3D8BFF',need:0,nl:1.2,say:'Nitro lasts longer'},
+  {id:'mint',nm:'Mint Flash',c:'#3DFFB0',need:0,fill:1.3,say:'Nitro fills faster'},
+  {id:'tuner',nm:'Night Tuner',c:'#2A5BFF',need:15000,sp:'tuner',top:1.07,fill:1.25,say:'Faster, quick nitro'}, {id:'charger',nm:'Black Muscle',c:'#3A3A44',need:30000,sp:'charger',top:1.1,nit:0.3,say:'Huge nitro kick'}, {id:'lowrider',nm:'Lowrider',c:'#8A2BD0',need:45000,sp:'lowrider',nl:1.8,fill:1.25,say:'Nitro for days'},
+  {id:'hotrod',nm:'Hot Rod',c:'#E0202A',need:60000,sp:'hotrod',top:1.14,nit:0.3,say:'Top speed +14%'}, {id:'monster',nm:'Monster Truck',c:'#FF7A1F',need:85000,sp:'monster',top:1.05,smash:1,say:'Smashes through traffic'}, {id:'super',nm:'Supercar',c:'#7CFF2A',need:120000,sp:'super',top:1.18,nit:0.4,nl:1,fill:1.2,say:'Fastest thing on the road'} ], CARKEY='shift_racer_car', myCar=CARS[0];
 try{ var cid=localStorage.getItem(CARKEY); CARS.forEach(function(k){ if(k.id===cid) myCar=k; }); }catch(e){}
 var RES=[], SIM=false;
 /* feel: presentation only. Nothing in J is read by the rules. */
@@ -67,7 +70,7 @@ function jamNear(d,a,b){ for(var i=0;i<jams.length;i++) if(d>jams[i].d-a&&d<jams
 var J={ squat:0, punch:0, whoosh:0, whooshX:0, ram:0, ramDir:1, tick:0, rbSaid:0 };
 var S=null, car={x:480,v:0,vx:0}, traffic=[], stars=[], patches=[], works=[], parts=[], marks=[], gt=0, last=0, inv=0, wantM=1, multV=1, limT=0, nextTD=0, nextSD=0, lastLane=-1, nextOD=0, zoom=1, slow=0, sandK=1, lockT=0, saveT=0, bestAtStart=0, popT=0, popN=0;
 function fresh(name){ return { ver:3, name:name||'', started:false, over:false, won:false, score:0, left:CFG.start, n:0, phase:'pit', pitT:0.4, lt:0, lg:0, seed:(Math.random()*1e9)|0,
-  pt:0, flags:0, crashes:0, closes:0, bestCombo:0, perfects:0, nitros:0, starsGot:0, goals:0, busts:0, heat:0, heatLv:0, chases:0, escapes:0, lv:{zone:0,tank:0,magnet:0}, shield:0, boost:0, offer:null, cop:null, lastScen:'', r:null,
+  pt:0, flags:0, crashes:0, closes:0, bestCombo:0, perfects:0, nitros:0, starsGot:0, goals:0, busts:0, heat:0, heatLv:0, chases:0, escapes:0, lv:{hot:0,tank:0,fill:0,top:0}, shield:0, boost:0, offer:null, cop:null, lastScen:'', r:null,
   answered:0, correct:0, streak:0, best:0, topics:QS?QS.topicTable():{}, q:null, qDone:false, picked:-1, card:null, pick:null }; }
 function save(){ if(SIM) return; S.at=Date.now(); try{ localStorage.setItem(KEY,JSON.stringify(S)); }catch(e){} }
 function load(){ try{ var v=JSON.parse(localStorage.getItem(KEY)||'null'); if(v&&v.ver===3&&v.started&&!v.over&&!(v.at&&Date.now()-v.at>20*60*1000)) return v;   /* a run left for 20+ minutes (the next student on a shared Chromebook) starts fresh */ }catch(e){} return null; }
@@ -150,8 +153,8 @@ var garage=(function(){ var row=document.createElement('div'), cap=document.crea
   go.parentNode.insertBefore(row,go); go.parentNode.insertBefore(cap,go);
   function top(){ var t=0, b=RK.best.get(); try{ t=+localStorage.getItem(CARKEY+'_top')||0; if(b>t){ t=b; localStorage.setItem(CARKEY+'_top',String(b)); } }catch(e){ t=b; } return Math.max(t,b); }   /* cars you unlock stay unlocked on later days */
   function open(k){ return top()>=k.need; }
-  function say(k){ cap.textContent='Your car: '+k.nm; }   /* one fixed line; locked cars show their score on the tile itself, so nothing moves on hover */
-  function draw(){ row.innerHTML=''; if(!open(myCar)) myCar=CARS[0]; CARS.forEach(function(k){ var b=document.createElement('button'), ok=open(k); b.type='button'; b.className='sr-car'+(k===myCar?' on':'')+(ok?'':' off'); b.style.setProperty('--c',k.c); var spn=k.sp||'me_'+k.id; if(window.SRCARS&&SRCARS[spn]){ b.className+=' pic'; b.style.backgroundImage='url('+SRCARS[spn]+')'; } b.setAttribute('aria-label',k.nm+(ok?'':', locked')); b.setAttribute('aria-pressed',k===myCar?'true':'false'); if(!ok){ b.innerHTML='<span class="sr-lk">🔒</span><span class="sr-need">'+(k.need/1000)+'K</span>'; b.title='Score '+k.need.toLocaleString('en-US')+' in one run to unlock '+k.nm; }
+  function say(k){ cap.textContent='Your car: '+k.nm+(k.say?'. '+k.say:''); }   /* one fixed line; locked cars show their score on the tile itself, so nothing moves on hover */
+  function draw(){ row.innerHTML=''; if(!open(myCar)) myCar=CARS[0]; CARS.forEach(function(k){ var b=document.createElement('button'), ok=open(k); b.type='button'; b.className='sr-car'+(k===myCar?' on':'')+(ok?'':' off'); b.style.setProperty('--c',k.c); var spn=k.sp||'me_'+k.id; if(window.SRCARS&&SRCARS[spn]){ b.className+=' pic'; b.style.backgroundImage='url('+SRCARS[spn]+')'; } b.title=k.nm+(k.say?': '+k.say:''); b.setAttribute('aria-label',k.nm+(ok?'':', locked')); b.setAttribute('aria-pressed',k===myCar?'true':'false'); if(!ok){ b.innerHTML='<span class="sr-lk">🔒</span><span class="sr-need">'+(k.need/1000)+'K</span>'; b.title='Score '+k.need.toLocaleString('en-US')+' in one run to unlock '+k.nm; }
       b.addEventListener('click',function(){ if(open(k)){ myCar=k; try{ localStorage.setItem(CARKEY,k.id); }catch(e){} draw(); } }); row.appendChild(b); }); say(myCar); }
   draw(); return { draw:draw }; })();
 $('sz-mus').addEventListener('click',function(){ KIT.musicToggle(); }); KIT.musBtn();
@@ -160,11 +163,12 @@ $('sz-mus').addEventListener('click',function(){ KIT.musicToggle(); }); KIT.musB
 var hud=RK.hud({ left:[ {id:'time',type:'num',label:'Time',size:'big'}, {id:'cop',type:'bar',label:'Police',text:true} ],
                  right:[ {id:'score',type:'num',label:'Score',size:'big'}, {id:'streak',type:'text',label:'Streak'}, {id:'flag',type:'bar',label:'Stretch',text:true}, {id:'goal',type:'text',label:'Goal'} ] });
 
-var PIT={ safe:'The clock is stopped.', rewards:['Gears 4 and 5 stay locked for this stretch.','4th gear and some nitro','4th and 5th gear and a FULL nitro bar'], done:pitDone };
+var PIT={ safe:'The clock is stopped.', rewards:['Gears 4 and 5 stay locked for this stretch.','4th gear and some nitro','4th and 5th gear and a FULL nitro bar. Both right first try: a launch nitro and a tune-up too'], done:pitDone };
 var card=RK.card({ fast:!!(QS&&QS.set==='mult')||!QS, kinds:{ grid:{ title:'Starting grid', safe:PIT.safe, rewards:PIT.rewards, done:pitDone }, pit:{ title:'Pit stop', safe:PIT.safe, rewards:PIT.rewards, done:pitDone } } });
-function pitDone(r){ RES.push(r); var R=S.r; R.maxGear=3+Math.min(2,r.right); R.jam=r.right<2?1:0; if(R.jam) S.jams=(S.jams||0)+1; S.boost=Math.min(100,S.boost+CFG.pitNitro[Math.min(2,r.right)]);
+function pitDone(r){ RES.push(r); var R=S.r; R.maxGear=3+Math.min(2,r.right); R.jam=r.right<2?1:0; if(R.jam) S.jams=(S.jams||0)+1; S.boost=Math.min(100,S.boost+fillK()*CFG.pitNitro[Math.min(2,r.right)]);
+  S.launch=r.perfect?1:0;   /* v32: a perfect pit sends you out of the lights on a free nitro burn */
   if(r.perfect&&rollOffer()) pick.open(1,'Perfect pit! Pick a tune-up.'); else lights(); }
-function rollOffer(){ var ids=Object.keys(TUNE).filter(function(k){ return k==='shield'?!S.shield:k==='time'?true:S.lv[k]<TUNE[k].max; }); ids.sort(function(){ return Math.random()-0.5; }); S.offer=ids.slice(0,2); return S.offer.length>0; }
+function rollOffer(){ var ids=Object.keys(TUNE).filter(function(k){ return k==='shield'?!S.shield:k==='time'?true:(S.lv[k]||0)<TUNE[k].max; }); ids.sort(function(){ return Math.random()-0.5; }); S.offer=ids.slice(0,2); return S.offer.length>0; }
 /* tune-up icons drawn in code in the game's cel look (thin ink outline, flat base, hard shadow on the lower right, one glossy highlight), built once as small pictures */
 var TICO={};
 function tuneIcon(k){ if(TICO[k]) return TICO[k]; var s=document.createElement('canvas'), c, INK='#0B0718'; s.width=s.height=120; c=s.getContext('2d'); c.lineJoin='round'; c.lineCap='round';
@@ -173,10 +177,10 @@ function tuneIcon(k){ if(TICO[k]) return TICO[k]; var s=document.createElement('
     cel(sh,'#3DE0FF','#1E8FC8',function(){ c.beginPath(); c.moveTo(30,30); c.quadraticCurveTo(44,28,56,21); c.lineTo(56,36); c.quadraticCurveTo(44,42,32,42); c.closePath(); c.fill(); });
     c.beginPath(); c.moveTo(60,30); c.quadraticCurveTo(76,38,88,38); c.quadraticCurveTo(88,74,60,94); c.quadraticCurveTo(32,74,32,38); c.quadraticCurveTo(44,38,60,30); c.closePath(); c.strokeStyle=INK; c.lineWidth=4; c.stroke();
     c.fillStyle='#FFE14D'; star(60,62,15); }
-  else if(k==='magnet'){ var mg=function(){ c.beginPath(); c.moveTo(18,22); c.lineTo(46,22); c.lineTo(46,66); c.arc(60,66,14,Math.PI,0,true); c.lineTo(74,22); c.lineTo(102,22); c.lineTo(102,66); c.arc(60,66,42,0,Math.PI); c.closePath(); };
-    cel(mg,'#FF4B4B','#B8202E',function(){ c.fillRect(24,30,8,40); });
-    [[18,46],[74,102]].forEach(function(p){ c.beginPath(); c.rect(p[0],12,p[1]-p[0],20); c.fillStyle='#E8ECF5'; c.fill(); c.fillStyle='#A9B2C8'; c.fillRect(p[0]+(p[1]-p[0])*0.55,12,(p[1]-p[0])*0.45,20); c.strokeStyle=INK; c.lineWidth=5; c.strokeRect(p[0],12,p[1]-p[0],20); });
-    c.fillStyle='#FFE14D'; star(98,96,13); }
+  else if(k==='hot'){ var hf=function(){ c.beginPath(); c.moveTo(60,116); c.quadraticCurveTo(14,100,30,58); c.quadraticCurveTo(36,76,46,76); c.quadraticCurveTo(36,40,64,6); c.quadraticCurveTo(62,40,80,52); c.quadraticCurveTo(86,40,82,28); c.quadraticCurveTo(112,72,96,96); c.quadraticCurveTo(84,114,60,116); c.closePath(); };
+    cel(hf,'#FF7A1F','#E0302A',null); c.beginPath(); c.moveTo(60,110); c.quadraticCurveTo(36,98,46,74); c.quadraticCurveTo(52,86,60,84); c.quadraticCurveTo(56,62,70,48); c.quadraticCurveTo(70,70,82,80); c.quadraticCurveTo(84,104,60,110); c.closePath(); c.fillStyle='#FFE14D'; c.fill(); c.strokeStyle=INK; c.lineWidth=3.5; c.stroke(); }
+  else if(k==='fill'){ var bo=function(){ c.beginPath(); c.moveTo(70,6); c.lineTo(24,66); c.lineTo(56,66); c.lineTo(44,114); c.lineTo(96,48); c.lineTo(64,48); c.closePath(); };
+    cel(bo,'#3DE0FF','#1E8FC8',function(){ c.beginPath(); c.moveTo(62,18); c.lineTo(34,58); c.lineTo(42,58); c.closePath(); c.fill(); }); c.fillStyle='#FFE14D'; star(98,96,13); }
   else if(k==='time'){ c.fillStyle='#C8CCD8'; c.strokeStyle=INK; c.lineWidth=5; rr(c,51,6,18,12,3); c.fill(); c.stroke(); var wt=function(){ c.beginPath(); c.arc(60,66,44,0,6.283); };
     cel(wt,'#FFE14D','#E0A21F',function(){ c.beginPath(); c.arc(46,50,10,0,6.283); c.fill(); });
     c.beginPath(); c.arc(60,66,32,0,6.283); c.fillStyle='#FFFFFF'; c.fill(); c.strokeStyle=INK; c.lineWidth=4; c.stroke();
@@ -187,17 +191,17 @@ function tuneIcon(k){ if(TICO[k]) return TICO[k]; var s=document.createElement('
     c.fillStyle='#C8CCD8'; c.strokeStyle=INK; c.lineWidth=5; rr(c,50,6,20,14,3); c.fill(); c.stroke();
     c.fillStyle='#0B0718'; c.fillRect(38,46,44,16); c.fillStyle='#FFE14D'; c.font='900 13px Inter,sans-serif'; c.textAlign='center'; c.fillText('N2O',60,59);
     c.save(); c.translate(26,8); c.scale(0.72,0.72); cel(fl,'#FF9A1F','#E0402A',function(){ c.beginPath(); c.moveTo(58,104); c.quadraticCurveTo(44,94,52,80); c.quadraticCurveTo(58,92,66,90); c.closePath(); c.fill(); }); c.restore(); }
-  else { var g=function(){ c.beginPath(); c.arc(60,78,48,Math.PI,0); c.lineTo(108,86); c.lineTo(12,86); c.closePath(); };   /* zone: the shift gauge with a wide green band */
+  else { var g=function(){ c.beginPath(); c.arc(60,78,48,Math.PI,0); c.lineTo(108,86); c.lineTo(12,86); c.closePath(); };   /* top speed: the gauge with the needle pinned in the red */
     cel(g,'#2A2450','#1B1838',null);
     c.lineWidth=12; c.strokeStyle='#3A3360'; c.beginPath(); c.arc(60,78,34,Math.PI,0); c.stroke();
-    c.strokeStyle='#3DFFB0'; c.beginPath(); c.arc(60,78,34,Math.PI*1.45,Math.PI*1.85); c.stroke(); c.strokeStyle='#FF4B4B'; c.beginPath(); c.arc(60,78,34,Math.PI*1.9,Math.PI*2); c.stroke();
+    c.strokeStyle='#FFE14D'; c.beginPath(); c.arc(60,78,34,Math.PI*1.35,Math.PI*1.75); c.stroke(); c.strokeStyle='#FF4B4B'; c.beginPath(); c.arc(60,78,34,Math.PI*1.75,Math.PI*2); c.stroke();
     c.strokeStyle=INK; c.lineWidth=3; c.beginPath(); c.arc(60,78,41,Math.PI,0); c.stroke(); c.beginPath(); c.arc(60,78,27,Math.PI,0); c.stroke();
-    c.strokeStyle='#FFE14D'; c.lineWidth=5; c.beginPath(); c.moveTo(60,78); c.lineTo(60+Math.cos(Math.PI*1.66)*40,78+Math.sin(Math.PI*1.66)*40); c.stroke(); c.fillStyle=INK; c.beginPath(); c.arc(60,78,7,0,6.283); c.fill(); c.strokeStyle=INK; c.lineWidth=5; g(); c.stroke(); }
+    c.strokeStyle='#FFE14D'; c.lineWidth=5; c.beginPath(); c.moveTo(60,78); c.lineTo(60+Math.cos(Math.PI*1.9)*40,78+Math.sin(Math.PI*1.9)*40); c.stroke(); c.fillStyle=INK; c.beginPath(); c.arc(60,78,7,0,6.283); c.fill(); c.strokeStyle=INK; c.lineWidth=5; g(); c.stroke(); }
   function star(x,y,r){ c.beginPath(); for(var i=0;i<10;i++){ var a=i*Math.PI/5-Math.PI/2, q=i%2?r*0.45:r; c.lineTo(x+Math.cos(a)*q,y+Math.sin(a)*q); } c.closePath(); c.fill(); c.strokeStyle=INK; c.lineWidth=3.5; c.stroke(); }
   return (TICO[k]='<img class="sr-ti" alt="" src="'+s.toDataURL()+'">'); }
 var pick=RK.pick({ title:'Tune-up', options:function(){ return (S.offer||[]).map(function(k){ return { id:k, name:TUNE[k].name, desc:TUNE[k].desc, icon:tuneIcon(k) }; }); },
   onPick:tuneUp, done:function(){ lights(); } });
-function tuneUp(id){ if(id==='shield') S.shield=1; else if(id==='time') S.left=Math.min(CFG.cap,S.left+5); else S.lv[id]++; S.offer=null; }
+function tuneUp(id){ if(id==='shield') S.shield=1; else if(id==='time') S.left=Math.min(CFG.cap,S.left+5); else S.lv[id]=(S.lv[id]||0)+1; S.offer=null; }
 
 var end=RK.end({ name:NAME, logo:LOGO, onAgain:function(){ S=fresh(S.name); save(); toTitle(); } });
 /* the restart box: Y is ignored for 1 s after Shift+R, a held key never counts, and Y has to be pressed twice (the button says so), so mashing cannot erase a run */
@@ -234,11 +238,16 @@ function endRun(won){ if(S.over) return; var tst=document.getElementById('sr-toa
 
 /* ---------------- the car ---------------- */
 function laneX(i){ return RX+LW*i+LW/2; }
-function hiG(g){ return CFG.V*CFG.GR[g-1]; }
+function lvl(k){ return (S&&S.lv&&S.lv[k])||0; }
+function topK(){ return (myCar.top||1)*(1+0.08*lvl('top')); }
+function nitK(){ return CFG.nitM+(myCar.nit||0)+0.25*CFG.nitM*lvl('hot'); }
+function nitLen(){ return CFG.nitT[0]+(myCar.nl||0)+1.5*lvl('tank'); }
+function fillK(){ return (myCar.fill||1)*(1+0.4*lvl('fill')); }
+function hiG(g){ return CFG.V*CFG.GR[g-1]*topK(); }
 function loG(g){ return g<=1?0:hiG(g-1)*CFG.LO; }
 function baseV(){ var r=S.r; return loG(r.gear)+(hiG(r.gear)-loG(r.gear))*Math.max(0,r.rpm); }
 function setV(v){ var r=S.r, lo=loG(r.gear), hi=hiG(r.gear); r.rpm=Math.max(0,Math.min(1,(v-lo)/(hi-lo))); }
-function pz(){ return CFG.PZ[S.lv.zone]; }
+function pz(){ return CFG.PZ[0]; }
 function mult(){ return RK.mult(S.streak); }
 function add(base){ var p=Math.round(base*mult()); S.score+=p; return p; }
 function sx(x){ return VIEW==='chase'?480+(x-480-camX)*FOC/CB:480+(x-480)*zoom; }
@@ -290,9 +299,10 @@ function lights(){ S.phase='lights'; S.lt=0; S.lg=1.5+Math.random()*0.8; S.lp=0;
   if(!SIM&&!S.r.jam) RK.fx.banner('All 5 gears!',mult()>1?'full nitro, and your answer streak pays ×'+mult()+' points':'full nitro: hit Space in 5th',{kind:'good',ms:1700});
   if(!SIM&&S.r.jam) RK.fx.banner('Gear jammed!',(S.r.maxGear===3?'4th and 5th are':'5th is')+' locked: get 2 right at the next pit',{kind:'bad',ms:1900}); }
 function go(kind){ var r=S.r; S.phase='drive'; J.goT=gt; r.gear=1; r.rpm=0; limT=0;
-  if(kind==='perfect'){ r.gear=2; setV(hiG(1)*0.95); S.boost=Math.min(100,S.boost+15); var p=add(CFG.perfect); pop(car.x,r.pd+70,'Flying start! +'+p,'good'); SND.perfect(); }
+  if(kind==='perfect'){ r.gear=2; setV(hiG(1)*0.95); S.boost=Math.min(100,S.boost+fillK()*15); var p=add(CFG.perfect); pop(car.x,r.pd+70,'Flying start! +'+p,'good'); SND.perfect(); }
   else if(kind==='early'){ r.bog=1.2; pop(car.x,r.pd+70,'Too early!','bad'); SND.bog(); }
   else SND.light(true);
+  if(S.launch){ S.launch=0; r.nitro=nitLen(); r.nitT=r.nitro; r.gs.nitro++; S.nitros++; J.punch=gt; pop(car.x,r.pd+110,'Launch nitro!','gold'); if(!SIM){ SND.nitro(); RK.fx.shake(0.3); } }
   if(r.n===0&&!SIM) RK.fx.banner('Space on the green','shift up for speed',{ms:2000});
   if(S.cop&&!SIM){ RK.fx.banner('The Getaway!','stay ahead of the police to the state line',{kind:'bad',ms:2200}); SND.siren(); }
   if(CFG.plan[r.n].breather){ S.boost=100; if(!SIM) RK.fx.banner('Open highway','free nitro and a line of gold stars',{kind:'good',ms:2000}); }
@@ -307,7 +317,7 @@ function pressShift(){ if(!S||!S.started||S.over) return; var r=S.r;
     if(r.maxGear<5){ pop(car.x,r.pd+70,'Gear locked','bad'); SND.lock(); } return; }
   var rpm=r.rpm, v=baseV(); r.gear++; setV(v); limT=0; if(r.gear===5) r.gs.top=1; J.squat=gt;
   if(rpm>=pz()&&rpm<=CFG.PZEND){ r.rpm=Math.min(1,r.rpm+0.14); r.gs.perfect++; S.perfects++; var p=add(CFG.perfect);
-    if(S.boost>=100&&r.nitro<=0){ fireNitro(); } else { S.boost=Math.min(100,S.boost+20); pop(car.x,r.pd+70,'Perfect shift +'+p,'good'); SND.perfect(); } if(!SIM){ J.punch=gt; puff(car.x-16,'#FFB23D',4); puff(car.x+16,'#FFB23D',4); } }
+    if(S.boost>=100&&r.nitro<=0){ fireNitro(); } else { S.boost=Math.min(100,S.boost+fillK()*20); pop(car.x,r.pd+70,'Perfect shift +'+p,'good'); SND.perfect(); } if(!SIM){ J.punch=gt; puff(car.x-16,'#FFB23D',4); puff(car.x+16,'#FFB23D',4); } }
   else if(rpm>CFG.PZEND){ pop(car.x,r.pd+70,'Late shift',''); SND.shift(); }
   else if(rpm>=0.45){ SND.shift(); }
   else { r.bog=0.6; pop(car.x,r.pd+70,'Too early','bad'); SND.bog(); } }
@@ -317,7 +327,7 @@ function heatAdd(n){ var r=S.r; if(r.n<1||CFG.plan[r.n].cop||S.cop||S.phase!=='d
 function startChase(){ var r=S.r, lv=Math.min(3,(S.heatLv||0)+1), H=CFG.heat, k, l, d0, gap; S.heat=0; S.chases=(S.chases||0)+1; S.cop={gap:H.start,x:car.x,warn:gt,wait:1.2,heat:lv,away:0};
   for(k=0;k<lv-1;k++){ d0=Math.round(r.pd+1900+k*1500); if(d0>r.L-700||works.some(function(w){ return Math.abs(w.d0-d0)<700||(d0>w.d0&&d0<w.d1+300); })) continue; gap=Math.floor(Math.random()*NL); for(l=0;l<NL;l++) if(l!==gap) works.push({lane:l,d0:d0,d1:d0+56,rb:1,gap:gap}); }
   if(!SIM){ RK.fx.banner('Police!','outrun them for +'+Math.round(H.pay*lv*mult()).toLocaleString('en-US'),{kind:'bad',ms:1700}); SND.siren(); } }
-function fireNitro(){ var r=S.r; J.punch=gt; S.boost=0; heatAdd(CFG.heat.nitro); r.nitro=CFG.nitT[S.lv.tank]; r.gs.nitro++; S.nitros++; pop(car.x,r.pd+80,'Nitro!','gold'); if(!SIM){ SND.nitro(); RK.fx.shake(0.25); } }
+function fireNitro(){ var r=S.r; J.punch=gt; S.boost=0; heatAdd(CFG.heat.nitro); r.nitro=nitLen(); r.nitT=r.nitro; r.gs.nitro++; S.nitros++; pop(car.x,r.pd+80,'Nitro!','gold'); if(!SIM){ SND.nitro(); RK.fx.shake(0.25); } }
 function steer(dir){ if(!S||S.phase!=='drive'||gt<lockT) return; var r=S.r, to=r.lane+dir; if(to<0||to>=NL) return; var on=onPatch('ice');
   if(on&&to+dir>=0&&to+dir<NL){ to+=dir; pop(car.x,r.pd+70,'Ice!','bad'); }
   r.lane=to; if(!SIM&&car.v>CFG.V*0.5){ puff(car.x-20,'#C9C4E0',2); puff(car.x+20,'#C9C4E0',2); } }
@@ -349,7 +359,12 @@ function crash(o,side){ var r=S.r; if(o){ o.hit=1; o.out=(o.x>=car.x?1:-1)*330; 
   r.nitro=0; multV=1; car.vx=0; var v=baseV()*CFG.crashKeep; while(r.gear>1&&v<loG(r.gear)) r.gear--; setV(v); car.v=v; r.bog=CFG.crashBog; r.stall=CFG.stall; r.cc=0; r.ccT=0; S.crashes++; r.gs.crashes++; if(S.boost>0&&!SIM) pop(car.x,r.pd+110,'Nitro lost','bad'); S.boost=0; heatAdd(CFG.heat.crash); inv=gt+CFG.inv+CFG.stall; saveT=9;   /* saves on the next frame, so a refresh cannot undo a crash */
   if(side!=null) r.lane=side;
   if(!SIM){ RK.fx.shake(0.5); RK.fx.stop(70); SND.crash(); pop(car.x,r.pd+70,'Crash!','bad'); puff(car.x-20,'#8A86A8',6); puff(car.x+20,'#8A86A8',6); for(var i=0;i<12;i++) parts.push({x:car.x,d:r.pd+30,vx:(Math.random()-0.5)*300,vd:60+Math.random()*200,t:0.5,c:i%3?'#FFB23D':'#FFF4C2'}); } }
-function closeCall(o){ var r=S.r; r.cc=r.ccT>0?r.cc+1:1; r.ccT=2.6; r.gs.combo=Math.max(r.gs.combo,r.cc); S.bestCombo=Math.max(S.bestCombo,r.cc); var fk=(r.nitro>0?CFG.fastN:CFG.fast[r.gear])*(o.on?CFG.oncK:1), p=add(CFG.close*Math.min(r.cc,5)*fk); r.gs.close++; S.closes++; heatAdd(CFG.heat.close); S.boost=Math.min(100,S.boost+CFG.closeN);
+/* v32: on nitro (or in the Monster Truck) you plough through traffic: the car goes flying and you keep going */
+function smash(o){ var r=S.r; o.hit=1; o.pass=1; o.out=(o.x>=car.x?1:-1)*(520+Math.random()*260); o.rot=0; o.oy=0; o.vy=420+Math.random()*180; S.smashes=(S.smashes||0)+1; r.gs.smash=(r.gs.smash||0)+1;
+  if(r.nitro<=0) setV(baseV()*0.88); else r.nitro=Math.max(0.05,r.nitro-CFG.smashCost);   /* a smash burns some nitro (the Monster Truck loses a little speed instead), and the police notice */
+  var p=add(CFG.smash); pop(car.x,r.pd+90,'Smash! +'+p,'gold'); heatAdd(CFG.smashHeat); J.punch=gt;
+  if(!SIM){ RK.fx.shake(0.32); RK.fx.stop(45); SND.land(); SND.close(); for(var i=0;i<14;i++) parts.push({x:o.x,d:o.d-o.len/2,vx:(Math.random()-0.5)*420,vd:80+Math.random()*260,t:0.6,c:i%3?'#FFB23D':o.col||'#FFF4C2'}); } }
+function closeCall(o){ var r=S.r; r.cc=r.ccT>0?r.cc+1:1; r.ccT=2.6; r.gs.combo=Math.max(r.gs.combo,r.cc); S.bestCombo=Math.max(S.bestCombo,r.cc); var fk=(r.nitro>0?CFG.fastN:CFG.fast[r.gear])*(o.on?CFG.oncK:1), p=add(CFG.close*Math.min(r.cc,5)*fk); r.gs.close++; S.closes++; heatAdd(CFG.heat.close); S.boost=Math.min(100,S.boost+fillK()*CFG.closeN);
   pop((o.x+car.x)/2,r.pd+60,(o.on?'Head-on +':'Near miss +')+p,r.cc>=3||fk>1?'gold':'good');
   J.whoosh=gt; J.whooshX=o.x;
   if(!SIM){ SND.close(r.cc); for(var i=0;i<6;i++) parts.push({x:(o.x+car.x)/2,d:r.pd+10,vx:(Math.random()-0.5)*160,vd:-40-Math.random()*160,t:0.35,c:'#FFF4C2'}); if(r.cc===10&&!REDUCE){ slow=1.0; RK.fx.banner('×10 combo!','',{kind:'good',ms:1000}); } } }
@@ -368,7 +383,7 @@ function step(dt){ if(!S||!S.started||S.over) return; if(!SIM&&(RK.busy()||RK.fx
   if(r.rpm>=0.999){ limT+=dt; if(limT>1.0&&r.gear<r.maxGear) autoShift(); } else limT=0;
   if(r.air>0){ r.air-=dt; if(r.air<=0){ r.air=0; J.squat=gt; if(!SIM){ RK.fx.shake(0.22); SND.land(); puff(car.x-18,'#C9C4E0',5); puff(car.x+18,'#C9C4E0',5); } } }
   r.nitro=Math.max(0,r.nitro-dt); r.ccT=Math.max(0,r.ccT-dt); if(r.ccT===0) r.cc=0;
-  wantM=r.nitro>0?CFG.nitM:1; multV+=(wantM-multV)*Math.min(1,dt*3);
+  wantM=r.nitro>0?nitK():1; multV+=(wantM-multV)*Math.min(1,dt*3);
   sandK+=((onPatch('sand')?0.6:1)-sandK)*Math.min(1,dt*6);
   brakeK+=((brakeOn&&!SIM&&r.nitro<=0?0.5:1)-brakeK)*Math.min(1,dt*5); car.v=baseV()*multV*sandK*brakeK;
   /* steering: snappy; on nitro the car fishtails (swings a little past the lane and wobbles) */
@@ -378,16 +393,17 @@ function step(dt){ if(!S||!S.started||S.over) return; if(!SIM&&(RK.busy()||RK.fx
   spawnAhead();
   var i, o, dd, dx, drafting=0;
   for(i=0;i<jams.length;i++){ var jm=jams[i]; if(!jm.said&&jm.d-r.pd<1500&&jm.d>r.pd){ jm.said=1; if(!SIM){ RK.fx.banner('Traffic jam!','hit a ramp and jump it',{kind:'bad',ms:1500}); SND.siren(); } } }
-  for(i=0;i<traffic.length;i++){ o=traffic[i]; if(o.out){ o.x+=o.out*dt; o.rot+=dt*7; o.d+=CFG.TV*0.5*dt; continue; }
+  for(i=0;i<traffic.length;i++){ o=traffic[i]; if(o.out){ o.x+=o.out*dt; o.rot+=dt*(o.vy!=null?11:7); o.d+=CFG.TV*0.5*dt+(o.vy!=null?car.v*0.55*dt:0); if(o.vy!=null){ o.oy+=o.vy*dt; o.vy-=1100*dt; if(o.oy<0){ o.oy=0; o.vy=null; } } continue; }
     if(o.sw){ o.swT-=dt; if(o.swT<=0){ var nl=o.lane+o.sw, e2=o.d-r.pd; if(e2>430&&!traffic.some(function(q){ return q!==o&&q.lane===nl&&Math.abs(q.d-o.d)<150; })&&!laneShut(nl,o.d,200)) o.lane=nl; o.sw=0; } }
     else if(!o.sd&&!o.on&&!o.truck&&!o.jam&&o.d-r.pd<900){ o.sd=1; if(r.n>=2&&!S.cop&&!jamNear(o.d,900,500)&&Math.random()<CFG.swerve){ var sdir=o.lane===(r.onc?1:0)?1:o.lane===NL-1?-1:(Math.random()<0.5?-1:1); o.sw=sdir; o.swT=1.1; } }
     if(!o.out) o.x+=(laneX(o.lane)-o.x)*Math.min(1,dt*3.2);
     if(!SIM&&o.truck&&!o.on&&!o.jam&&!S.saidDraft&&!S.cop&&o.d-r.pd>200&&o.d-r.pd<620&&gt-(J.banT||-9)>3&&gt-(J.goT||0)>3.4){ S.saidDraft=1; J.banT=gt; RK.fx.banner('Truck ahead!','tuck in close behind it: your nitro bar fills',{kind:'good',ms:2600}); }
     if(!SIM&&o.sw&&!S.saidBlink&&o.d-r.pd<700&&gt-(J.banT||-9)>3&&gt-(J.goT||0)>3.4){ S.saidBlink=1; J.banT=gt; RK.fx.banner('Blinker!','a car with a flashing arrow is about to change lanes',{kind:'bad',ms:2600}); }
-    if(o.truck&&!o.on&&!o.jam&&!o.out&&Math.abs(o.x-car.x)<26&&r.nitro<=0&&r.stall<=0){ var bh=o.d-o.len/2-r.pd-CARL/2; if(bh>CFG.draft.near&&bh<CFG.draft.far){ drafting=1; S.boost=Math.min(100,S.boost+CFG.draft.fill*dt); o.dr=(o.dr||0)+dt; if(o.dr>=0.45&&!o.drp){ o.drp=1; S.drafts=(S.drafts||0)+1; var dp=add(CFG.draft.pay); pop(car.x,r.pd+90,'Draft! +'+dp,'good'); if(!SIM) SND.draft(); } } }
+    if(o.truck&&!o.on&&!o.jam&&!o.out&&Math.abs(o.x-car.x)<26&&r.nitro<=0&&r.stall<=0){ var bh=o.d-o.len/2-r.pd-CARL/2; if(bh>CFG.draft.near&&bh<CFG.draft.far){ drafting=1; S.boost=Math.min(100,S.boost+fillK()*CFG.draft.fill*dt); o.dr=(o.dr||0)+dt; if(o.dr>=0.45&&!o.drp){ o.drp=1; S.drafts=(S.drafts||0)+1; var dp=add(CFG.draft.pay); pop(car.x,r.pd+90,'Draft! +'+dp,'good'); if(!SIM) SND.draft(); } } }
     if(o.on) o.v=o.v0; else { var b=blockerV(o); o.v=b?Math.min(o.v0,b.v*0.95):o.v0; var wb=rbNear(o.d+o.len/2,130,0); if(wb&&wb.gap!==o.lane) o.v=0; } var od0=o.d; o.d+=o.v*dt; npcRamp(o,od0,dt); dd=o.d-r.pd; dx=Math.abs(o.x-car.x);
     if(dd>40&&dd<o.len/2+95&&dx<25&&car.v>o.v+30) o.th=1;
-    if(!o.pass&&gt>inv&&dx<38&&Math.abs(dd)<(CARL+o.len)/2-7) crash(o);
+    if(!o.pass&&!o.out&&dx<38&&Math.abs(dd)<(CARL+o.len)/2-7&&(r.nitro>0||myCar.smash)&&r.stall<=0&&!(r.air>0)) smash(o);
+    else if(!o.pass&&gt>inv&&dx<38&&Math.abs(dd)<(CARL+o.len)/2-7) crash(o);
     if(!o.pass&&dd<-(CARL+o.len)/2){ o.pass=1; if(!o.hit&&o.th) closeCall(o); } }
   J.draft=drafting?gt:J.draft||0;
   traffic=traffic.filter(function(q){ var e=q.d-r.pd; return e>-330&&e<(q.on?1750:1100*SPD)&&q.x>-90&&q.x<W+90; });
@@ -396,11 +412,11 @@ function step(dt){ if(!S||!S.started||S.over) return; if(!SIM&&(RK.busy()||RK.fx
     if(gt>inv&&Math.abs(car.x-laneX(w.lane))<38&&r.pd+CARL/2>w.d0&&r.pd-CARL/2<w.d1) { crash(null,w.rb?w.gap:w.lane===0?1:NL-2); break; } }
   for(i=0;i<patches.length;i++){ var p=patches[i]; if(p.hit||r.pd<p.d-20||r.pd>p.d+p.len||car.x<RX+LW*p.l0+6||car.x>RX+LW*(p.l1+1)-6) continue;
     if(p.type==='oil'){ p.hit=1; if(gt>inv){ var dir=r.lane===0?1:r.lane===NL-1?-1:(Math.random()<0.5?-1:1); r.lane+=dir; lockT=gt+0.45; r.cc=0; r.ccT=0; pop(car.x,r.pd+70,'Oil!','bad'); if(!SIM) SND.bog(); } }
-    else if(p.type==='ramp'){ p.hit=1; if(r.stall<=0&&car.v>120){ r.air=CFG.air; inv=Math.max(inv,gt+CFG.air+0.12); r.gs.air++; S.airs=(S.airs||0)+1; heatAdd(CFG.heat.air); S.boost=Math.min(100,S.boost+10); var ap=add(CFG.ramp); pop(car.x,r.pd+90,'Big air! +'+ap,'gold'); J.punch=gt; if(!SIM){ SND.ramp(); RK.fx.shake(0.15); } } }
-    else if(p.type==='pad'){ p.hit=1; S.boost=Math.min(100,S.boost+CFG.pad); pop(car.x,r.pd+80,'Boost pad! Nitro +'+CFG.pad,'gold'); J.punch=gt; if(!SIM){ SND.pad(); RK.fx.shake(0.12); for(var pe=0;pe<10&&parts.length<90;pe++) parts.push({x:car.x+(Math.random()-0.5)*40,d:r.pd+10,vx:(Math.random()-0.5)*120,vd:-60-Math.random()*260,t:0.45,c:pe%2?'#3DE0FF':'#FFFFFF'}); } }
+    else if(p.type==='ramp'){ p.hit=1; if(r.stall<=0&&car.v>120){ r.air=CFG.air; inv=Math.max(inv,gt+CFG.air+0.12); r.gs.air++; S.airs=(S.airs||0)+1; heatAdd(CFG.heat.air); S.boost=Math.min(100,S.boost+fillK()*10); var ap=add(CFG.ramp); pop(car.x,r.pd+90,'Big air! +'+ap,'gold'); J.punch=gt; if(!SIM){ SND.ramp(); RK.fx.shake(0.15); } } }
+    else if(p.type==='pad'){ p.hit=1; S.boost=Math.min(100,S.boost+fillK()*CFG.pad); pop(car.x,r.pd+80,'Boost pad! Nitro +'+CFG.pad,'gold'); J.punch=gt; if(!SIM){ SND.pad(); RK.fx.shake(0.12); for(var pe=0;pe<10&&parts.length<90;pe++) parts.push({x:car.x+(Math.random()-0.5)*40,d:r.pd+10,vx:(Math.random()-0.5)*120,vd:-60-Math.random()*260,t:0.45,c:pe%2?'#3DE0FF':'#FFFFFF'}); } }
     else if(p.type==='shield'){ p.hit=1; S.shield=1; pop(car.x,r.pd+70,'Bumper shield!','gold'); if(!SIM) SND.gold(); } }
-  var reach=S.lv.magnet?LW+30:36;
-  for(i=0;i<stars.length;i++){ var s=stars[i]; if(!s.got&&Math.abs(s.x-car.x)<reach&&Math.abs(s.d-r.pd)<46){ s.got=1; var pts=add(s.gold?CFG.gold:CFG.star); S.starsGot++; r.gs.stars++; S.boost=Math.min(100,S.boost+(s.gold?12:6));
+  var reach=36;
+  for(i=0;i<stars.length;i++){ var s=stars[i]; if(!s.got&&Math.abs(s.x-car.x)<reach&&Math.abs(s.d-r.pd)<46){ s.got=1; var pts=add(s.gold?CFG.gold:CFG.star); S.starsGot++; r.gs.stars++; S.boost=Math.min(100,S.boost+fillK()*(s.gold?12:6));
       starPop(s.x,r.pd+60,pts,s.gold); if(!SIM){ (s.gold?SND.gold:SND.star)(); for(var e=0;e<(s.gold?8:5)&&parts.length<90;e++) parts.push({x:s.x,d:r.pd+20,vx:(Math.random()-0.5)*240,vd:40+Math.random()*220,t:0.35,c:s.gold?'#FFE14D':'#FFF8D6'}); } } }
   stars=stars.filter(function(q){ return !q.got&&q.d>r.pd-200; });
   /* The Getaway: the police hold a steady speed. Drive faster than them and the gap grows; every crash lets them close. Caught = 5 seconds off the clock. */
@@ -545,7 +561,7 @@ function dial(){ var r=S.r, x=92, y=430, R0=58, a0=Math.PI*0.75, sw=Math.PI*1.5,
   for(i=1;i<=5;i++){ var gx=x-52+(i-1)*26, gy=y+R0+30; if(i>r.maxGear){ lock(gx,gy-3,13); } else { cx.fillStyle='#0B0718'; cx.beginPath(); cx.arc(gx,gy,10,0,6.28); cx.fill(); cx.fillStyle=i<=r.gear?'#FFE14D':'#5A5480'; cx.beginPath(); cx.arc(gx,gy,7,0,6.28); cx.fill(); } }
   /* nitro bar to the right of the dial */
   var bx=x+R0+26, bw=120, by=y+34, full=S.boost>=100; cx.fillStyle='#0B0718'; rr(cx,bx-3,by-3,bw+6,20,6); cx.fill(); cx.fillStyle='#3A3360'; rr(cx,bx,by,bw,14,4); cx.fill();
-  cx.fillStyle=r.nitro>0?'#FFFFFF':full?'#3DE0FF':'#2E9FC2'; rr(cx,bx,by,Math.max(6,bw*(r.nitro>0?r.nitro/CFG.nitT[S.lv.tank]:S.boost/100)),14,4); cx.fill();
+  cx.fillStyle=r.nitro>0?'#FFFFFF':full?'#3DE0FF':'#2E9FC2'; rr(cx,bx,by,Math.max(6,bw*(r.nitro>0?r.nitro/(r.nitT||nitLen()):S.boost/100)),14,4); cx.fill();
   txt(r.nitro>0?'Nitro!':full?(can?'Nitro ready':'Nitro: press Space'):'Nitro',bx,by-9,'800 15px '+IF,full||r.nitro>0?'#3DE0FF':'#C6B8F0','left');
   if(inZone) txt('Shift! Space',bx,y-8,'800 26px '+WF,'#3DFFB0','left');
   else if(S.phase==='drive'&&!can&&r.maxGear<5&&rpm>0.9) txt((r.maxGear+1)+(r.maxGear===3?'th':'th')+' gear is locked',bx,y-8,'800 16px '+IF,'#FFE14D','left'); }
@@ -560,7 +576,7 @@ function bar(){ var r=S.r, x=112, y=500, w=250, h=8, rpm=Math.max(0,r.rpm), z=pz
   cx.fillStyle='rgba(255,255,255,.18)'; rr(cx,x,y,w,h,4); cx.fill();
   cx.fillStyle=can?'rgba(61,255,176,.5)':'rgba(255,255,255,.14)'; cx.fillRect(x+w*z,y,w*(CFG.PZEND-z),h); cx.fillStyle='rgba(255,75,75,.8)'; cx.fillRect(x+w*CFG.PZEND,y,w*(1-CFG.PZEND),h);
   cx.fillStyle=inZone?'#3DFFB0':'#fff'; rr(cx,x,y,Math.max(4,w*rpm),h,4); cx.fill();
-  cx.fillStyle='rgba(255,255,255,.18)'; rr(cx,x,y+15,w,5,2.5); cx.fill(); cx.fillStyle=r.nitro>0?'#fff':'#3DE0FF'; rr(cx,x,y+15,Math.max(3,w*(r.nitro>0?r.nitro/CFG.nitT[S.lv.tank]:S.boost/100)),5,2.5); cx.fill();
+  cx.fillStyle='rgba(255,255,255,.18)'; rr(cx,x,y+15,w,5,2.5); cx.fill(); cx.fillStyle=r.nitro>0?'#fff':'#3DE0FF'; rr(cx,x,y+15,Math.max(3,w*(r.nitro>0?r.nitro/(r.nitT||nitLen()):S.boost/100)),5,2.5); cx.fill();
   if(gt-(J.draft||-9)<0.15&&!inZone) txt('Drafting: nitro filling',x,y-12,'800 15px '+IF,'#9BECFF','left');
   else if(inZone) txt('Shift: Space',x,y-12,'800 16px '+IF,'#3DFFB0','left');
   else if(full&&r.nitro<=0&&!can) txt('Nitro ready: Space',x,y-12,'800 14px '+IF,'#3DE0FF','left');
@@ -794,7 +810,7 @@ function drawWipe(){ var r=S.r, P=CFG.plan[r.n], k, e, np=CFG.plan.length;
 function drawHeat(){ var r=S.r, k, mm=mult(); if(mm>1&&S.phase==='drive'&&VIEW==='chase'){ txt('×'+mm,938,92,'400 30px '+DF,'#FFD21F','right'); txt('answer streak',938,106,'700 11px '+IF,'#F2E9C0','right'); } if(r.n<1||CFG.plan[r.n].cop||S.phase!=='drive') return; var hc=S.cop, hk=hc?Math.min(1,hc.away/CFG.heat.away):(S.heat||0)/100, hl=hc?hc.heat:(S.heatLv||0); cx.fillStyle='rgba(8,8,14,.55)'; rr(cx,22,70,66,5,2.5); cx.fill(); if(hk>0.02){ cx.fillStyle=hc?'#3DE0FF':hk>0.75?'#FF4B4B':'#FFB23D'; rr(cx,22,70,Math.max(5,66*hk),5,2.5); cx.fill(); }
   txt(hc?'Escape':'Heat',22,90,'700 11px '+IF,hc?'#9BECFF':'#D8D4E6','left'); for(k=0;k<3;k++){ cx.fillStyle=k<hl?(k%2?'#5C8BFF':'#FF4B4B'):'rgba(255,255,255,.22)'; rr(cx,66+k*9,82,6,8,2); cx.fill(); } }
 function drawChase(){ var r=S.r, T=SCN[r.scen], P=CFG.plan[r.n], K=SKY[r.scen], i, k, s, y, o, dd, near=ZN-CB, list=[], RW=NL*LW, nightOn=r.haz.indexOf('night')>=0;
-  var pk=REDUCE?0:Math.max(0,1-(gt-J.punch)/0.3); focT=(REDUCE?300:(r.nitro>0?214:300-52*Math.min(1,car.v/CFG.V))-pk*22)*LENS; FOC+=(focT-FOC)*(pk>0?0.3:0.08); camX+=((car.x-480)*0.62-camX)*0.2;
+  var pk=REDUCE?0:Math.max(0,1-(gt-J.punch)/0.3); focT=(REDUCE?300:(r.nitro>0?188:300-52*Math.min(1,car.v/CFG.V))-pk*22)*LENS; FOC+=(focT-FOC)*(pk>0?0.3:0.08); camX+=((car.x-480)*0.62-camX)*0.2;
   rdBuild(); if(!procSky()) cx.drawImage(sky(),-120-camX*0.12,0); drawFly();   /* skies.js draws the sky in code; the old flat sky stands in until the horizon strip has loaded */
   /* ground in bands that slide toward you, then the road, its neon edges and the lane dashes */
   var BL=46, k0=Math.floor((r.pd+near)/BL), k1=Math.floor((r.pd+FAR)/BL);   /* band length: long enough that dashes do not strobe at nitro speed */
@@ -854,7 +870,7 @@ function drawChase(){ var r=S.r, T=SCN[r.scen], P=CFG.plan[r.n], K=SKY[r.scen], 
     else if(it.k==='span'){ var gi=prop(it.nm); if(gi&&gi.op){ var gw=(RW+SPANW)/gi.op*s, gh=gw*gi.height/gi.width, gxc=pX(480,s)+(0.5-gi.oc)*gw; cx.globalAlpha=Math.max(0,Math.min(fade,(it.dd+70)/50)); cx.drawImage(gi,gxc-gw/2,y-gh+4*s,gw,gh); cx.globalAlpha=1; } }
     else if(it.k==='star'){ var st=it.o, X2=pX(st.x,s), rad=(st.gold?17:13)*s; if(st.gold) cx.drawImage(glow('rgba(255,225,77,.55)'),X2-rad*2,y-rad*3.2,rad*4,rad*4); cx.save(); cx.translate(X2,y-rad*1.2-Math.sin(gt*4+st.d)*3*s); cx.scale(s,s); drawStar(0,0,st.gold?17:13,st.gold?'#FFE14D':'#FFF8D6'); cx.restore(); }
     else if(it.k==='car'){ o=it.o; if(it.dd<-6) fade=Math.max(0,Math.min(1,(it.dd+135)/70)); var cim=rear(o.truck?'truck':o.on?'front':'traffic',o.col,o), cw=(cim.dw||(o.truck?54:50))*s, chh=cw*cim.height/cim.width, X3=pX(o.x,s); cx.globalAlpha=fade; var oaK=o.air>0&&!o.out?Math.sin(Math.PI*(1-o.air/CFG.air)):0;
-      if(o.out){ cx.save(); cx.translate(X3,y-chh/2); cx.rotate(o.rot); cx.drawImage(cim,-cw/2,-chh/2,cw,chh); cx.restore(); } else { cx.fillStyle='rgba(0,0,0,.34)'; cx.beginPath(); cx.ellipse(X3,y+1.5*s,cw*0.52*(1-oaK*0.4),cw*0.1*(1-oaK*0.4),0,0,6.283); cx.fill(); y-=oaK*60*s; cx.drawImage(cim,X3-cw/2,y-chh+3*s,cw,chh); var brk=!o.on&&o.v<o.v0-2; if(o.sw){ var aw=Math.max(12,cw*0.42), ax=X3+o.sw*cw*0.1, ay=y-chh-aw*0.9, ad=o.sw; cx.globalAlpha=REDUCE||Math.floor(gt*2.5)%2===0?1:0.35; cx.beginPath(); cx.moveTo(ax+ad*aw,ay); cx.lineTo(ax,ay-aw*0.75); cx.lineTo(ax,ay-aw*0.3); cx.lineTo(ax-ad*aw,ay-aw*0.3); cx.lineTo(ax-ad*aw,ay+aw*0.3); cx.lineTo(ax,ay+aw*0.3); cx.lineTo(ax,ay+aw*0.75); cx.closePath(); cx.fillStyle='#FFB23D'; cx.fill(); cx.lineWidth=Math.max(1,aw*0.16); cx.lineJoin='round'; cx.strokeStyle='#0B0718'; cx.stroke(); cx.globalAlpha=1; }
+      if(o.out){ cx.save(); cx.translate(X3,y-chh/2-(o.oy||0)*s); cx.rotate(o.rot); cx.drawImage(cim,-cw/2,-chh/2,cw,chh); cx.restore(); } else { cx.fillStyle='rgba(0,0,0,.34)'; cx.beginPath(); cx.ellipse(X3,y+1.5*s,cw*0.52*(1-oaK*0.4),cw*0.1*(1-oaK*0.4),0,0,6.283); cx.fill(); y-=oaK*60*s; cx.drawImage(cim,X3-cw/2,y-chh+3*s,cw,chh); var brk=!o.on&&o.v<o.v0-2; if(o.sw){ var aw=Math.max(12,cw*0.42), ax=X3+o.sw*cw*0.1, ay=y-chh-aw*0.9, ad=o.sw; cx.globalAlpha=REDUCE||Math.floor(gt*2.5)%2===0?1:0.35; cx.beginPath(); cx.moveTo(ax+ad*aw,ay); cx.lineTo(ax,ay-aw*0.75); cx.lineTo(ax,ay-aw*0.3); cx.lineTo(ax-ad*aw,ay-aw*0.3); cx.lineTo(ax-ad*aw,ay+aw*0.3); cx.lineTo(ax,ay+aw*0.3); cx.lineTo(ax,ay+aw*0.75); cx.closePath(); cx.fillStyle='#FFB23D'; cx.fill(); cx.lineWidth=Math.max(1,aw*0.16); cx.lineJoin='round'; cx.strokeStyle='#0B0718'; cx.stroke(); cx.globalAlpha=1; }
         if(o.sw&&Math.floor(gt*2.5)%2===0){ cx.fillStyle='#FFB23D'; cx.beginPath(); cx.arc(X3+o.sw*cw*0.4,y-chh*0.42,Math.max(2,cw*0.09),0,6.283); cx.fill(); cx.drawImage(glow('rgba(255,178,61,.9)'),X3+o.sw*cw*0.4-cw*0.3,y-chh*0.42-cw*0.3,cw*0.6,cw*0.6); } if(cim.dw&&cim.dw<30&&!o.on){ cx.drawImage(glow('rgba(255,255,255,.5)'),X3-cw*1.1,y-chh*1.1,cw*2.2,chh*1.3); cx.drawImage(cim,X3-cw/2,y-chh+3*s,cw,chh); brk=1; } cx.drawImage(glow(o.on?'rgba(255,244,194,.5)':brk?'rgba(255,40,40,.9)':'rgba(255,60,60,.45)'),X3-cw*0.62,y-chh*(brk?0.75:0.9),cw*1.24,chh*(brk?0.8:1.1)); } cx.globalAlpha=1; }
     else if(it.k==='bar'&&prop('barrier')){ var bi=it.v&&prop('barrels')||prop('barrier'), bw2=(LW-6)*s, bh2=bw2*bi.height/bi.width; cx.drawImage(bi,X-bw2/2,y-bh2+2*s,bw2,bh2); }
     else if(it.k==='ramp'){ /* drawn in code as one solid wedge in the road's own perspective, so it never flips or changes angle as the lane crosses the middle of the screen */
@@ -970,7 +986,7 @@ function hint(B){ B=B||BOT.pro; var r=S.r; if(S.phase==='lights') return S.lt>=S
   return null; }
 function simPit(acc){ var got=0, miss=0, asked=0, ok; while(got<2&&miss<=1){ asked++; ok=Math.random()<acc; S.answered++; if(ok){ got++; S.correct++; S.streak++; S.best=Math.max(S.best,S.streak); } else { miss++; S.streak=0; } }
   var res={right:got,asked:asked,missed:miss,perfect:got===2&&miss===0,spare:asked>2}; S.sq=(S.sq||0)+asked;
-  var R=S.r; R.maxGear=3+Math.min(2,got); R.jam=got<2?1:0; if(R.jam) S.jams=(S.jams||0)+1; S.boost=Math.min(100,S.boost+CFG.pitNitro[Math.min(2,got)]); if(res.perfect&&rollOffer()) tuneUp(S.offer[0]); lights(); }
+  var R=S.r; R.maxGear=3+Math.min(2,got); R.jam=got<2?1:0; if(R.jam) S.jams=(S.jams||0)+1; S.boost=Math.min(100,S.boost+fillK()*CFG.pitNitro[Math.min(2,got)]); S.launch=res.perfect?1:0; if(res.perfect&&rollOffer()) tuneUp(S.offer[0]); lights(); }
 function sim(o){ o=o||{}; var B=BOT[o.drive||'pro'], acc=o.acc==null?1:o.acc, dt=1/60, t=0, reach=[], k, keep=S, keepT=[traffic,stars,patches,works]; SIM=true; S=fresh('bot'); S.started=true; begin(); newStretch(0); bs={};
   while(!S.over&&t<1500){ if(S.phase==='pit'){ simPit(acc); continue; }
     k=hint(B); if(S.phase==='lights'){ if(B.launch>0&&S.lt>=S.lg&&!S.lp){ S.lp=1; go(Math.random()<B.launch?'perfect':'ok'); } }

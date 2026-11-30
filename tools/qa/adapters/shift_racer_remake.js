@@ -84,13 +84,17 @@ const A = {
     { name: 'a crash costs speed and never time; a bumper shield blocks one', async run(r) {
       const pg = await r.page('chromebook'); await A.open(pg); await A.start(pg); await pit(pg, 'RR'); await toDrive(pg);
       await pg.evaluate(() => { __G.cfg.own = 0; __G.cfg.plan[0].gap = 99999; __G.traffic().length = 0; }); await sleep(2500);
-      const put = () => pg.evaluate(() => { const S = __G.state(); __G.traffic().push({ d: S.r.pd + 150, lane: S.r.lane, x: __G.car().x, col: '#7C86A8', truck: 0, len: 74, v0: 40, v: 40, out: 0, rot: 0, pass: 0, hit: 0, th: 0 }); });
+      await pg.evaluate(() => { __G.state().r.nitro = 0; });   /* a perfect pit launches on nitro, and nitro smashes traffic instead of crashing (v32) */
+      const put = (nitro) => pg.evaluate((nitro) => { const S = __G.state(); if (!nitro) S.r.nitro = 0; __G.traffic().push({ d: S.r.pd + 150, lane: S.r.lane, x: __G.car().x, col: '#7C86A8', truck: 0, len: 74, v0: 40, v: 40, out: 0, rot: 0, pass: 0, hit: 0, th: 0 }); }, nitro);
       const a = await snap(pg); await put(); await waitFor(pg, s => s.crashes > a.crashes, 4000); await sleep(350); const b = await snap(pg);
       r.check('driving into a car is a crash', a.crashes + 1, b.crashes);
       r.check('the crash drops the speed', true, b.v < a.v * 0.5);
       r.check('the crash takes no time off the clock beyond the seconds that passed', true, a.left - b.left < 2.5);
       await sleep(2600); await pg.evaluate(() => { __G.state().shield = 1; }); const c = await snap(pg); await put(); await sleep(1500); const d = await snap(pg);
       r.check('with a shield the next hit is not a crash and the shield is used up', JSON.stringify([c.crashes, 0]), JSON.stringify([d.crashes, d.shield]));
+      await sleep(1200); await pg.evaluate(() => { __G.state().r.nitro = 3; __G.state().r.nitT = 3; }); const e = await snap(pg); await put(true); await sleep(900); const f = await snap(pg);
+      const sm = await pg.evaluate(() => __G.state().smashes || 0);
+      r.check('on nitro, hitting a car smashes it out of the way: no crash, a smash, the car keeps its speed', JSON.stringify([e.crashes, 1, true]), JSON.stringify([f.crashes, sm, f.v > e.v * 0.7]));
       await pg.context().close();
     } },
     { name: 'the checkpoint clock: a flag adds time, and the run ends when the clock hits 0', async run(r) {
@@ -126,7 +130,7 @@ const A = {
       await pg.context().close();
     } },
     ...mathRule({
-      open: pg => A.open(pg, 'mult', '&short=0.22'),
+      open: pg => A.open(pg, 'mult', '&short=0.4'),   /* 0.22 -> 0.4 in v32: nitro and car stats made the fastest bot cross a 0.22-length stretch in 2.2 s (0.3 still flaky); full-length stretches take 20 s+ */
       start: pg => A.start(pg),
       peek: pg => pg.evaluate(() => { const S = __G.state(), up = __G.card.isOpen(), q = S.q;
         return { over: !!S.over, score: S.score, t: Math.round((S.pt || 0) * 10) / 10, correct: S.correct,
@@ -134,7 +138,7 @@ const A = {
           pick: __G.pick.isOpen() ? 0 : false }; }),
       drive,
       moments: { min: 8, max: 8, gap: 3 },
-      cap: 200, idleSecs: 30,
+      cap: 260, idleSecs: 30,   /* 200 -> 260 in v32: longer stretches at short=0.4 */
     }),
   ],
 };
