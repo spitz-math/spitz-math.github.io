@@ -26,8 +26,8 @@ def roll(s, bar, k):
         s.add('drums', bar * 4 + 2 + i * 0.125, 0.1, SNARE, 50 + i * 4, 2)
 
 
-def opt_a():
-    P = ['Em', 'Em', 'C', 'C', 'Am', 'Am', 'B', 'B'] * 2
+def opt_a(reps=2):
+    P = ['Em', 'Em', 'C', 'C', 'Am', 'Am', 'B', 'B'] * reps
     s = Song(124, 4, P, seed=31)
     for bar, ch in enumerate(P):
         b0, r = bar * 4, up(ch, 28)[0] if ch != 'Em' else 28
@@ -57,10 +57,10 @@ def opt_a():
          'strings': (-28, 0.1, 0.3, 4000), 'drums': (-20.5, 0, 0.06, 8000)}
 
 
-def opt_a2():
+def opt_a2(reps=2):
     """A + the two-note alarm from C (Kody 2026-11-29 6:15 PM: "a with the alarm built in?"). The alarm is E<->F on Em/C/Am,
     and D#<->E on the B bars (leading tone pulling home) so it never rubs against B major's F#."""
-    s, gm, mix = opt_a()
+    s, gm, mix = opt_a(reps)
     for bar, ch in enumerate(s.prog):
         lo, hi = (n('D#5'), n('E5')) if ch[0] == 'B' else (n('E5'), n('F5'))
         for k in range(8):
