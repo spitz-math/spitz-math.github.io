@@ -144,3 +144,9 @@ Go-live steps: GO_LIVE.md. Gameplay check adapter draft: qa_adapter_jump_man.js.
   ledges were DRAWN frozen while the arrows (and collisions) moved. Now it also sets p.cx to the real position while drawing.
   (2) gems and Waystones are queued and drawn on the first drawMan call, which is a faint speed-trail copy when running fast
   (globalAlpha 0.08-0.13), so they faded. The flush now draws at alpha 1. Tests: tests/v44.js (hooks window.__G44).
+- v45 late-game wall danger (Kody 2026-11-29: wall kick chains are "insane... no real danger"), V45 part (built before START / END):
+  thorn walls from 5000 px (Ice Peaks) up, one side at a time, 380 px stretches every 1080 / 820 / 620 px (zones 3 / 4 / 5): no Wall
+  Kick off thorns, touching them in the air knocks you away and costs a heart (rock rules: hurtSafe gap, never the last heart);
+  "Thorn Walls!" banner once; thorns drawn on the first drawMan call (over backdrop and ledges). Rockfall rocks land on a climber
+  within 150 px of a wall 60% of the time. Fog x1.15 in Star Tower, x1.3 in Moon Base. Bots (no wall kicks) barely change:
+  skilled right 24-26k, 22-24 q; slower p100 4.4-8.1k. Tests: tests/v45.js (window.__G45).

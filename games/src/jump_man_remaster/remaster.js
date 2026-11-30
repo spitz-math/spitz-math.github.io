@@ -1205,3 +1205,36 @@ window.__G42={ fallH:function(){ return S.fallH; } };
       [[220,u*3,u*1.8],[174.61,u*5,u*1.8],[196,u*7,u*0.9],[130.81,u*8,0.6]],0.57); };
   window.__G43={ wayWon:SND.wayWon, win:SND.win, over:SND.over };
 })();
+//@@ V45
+/* ================= v45 (Kody 2026-11-29: "wall jumping is just kinda insane... hug a wall and wall jump into double/triple... no real danger"):
+   late-game danger for wall chains, the crazy moves stay.
+   1 THORN WALLS from Ice Peaks (250 m) up: red thorn stretches on one side wall at a time, closer together in each higher zone.
+     You can't kick off thorns, and touching them in the air knocks you away and costs a heart (same rules as a rock: one heart at most
+     per 12 s, never the last heart). A banner names them the first time.
+   2 in a Rockfall stretch, a climber who hugs a wall gets more rocks dropped right at them.
+   3 fog runs 15% faster in Star Tower and 30% faster in Moon Base. */
+var TH_FROM=5000, TH_LEN=380, thornT=0, thornSaid=false, TH_FOG=[1,1,1,1.15,1.3];
+function thPeriod(h){ var z=zoneIx(h/20); return z>=4?620:z>=3?820:1080; }
+function thornSide(h){ if(h<TH_FROM) return 0; var p=thPeriod(h), d=h-TH_FROM, k=Math.floor(d/p); if(d-k*p<p-TH_LEN) return 0; return k%2?-1:1; }   /* 1 = left wall, -1 = right */
+function thornBody(){ var a=thornSide(P.h+8), b=thornSide(P.h+PH-8); return a||b; }
+function nearSide(){ return P.x<PW/2+12?1:P.x>W-PW/2-12?-1:0; }
+function thornHit(side){ thornT=0.7; P.vx=side*400; P.vy=Math.min(P.vy,-280); P.wallT=-9; endCombo(); CB.on=false; shk=RM()?0:8; SND.bonk(); fxAdd('bonk',P.x,P.h);
+  if(S.hearts>1&&!hurtSafe()){ S.hearts--; hurtAt=S.climbT||0; pop(P.x,P.h+160,'THORNS!',S.hearts+(S.hearts===1?' heart left':' hearts left'),'#FF4D6D',true); hud(); save(); } else pop(P.x,P.h+160,'THORNS!','',"#FF4D6D"); }
+var doJump45=doJump; doJump=function(vm){ var side=nearSide(), th=!P.on&&side&&thornBody()===side, had=S.mv.wall;
+  if(th){ S.mv.wall=0; P.wallT=-9; } try{ doJump45(vm); } finally { if(th) S.mv.wall=had; } };
+var rockStep45=rockStep; rockStep=function(dt){ var n0=rocks.length; rockStep45(dt); if(S.over) return;
+  if(rocks.length>n0){ var r=rocks[rocks.length-1]; if(r.warn>0&&(P.x<150||P.x>W-150)&&Math.random()<0.6) r.x=Math.max(60,Math.min(W-60,P.x)); }
+  thornT-=dt; var side=nearSide();
+  if(!P.on&&side&&thornT<=0&&thornBody()===side) thornHit(side);
+  if(!thornSaid&&(thornSide(cam+700)||thornSide(cam+350)||thornSide(cam))){ thornSaid=true; banner={t0:now(),txt:'Thorn Walls!',sub:"you can't kick off red walls",kind:'rock'}; SND.rockWarn(); } };
+var fogSpeed45=fogSpeed; fogSpeed=function(){ return fogSpeed45()*TH_FOG[zoneIx((S.top||0)/20)]; };
+var th45=false, drawWalls45=drawWalls; drawWalls=function(){ drawWalls45(); th45=true; };
+var drawMan45=drawMan; drawMan=function(x,y,ghost){ if(th45){ th45=false; cx.save(); cx.globalAlpha=1; drawThorns(); cx.restore(); } return drawMan45(x,y,ghost); };   /* thorns go over the backdrop and ledges, under the climber */
+function drawThorns(){ var tw=18, k=RM()?0:Math.sin(gt*5)*1.5;
+  for(var y=-12;y<H+12;y+=2){ var h=cam+640-y, s=thornSide(h); if(!s) continue; var x0=s>0?0:W-tw-3;
+    cx.fillStyle='#5A1022'; cx.fillRect(x0,y,tw+3,2); cx.globalAlpha=0.14; cx.fillStyle='#FF4D6D'; cx.fillRect(s>0?tw+3:W-tw-3-34,y,34,2); cx.globalAlpha=1; }
+  var y0=Math.floor((cam+640)/16)*16;     /* one thorn every 16 px of height, pointing into the tower */
+  for(var hh=y0-H-32;hh<=y0+32;hh+=16){ var s2=thornSide(hh+8); if(!s2) continue; var ys=Math.round(sy(hh+16)), bx=s2>0?tw+3:W-tw-3;
+    for(var r=0;r<8;r++){ var len=Math.round((r<4?r+1:8-r)*6+k); cx.fillStyle='#1B1328'; cx.fillRect(s2>0?bx:bx-len-2,ys+r*2-1,len+2,4); }
+    for(r=0;r<8;r++){ var l2=Math.round((r<4?r+1:8-r)*6+k)-2; if(l2<=0) continue; cx.fillStyle=r<3?'#FF8FA3':'#FF3B5C'; cx.fillRect(s2>0?bx:bx-l2,ys+r*2,l2,2); } } };
+window.__G45={side:thornSide, from:TH_FROM, said:function(){ return thornSaid; }};
