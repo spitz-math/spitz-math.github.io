@@ -392,6 +392,13 @@ function card(g){ return '<button class="game" type="button" style="--acc:'+g.ac
    the first screen on a 1366x620 Chromebook, so students scrolled every visit) */
 var FEAT=GAMES.filter(function(g){ return g.isNew||g.isUpd; });
 $('games').innerHTML=FEAT.concat(GAMES.filter(function(g){ return !(g.isNew||g.isUpd); })).map(card).join('');
+/* long game names (Football Buds BLITZ) fit their card: tighten and shrink a little (never under 13px); on narrow phone cards wrap to two lines instead */
+function fitNames(){ document.querySelectorAll('.game b').forEach(function(b){ b.style.fontSize=b.style.letterSpacing=b.style.whiteSpace='';
+  if(b.scrollWidth<=b.clientWidth) return; b.style.letterSpacing='.01em';
+  for(var f=15.5;f>=13&&b.scrollWidth>b.clientWidth;f-=.5) b.style.fontSize=f+'px';
+  if(b.scrollWidth>b.clientWidth){ b.style.fontSize=b.style.letterSpacing=''; b.style.whiteSpace='normal'; } }); }
+fitNames(); if(document.fonts&&document.fonts.ready) document.fonts.ready.then(fitNames);
+var fitT; addEventListener('resize',function(){ clearTimeout(fitT); fitT=setTimeout(fitNames,120); });
 
 /* does this pick earn the score bonus? Same rule as scorecode.js bonusPct: the set is suggested or assigned, and every topic played is one it names */
 function bonusFor(id,ts){ if(!(TOPICS.bonus>0)) return 0;
