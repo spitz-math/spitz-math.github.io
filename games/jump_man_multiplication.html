@@ -1346,8 +1346,8 @@ function sideHud(force){ var t=now(); if(!force&&t-sideT<100) return; sideT=t;
   if(!S.started) return;
   var R=TX+TW+48;
   /* v39: the grille box shows the zone you are in (it read as a dead screen) */
-  var zi39=zoneIx(Math.max(0,P.h)/20), zn=ZONES[zi39]; c.fillStyle='#120C2A'; c.fillRect(TX+TW+30,34,292,94);
-  otext(c,'Zone '+(zi39+1)+' of '+ZONES.length,TX+TW+176,70,'800 24px Inter, sans-serif','#A9C2EE','center',6); otext(c,zn.name,TX+TW+176,114,'400 38px '+WF,zn.top,'center',8,270);
+  var zi39=zoneIx(Math.max(0,P.h)/20), zn=ZONES[zi39]; c.fillStyle='#120C2A'; c.fillRect(TX+TW+46,34,268,94);   /* v46: inside the gold frame (inner x 46-313); v39 ran 16 px past both sides */
+  otext(c,'Zone '+(zi39+1)+' of '+ZONES.length,TX+TW+180,70,'800 24px Inter, sans-serif','#A9C2EE','center',6); otext(c,zn.name,TX+TW+180,114,'400 38px '+WF,zn.top,'center',8,248);
   otext(c,'Score',R,200,lab,'#A9C2EE'); otext(c,S.score.toLocaleString(),R,282,'400 88px '+NF,'#FFC93C');
   otext(c,'Height',R,346,lab,'#A9C2EE'); otext(c,Math.floor(Math.max(0,P.h)/20)+' m',R,414,'400 64px '+NF,'#FFFFFF');
   var rush=!!S.rush, n=rush?rushLeft:wayLeft, tot=rush?(S.rush.n?SUMMIT_NEXT:SUMMIT_UP):(S.nextWay>WAY_FIRST?WAY_EVERY:WAY_FIRST), lv=Math.max(0,Math.min(1,1-n/tot)), col=rush?'#FFC23D':'#7CF0FF';
@@ -1994,6 +1994,35 @@ function drawThorns(){ var tw=18, k=RM()?0:Math.sin(gt*5)*1.5;
     for(var r=0;r<8;r++){ var len=Math.round((r<4?r+1:8-r)*6+k); cx.fillStyle='#1B1328'; cx.fillRect(s2>0?bx:bx-len-2,ys+r*2-1,len+2,4); }
     for(r=0;r<8;r++){ var l2=Math.round((r<4?r+1:8-r)*6+k)-2; if(l2<=0) continue; cx.fillStyle=r<3?'#FF8FA3':'#FF3B5C'; cx.fillRect(s2>0?bx:bx-l2,ys+r*2,l2,2); } } };
 window.__G45={side:thornSide, from:TH_FROM, said:function(){ return thornSaid; }};
+
+/* ================= v46 thorn look pass (Kody 2026-11-30 "thorns make it so much better. should we update the look" -> yes to all 3):
+   1 thorns fit each zone: icy spikes in Ice Peaks, purple crystal shards in Star Tower, yellow electric spikes in Moon Base;
+     every thorn keeps a red edge so "red = don't kick" holds everywhere
+   2 a red warning notch blinks (2 a second, steady with Reduce Motion) at the top of the wall before a thorn stretch scrolls in
+   3 a hit throws thorn chips off the wall and flashes that stretch of wall red */
+var TH46=[null,null,{a:'#F2FBFF',b:'#9FD0F5'},{a:'#D9A8FF',b:'#8A3FE0'},{a:'#FFF7A8',b:'#FFC21A'}], chips46=[], flash46=null;
+function th46(h){ return TH46[Math.max(2,zoneIx(h/20))]; }
+drawThorns=function(){ var tw=18, k=RM()?0:Math.sin(gt*5)*1.5, y, h, s;
+  for(y=-12;y<H+12;y+=2){ h=cam+640-y; s=thornSide(h); if(!s) continue; var x0=s>0?0:W-tw-3;
+    cx.fillStyle='#5A1022'; cx.fillRect(x0,y,tw+3,2); cx.globalAlpha=0.14; cx.fillStyle='#FF4D6D'; cx.fillRect(s>0?tw+3:W-tw-3-34,y,34,2); cx.globalAlpha=1; }
+  if(flash46&&!RM()){ var fe=(now()-flash46.t0)/1000; if(fe<0.35){ cx.globalAlpha=0.55*(1-fe/0.35); cx.fillStyle='#FF3B5C'; var fy=Math.round(sy(flash46.h+140)); cx.fillRect(flash46.side>0?0:W-tw-3-30,fy,tw+33,280); cx.globalAlpha=1; } }
+  var y0=Math.floor((cam+640)/16)*16;
+  for(var hh=y0-H-32;hh<=y0+32;hh+=16){ var s2=thornSide(hh+8); if(!s2) continue; var ys=Math.round(sy(hh+16)), bx=s2>0?tw+3:W-tw-3, z=zoneIx(hh/20), c=th46(hh), r, len;
+    var tall=z>=3?((hh/16)%2?1.15:0.8):1;                 /* crystal and electric spikes alternate long and short */
+    for(r=0;r<8;r++){ len=Math.round(((r<4?r+1:8-r)*7)*tall+k); cx.fillStyle='#1B1328'; cx.fillRect(s2>0?bx:bx-len-2,ys+r*2-1,len+2,4); }
+    for(r=0;r<8;r++){ len=Math.round(((r<4?r+1:8-r)*7)*tall+k)-2; if(len<=0) continue; cx.fillStyle='#FF3B5C'; cx.fillRect(s2>0?bx:bx-len,ys+r*2,len,2);   /* red edge */
+      var inl=len-4; if(inl>0&&r>0&&r<7){ cx.fillStyle=r<3?c.a:c.b; cx.fillRect(s2>0?bx:bx-inl,ys+r*2,inl,2); } }
+    if(z>=4&&!RM()&&((Math.floor(gt*8)+hh/16)%7===0)){ cx.fillStyle='#FFFFFF'; var tx=s2>0?bx+20:bx-24; cx.fillRect(tx,ys+5,4,2); cx.fillRect(tx+(s2>0?4:-4),ys+3,4,2); cx.fillRect(tx+(s2>0?8:-8),ys+7,4,2); } }
+  var top=cam+640;                                           /* warning: thorns just above the screen */
+  for(var a=20;a<=300;a+=20){ var s3=thornSide(top+a); if(!s3) continue; if(thornSide(top-4)===s3) break;
+    if(RM()||Math.floor(gt*4)%2===0){ var nx=s3>0?tw+5:W-tw-5, d=s3>0?1:-1; cx.fillStyle='#1B1328'; cx.fillRect(s3>0?nx-2:nx-30,4,32,30); cx.fillStyle='#FF3B5C';
+      for(var q=0;q<6;q++){ var l=q<3?(q+1)*8:(6-q)*8; cx.fillRect(d>0?nx:nx-l,6+q*4,l,4); } cx.fillStyle='#FFFFFF'; cx.fillRect(d>0?nx+3:nx-7,14,4,6); cx.fillRect(d>0?nx+3:nx-7,22,4,3); }
+    break; }
+  if(chips46.length){ var tn=now(); chips46=chips46.filter(function(o){ return tn-o.t0<650; });
+    chips46.forEach(function(o){ var e=(tn-o.t0)/1000; cx.globalAlpha=Math.min(1,(0.65-e)/0.25); cx.fillStyle='#1B1328'; var X=Math.round(o.x+o.vx*e), Y=Math.round(sy(o.h+o.vy*e-900*e*e)); cx.fillRect(X-1,Y-1,o.s+2,o.s+2); cx.fillStyle=o.c; cx.fillRect(X,Y,o.s,o.s); }); cx.globalAlpha=1; } };
+var thornHit46=thornHit; thornHit=function(side){ thornHit46(side); flash46={side:side,h:P.h,t0:now()}; if(RM()) return; var c=th46(P.h), x=side>0?24:W-24;
+  for(var i=0;i<10;i++) chips46.push({x:x,h:P.h+20+Math.random()*40,vx:side*(120+Math.random()*260),vy:120+Math.random()*320,s:i%3?4:6,c:i%3===0?'#FF3B5C':i%2?c.a:c.b,t0:now()}); };
+window.__G46={chips:function(){ return chips46.length; }, flash:function(){ return flash46; }, theme:th46};
 
 /* ================= START / END ================= */
 document.querySelectorAll('.jm-len').forEach(function(b){ b.addEventListener('click',function(){ document.querySelectorAll('.jm-len').forEach(function(x){ x.classList.toggle('on',x===b); }); S.len=+b.dataset.len; timerDraw(); }); });

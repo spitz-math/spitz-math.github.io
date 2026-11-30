@@ -150,3 +150,8 @@ Go-live steps: GO_LIVE.md. Gameplay check adapter draft: qa_adapter_jump_man.js.
   "Thorn Walls!" banner once; thorns drawn on the first drawMan call (over backdrop and ledges). Rockfall rocks land on a climber
   within 150 px of a wall 60% of the time. Fog x1.15 in Star Tower, x1.3 in Moon Base. Bots (no wall kicks) barely change:
   skilled right 24-26k, 22-24 q; slower p100 4.4-8.1k. Tests: tests/v45.js (window.__G45).
+- v46 thorn look (Kody 2026-11-30 yes to all 3) + zone box fix, V46 part: thorns themed per zone (ice white/blue, crystal purple
+  long/short, Moon Base yellow electric with sparks), red edge kept; a red notch blinks (4 Hz on/off = 2 a second, steady with RM) at the
+  top of the wall before a thorn stretch scrolls in; a hit throws 10 chips and flashes that wall stretch red for 0.35 s (RM: no chips/flash).
+  Zone box (Kody: "black box is extending outside of the box"): the v39 fill ran from x 30 to 322 over a gold frame whose inside is
+  46-313; now fillRect(46,34,268,94). Tests: tests/v46.js (window.__G46). Note: the tower is W=1054 wide (tests at the right wall use x 1034).

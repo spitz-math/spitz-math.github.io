@@ -498,6 +498,8 @@ t = swap(t, "/* ================= START / END", parts['V41'] + "\n/* ===========
 t = swap(t, "/* ================= START / END", parts['V42'] + "\n/* ================= START / END")
 # ---- v45: late-game wall danger (thorn walls, rocks at wall huggers, faster top-zone fog): see the V45 part of remaster.js
 t = swap(t, "/* ================= START / END", parts['V45'] + "\n/* ================= START / END")
+# ---- v46: thorn look pass (zone thorns, warning notch, hit chips + flash): see the V46 part of remaster.js
+t = swap(t, "/* ================= START / END", parts['V46'] + "\n/* ================= START / END")
 t = swap(t, "if(S.way||S.offer){ cam+=(P.h-cam)*Math.min(1,dt*6); return; }", "if(S.way||S.offer){ cam+=(P.h+wayCamT()-cam)*Math.min(1,dt*6); return; }")
 HOOKS = r"""<script>
 /* v35: the full test hooks stay only where tests run: a test copy opened from disk (name ends _mult, _test or _candidate, or
