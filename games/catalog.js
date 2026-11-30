@@ -168,7 +168,7 @@ window.SpitzGames=[
      and leaderboard until its date (UTC); null = locked until Kody says so. To unlock, set the date: the game appears then with a NEW badge.
      Games not listed here are always shown. Hidden games' files stay on the site. */
   /* Kody approved this schedule 2026-10-12 (Mondays 12:00 UTC) */
-  var UNLOCK={ football_buds:null, /* Football Buds BLITZ (2026-11-22): live at games/football_buds.html as a secret link, off the hub until Kody picks its date */
+  var UNLOCK={ football_buds:'2026-11-30T12:00', /* Football Buds BLITZ: Kody 2026-11-30 "make it live" (unlock today; was a secret link since 2026-11-22) */
     star_swarm:null, /* Star Swarm HD (2026-11-25): live at games/star_swarm.html as a secret link, off the hub until Kody picks its date */
     jump_man_multiplication:null, /* Super Jump Man (2026-11): live at games/jump_man_multiplication.html as a secret link, off the hub until Kody picks its date */
     mini_golf:'2026-10-19T12:00', brick_breaker:'2026-10-19T12:00', snake_arena:'2026-10-19T12:00',
