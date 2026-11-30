@@ -336,7 +336,8 @@ var SETS=[
   {id:'evalf',name:'Evaluating functions',unit:'Find f(x) for a given x',topics:[['eq','From an equation'],['sq','With x²'],['graph','From a graph'],['table','From a table']]},
   {id:'dr',name:'Domain & range',unit:'Inputs and outputs',topics:[['pts','Pairs and tables'],['graph','From a graph'],['story','Word problems']]},
   {id:'rate',name:'Rate of change',unit:'How fast y changes',topics:[['table','From a table'],['graph','From a graph'],['story','Word problems'],['compare','Compare rates']]},
-  {id:'icpt',name:'Intercepts',unit:'Where a line crosses the axes',topics:[['graph','From a graph'],['table','From a table'],['eq','From y = mx + b'],['mean','What it means']]}
+  {id:'icpt',name:'Intercepts',unit:'Where a line crosses the axes',topics:[['graph','From a graph'],['table','From a table'],['eq','From y = mx + b'],['mean','What it means']]},
+  {id:'sys',name:'Systems of equations',unit:'Where two lines meet',topics:[['point','Point of intersection'],['graph','Solutions from a graph'],['eq','Solutions from equations']]}
 ];
 /* Teacher settings (data/topics.json): Mr. Spitz changes them on topics.html, the teacher control panel; games/questions.js reads the same
    file. hidden sets go away, topics that are off go away, and while assign lists sets students can only pick those sets and topics
@@ -392,6 +393,13 @@ function card(g){ return '<button class="game" type="button" style="--acc:'+g.ac
    the first screen on a 1366x620 Chromebook, so students scrolled every visit) */
 var FEAT=GAMES.filter(function(g){ return g.isNew||g.isUpd; });
 $('games').innerHTML=FEAT.concat(GAMES.filter(function(g){ return !(g.isNew||g.isUpd); })).map(card).join('');
+/* long game names (Football Buds BLITZ) fit their card: tighten and shrink a little (never under 13px); on narrow phone cards wrap to two lines instead */
+function fitNames(){ document.querySelectorAll('.game b').forEach(function(b){ b.style.fontSize=b.style.letterSpacing=b.style.whiteSpace='';
+  if(b.scrollWidth<=b.clientWidth) return; b.style.letterSpacing='.01em';
+  for(var f=15.5;f>=13&&b.scrollWidth>b.clientWidth;f-=.5) b.style.fontSize=f+'px';
+  if(b.scrollWidth>b.clientWidth){ b.style.fontSize=b.style.letterSpacing=''; b.style.whiteSpace='normal'; } }); }
+fitNames(); if(document.fonts&&document.fonts.ready) document.fonts.ready.then(fitNames);
+var fitT; addEventListener('resize',function(){ clearTimeout(fitT); fitT=setTimeout(fitNames,120); });
 
 /* does this pick earn the score bonus? Same rule as scorecode.js bonusPct: the set is suggested or assigned, and every topic played is one it names */
 function bonusFor(id,ts){ if(!(TOPICS.bonus>0)) return 0;

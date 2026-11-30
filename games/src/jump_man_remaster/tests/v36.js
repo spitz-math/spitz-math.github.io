@@ -10,7 +10,8 @@ const ok=(c,m,v)=>{ if(!c) fails++; console.log(c?'  ok':'  FAIL',m,v===undefine
  ok(!h.hidden&&h.fs.l>=h.tower.r&&h.fs.l>=h.side.l&&h.fs.r<=h.side.r&&h.fs.b<=h.side.b,'the full screen hint sits in the right side panel, off the tower',h);
  // 2 take a gem (put the climber on it), reload within the same second: gems, bonus and ledge come back exactly
  for(let round=0;round<3;round++){
-  const before=await p.evaluate(()=>{ const G=__G,S=G.state(),P=G.man(),pl=G.plats(); const g=pl.find(q=>q.gem!==undefined&&!S.got[q.i]&&q.i>S.pi); P.on=g; P.h=g.h; P.x=G.cxAt(g)+g.gem; P.vx=0; P.vy=0; P.lastI=g.i; S.pi=g.i; return {gems:S.gems,bonus:S.bonus}; });
+  const before=await p.evaluate(()=>{ const G=__G,S=G.state(),P=G.man(),pl=G.plats(); S.nextWay=999;   /* (v42) keep Waystones out of this gem check: passing ledge 10 could open one first */
+   const g=pl.find(q=>q.gem!==undefined&&!S.got[q.i]&&q.i>S.pi); P.on=g; P.h=g.h; P.x=G.cxAt(g)+g.gem; P.vx=0; P.vy=0; P.lastI=g.i; S.pi=g.i; return {gems:S.gems,bonus:S.bonus}; });
   await p.waitForFunction(n=>__G.state().gems>n,before.gems,{timeout:4000}); await p.waitForTimeout(130);
   const a=await p.evaluate(()=>{ const S=__G.state(); return {gems:S.gems,bonus:S.bonus,pi:S.pi,top:S.top}; });
   await p.reload(); await p.waitForFunction(()=>window.__G36&&__G.state().started); await p.waitForTimeout(300);

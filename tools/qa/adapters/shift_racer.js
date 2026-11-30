@@ -1,15 +1,4 @@
-/* Shift Racer adapter (tier 1, built with _shared.js). Real input: arrow keys change lanes, holding Up drives.
-   Number keys answer, two taps on Play again restart. Added 2026-11-23 in the Arcade-wide bug check. */
-const { sleep } = require('../lib/harness');
-const { make } = require('./_shared');
-
-module.exports = make({
-  id: 'shift_racer', pre: 'rc', endBy: 'endAt',
-  extra: ['races', 'escapes', 'busts'],
-  watch: ['r.lane', 'G.car.v'],
-  intents: { right: 'ArrowRight', left: 'ArrowLeft' },
-  moved: (a, b) => b['r.lane'] !== a['r.lane'],
-  act: async pg => { await pg.keyboard.down('ArrowUp'); await sleep(450); await pg.keyboard.up('ArrowUp'); },
-  acted: (a, b) => b['G.car.v'] > a['G.car.v'],
-  actName: 'holding Up drives the car',
-});
+/* Shift Racer Turbo, the live page (games/shift_racer.html, built by games/new/shift_racer/src/build_site.py).
+   It runs the same checks as the source page (adapters/shift_racer_remake.js): pit card, gears, crash and smash, clock, finale, reload, math rule.
+   The old Shift Racer (fuel and gears, before Turbo) was replaced on 2026-11-30. */
+module.exports = require('./shift_racer_remake').make('games/shift_racer.html');

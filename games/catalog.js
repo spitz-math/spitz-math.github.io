@@ -16,7 +16,7 @@ window.SpitzGames=[
    '<rect x="136" y="26" width="20" height="8"/><rect x="132" y="30" width="4" height="8"/><rect x="156" y="30" width="4" height="8"/><rect x="140" y="34" width="4" height="4" fill="#03050C"/><rect x="148" y="34" width="4" height="4" fill="#03050C"/></g>'+
    '<rect x="98" y="34" width="4" height="22" fill="#A6FF4D"/>'+
    '<g fill="#3DE0FF"><rect x="96" y="62" width="8" height="8"/><rect x="92" y="70" width="16" height="8"/><rect x="84" y="78" width="32" height="8"/><rect x="80" y="86" width="8" height="8"/><rect x="112" y="86" width="8" height="8"/></g><rect x="96" y="90" width="8" height="10" fill="#FF9A2E"/>'},
-  {id:'shift_racer',name:'Shift Racer',d:'Fuel up and race',font:"'Racing Sans One'",paper:'#0B0B0D',panel:'#17171B',acc:'#FFD60A',
+  {id:'shift_racer',name:'Shift Racer Turbo',d:'Nitro through traffic',font:"'Racing Sans One'",paper:'#0B0B0D',panel:'#17171B',acc:'#FFD60A',
    art:'<rect width="200" height="110" fill="#222228"/><rect x="0" y="0" width="22" height="110" fill="#17171B"/><rect x="178" y="0" width="22" height="110" fill="#17171B"/>'+
    '<g fill="#E8322E"><rect x="22" y="0" width="6" height="14"/><rect x="22" y="28" width="6" height="14"/><rect x="22" y="56" width="6" height="14"/><rect x="22" y="84" width="6" height="14"/><rect x="172" y="0" width="6" height="14"/><rect x="172" y="28" width="6" height="14"/><rect x="172" y="56" width="6" height="14"/><rect x="172" y="84" width="6" height="14"/></g>'+
    '<g fill="#F6F6F8"><rect x="22" y="14" width="6" height="14"/><rect x="22" y="42" width="6" height="14"/><rect x="22" y="70" width="6" height="14"/><rect x="172" y="14" width="6" height="14"/><rect x="172" y="42" width="6" height="14"/><rect x="172" y="70" width="6" height="14"/>'+
@@ -143,7 +143,7 @@ window.SpitzGames=[
    '<path d="M14 78h-10M16 86h-12" stroke="#FFC93C" stroke-width="2.5" stroke-linecap="round"/>'+
    '<g transform="translate(16 68) scale(1.35)"><path d="M4 14V8l10-1 8-7h16l7 7h8a3 3 0 013 3v4z" fill="#2FD5FF"/><path d="M24 2h13l5 5H19z" fill="#121A33" opacity=".55"/><rect x="0" y="4" width="9" height="2.5" fill="#1E8FB8"/><circle cx="15" cy="15" r="5" fill="#121A33" stroke="#C9D6F2" stroke-width="1.5"/><circle cx="47" cy="15" r="5" fill="#121A33" stroke="#C9D6F2" stroke-width="1.5"/></g>'+
    '<g transform="translate(184 68) scale(-1.35 1.35)"><path d="M4 14V8l10-1 8-7h16l7 7h8a3 3 0 013 3v4z" fill="#FF8A1E"/><path d="M24 2h13l5 5H19z" fill="#121A33" opacity=".55"/><rect x="0" y="4" width="9" height="2.5" fill="#B35E1A"/><circle cx="15" cy="15" r="5" fill="#121A33" stroke="#C9D6F2" stroke-width="1.5"/><circle cx="47" cy="15" r="5" fill="#121A33" stroke="#C9D6F2" stroke-width="1.5"/></g>'},
-  {id:'burger_blaster',name:'Burger Blaster',d:'Feed the Munchers',font:"'Bangers'",paper:'#0D0A1A',panel:'#1A1430',acc:'#FF4B3E',
+  {id:'burger_blaster',name:'Burger Blaster Deluxe',d:'Feed the Munchers',font:"'Bangers'",paper:'#0D0A1A',panel:'#1A1430',acc:'#FF4B3E',
    art:'<rect width="200" height="110" fill="#1A1430"/><circle cx="128" cy="22" r="11" fill="#FBE7A6"/><circle cx="125" cy="19" r="2.2" fill="#E9CF86"/><circle cx="131" cy="25" r="1.6" fill="#E9CF86"/>'+
    '<g fill="#F3EEFF"><rect x="20" y="12" width="2" height="2"/><rect x="62" y="24" width="2" height="2"/><rect x="118" y="10" width="2" height="2"/><rect x="140" y="34" width="2" height="2"/></g>'+
    '<g fill="#241C44"><rect x="0" y="58" width="22" height="40"/><rect x="26" y="48" width="18" height="50"/><rect x="92" y="54" width="20" height="44"/><rect x="176" y="50" width="24" height="48"/></g>'+
@@ -162,17 +162,18 @@ window.SpitzGames=[
    so it has a spot once its NEW badge runs out. */
 (function(){
   var NEW_DAYS=7;
-  var ADDED={ brick_breaker:'2026-10-10T20:16', mini_golf:'2026-10-10T20:30', burger_blaster:'2026-10-11T04:15', rocket_buds:'2026-10-11T04:25', paint_royale:'2026-10-11T04:30', snake_arena:'2026-10-11T19:20', brawl_buds:'2026-10-11T19:25', pinball:'2026-10-11T20:00', fit_check:'2026-10-24T14:30' };
+  var ADDED={ shift_racer:'2026-11-30T16:00' /* Shift Racer Turbo replaced Shift Racer: Kody 2026-11-30 wants the NEW tag */, brick_breaker:'2026-10-10T20:16', mini_golf:'2026-10-10T20:30', burger_blaster:'2026-10-11T04:15', rocket_buds:'2026-10-11T04:25', paint_royale:'2026-10-11T04:30', snake_arena:'2026-10-11T19:20', brawl_buds:'2026-10-11T19:25', pinball:'2026-10-11T20:00', fit_check:'2026-10-24T14:30' };
   var BEST=['hoop_buds','football_buds','rocket_buds','paint_royale','snake_arena','brawl_buds','pinball','hill_climb','rook_and_ruin','fit_check','burger_blaster','burger_shop','mini_golf','skate','dash','fishing','brick_breaker','star_swarm','splat_range','shift_racer','jump_man_multiplication'];
   /* Drip release (Kody, 2026-10-11): students start with 10 games and more unlock each week. A game listed in UNLOCK is hidden from the hub
      and leaderboard until its date (UTC); null = locked until Kody says so. To unlock, set the date: the game appears then with a NEW badge.
      Games not listed here are always shown. Hidden games' files stay on the site. */
   /* Kody approved this schedule 2026-10-12 (Mondays 12:00 UTC) */
-  var UNLOCK={ football_buds:null, /* Football Buds BLITZ (2026-11-22): live at games/football_buds.html as a secret link, off the hub until Kody picks its date */
-    star_swarm:null, /* Star Swarm HD (2026-11-25): live at games/star_swarm.html as a secret link, off the hub until Kody picks its date */
-    jump_man_multiplication:null, /* Super Jump Man (2026-11): live at games/jump_man_multiplication.html as a secret link, off the hub until Kody picks its date */
+  var UNLOCK={ football_buds:'2026-11-30T12:00', /* Football Buds BLITZ: Kody 2026-11-30 "make it live" (unlock today; was a secret link since 2026-11-22) */
+    star_swarm:'2026-11-30T12:00', /* Star Swarm HD: Kody 2026-11-30 "make it live" (unlock today; was a secret link since 2026-11-25) */
+    jump_man_multiplication:'2026-11-30T12:00', /* Super Jump Man: Kody 2026-11-30 "no more secret link make it public and available for all" (unlock today; v47, was a secret link since 2026-11-27) */
     mini_golf:'2026-10-19T12:00', brick_breaker:'2026-10-19T12:00', snake_arena:'2026-10-19T12:00',
-    burger_blaster:'2026-10-26T12:00', pinball:'2026-10-26T12:00',
+    burger_blaster:'2026-11-30T12:00', /* Burger Blaster Deluxe: Kody 2026-11-30 "push it live... make it public" (unlock today; was a secret link) */
+    pinball:'2026-10-26T12:00',
     rocket_buds:'2026-11-02T12:00', brawl_buds:'2026-11-02T12:00',
     paint_royale:'2026-11-09T12:00', hill_climb:'2026-11-09T12:00',
     rook_and_ruin:'2026-11-16T12:00' /* Kody 2026-11-16: "make it live" (moved up from Nov 23) */ };
@@ -180,7 +181,6 @@ window.SpitzGames=[
      for NEW_DAYS days, and the game sorts up with the new ones. at = when it went live (UTC). */
   var UPDATED={ hoop_buds:{ at:'2026-10-30T16:00', what:'New: points & All-Pro', more:'Now with a real points score, All-Pro mode and 3 challenges every game' },
     pinball:{ at:'2026-11-09T18:15', what:'New: All-Pro & challenges', more:'All-Pro mode, 3 challenges every game and double points in the last 30 seconds' },
-    shift_racer:{ at:'2026-11-09T18:15', what:'New: police chases', more:'Outrun the police, plus All-Pro mode, 3 challenges and double points in the last 30 seconds' },
     skate:{ at:'2026-11-09T18:15', what:'New: special tricks', more:'Fill the Special meter for triple-point tricks, plus All-Pro mode, 3 challenges and a double-points finish' },
     snake_arena:{ at:'2026-11-17T14:30', what:'New: full-screen arena', more:'A full-screen arena, Rivals that each hunt their own way, All-Pro mode, 3 challenges and double points in the last 30 seconds' } };
   var now=Date.now(), G=window.SpitzGames;
@@ -195,7 +195,7 @@ window.SpitzGames=[
 /* Real screenshots on the cards (2026-10-24): a game listed in SHOTS shows a picture from the game itself (games/cards/<id>.webp, 400x220)
    instead of its drawing. Take a game out of the list to bring its drawing back (kept in g.drawn). */
 (function(){
-  var SHOTS=['brawl_buds','brick_breaker','burger_blaster','fishing','football_buds','hill_climb','hoop_buds','pinball','rocket_buds','jump_man_multiplication','rook_and_ruin','skate','star_swarm'];
+  var SHOTS=['brawl_buds','brick_breaker','burger_blaster','fishing','football_buds','hill_climb','hoop_buds','pinball','rocket_buds','jump_man_multiplication','rook_and_ruin','shift_racer','skate','star_swarm'];
   /* pictures also ready in games/cards/ (busier at card size, so they keep their drawings for now): burger_shop, fit_check, paint_royale, snake_arena, splat_range */
   var me=document.currentScript&&document.currentScript.src, base=me?me.replace(/catalog\.js(\?.*)?$/,''):'/games/';
   window.SpitzGames.forEach(function(g){ if(SHOTS.indexOf(g.id)<0) return; g.drawn=g.art;
