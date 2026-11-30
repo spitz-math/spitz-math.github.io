@@ -217,4 +217,31 @@ rep("var KIT=SpitzKit.game(", JSS + "var KIT=SpitzKit.game(")
 rep("SND.clear(); SND.win(); hud();", "SND.win(); hud();")
 rep("hud(); jingle(); });", "hud(); if(!bbSting('intro',0.75)) jingle(); });")
 rep("function endRun(){ S.over=true;", "function endRun(){ if(!S.won&&!S.over) bbSting('over',0.7); S.over=true;")
+# ===== v34: game-feel pass (spitz-game-feel). Presentation only: no rule, score or timing changes. =====
+# 1. screen shake: smooth summed sines that decay on real time (was random jitter that decayed per drawn frame), fully off with reduce motion
+rep("if(shake>0.5){ c.setTransform(1,0,0,1,(Math.random()-0.5)*shake,(Math.random()-0.5)*shake); shake*=0.86; } else shake=0;",
+    "if(shake>0.5&&!RM){ var st=now()/1000, sdt=Math.min(0.05,Math.max(0.004,st-(J.shT||st))); J.shT=st; c.setTransform(1,0,0,1,shake*0.55*Math.sin(st*51)*Math.cos(st*17),shake*0.45*Math.sin(st*69+1.3)); shake*=Math.pow(0.86,sdt*60); } else { shake=0; J.shT=0; }")
+# 2. the score rolls up to its new total and pops when points land
+rep("var scs=S.score.toLocaleString(); canvasText(scs,W-34,74,64,'#FFF4DC','right'); cx.save(); cx.font=\"64px \"+DF;",
+    "if(J.ss==null||S.score<J.ss) J.ss=S.score; if(S.score>Math.round(J.ss)){ if(S.score-Math.round(J.ss)>(J.ssGap||0)) J.scPop=now(); J.ss+=Math.max(1,(S.score-J.ss)*0.18); if(J.ss>S.score) J.ss=S.score; } J.ssGap=S.score-Math.round(J.ss); var scs=Math.round(J.ss).toLocaleString(), spk=(!RM&&now()-(J.scPop||0)<260)?1+0.16*Math.sin(Math.PI*(now()-J.scPop)/260):1; canvasText(scs,W-34,74,64*spk,'#FFF4DC','right'); cx.save(); cx.font=\"64px \"+DF;")
+rep("var anim=shake>0||", "var anim=shake>0||(J.ss!=null&&Math.round(J.ss)!==S.score)||")
+# 3. Munchers squash wide and spring back tall when they're hit or fed (was an even puff)
+rep("if(m.ouch>0){ k*=1+m.ouch*0.18; m.ouch=Math.max(0,m.ouch-0.08); }",
+    "var sqx=1, sqy=1; if(m.ouch>0){ var ow=RM?0:Math.sin((1-m.ouch)*Math.PI*2.4)*m.ouch; sqx=1+0.24*ow; sqy=1-0.18*ow; k*=1+m.ouch*0.08; m.ouch=Math.max(0,m.ouch-0.08); }")
+rep("var zk=k*(m.R||MUNCH_R)/22; c.scale(zk,zk);", "var zk=k*(m.R||MUNCH_R)/22; c.scale(zk*sqx,zk*sqy);")
+# 4. banners pop in with a little overshoot
+rep("sc=bt<10?0.6+bt*0.04:1;", "sc=RM?1:bt<14?0.6+0.4*bbBackOut(bt/14):1;")
+JSF = """
+function bbBackOut(k){ var c1=1.70158, c3=c1+1, m=k-1; return 1+c3*m*m*m+c1*m*m; }
+"""
+rep("var KIT=SpitzKit.game(", JSF + "var KIT=SpitzKit.game(")
+# 5. answer tiles: a right answer pops, a wrong one gives a small soft nudge (never punishing)
+CSS5 = """
+.bb-tray .c.right{ animation:bbRightPop .36s cubic-bezier(.34,1.56,.64,1); }
+.bb-tray .c.wrong{ animation:bbWrongNudge .34s ease-out; }
+@keyframes bbRightPop{ 0%{ transform:scale(.9); } 100%{ transform:scale(1); } }
+@keyframes bbWrongNudge{ 0%,100%{ transform:translateX(0); } 25%{ transform:translateX(-6px); } 55%{ transform:translateX(5px); } 80%{ transform:translateX(-2px); } }
+@media (prefers-reduced-motion: reduce){ .bb-tray .c.right, .bb-tray .c.wrong{ animation:none; } }
+"""
+rep("</style>", CSS5 + "</style>", h.count("</style>"))
 open(dst, 'w').write(h); print('polish_patch ok', len(h))
