@@ -49,8 +49,10 @@ const CHECKS = {
     /* a deliberate choice still works: Yes, a pause, then Yes again */
     if (!(await askVisible(pg))) await openAsk(pg);
     await sleep(1200); await pg.keyboard.press('KeyY'); await sleep(800); await pg.keyboard.press('KeyY'); await sleep(900);
-    const after = await A.snapshot(pg);
-    r.check('Y, a pause, then Y again still starts a new game', true, !(await askVisible(pg)) && !kept(after));
+    let after = await A.snapshot(pg);
+    /* a game whose box ignores the Y key on purpose (Super Jump Man: taps only) gets two deliberate taps on Yes instead */
+    if (await askVisible(pg)) { const b = await yesBox(pg); if (b) { await pg.mouse.click(b.x, b.y); await sleep(800); const b2 = await yesBox(pg); if (b2) await pg.mouse.click(b2.x, b2.y); await sleep(900); after = await A.snapshot(pg); r.note('Y did nothing here, so Yes was tapped twice'); } }
+    r.check('a deliberate second press (Y, a pause, Y; or two taps) still starts a new game', true, !(await askVisible(pg)) && !kept(after));
     await pg.context().close();
   } },
 

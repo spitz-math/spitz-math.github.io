@@ -78,14 +78,16 @@ var ARM_GAP=600, ARM_FOR=5000, armT=0, armLast=0, armBtn=null, armHtml='';
 function own(b){ return b.__szOwn||b.hasAttribute('data-own-confirm')||typeof window.askArm!=='undefined'; }
 function askYes(){ var l=document.querySelectorAll('[id$="-askyes"]'); for(var i=0;i<l.length;i++){ var b=l[i]; if(b.offsetParent||b.getClientRects().length) return b; } return null; }
 /* a game's own two-press box still gets the mash rule: a press under 0.6 s after the last one never counts */
-function ownPress(){ var now=Date.now(), mash=now-armLast<ARM_GAP; armLast=now; return !mash; }
+/* it counts every press on Yes, also the ones a game's own box swallowed before the kit saw them (Super Jump Man arms on a window listener) */
+function ownPress(){ var now=Date.now(), mash=now-Math.max(armLast,yesPrev)<ARM_GAP; armLast=now; return !mash; }
 function setYes(b,html){ b.innerHTML=html; b.__szKit=b.innerHTML; }   /* the observer runs later, so it compares against what the kit wrote */
 function disarm(){ if(armBtn&&!armBtn.__szOwn){ setYes(armBtn,armHtml); armBtn.classList.remove('sz-armed'); } armBtn=null; armT=0; }
 function watchYes(){ if(!window.MutationObserver) return; [].forEach.call(document.querySelectorAll('[id$="-askyes"]'),function(b){ if(b.__szWatch) return; b.__szWatch=1;
   new MutationObserver(function(){ if(b.innerHTML!==b.__szKit&&Date.now()-yesPress<400){ b.__szOwn=1; b.classList.remove('sz-armed'); } }).observe(b,{childList:true,characterData:true,subtree:true}); }); }
 /* only a text change right after a press on Yes counts (a box that just resets its label when it opens is not its own confirm) */
-var yesPress=0; ['pointerdown','click'].forEach(function(n){ addEventListener(n,function(e){ watchYes(); if(e.target&&e.target.closest&&e.target.closest('[id$="-askyes"]')) yesPress=Date.now(); },true); });
-addEventListener('keydown',function(e){ if(e.key==='y'||e.key==='Y'){ watchYes(); yesPress=Date.now(); } },true);
+var yesPress=0, yesPrev=0, yesLast=0; function seenYes(){ yesPrev=yesLast; yesLast=Date.now(); }
+['pointerdown','click'].forEach(function(n){ addEventListener(n,function(e){ watchYes(); if(e.target&&e.target.closest&&e.target.closest('[id$="-askyes"]')){ yesPress=Date.now(); if(n==='click') seenYes(); } },true); });
+addEventListener('keydown',function(e){ if(e.key==='y'||e.key==='Y'){ watchYes(); yesPress=Date.now(); if(!e.repeat&&askYes()) seenYes(); } },true);
 if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',watchYes); else watchYes();
 function armPress(b){ var now=Date.now(), mash=now-armLast<ARM_GAP; armLast=now;
   if(armT&&!mash&&now-armT<=ARM_FOR){ disarm(); return true; }   /* the second, deliberate press: let the game start over */
