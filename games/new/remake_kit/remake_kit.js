@@ -119,7 +119,7 @@ p+'table{ border-collapse:collapse; font:800 34px/1 var(--rk-body); align-self:f
 '.rk-card .ic{ font-size:84px; line-height:1; height:110px; display:grid; place-items:center; } .rk-card .ic canvas,.rk-card .ic img{ width:110px; height:110px; image-rendering:pixelated; }',
 '.rk-card .n{ font:400 calc(30px*var(--rk-word-scale))/1.15 var(--rk-word); } .rk-card .d{ font:700 28px/1.25 var(--rk-body); color:var(--rk-muted); }',
 '.rk-pausewin{ width:1180px; gap:22px; } .rk-pausewin .rk-stats{ margin:0; }',
-'.rk-vol{ display:flex; gap:50px; font:800 28px/1 var(--rk-body); } .rk-vol label{ display:flex; align-items:center; gap:14px; } .rk-vol input{ width:260px; height:30px; accent-color:var(--rk-accent); } .rk-vol b{ min-width:76px; text-align:left; font-variant-numeric:tabular-nums; }',
+'.rk-vol{ display:flex; gap:36px; font:800 28px/1 var(--rk-body); } .rk-vol label{ display:flex; align-items:center; gap:14px; } .rk-vol input{ width:200px; height:30px; accent-color:var(--rk-accent); } .rk-vol b{ min-width:76px; text-align:left; font-variant-numeric:tabular-nums; }',
 'html body .rk-pkeys .sz-ctl{ margin:0; }',
 '.rk-fx{ position:absolute; inset:0; z-index:5; pointer-events:none; overflow:hidden; }',
 '.rk-pop{ position:absolute; translate:-50% -150%; white-space:nowrap; font:800 46px/1 var(--rk-num); color:var(--rk-text); text-shadow:var(--rk-ol); } .rk-pop.good{ color:var(--rk-good); } .rk-pop.bad{ color:var(--rk-bad); } .rk-pop.gold{ color:var(--rk-gold); }',
@@ -172,7 +172,24 @@ function explainOnce(why,ex){ ex=ex||''; var tx=function(h){ return plain(h).rep
   if(tx(ex)&&tx(why).indexOf(tx(ex))>=0) return '';
   if(why){ var wy=tx(why).toLowerCase(); try{ ex=ex.split(/(?<=[.!?])\s+(?![^<]*>)/).filter(function(st){ var t=tx(st).toLowerCase(), u=t.replace(/^[a-z]{2,6}:\s*/,'');
       if(!t||(st.match(/<[a-z]/gi)||[]).length!==(st.match(/<\//g)||[]).length) return true; return wy.indexOf(t)<0&&(u.length<12||wy.indexOf(u)<0); }).join(' '); }catch(e){} }
+  ex=dropLead(why,ex);
   return /[.!?:]\s*$/.test(plain(ex))||!ex?ex:ex+'.'; }
+/* balance check 2026-11-29 (Shift Racer Turbo v29): when the explanation STARTS with words the reason already said
+   ("The form subtracts the point: y − y₁ = m(x − x₁)." then "y − y₁ = m(x − x₁) with x₁ = 7 ..."), drop that repeated
+   lead-in (12+ characters, cut only at a clause break) and start the explanation at what is new. Tags cut through are re-opened. */
+function dropLead(why,ex){ if(!why||!ex) return ex; var wy=plain(why).toLowerCase(), i=0, txt='', pos=[], tagAt=[];
+  while(i<ex.length){ if(ex[i]==='<'){ var j=ex.indexOf('>',i); if(j<0) break; i=j+1; continue; } if(/\s/.test(ex[i])){ if(txt&&txt[txt.length-1]!==' '){ txt+=' '; pos.push(i); } i++; continue; } txt+=ex[i]; pos.push(i); i++; }
+  var low=txt.toLowerCase(), k=0, n;
+  for(n=12;n<=low.length;n++){ var nx=low[n]; if(nx!==undefined&&/[a-z0-9₀-₉]/i.test(nx)) continue; if(wy.indexOf(low.slice(0,n).trim())<0) break;
+    if(/^\s*[:,;.]/.test(low.slice(n))||/^ with /.test(low.slice(n))) k=n; }   /* only cut at a clause break (':' ',' ';' '.' or ' with') */
+  if(k<12) return ex;
+  var cut=k<pos.length?pos[k]:ex.length, head=ex.slice(0,cut), rest=ex.slice(cut), open=[];
+  head.replace(/<\/?([a-z0-9]+)[^>]*>/gi,function(t,nm){ if(t[1]==='/'){ var q=open.lastIndexOf(nm.toLowerCase()); if(q>=0) open.splice(q,1); } else if(!/\/>$/.test(t)) open.push(nm.toLowerCase()); return t; });
+  var reopen=''; head.replace(/<([a-z0-9]+)[^>]*>/gi,function(t,nm){ var q=open.indexOf(nm.toLowerCase()); if(q>=0&&t[1]!=='/'){ reopen+=t; open.splice(q,1); } return t; });
+  rest=rest.replace(/^(\s|[,:;.\-–—])+/,'');
+  if(plain(rest).length<25) return ex;   /* what is left is too short to stand alone: keep the whole explanation */
+  var m=/^((?:<[^>]*>)*)([a-z])(?=[a-z]*[\s,])/.exec(rest); if(m) rest=m[1]+m[2].toUpperCase()+rest.slice(m[0].length);   /* 'with ...' -> 'With ...'; maths like g(x) stays as is */
+  return reopen+rest; }
 
 function make(env){
   var P=env.pre, stage=document.getElementById(env.stage||'stage'), RK={ version:VERSION, pre:P };
@@ -205,7 +222,7 @@ function make(env){
       '</div>'+CREDIT+'</div>');
     var inp=$('nameinput'), go=$('go');
     function ok(){ return inp.value.trim().length>0; }
-    function upd(){ go.disabled=!ok(); }
+    function upd(){ go.disabled=!ok(); go.textContent=ok()?'Start':'Type your name to start'; }   /* an empty name says why Start is off (balance check 2026-11-29) */
     function start(){ if(!ok()||el.hidden) return; var n=inp.value.trim().slice(0,24); el.hidden=true; inp.blur(); try{ o.onStart(n); }catch(e){ el.hidden=false; throw e; } }
     inp.addEventListener('input',upd); go.addEventListener('click',start);
     inp.addEventListener('keydown',function(e){ e.stopPropagation(); if(e.key==='Enter') start(); });   /* typing a name never drives the game (W A S D, M, N, F) */
@@ -374,7 +391,7 @@ function make(env){
       show:function(d){ var s=S(); $('endname').textContent=s.name||''; $('endscore').textContent=(d.score||0).toLocaleString('en-US'); $('endmedal').textContent=d.headline||''; $('endgoal').textContent=d.goal||'';
         $('endstats').innerHTML=(d.stats||[]).map(function(r){ return '<div class="rk-stat"><span class="l">'+esc(r[0])+'</span><span class="v">'+esc(r[1]).replace(/^([\d:,.]+(?: \/ [\d,]+)?)\s+(\D.*)$/,'$1 <small>$2</small>')+'</span></div>'; }).join('');
         var tp=d.topics||{}, tk=Object.keys(tp).filter(function(k){ return tp[k][1]>0; }); $('endtopics').hidden=tk.length<2;   /* per-topic row: only when more than one topic was asked */
-        $('endtopics').innerHTML=tk.slice(0,5).map(function(k){ return '<span><b>'+tp[k][0]+' / '+tp[k][1]+'</b> '+esc(k)+'</span>'; }).join('');
+        $('endtopics').innerHTML='<span>Right by topic:</span>'+tk.slice(0,5).map(function(k){ return '<span><b>'+tp[k][0]+' / '+tp[k][1]+'</b> '+esc(k)+'</span>'; }).join('');
         var code=''; if(o.gameId&&window.SpitzCode) try{ code=window.SpitzCode.show(P,o.gameId,s)||''; }catch(e){}
         if(!code){ $('endcode').textContent=d.code||''; el.querySelector('.rk-code').hidden=!d.code; $('endnote').hidden=!d.code; }
         var b=$('again'); b.disabled=true; setTimeout(function(){ b.disabled=false; },1200);
