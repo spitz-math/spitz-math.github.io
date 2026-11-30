@@ -294,4 +294,20 @@ rep("function endRun(){ if(!S.won&&!S.over) bbSting('over',0.7);", "function end
 # 120 ms keep-alive redraw (about 8 fps = flicker), and it moved 1/60 s per DRAW, so its 0.6 s trip took about 4 s.
 rep("if(dirty||anim||t-lastDraw>120){ draw(t); lastDraw=t; dirty=false; }", "if(dirty||anim||J.fly.length||t-lastDraw>120){ dirty=false; draw(t); lastDraw=t; }")
 rep("J.fly=J.fly.filter(function(f){ f.t+=1/60;", "var bbFdt=Math.min(0.05,Math.max(0,(now()-(J.flyLast||now()))/1000)); J.flyLast=now(); J.fly=J.fly.filter(function(f){ f.t+=bbFdt;")
+
+# ---- v37 (Kody 2026-11-30 7:51 AM) ----
+# 1. King's happy dance: the crown-pop cut a full-width strip off the top of the sprite, so his ear tips vanished while the crown flew.
+#    Now only the crown's own shape is lifted off; the ears stay on his head.
+OLD_K = "if(cp<1){ c.save(); c.beginPath(); c.rect(-w5/2-20,-h5+cl*s5,w5+40,h5); c.clip(); c.drawImage(SPR,q5[0],q5[1],q5[2],q5[3],-w5/2,-h5,w5,h5); c.restore();\n      var cy=-h5-4*300*cp*(1-cp); c.save(); c.translate(0,cy+cl*s5/2); c.rotate(cp*Math.PI*4); c.drawImage(SPR,q5[0]+42,q5[1],74,cl,-37*s5,-cl*s5/2,74*s5,cl*s5); c.restore(); }"
+NEW_K = ("if(cp<1){ var X0=-w5/2, Y0=-h5, crP=function(){ c.moveTo(X0+42*s5,Y0-2); c.lineTo(X0+116*s5,Y0-2); c.lineTo(X0+116*s5,Y0+31*s5); c.lineTo(X0+97*s5,Y0+31*s5); c.lineTo(X0+97*s5,Y0+38.5*s5); c.lineTo(X0+50*s5,Y0+38.5*s5); c.lineTo(X0+50*s5,Y0+31*s5); c.lineTo(X0+42*s5,Y0+31*s5); c.closePath(); };\n"
+         "      c.save(); c.beginPath(); c.rect(X0-30,Y0-30,w5+60,h5+60); crP(); c.clip('evenodd'); c.drawImage(SPR,q5[0],q5[1],q5[2],q5[3],X0,Y0,w5,h5); c.restore();\n"
+         "      var dy=-4*300*cp*(1-cp), px=X0+79*s5, py=Y0+19*s5; c.save(); c.translate(px,py+dy); c.rotate(cp*Math.PI*4); c.translate(-px,-py); c.beginPath(); crP(); c.clip(); c.drawImage(SPR,q5[0],q5[1],q5[2],q5[3],X0,Y0,w5,h5); c.restore(); }")
+rep(OLD_K, NEW_K)
+# 2. end screen score code box: Send my score sat alone on the left with its note centred under it. Now the button and its note share one row.
+CSS6 = """
+#bl-end .spz-code{ justify-content:flex-start; gap:12px 22px; }
+#bl-end .spz-code .n{ flex:1 1 220px; flex-basis:auto; text-align:left; font-size:20px; }
+#bl-end .spz-code .b{ text-align:left; }
+"""
+rep("</style>", CSS6 + "</style>", h.count("</style>"))
 open(dst, 'w').write(h); print('polish_patch ok', len(h))
