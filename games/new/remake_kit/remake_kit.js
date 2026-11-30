@@ -140,6 +140,7 @@ p+'table{ border-collapse:collapse; font:800 34px/1 var(--rk-body); align-self:f
 'html body .rk-over .sz-mus{ height:84px; border-radius:var(--rk-radius); background:var(--rk-win); border:3px solid var(--rk-accent); color:var(--rk-text); font:800 28px/1 var(--rk-body); padding:0 24px; cursor:pointer; }',
 '.rk-go{ height:96px; padding:0 70px; border:0; border-radius:var(--rk-radius); background:var(--rk-go); color:var(--rk-go-text); font:400 calc(40px*var(--rk-word-scale))/1 var(--rk-word); box-shadow:0 0 0 4px var(--rk-ink), 0 8px 0 4px var(--rk-ink); cursor:pointer; margin-bottom:34px; } .rk-go:disabled{ background:var(--rk-tile); color:var(--rk-muted); cursor:default; }',
 '.rk-keys{ display:flex; flex-direction:column; align-items:center; }',
+'.rk-unlock{ margin:-22px 0 22px; font:700 22px/1.2 var(--rk-body); color:var(--rk-accent); } .rk-unlock[hidden]{ display:none; }',
 'html body .rk-over .sz-credit{ position:absolute; right:36px; bottom:28px; font-size:22px !important; }',
 'html body .rk-over .spz-hub{ left:24px; right:auto; top:24px; }',   /* Back to Arcade: top left on every game */
 '.rk-endname{ font:400 calc(44px*var(--rk-word-scale))/1.15 var(--rk-word); color:var(--rk-accent); margin:10px 0 4px; word-break:break-word; text-shadow:var(--rk-ol); }',
@@ -217,12 +218,12 @@ function make(env){
       '<p class="rk-sub"><span class="sz-setname"></span> '+(o.tagline||'')+'</p>'+
       '<div class="rk-row"><input class="rk-input" id="'+P+'-nameinput" maxlength="24" placeholder="First name or nickname" autocomplete="off" aria-label="Your name">'+
       '<button class="sz-mus" id="sz-mus" type="button" aria-label="Music on or off, key N">♪ Music on</button></div>'+
-      '<button class="rk-go" id="'+P+'-go" type="button" disabled>Start</button>'+
+      '<button class="rk-go" id="'+P+'-go" type="button" disabled>Start</button><p class="rk-unlock" id="'+P+'-unlock">Type your name to unlock Start.</p>'+
       '<div class="rk-keys"><div class="sz-ctl" data-ctl="'+esc(o.controls||'1234=Answer')+'"></div></div>'+
       '</div>'+CREDIT+'</div>');
     var inp=$('nameinput'), go=$('go');
     function ok(){ return inp.value.trim().length>0; }
-    function upd(){ go.disabled=!ok(); go.textContent=ok()?'Start':'Type your name to start'; }   /* an empty name says why Start is off (balance check 2026-11-29) */
+    function upd(){ go.disabled=!ok(); $('unlock').hidden=ok(); }   /* the button always says Start; an empty name shows why it is off underneath, like Super Jump Man and Rook & Ruin (Kody 2026-11-30) */
     function start(){ if(!ok()||el.hidden) return; var n=inp.value.trim().slice(0,24); el.hidden=true; inp.blur(); try{ o.onStart(n); }catch(e){ el.hidden=false; throw e; } }
     inp.addEventListener('input',upd); go.addEventListener('click',start);
     inp.addEventListener('keydown',function(e){ e.stopPropagation(); if(e.key==='Enter') start(); });   /* typing a name never drives the game (W A S D, M, N, F) */
