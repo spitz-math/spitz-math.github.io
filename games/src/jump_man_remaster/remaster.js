@@ -178,7 +178,7 @@ SND.way=function(){ [523.25,783.99,1046.5].forEach(function(f,i){ tone(f,f,i*0.0
 function openWay(){ S.way={i:P.on.i,got:0,n:0,res:[]}; keys.l=keys.r=keys.j=false; ptr={}; jumpQ=false; dashQ=false; P.vx=0; SND.way();
   newQ(); save(); hud(); nudge(); }
 function closeWay(){ if(S.over||!S.way) return; var w=S.way, r=w.got; S.way=null; S.ways++; S.nextWay=nextWayAfter(w.i); S.q=null; S.qDone=false; S.bonus+=r*20+(r>=WAY_NEED?300:0);
-  if(r>=WAY_NEED){ SND.goal(); var q=stagePoint(cv,P.x,sy(P.h)-80); confetti(q[0],q[1],60,2.4); } else SND.miss();
+  if(r>=WAY_NEED){ (SND.wayWon||SND.goal)(); var q=stagePoint(cv,P.x,sy(P.h)-80); confetti(q[0],q[1],60,2.4); }   /* v40: a lost Waystone always ends on a wrong answer, which already thudded */
   var healed=r>=WAY_NEED&&wayHeal(); S.offer=makeOffer().concat([r,healed?1:0]); showOffer(); showQ(); save(); hud();
   if(r>0&&fogOn()) pop(P.x,P.h+300,'FOG PUSHED BACK',r+' right answer'+(r===1?'':'s'),'#7CF0FF'); }
 /* the reward is fixed: the next move in order, then the boosts in turn (each up to 3 times), then points */
@@ -195,7 +195,7 @@ function showOffer(){ var el=$('jmr-offer'); if(!S.offer){ el.hidden=true; retur
 var LASTR=3;
 function pickOffer(i){ if(!S.offer||!S.offer[0]||S.over) return; if(now()-offerAt<CARD_LOCK) return; var id=S.offer[0], d=moveDef(id); LASTR=S.offer[1]===undefined?WAY_NEED:S.offer[1]; S.offer=null; $('jmr-offer').hidden=true;
   var won=LASTR>=WAY_NEED;
-  if(won){ if(id==='pts') S.bonus+=150; else if(isBoost(id)) S.lv[id]=Math.min(3,S.lv[id]+1); else S.mv[id]=1; S.learned.push(id); } SND.goal(); keys.l=!!held.l; keys.r=!!held.r; keys.j=!!held.j; jumpQ=false; save(); showQ(); hud(); }
+  if(won){ if(id==='pts') S.bonus+=150; else if(isBoost(id)) S.lv[id]=Math.min(3,S.lv[id]+1); else S.mv[id]=1; S.learned.push(id); } if(won) SND.learn(); keys.l=!!held.l; keys.r=!!held.r; keys.j=!!held.j; jumpQ=false; save(); showQ(); hud(); }
 $('jmr-picks').addEventListener('click',function(e){ var b=e.target.closest('.jmr-pick'); if(b) pickOffer(+b.dataset.i); });
 /* between Waystones the question panel shows the moves you have */
 function idleQ(){ $('jm-tag').textContent='Climb'; $('jm-reward').textContent=''; $('jm-q').classList.remove('vis'); $('jm-visual').innerHTML='';
@@ -227,7 +227,7 @@ function fogOn(){ return S.ways>0||(S.climbT||0)>=FOG_START; }
 function fogSpeed(){ return Math.min(FOG_CAP,FOG_V0+Math.floor(S.top/20)*FOG_RAMP)*(S.rush?1.25:1)*(1+FOG_LATE*lateK())*(1+FOG_PER_MOVE*moveN()); }
 var FOG_V0=24, FOG_RAMP=0.07, FOG_CAP=85;    /* v8: Kody 'way too easy' (v4 was 24 + 0.07/m, cap 85, gap 560) */
 function fogCalm(s){ S.calm=Math.min(CALM_MAX,(S.calm||0)+s); }
-function fogStep(dt){ var was=fogOn(); S.climbT=(S.climbT||0)+dt; if(!was&&fogOn()&&!S.ways){ pop(P.x,P.h+260,'THE FOG RISES!','climb up and away','#D6C8F0',true); SND.crash(); }
+function fogStep(dt){ var was=fogOn(); S.climbT=(S.climbT||0)+dt; if(!was&&fogOn()&&!S.ways){ pop(P.x,P.h+260,'THE FOG RISES!','climb up and away','#D6C8F0',true); SND.fogRise(); }
   if(!fogOn()){ S.fog=P.h-FOG_NEAR; return; }
   var low=P.h-fogGap()-(S.drop||0);
   if(S.calm>0){ S.calm=Math.max(0,S.calm-dt); S.fog=Math.max(S.fog,low); }
@@ -291,7 +291,7 @@ var ROCK_LEN=10, ROCK_FROM=WAY_FIRST+WAY_EVERY/2-ROCK_LEN/2, ROCK_WARN=0.8, ROCK
 var rocks=[], rockT=0, bonkT=0;
 function inRocks(i){ return i>=ROCK_FROM&&(i-ROCK_FROM)%WAY_EVERY<ROCK_LEN; }
 function rockStep(dt){ var i=P.lastI||0, live=inRocks(i)&&!S.rush;
-  if(live&&!S.rockOn){ S.rockOn=true; banner={t0:now(),txt:'Rockfall!',sub:'watch the sky',kind:'rock'}; SND.crack(); }
+  if(live&&!S.rockOn){ S.rockOn=true; banner={t0:now(),txt:'Rockfall!',sub:'watch the sky',kind:'rock'}; SND.rockWarn(); }
   if(!live&&S.rockOn) S.rockOn=false;
   rockT-=dt; bonkT-=dt;
   if(live&&rockT<=0){ rockT=rockEvery(); var x=Math.max(60,Math.min(W-60,P.x+(Math.random()-0.5)*520)); rocks.push({x:x,h:cam+700,warn:ROCK_WARN}); }
@@ -299,7 +299,7 @@ function rockStep(dt){ var i=P.lastI||0, live=inRocks(i)&&!S.rush;
     if(bonkT<=0&&Math.abs(r.x-P.x)<PW/2+24&&r.h<P.h+PH+10&&r.h>P.h-10){ r.dead=true; bonk(r); } });
   rocks=rocks.filter(function(r){ return !r.dead&&sy(r.h)<H+80; }); }
 function bonk(r){ bonkT=2; var d=P.x>=r.x?1:-1; P.vx=d*340; if(P.on){ P.on=null; P.vy=-120; } else P.vy=Math.min(P.vy,-120);   /* v13: a hit knocks you AND costs a heart (Kody: 'they're a real threat, let them') */
-  endCombo(); CB.on=false; shk=RM()?0:8; SND.crack(); fxAdd('bonk',P.x,P.h);
+  endCombo(); CB.on=false; shk=RM()?0:8; SND.bonk(); fxAdd('bonk',P.x,P.h);
   /* v10: back to a knock with no heart lost: on the narrow v10 ledges a knock already costs height (v8-v9 took a heart) */
   if(S.hearts>1&&!hurtSafe()){ S.hearts--; hurtAt=S.climbT||0; pop(P.x,P.h+160,'BONK!',S.hearts+(S.hearts===1?' heart left':' hearts left'),'#FFB020',true); hud(); save(); } else pop(P.x,P.h+160,'BONK!','','#FFB020'); }
 var ROCKC=null;
@@ -404,7 +404,7 @@ function drawNudge(){ if(!S.started||S.over||S.way||S.offer||banner) return; var
       cx.fillStyle='#1B1328'; cx.fillRect(x-20,y-26,40,20); cx.fillRect(x-28,y-8,56,8); cx.fillRect(x-20,y,40,8); cx.fillRect(x-12,y+8,24,8); cx.fillRect(x-4,y+16,8,6);
       cx.fillStyle='#FFC23D'; cx.fillRect(x-14,y-22,28,16); cx.fillRect(x-22,y-6,44,6); cx.fillRect(x-14,y,28,6); cx.fillRect(x-6,y+6,12,8); } }
   if((S.idleT||0)>NUDGE_S){ var py=Math.round(sy(P.h))-170+bob; panel(W/2-250,py-40,500,62); cx.textAlign='center'; cx.fillStyle='#FFC23D'; cx.font='400 34px '+DF;
-    cx.fillText(fogOn()?'CLIMB! THE FOG IS COMING ↑':'CLIMB! RUN AND JUMP ↑',W/2,py+2); } }
+    cx.fillText(S.rockOn&&!S.rush?'MOVE! ROCKS ARE FALLING ↑':fogOn()?'CLIMB! THE FOG IS COMING ↑':'CLIMB! RUN AND JUMP ↑',W/2,py+2); } }   /* v42: rocks named */
 /* v13 (Kody's v12 notes): "two questions and a spare third if needed"; rocks take a heart (never the last one);
    the fog climbs faster near the end and keeps up with climbers who have every move ("once i had all the upgrades i was
    FLYING and never in any danger"). lateK runs 0 -> 1 from 1:30 into the round to the end; each learned move adds speed
@@ -525,27 +525,32 @@ function sideHud(force){ var t=now(); if(!force&&t-sideT<100) return; sideT=t;
       else otext(c,'Fog starts soon',L,568,'800 28px Inter, sans-serif','#D6C8F0',null,7);
       var nx=tb>=3?0:[5,10,15][tb];
       otext(c,tb?'Turbo '+tb+'!':'Turbo',L,646,lab,tb?['','#FFC93C','#FF8A1F','#FF6BD6'][tb]:'#A9C2EE');
-      otext(c,tb>=3?'Top speed!':(nx-S.streak)+' more right in a row',L,686,'800 22px Inter, sans-serif','#FFFFFF',null,6);
+      otext(c,tb>=3?'Top speed!':(nx-S.streak)+' more right in a row',L,686,'800 24px Inter, sans-serif','#FFFFFF',null,6);
       otext(c,'Moves',L,792,lab,'#FFC93C'); var rows=[['Run','← →'],['Jump','↑ / Space']]; MOVES.forEach(function(mv){ if(S.mv[mv.id]) rows.push([mv.name,mv.id==='dash'?'X / K':mv.id==='wall'?'at wall':mv.id==='glide'?'hold ↑':'↑ in air']); });
       /* v25: every row stays inside the control panel (inner edge x 312, lip at y 1040): smaller rows, short key hints */
-      rows.slice(0,7).forEach(function(r,j){ var y=830+j*30; otext(c,r[0],L,y,'800 21px Inter, sans-serif','#FFFFFF',null,6,150); keyText(c,r[1],L+246,y,'#7CF0FF'); }); } }
+      rows.slice(0,7).forEach(function(r,j){ var y=830+j*30; otext(c,r[0],L,y,'800 24px Inter, sans-serif','#FFFFFF',null,6,150); keyText(c,r[1],L+246,y,'#7CF0FF'); });
+        /* v39: moves still to learn, dimmed, so the panel shows what the Waystones teach */
+        MOVES.forEach(function(mv){ if(S.mv[mv.id]||rows.length>=7) return; var y=830+rows.length*30; rows.push(1); otext(c,mv.name,L,y,'800 24px Inter, sans-serif','#7E78AC',null,6,150); otext(c,'?',L+246,y,'800 24px Inter, sans-serif','#7E78AC','right',6); }); } }
   c=SR; if(!sideLayer(2,[S.started,S.score,Math.floor(Math.max(0,P.h)/20),wayLeft,rushLeft,!!S.rush,S.ways,JSON.stringify(S.goals&&S.goals.map(function(g){ return [g.txt,Math.min(goalProg(g),g.n)]; })),live&&CB.on?CB.floors+':'+Math.round(CB.t*10):0].join('|'))) return;
   c.setTransform(1,0,0,1,0,0); c.clearRect(0,0,352,SH); c.drawImage(cab(true),0,0); c.setTransform(1,0,0,1,-(TX+TW),0);
   if(!S.started) return;
   var R=TX+TW+48;
+  /* v39: the grille box shows the zone you are in (it read as a dead screen) */
+  var zi39=zoneIx(Math.max(0,P.h)/20), zn=ZONES[zi39]; c.fillStyle='#120C2A'; c.fillRect(TX+TW+46,34,268,94);   /* v46: inside the gold frame (inner x 46-313); v39 ran 16 px past both sides */
+  otext(c,'Zone '+(zi39+1)+' of '+ZONES.length,TX+TW+180,70,'800 24px Inter, sans-serif','#A9C2EE','center',6); otext(c,zn.name,TX+TW+180,114,'400 38px '+WF,zn.top,'center',8,248);
   otext(c,'Score',R,200,lab,'#A9C2EE'); otext(c,S.score.toLocaleString(),R,282,'400 88px '+NF,'#FFC93C');
   otext(c,'Height',R,346,lab,'#A9C2EE'); otext(c,Math.floor(Math.max(0,P.h)/20)+' m',R,414,'400 64px '+NF,'#FFFFFF');
   var rush=!!S.rush, n=rush?rushLeft:wayLeft, tot=rush?(S.rush.n?SUMMIT_NEXT:SUMMIT_UP):(S.nextWay>WAY_FIRST?WAY_EVERY:WAY_FIRST), lv=Math.max(0,Math.min(1,1-n/tot)), col=rush?'#FFC23D':'#7CF0FF';
   otext(c,rush?'Summit':'Next Waystone',R,494,lab,col); otext(c,n+(n===1?' ledge':' ledges'),R,538,'800 28px Inter, sans-serif','#FFFFFF',null,7);
   c.fillStyle=INK; c.fillRect(R-6,556,264,40); c.fillStyle='#1B1446'; c.fillRect(R,562,252,28); c.fillStyle=col; c.fillRect(R,562,Math.round(252*lv),28);
-  otext(c,'Waystones cleared',R,630,'800 22px Inter, sans-serif','#A9C2EE',null,6); otext(c,''+S.ways,R+252,630,'800 22px Inter, sans-serif','#FFFFFF','right',6);
+  otext(c,'Waystones cleared',R,630,'800 24px Inter, sans-serif','#A9C2EE',null,6); otext(c,''+S.ways,R+252,630,'800 24px Inter, sans-serif','#FFFFFF','right',6);
   if(S.goals){ otext(c,'Goals',R,708,lab,'#A9C2EE'); S.goals.forEach(function(g,j){ var y=752+j*76, pr=Math.min(goalProg(g),g.n);
       otext(c,'★',R,y,'400 30px '+WF,'#FFC93C',null,7); otext(c,g.txt,R+38,y,'800 24px Inter, sans-serif','#FFFFFF',null,7,248);
       c.fillStyle=INK; c.fillRect(R+32,y+14,136,22); c.fillStyle='#1B1446'; c.fillRect(R+36,y+18,128,14); c.fillStyle='#FFC93C'; c.fillRect(R+36,y+18,Math.round(128*pr/g.n),14);
-      otext(c,pr+' / '+g.n,R+256,y+34,'800 20px Inter, sans-serif','#A9C2EE','right',6); }); }
+      otext(c,pr+' / '+g.n,R+256,y+36,'800 24px Inter, sans-serif','#A9C2EE','right',6); }); }
   if(CB.on&&live){ var w=comboWord(Math.max(4,CB.floors)), lvl=Math.max(0,CB.t/U('combo'));
-    otext(c,'Combo',R,942,lab,'#A9C2EE'); otext(c,''+CB.floors,R,1004,'400 64px '+NF,CB.jumps>=2&&CB.floors>=4?w[2]:'#FFFFFF'); otext(c,CB.floors===1?'floor':'floors',R+12+c.measureText(''+CB.floors).width,1004,'800 28px Inter, sans-serif','#FFFFFF',null,7);
-    c.fillStyle=INK; c.fillRect(R-6,1020,264,32); c.fillStyle='#1B1446'; c.fillRect(R,1026,252,20); c.fillStyle=lvl>0.3?'#FFC93C':'#FF7A7A'; c.fillRect(R,1026,Math.round(252*lvl),20); } }
+    otext(c,'Combo',R,902,lab,'#A9C2EE'); otext(c,''+CB.floors,R,958,'400 64px '+NF,CB.jumps>=2&&CB.floors>=4?w[2]:'#FFFFFF'); otext(c,CB.floors===1?'floor':'floors',R+12+c.measureText(''+CB.floors).width,958,'800 28px Inter, sans-serif','#FFFFFF',null,7);
+    c.fillStyle=INK; c.fillRect(R-6,972,264,32); c.fillStyle='#1B1446'; c.fillRect(R,978,252,20); c.fillStyle=lvl>0.3?'#FFC93C':'#FF7A7A'; c.fillRect(R,978,Math.round(252*lvl),20); } }
 /* the start screen's Type-your-name hint hides once Start unlocks */
 (function(){ function gh(){ var g=document.getElementById('jm-go'), h=document.getElementById('jmr-gohint'); if(g&&h) h.style.visibility=g.disabled?'':'hidden'; }
   var ni=document.getElementById('jm-nameinput'); if(ni){ ni.addEventListener('input',function(){ setTimeout(gh,0); }); } setTimeout(gh,300);
@@ -622,7 +627,8 @@ drawFloor=function(p,py,z){ if(!ready(PR.post)) return drawFloor0(p,py,z); py=Ma
   if(p.i>0){ var lit=S.cp>=p.i, im=lit?PR.post:postDim(), fx=W-150;
     if(lit){ cx.fillStyle='rgba(255,200,90,.16)'; cx.fillRect(fx-10,py-im.height-6,60,60); }
     cx.imageSmoothingEnabled=false; cx.drawImage(im,fx-Math.round(im.width/2),py-im.height+2);
-    cx.textAlign='left'; cx.font='800 26px Inter, sans-serif'; cx.lineWidth=6; cx.strokeStyle='rgba(0,0,0,.6)'; cx.strokeText(Math.floor(p.h/20)+' m',22,py-14); cx.fillStyle='#fff'; cx.fillText(Math.floor(p.h/20)+' m',22,py-14); } };
+    cx.textAlign='left'; cx.font='800 26px Inter, sans-serif'; cx.lineWidth=6; cx.strokeStyle='rgba(0,0,0,.6)'; var lx=(typeof thornSide==='function'&&(thornSide(p.h+10)===1||thornSide(p.h+40)===1))?60:22;   /* v46: clear of left thorns */
+    cx.strokeText(Math.floor(p.h/20)+' m',lx,py-14); cx.fillStyle='#fff'; cx.fillText(Math.floor(p.h/20)+' m',lx,py-14); } };
 window.__G25={PR:PR};
 //@@ V27
 /* v27 game feel (spitz-game-feel): presentation only. Nothing here runs inside update(); juiceStep() only READS state after
@@ -906,3 +912,359 @@ new MutationObserver(function(){ var e=document.querySelector('#jm-end .spz-boar
   .observe(document.documentElement,{childList:true,subtree:true,characterData:true});
 window.__G38={back:function(){ return back38; }};
 
+//@@ V39
+/* ================= v39 (Kody 2026-11-29 "All", final art pass before launch) =================
+   1 Waystone card in the Burger Blaster card look (gold frame, tilt, coin numbers, dashed answer slots, "Space or Enter" footer),
+     sitting high in the tower with the camera dropped so the climber and the Waystone stay in view below it
+   2 rocks recoloured from tan (they read as cookies) to grey stone   3 skies: band seams blended, Ice Peaks aurora redrawn in code,
+     drifting clouds / twinkling stars per zone   4 summit lantern: soft round glow, outlined SUMMIT tag, a banner when you reach it
+   5 end screen on the title painting, gold card, bright Play again   6 zone banners on a plate, title above the small line
+   7 moving-ledge arrows outside the ledge ends   9 right panel shows the zone, moves panel lists moves still to learn
+   10 Waystone rune = an up arrow (was a crosshair); Waystones and gems drawn in front of the ledges   11 no first-jump arrow on top
+   of the idle sign   12 fog = a soft rising mist, light in the dark zones   13 side panel text 24 px and up (12 px at 960x540)
+   All presentation: no rule, score or save changes. */
+(function(){ var css=[
+ '#jm-q{ top:26px !important; padding:24px 36px 24px !important; background:#221A4E !important; border:6px solid #FFC23D !important; border-radius:6px !important;',
+ '  box-shadow:0 0 0 5px #0B0F1C, 16px 16px 0 5px rgba(0,0,0,.5) !important; transform:rotate(-1deg) !important; gap:12px !important; }',
+ '#jm-q .jm-qhead{ min-height:62px; }',
+ '#jm-q .jmr-wt{ font:700 52px/1 var(--display) !important; color:#FFC23D !important; -webkit-text-stroke:5px #0B0F1C; paint-order:stroke fill; text-shadow:4px 4px 0 #0B0F1C; letter-spacing:.02em; }',
+ '#jm-q .jmr-wayn{ gap:12px !important; margin-left:6px; }',
+ '#jm-q .jmr-wayn i{ width:46px !important; height:46px !important; border-radius:50% !important; background:none !important; box-shadow:none !important; border:4px dashed #A9C2EE; box-sizing:border-box; display:grid; place-items:center; font:900 26px/1 Inter, sans-serif; font-style:normal; color:#fff; }',
+ '#jm-q .jmr-wayn i.now{ border:4px dashed #FFC23D; }',
+ '#jm-q .jmr-wayn i.ok{ border:4px solid #0B0F1C; background:#2FBF71 !important; } #jm-q .jmr-wayn i.ok::after{ content:"\\2713"; }',
+ '#jm-q .jmr-wayn i.no{ border:4px solid #0B0F1C; background:#FF5F73 !important; } #jm-q .jmr-wayn i.no::after{ content:"\\2715"; }',
+ '#jm-q .jm-tag{ color:#C9B8FF !important; font-size:26px !important; }',
+ '#jm-q .jm-prompt{ color:#FFFFFF !important; text-shadow:4px 4px 0 #0B0F1C !important; }',
+ '#jm-q .jm-ch{ background:#2E2466 !important; border:5px solid #FFC23D !important; box-shadow:6px 6px 0 #0B0F1C !important; border-radius:4px !important; color:#FFFFFF; position:relative; }',
+ '#jm-q .jm-ch:not(:disabled):hover{ background:#3A2F80 !important; }',
+ '#jm-q .jm-ch .k{ width:56px !important; height:56px !important; border-radius:50% !important; background:#FFC53D !important; color:#2B1B14 !important; border:4px solid #0B0F1C; box-sizing:border-box; box-shadow:none !important; font:400 32px/1 var(--display) !important; }',
+ '#jm-q .jm-ch.right{ background:#1D5A40 !important; border-color:#5BE39A !important; } #jm-q .jm-ch.right::after{ content:"\\2713"; position:absolute; right:18px; font:900 34px/1 Inter, sans-serif; color:#5BE39A; }',
+ '#jm-q .jm-ch.wrong{ background:#5A1D32 !important; border-color:#FF7A8C !important; } #jm-q .jm-ch.wrong::after{ content:"\\2715"; position:absolute; right:18px; font:900 34px/1 Inter, sans-serif; color:#FF7A8C; }',
+ '#jm-q .jm-ch:disabled:not(.right):not(.wrong){ opacity:.45; border-color:#8A7A4A !important; }',
+ '#jm-q .jm-fb{ color:#E4DBFF !important; } #jm-q .jm-fb b{ color:#FFFFFF; }',
+ '#jm-q .jm-next{ align-self:flex-end !important; background:none !important; box-shadow:none !important; padding:0 4px !important; margin-top:-6px; color:#FFE6A3 !important; font:800 28px/1 Inter, sans-serif !important; }',
+ '#jm-q .jm-next:disabled{ visibility:hidden; }',
+ '.jmr-pick{ background:#221A4E !important; border:6px solid #FFC23D !important; border-radius:6px !important; box-shadow:0 0 0 5px #0B0F1C, 16px 16px 0 5px rgba(0,0,0,.5) !important; transform:rotate(-1deg); }',
+ '.jmr-offer.miss .jmr-pick{ border-color:#A9C2EE !important; }',
+ /* 5 end screen */
+ '#jm-end{ background-size:cover !important; background-position:center !important; }',
+ '#jm-end .jm-box{ background:#16264A; border:6px solid #FFC23D; box-shadow:0 0 0 6px #0B0F1C, inset 0 0 0 4px #0B0F1C, inset 0 0 0 8px #C98A1E, 10px 12px 0 6px rgba(8,10,30,.55); padding:26px 44px 30px !important; }',
+ '#jm-end .jm-again{ background:#FFC23D !important; color:#2B1B14 !important; border:5px solid #0B0F1C !important; box-shadow:0 7px 0 #0B0F1C !important; padding:0 56px !important; font-size:34px !important; }',
+ '#jm-end .jm-again:hover,#jm-end .jm-again:focus-visible{ background:#FFD76A !important; }',
+ '#jm-end .jm-credit{ color:#FFFFFF !important; opacity:1 !important; text-shadow:0 2px 0 #0B0F1C, 0 0 6px #0B0F1C; }',
+ /* 13 title keycap legend: 22 px and up on the 1920 stage (11 px at 960x540) */
+ '#jm-start .sz-ctl, #jm-start .sz-ctl kbd, #jm-start .sz-ctl span{ font-size:max(22px,1em) !important; }'
+].join('\n'); var st=document.createElement('style'); st.textContent=css; document.head.appendChild(st);
+ function endBg(){ var a=document.getElementById('jm-start'), e=document.getElementById('jm-end'); if(!a||!e) return; var bi=getComputedStyle(a).backgroundImage, m=/url\([^)]*\)/.exec(bi); if(!m) return;
+   e.style.backgroundImage='linear-gradient(rgba(8,10,34,.62),rgba(8,10,34,.62)), '+m[0]; }
+ endBg(); setTimeout(endBg,500);
+ var nx=document.getElementById('jm-next'); if(nx) nx.textContent='Space or Enter ›';
+ addEventListener('keydown',function(e){ if(e.key===' '&&!e.repeat&&S.way&&S.qDone&&nx&&!nx.disabled&&!S.offer){ e.preventDefault(); newQ(); } }); })();
+
+/* 1 camera: during a Waystone card the climber sits low in the tower, below the card */
+var WAY_CAM=200;
+function wayCamT(){ return S.way?WAY_CAM:0; }
+
+/* 2 rocks: grey stone */
+var ROCK39=null;
+function rock39(im){ if(ROCK39) return ROCK39; var c=document.createElement('canvas'); c.width=im.naturalWidth; c.height=im.naturalHeight; var g=c.getContext('2d'); g.drawImage(im,0,0);
+  var d=g.getImageData(0,0,c.width,c.height), a=d.data; for(var i=0;i<a.length;i+=4){ if(!a[i+3]) continue; var l=0.3*a[i]+0.59*a[i+1]+0.11*a[i+2];
+    if(l<45){ a[i]=22; a[i+1]=20; a[i+2]=34; continue; } var v=Math.min(255,Math.round(30+l*0.92)); a[i]=Math.round(v*0.86); a[i+1]=Math.round(v*0.88); a[i+2]=Math.min(255,Math.round(v*0.98)+6); }
+  g.putImageData(d,0,0); return ROCK39=c; }
+drawRocks=function(){ var im=AL&&AL.rocks[1]; if(!im||!ready(im)) return drawRocks0(); if(!rocks.length) return; var rk=rock39(im);
+  rocks.forEach(function(r){ if(r.warn>0){ var a=0.55+0.45*(1-r.warn/ROCK_WARN); cx.globalAlpha=a; cx.fillStyle='#1B1328'; cx.fillRect(r.x-22,150,44,52); cx.fillStyle='#FFB020'; cx.fillRect(r.x-18,154,36,44);
+      cx.fillStyle='#1B1328'; cx.fillRect(r.x-4,160,8,22); cx.fillRect(r.x-4,186,8,8); cx.globalAlpha=1; return; }
+    var w=rk.width, h=rk.height; cx.save(); cx.translate(Math.round(r.x),Math.round(sy(r.h)-h/2)); cx.rotate(RM()?0:-r.h*0.004); cx.imageSmoothingEnabled=false; cx.drawImage(rk,-Math.round(w/2),-Math.round(h/2)); cx.restore(); }); };
+
+/* 3 skies: blend the hard band seams (only pixels of each row's main sky colour mix, so mountains, cliffs and clouds stay crisp),
+   take out the Ice Peaks aurora squiggle, then add a code aurora and drifting clouds / twinkling stars */
+var SKY39=[];
+function sky39(i){ if(SKY39[i]!==undefined) return SKY39[i]; var im=SKYIM[i]; if(!im||!ready(im)) return null;
+  var w=im.naturalWidth, h=im.naturalHeight, c=document.createElement('canvas'); c.width=w; c.height=h; var g=c.getContext('2d'); g.drawImage(im,0,0);
+  var d=g.getImageData(0,0,w,h), a=d.data, x, y, k, mode=new Int32Array(h), band=new Uint8Array(w*h), cnt={};
+  for(y=0;y<h;y++){ cnt={}; var best=-1, bn=0; for(x=0;x<w;x++){ k=(y*w+x)*4; var key=(a[k]<<16)|(a[k+1]<<8)|a[k+2]; cnt[key]=(cnt[key]||0)+1; if(cnt[key]>bn){ bn=cnt[key]; best=key; } } mode[y]=bn>=w*0.45?best:-1; }
+  if(i===2){ for(y=0;y<Math.round(h*0.3);y++) for(x=0;x<Math.round(w*0.35);x++){ k=(y*w+x)*4; var gr=a[k+1]-Math.max(a[k],a[k+2]*0.85); if(gr>18&&mode[y]>=0){ a[k]=mode[y]>>16; a[k+1]=(mode[y]>>8)&255; a[k+2]=mode[y]&255; } } }
+  for(y=0;y<h;y++){ if(mode[y]<0) continue; for(x=0;x<w;x++){ k=(y*w+x)*4; if(((a[k]<<16)|(a[k+1]<<8)|a[k+2])===mode[y]) band[y*w+x]=1; } }
+  var R=Math.round(h/36), o=new Uint8ClampedArray(a);
+  var pr=new Float64Array(h+1), pg=new Float64Array(h+1), pb=new Float64Array(h+1), pn=new Int32Array(h+1);   /* per column running sums: one pass */
+  for(x=0;x<w;x++){ for(y=0;y<h;y++){ k=(y*w+x)*4; var on=band[y*w+x]; pr[y+1]=pr[y]+(on?a[k]:0); pg[y+1]=pg[y]+(on?a[k+1]:0); pb[y+1]=pb[y]+(on?a[k+2]:0); pn[y+1]=pn[y]+(on?1:0); }
+    for(y=0;y<h;y++){ if(!band[y*w+x]) continue; var lo=Math.max(0,y-R), hi=Math.min(h,y+R+1), n=pn[hi]-pn[lo]; k=(y*w+x)*4; o[k]=Math.round((pr[hi]-pr[lo])/n); o[k+1]=Math.round((pg[hi]-pg[lo])/n); o[k+2]=Math.round((pb[hi]-pb[lo])/n); } }
+  d.data.set(o); g.putImageData(d,0,0); return SKY39[i]=c; }
+/* the five blended skies are made one at a time while the title screen shows, so no zone change has to wait for one */
+(function prep(i){ if(i>4) return; if(!skyHas(i)) return setTimeout(prep,300,i); sky39(i); setTimeout(prep,250,i+1); })(0);
+skyPaint=function(i,m,a){ var im=sky39(i)||SKYIM[i]; if(a<=0.01||!skyHas(i)) return; var z=ZONES[i], n=ZONES[i+1], span=n?n.m-z.m:300,
+    k=Math.min(1,Math.max(0,(m-z.m)/span)), iw=im.naturalWidth||im.width, ih=im.naturalHeight||im.height, dh=Math.round(W*ih/iw), y=Math.round(-(dh-H)*(1-k));
+  cx.globalAlpha=a; cx.drawImage(im,0,y,W,dh); cx.globalAlpha=1; };
+function zw39(m,j){ var z=ZONES[j], n=ZONES[j+1]; return Math.min(1,Math.max(0,(m-z.m+30)/30),n?Math.max(0,Math.min(1,(n.m-m)/30)):1); }
+var CLOUD39=null;
+function cloud39(){ return CLOUD39||(CLOUD39=pxc(24,10,4,function(g){ var M=['.......######...........','.....##oooooo##..####...','....#ooooooooooo#oooo#..','..##oooooooooooooooooo#.','.#oooooooooooooooooooooo#','#oooooooooooooooooooooo#.','#ssssssssssssssssssssss#.','.######################..','........................','........................'];
+  M.forEach(function(r,yy){ for(var xx=0;xx<24;xx++){ var ch=r[xx]; if(ch==='.') continue; g.fillStyle=ch==='#'?'rgba(255,255,255,.0)':ch==='s'?'rgba(214,232,248,.95)':'rgba(255,255,255,.95)'; g.fillRect(xx,yy,1,1); } }); })); }
+var drawBack39=drawBack;
+drawBack=function(m){ Q39=[]; flushed39=false; drawBack39(m); if(!skyHas(zoneIx(m))) return; var t=gt, i, a;
+  /* drifting clouds (grass), pink streaks (sunset) */
+  a=Math.max(zw39(m,0),zw39(m,1)); if(a>0.02){ var cl=cloud39(); for(i=0;i<4;i++){ var sp=10+i*5, x=((i*331+t*sp)%(W+cl.width*2))-cl.width, y=Math.round(((i*233+cam*0.15)%(H+120))-60);
+      cx.globalAlpha=a*(zw39(m,1)>zw39(m,0)?0.45:0.85); if(zw39(m,1)>zw39(m,0)){ cx.fillStyle='#FF9EC4'; cx.fillRect(Math.round(x/4)*4,y,120+i*30,8); cx.fillRect(Math.round(x/4)*4+40,y+8,80,4); } else cx.drawImage(cl,Math.round(x/4)*4,y); } cx.globalAlpha=1; }
+  /* aurora curtain (ice) */
+  a=zw39(m,2); if(a>0.02){ for(i=0;i<3;i++){ var base=60+i*70+Math.round(cam*0.05)%40, col=['#5BF0B8','#7CF0FF','#B08CFF'][i]; cx.globalAlpha=a*0.16; cx.fillStyle=col;
+      for(var x2=0;x2<W;x2+=8){ var yy=base+Math.round(Math.sin(x2/90+t*0.6+i*2)*26+Math.sin(x2/37+t*0.9)*8); cx.fillRect(x2,yy,8,70+((x2/8+i)%3)*12); } } cx.globalAlpha=1; }
+  /* twinkling stars (star tower, moon base) */
+  a=Math.max(zw39(m,3),zw39(m,4)); if(a>0.02){ for(i=0;i<36;i++){ var sx=(i*263)%W, sy2=Math.round(((i*157)+cam*0.08)%H), tw=0.5+0.5*Math.sin(t*(1.5+i%5*0.4)+i); if(RM()) tw=0.7;
+      cx.globalAlpha=a*tw; cx.fillStyle=i%7?'#FFFFFF':'#FFE59A'; var s=i%5?4:8; cx.fillRect(Math.round(sx/4)*4,Math.round(sy2/4)*4,s,s===8?4:4); if(s===8) cx.fillRect(Math.round(sx/4)*4+2,Math.round(sy2/4)*4-2,4,8); } cx.globalAlpha=1;
+    if(!RM()){ var ph=(t%9)/9; if(ph<0.12){ var k2=ph/0.12, sx3=W*0.15+k2*W*0.5, sy3=120+k2*160; cx.globalAlpha=a*(1-k2); cx.fillStyle='#FFFFFF'; for(var q=0;q<6;q++) cx.fillRect(Math.round(sx3-q*14),Math.round(sy3-q*4.5),8-q,4); cx.globalAlpha=1; } } } };
+
+/* 4 summit lantern: a soft round glow and an outlined tag (the flat see-through box read like a selection) */
+function glow39(x,y,r,col,al){ for(var k=5;k>=1;k--){ cx.globalAlpha=al*(0.22+0.16*(5-k)/4); cx.fillStyle=col; cx.beginPath(); cx.arc(x,y,r*k/5,0,6.29); cx.fill(); } cx.globalAlpha=1; }
+drawRush=function(){ if(!S.rush||S.over) return; var p=plats[S.rush.i]; if(!p) return; var img=lanternPx(), x=cxAt(p,gt), py=sy(p.h);
+  if(py>40){ var pul=RM()?1:0.85+0.15*Math.sin(gt*3); glow39(x,py-img.height/2-6,120*pul,'#FFC23D',0.45);
+    cx.imageSmoothingEnabled=false; cx.drawImage(img,Math.round(x-img.width/2),Math.round(py-img.height-6)); otext(cx,'SUMMIT',x,py-img.height-24,'400 38px '+DF,'#FFC23D','center',9); }
+  else if(!banner){ var n=Math.max(0,S.rush.i-(S.pi||0)); panel(W/2-200,150,400,64); cx.textAlign='center'; cx.fillStyle='#FFC23D'; cx.font='400 36px '+DF; cx.fillText('SUMMIT ↑ '+n+' LEDGES',W/2,194); } };
+var pop39=pop; pop=function(x,h,txt,lab,col,big){ if(txt==='SUMMIT!'){ banner={t0:now(),txt:'Summit!',sub:lab||'',kind:'summit'}; return; } return pop39(x,h,txt,lab,col,big); };
+
+/* 6 zone banners on a plate: big title first, the small line under it */
+function banner39(t){ if(!banner) return; var bk=(t-banner.t0)/2200; if(bk>=1){ banner=null; return; }
+  var sub=banner.kind?banner.sub:'New zone · '+banner.sub; cx.font='400 76px '+WF; var tw=cx.measureText(banner.txt).width; cx.font='800 32px Inter, sans-serif'; var sw=cx.measureText(sub).width, bw=Math.max(tw,sw)+90;
+  cx.globalAlpha=Math.min(1,bk*6,(1-bk)*4); cx.fillStyle='#0B0F1C'; cx.fillRect(Math.round(W/2-bw/2)-6,190,Math.round(bw)+12,160); cx.fillStyle=banner.kind==='summit'?'#5A3A10':'#221A4E'; cx.fillRect(Math.round(W/2-bw/2),196,Math.round(bw),148);
+  cx.fillStyle='#FFC23D'; cx.fillRect(Math.round(W/2-bw/2),196,Math.round(bw),6); cx.fillRect(Math.round(W/2-bw/2),338,Math.round(bw),6);
+  otext(cx,banner.txt,W/2,276,'400 76px '+WF,banner.kind==='summit'?'#FFC23D':'#FFFFFF','center',12); if(sub) otext(cx,sub,W/2,322,'800 32px Inter, sans-serif','#FFC93C','center',8); cx.globalAlpha=1; }
+var towerHud39=towerHud; towerHud=function(t,live){ if(banner){ banner39(t); var keep=banner; if(keep){ banner={t0:t,txt:'',sub:'',kind:'x'}; towerHud39(t,live); banner=keep; return; } } towerHud39(t,live); };
+
+/* 7 moving ledges: the arrows sit just outside each end and nudge the way the ledge is going */
+var drawPlat39=drawPlat;
+drawPlat=function(p,py,z){ var amp=p.amp; if(!amp||p.kind) return drawPlat39(p,py,z); var c0=p.cx; p.cx=cxAt(p,gt); if(window.__G44) __G44.plat[p.i]=p.cx; p.amp=0; try{ drawPlat39(p,py,z); } finally { p.amp=amp; p.cx=c0; } if(p.goneAt) return;   /* v44: draw the ledge where it really is (v39 drew moving ledges frozen at their centre) */
+  var px=Math.round(cxAt(p,gt)-p.w/2), y=Math.round(py)+14, dir=Math.cos(gt*(p.spd||1)+(p.ph||0)), nl=dir<0?-4:0, nr=dir>0?4:0;
+  arr39(px-10+nl,y,-1); arr39(px+p.w+10+nr,y,1); };
+function arr39(x,y,d){ var M=[[0,0],[1,-1],[1,0],[1,1],[2,-2],[2,-1],[2,0],[2,1],[2,2]], cs=4;   /* a 3-column pixel triangle pointing d */
+  M.forEach(function(q){ cx.fillStyle='#0B0F1C'; cx.fillRect(Math.round(x+d*(2-q[0])*cs)-2,y+q[1]*cs-2,cs+4,cs+4); });
+  M.forEach(function(q){ cx.fillStyle='#FFF04D'; cx.fillRect(Math.round(x+d*(2-q[0])*cs),y+q[1]*cs,cs,cs); }); }
+
+/* 10 Waystone rune: an up arrow (climb) in place of the crosshair; Waystones and gems are drawn in front of the ledges */
+var RUNE39={};
+function rune39(lit){ var key=lit?'lit':'done', im=lit?PR.stonelit:PR.stone; if(RUNE39[key]) return RUNE39[key]; if(!ready(im)) return null;
+  var c=document.createElement('canvas'); c.width=im.width; c.height=im.height; var g=c.getContext('2d'); g.drawImage(im,0,0); var d=g.getImageData(0,0,c.width,c.height), a=d.data, w=c.width, x, y, k, cnt={}, best=0, bk=0;
+  for(y=26;y<=68;y++) for(x=12;x<=52;x++){ k=(y*w+x)*4; var key2=(a[k]<<16)|(a[k+1]<<8)|a[k+2]; var gl=lit?(a[k+1]>150&&a[k+2]>150&&a[k]<170):false; if(a[k]+a[k+1]+a[k+2]<150||gl) continue; cnt[key2]=(cnt[key2]||0)+1; if(cnt[key2]>bk){ bk=cnt[key2]; best=key2; } }
+  for(y=25;y<=69;y++) for(x=11;x<=53;x++){ k=(y*w+x)*4; if(!a[k+3]) continue; var glyph=a[k]+a[k+1]+a[k+2]<150||(lit&&a[k+2]>140&&a[k+1]>120&&a[k]<150);
+    if(glyph){ a[k]=best>>16; a[k+1]=(best>>8)&255; a[k+2]=best&255; } }
+  g.putImageData(d,0,0);
+  var M=['...##...','..####..','.######.','###..###','##.##.##','...##...','...##...','...##...'], cs=4, ox=Math.round(w/2-16), oy=30;
+  M.forEach(function(r,yy){ for(var xx=0;xx<8;xx++){ if(r[xx]!=='#') continue; g.fillStyle='#0B0F1C'; g.fillRect(ox+xx*cs-2,oy+yy*cs-2,cs+4,cs+4); } });
+  M.forEach(function(r,yy){ for(var xx=0;xx<8;xx++){ if(r[xx]!=='#') continue; g.fillStyle=lit?'#7CF0FF':'#3A2E5C'; g.fillRect(ox+xx*cs,oy+yy*cs,cs,cs); if(lit&&yy<3){ g.fillStyle='#E8FDFF'; g.fillRect(ox+xx*cs,oy+yy*cs,cs,1); } } });
+  return RUNE39[key]=c; }
+var Q39=[], flushed39=false;
+var drawWaystone39=drawWaystone;
+drawWaystone=function(x,py,done,active){ Q39.push(function(){ var r=rune39(!done); if(!r) return drawWaystone39(x,py,done,active);
+  cx.imageSmoothingEnabled=false; cx.drawImage(r,Math.round(x-r.width/2),Math.round(py-r.height+4));
+  if(active){ var L='#1B1328', ns=waySlots(S.way), x0=x-ns*10; for(var k=0;k<ns;k++){ cx.fillStyle=L; cx.fillRect(x0+2+k*20,py-130,16,16); var rr=S.way?S.way.res[k]:undefined; cx.fillStyle=rr===1?'#FFC23D':rr===0?'#FF6B6B':'#3A3550'; cx.fillRect(x0+4+k*20,py-128,12,12); } } }); };
+var drawGem39=drawGem; drawGem=function(gx,gy,gold){ Q39.push(function(){ G44.gemA=cx.globalAlpha; drawGem39(gx,gy,gold); }); };
+var G44={gemA:1,plat:{}}; window.__G44=G44;   /* v44 test hooks: alpha a gem was drawn at, and where each moving ledge was drawn */
+var drawMan39=drawMan; drawMan=function(x,y,ghost){ if(!flushed39){ flushed39=true; var q=Q39; Q39=[]; cx.save(); cx.globalAlpha=1; q.forEach(function(f){ f(); }); cx.restore(); } return drawMan39(x,y,ghost); };   /* v44: full strength even when the first drawMan is a faint speed-trail copy */
+
+/* 11 the first-jump arrow stays off the idle sign */
+var drawNudge39=drawNudge; drawNudge=function(){ if((S.idleT||0)>NUDGE_S&&(S.jumps||0)<3){ var j=S.jumps; S.jumps=3; drawNudge39(); S.jumps=j; return; } drawNudge39(); };
+
+/* 12 fog: a soft rising mist (deep violet over light skies, pale mist over the dark zones) */
+drawFog=function(){ if(!S.started||!fogOn()) return; var y=Math.min(Math.round(sy(S.fog)),H-40), dark=zoneIx(cam/20)>=3, calm=S.calm>0, edge=calm?'#7CF0FF':'#FF8FA3';
+  var c1=dark?'200,186,240':'92,70,150', c2=dark?'150,130,210':'58,40,108', i, g=cx.createLinearGradient(0,y-110,0,y+140);
+  g.addColorStop(0,'rgba('+c1+',0)'); g.addColorStop(0.35,'rgba('+c1+',.35)'); g.addColorStop(0.5,'rgba('+c1+',.82)'); g.addColorStop(1,'rgba('+c2+',.96)'); cx.fillStyle=g; cx.fillRect(0,y-110,W,H-y+160);
+  cx.beginPath(); for(i=0;i<16;i++){ var px=((i*97+gt*(12+i%4*6))%(W+240))-120, rx=70+(i%4)*22, ry=22+(i%3)*8, py=y-4-Math.round(Math.sin(gt*1.3+i)*6)-(i%3)*6; cx.moveTo(px+rx,py); cx.ellipse(Math.round(px),py,rx,ry,0,0,6.29); }
+  cx.globalAlpha=dark?0.5:0.45; cx.fillStyle='rgb('+c1+')'; cx.fill();
+  cx.globalAlpha=1; cx.fillStyle=edge; cx.globalAlpha=0.85; cx.fillRect(0,y-3,W,4); cx.globalAlpha=1; drawWisps(y-20);
+  var near=P.h-S.fog; if(!S.over&&!S.way&&!S.offer){
+    if(near<240){ cx.fillStyle='rgba(255,143,163,.10)'; cx.fillRect(0,0,W,H); }
+    if(near<340&&!calm){ var bob=RM()?0:Math.round(Math.sin(gt*4)*4); panel(W/2-210,y-150+bob,420,62); cx.textAlign='center'; cx.fillStyle='#FF8FA3'; cx.font='400 36px '+DF; cx.fillText('FOG CLOSE! CLIMB ↑',W/2,y-108+bob); } } };
+popStep=function(){ var t=now(); if(!popQ.length||S.way||S.offer||t<popNext) return; var o=popQ.shift(); cx.font='400 '+(o.big?84:54)+'px '+DF; var hw=Math.ceil(cx.measureText(o.txt).width/2)+24;
+  pops.push({x:Math.max(hw,Math.min(W-hw,P.x)),h:P.h+Math.max(120,Math.min(200,o.dh)),t0:t,txt:o.txt,lab:o.lab,col:o.col,big:o.big}); popNext=t+(o.big?1300:850); };
+/* a tab that has just loaded a saved run does not save until the player touches a key or the mouse, or the run itself changes (the base timer saved
+   once a second, which could mark the other, still-playing tab stale just because this one was opened) */
+var fresh39=false, sigLoad39=null, save39=save; setTimeout(function(){ fresh39=!!(S&&S.started&&!S.over); if(fresh39) sigLoad39=sig(); },0);   /* S is loaded further down the page */
+save=function(){ if(fresh39&&S&&S.started&&!S.over){ if(sig()===sigLoad39) return; fresh39=false; } return save39.apply(this,arguments); };
+['keydown','pointerdown','touchstart'].forEach(function(ev){ addEventListener(ev,function(e){ if(e.isTrusted!==false) fresh39=false; },true); });
+window.__G39={fresh:function(){ return fresh39; }, rock:function(){ return AL&&ready(AL.rocks[1])?rock39(AL.rocks[1]):null; }, sky:function(i){ return sky39(i); }, rune:rune39, wayCam:function(){ return WAY_CAM; }};
+//@@ V40
+/* ================= v40 (Kody 2026-11-29 "fix finding 1 and any other fixes we need for sound"): sound and music pass =================
+   Built in AFTER the Pixel Arcade sound block, so these replace its picks. Measured with tools/ears (downloads/jump_man/ears_v39).
+   1 the song "Sky Climb" stays the same notes, but Chromebook speakers barely play below 250 Hz (94% of the old mix sat there):
+     bass up an octave with a soft square edge, kick lighter, arpeggio and lead about twice as loud. It also drops back while paused.
+   3 one sound per Waystone result: the move pick plays a short "learned" zip (only when won), not the round jingle again
+   4 the checkpoint chime waits a moment and is skipped when a Waystone opens on the same floor; it is softer (lowpass, quieter)
+   5 fog hit louder; the fog rising, the Rockfall warning and a rock to the head each get their own sound
+   6 right answer = its own soft rising triangle chime; wrong = a soft low two-note dip, never louder than the right one */
+(function(){
+  var pa=window.__pa||function(){ return false; }, T=function(){ return (typeof performance!=='undefined'?performance.now():Date.now()); };
+  SONG.step=function(ctx,g,i,t,sd){ var bar=Math.floor(i/16), c=JM_CH[bar%4], k=i%16, du=paused?0.45:1;
+    if(k%4===0||k===10){ var bf=c[0]*2*(k===8?1.5:1);
+      mNote(ctx,g.out,'triangle',bf,t,sd*1.8,0.30*du,1800,null); mNote(ctx,g.out,'square',bf,t,sd*1.4,0.035*du,1400,null); }   // bass, an octave up
+    if(k%8===0) mKick(ctx,g.out,t,0.22*du,170,70);
+    if(k%8===4) mHit(ctx,g,g.act,t,0.07,0.16*du,2500);
+    if(k%2===1) mHit(ctx,g,g.act,t,0.02,0.05*du,8000);
+    mNote(ctx,g.act,'square',c[1][JM_ARP[k]],t,sd*0.8,0.12*du,2600,null);                                                  // arpeggio
+    if(bar%8>=4) JM_LEAD.forEach(function(m){ if(m[0]===k) mNote(ctx,g.act,'square',m[1],t,m[2]*sd*0.95,0.15*du,3200,g.echo); });   // lead
+  };
+  var gold0=function(){ if(!pa('gem',0.05,1,3200)) tone(1046.5,1046.5,0,0.14,'triangle',0.08); }, way0=SND.way, gT=null, wayAt=-1e9;
+  SND.gold=function(){ if(T()-wayAt<300) return; clearTimeout(gT); gT=setTimeout(function(){ gT=null; if(T()-wayAt<300) return; gold0(); },80); };
+  SND.way=function(){ wayAt=T(); if(gT){ clearTimeout(gT); gT=null; } return way0.apply(this,arguments); };
+  SND.learn=function(){ if(muted) return; tone(784,1568,0,0.14,'triangle',0.09); tone(1175,1175,0.1,0.16,'triangle',0.06); };
+  SND.crash=function(){ if(!pa('hurt',0.042,1)) tone(300,120,0,0.3,'triangle',0.16); };                                    // fog hit (a heart lost)
+  SND.fogRise=function(){ if(muted) return; tone(523.25,392,0,0.32,'triangle',0.1); tone(466.16,349.23,0.24,0.45,'triangle',0.09); };
+  SND.rockWarn=function(){ if(muted) return; [[988,784],[880,698],[784,622]].forEach(function(f,i){ tone(f[0],f[1],i*0.12,0.13,'triangle',0.08); }); };
+  SND.bonk=function(){ if(!(pa('hurt',0.032,1.3)&&pa('smash',0.04,0.92))) tone(420,160,0,0.2,'triangle',0.16); };
+  SND.crack=function(){ if(!pa('smash',0.036,1.06)) tone(150,90,0,0.12,'triangle',0.08); };                                  // a ledge crumbling
+  SND.correct=function(){ if(muted) return; tone(1046.5,1046.5,0,0.09,'triangle',0.085); tone(1318.5,1318.5,0.075,0.12,'triangle',0.08); tone(1568,1568,0.15,0.28,'triangle',0.072); };
+  SND.miss=function(){ if(muted) return; tone(440,415,0,0.14,'triangle',0.065); tone(349.23,311,0.13,0.3,'triangle',0.065); };
+  window.__G40={ step:SONG.step, snd:SND };
+})();
+//@@ V41
+/* ================= v41 game feel pass (spitz-game-feel, 2026-11-29): presentation only, on top of the v27 juice =================
+   The v27 layer already covers jumps, springs, gems, combos, Summit Rush, bonks, fog hits, crumbles and the Waystone reward.
+   What was missing were the two moments students watch most closely, and both sit OUTSIDE the tower canvas, so they are CSS:
+   1 the answer tile: a right answer pops (scale up with overshoot, soft green glow); a wrong one gets a gentle side nudge only
+   2 the hearts in the left panel: a lost heart gives a short pink ring and a small shake; hearts filled back get a gold ring each
+   Reduce motion: no pop, nudge or shake; the rings stay (they do not move anything). Nothing here reads or changes rules. */
+(function(){ var css=document.createElement('style'); css.textContent=[
+  '@keyframes jmfPop{0%{transform:scale(1)}45%{transform:scale(1.075)}70%{transform:scale(0.985)}100%{transform:scale(1)}}',
+  '@keyframes jmfGlow{0%{box-shadow:6px 6px 0 #0B0F1C,0 0 0 0 rgba(91,227,154,.75)}100%{box-shadow:6px 6px 0 #0B0F1C,0 0 0 22px rgba(91,227,154,0)}}',
+  '@keyframes jmfNudge{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}55%{transform:translateX(5px)}80%{transform:translateX(-2px)}}',
+  '#jm-q .jm-ch.jmf-pop{ animation:jmfPop .26s ease-out, jmfGlow .5s ease-out; z-index:2; }',
+  '#jm-q .jm-ch.jmf-nudge{ animation:jmfNudge .3s ease-out; }',
+  '@keyframes jmfRing{0%{transform:translate(-50%,-50%) scale(.45);opacity:.95}100%{transform:translate(-50%,-50%) scale(1.5);opacity:0}}',
+  '@keyframes jmfShake{0%,100%{transform:translate(-50%,-50%)}30%{transform:translate(calc(-50% - 4px),-50%)}65%{transform:translate(calc(-50% + 3px),-50%)}}',
+  '.jmf-ring{ position:fixed; pointer-events:none; border-radius:50%; border:4px solid; box-sizing:border-box; animation:jmfRing .55s ease-out forwards; z-index:30; }',
+  '.jmf-ring.lost{ border-color:#FF8FB8; } .jmf-ring.gain{ border-color:#FFC23D; }',
+  '.jmf-ring.lost.shake{ animation:jmfRing .55s ease-out forwards, jmfShake .25s ease-out; }',
+  '@media (prefers-reduced-motion: reduce){ #jm-q .jm-ch.jmf-pop, #jm-q .jm-ch.jmf-nudge{ animation:none; } .jmf-ring.lost.shake{ animation:jmfRing .55s ease-out forwards; } }'
+  ].join('\n'); document.head.appendChild(css); })();
+var markAnswered40=markAnswered;
+markAnswered=function(i,fresh){ var r=markAnswered40.apply(this,arguments);
+  if(fresh&&S.q&&!RM()){ var b=$('jm-choices').querySelectorAll('.jm-ch')[i]; if(b){ var cl=S.q.choices[i]&&S.q.choices[i].ok?'jmf-pop':'jmf-nudge';
+      b.classList.remove('jmf-pop','jmf-nudge'); void b.offsetWidth; b.classList.add(cl); setTimeout(function(){ b.classList.remove(cl); },600); } }
+  return r; };
+var heartsSeen41=null;
+function heartRing41(k,kind){ var cv=document.getElementById('jmr-sl'); if(!cv) return; var R=cv.getBoundingClientRect(); if(!R.width) return;
+  var s=R.width/352, d=document.createElement('div'); d.className='jmf-ring '+kind+(kind==='lost'&&!RM()?' shake':'');
+  var sz=Math.round(96*s); d.style.width=d.style.height=sz+'px'; d.style.left=Math.round(R.left+(48+k*90+38)*s)+'px'; d.style.top=Math.round(R.top+(446+35)*s)+'px';
+  document.body.appendChild(d); setTimeout(function(){ d.remove(); },650); }
+setInterval(function(){ if(!S||!S.started||S.over){ heartsSeen41=null; return; } var h=S.hearts|0;
+  if(heartsSeen41!==null&&h!==heartsSeen41&&!document.hidden){ if(h<heartsSeen41) for(var k=h;k<heartsSeen41;k++) heartRing41(k,'lost');
+    else for(var k2=heartsSeen41;k2<h;k2++) (function(k3,n){ setTimeout(function(){ heartRing41(k3,'gain'); },n*90); })(k2,k2-heartsSeen41); }
+  heartsSeen41=h; },80);
+window.__G41={ ring:heartRing41 };
+//@@ V42
+/* ================= v42 (Kody 2026-11-29 "all of those should be fixed": balance check of v41, reviews/balance_super_jump_man_v41_2026-11-29) =================
+   1 WAYSTONE PACE: a Waystone is never sooner than 20 s of climbing after the last one (it moves up a floor). A skilled climber got 38-50
+     questions a run; bots now: skilled all right 20-22, slower all right 16-18 (was 16-20).
+   2 a reload in mid-fall keeps the fall: the save notes how low you have fallen below your last ledge (and saves as the page closes);
+     on reload you stand on the highest ledge at or below that height, not back on the ledge you jumped from.
+   3 standing still: the 6 s idle sign says "MOVE! ROCKS ARE FALLING" in a Rockfall stretch (it only spoke of the fog before).
+   4 restart box (Shift+R): the Y key does nothing; "Yes" needs a second tap within 3 s ("Tap again to start over"). This game only:
+     the shared kit is untouched.
+   5 when the Wall Kick goal appears, a pop says how to do one.
+   6 the stuck slowdown (fog at 40%) lasts 8 s per stuck spot and only while you are pressing keys; its hint says so on screen. */
+WAY_MIN_S=20;
+/* 2 */
+var save42=save;
+save=function(){ try{ if(S&&S.started&&!S.over&&P&&!P.on&&!S.way&&!S.offer){ var lp=plats[S.pi||0]; S.fallH=(lp&&P.h<lp.h-40)?Math.round(P.h):null; } else if(S) S.fallH=null; }catch(e){}
+  return save42.apply(this,arguments); };
+addEventListener('pagehide',function(){ try{ if(S&&S.started&&!S.over&&!STALE&&localStorage.getItem(KEY)!==null) save(); }catch(e){} });   /* only a run that is still saved: a wipe or a new game stays wiped */
+var resetTower42=resetTower;
+resetTower=function(){ resetTower42.apply(this,arguments);
+  if(S&&S.started&&!S.over&&S.fallH!=null){ var i=S.pi||0, fh=S.fallH; S.fallH=null;
+    if(plats[i]&&fh<plats[i].h){ while(i>0&&plats[i].h>fh+1) i--; var p=plats[i]; S.pi=i; P.on=p; P.h=p.h; P.x=p.floor?W/2:cxAt(p,gt); P.lastI=i; P.vx=0; P.vy=0; cam=P.h; } } };
+/* 3 (the idle sign after 6 s already existed; on the shared test machine it showed late) now names the rocks in a Rockfall stretch: see drawNudge */
+/* 4 */
+(function(){ var y=$('sz-askyes'), armed=0, T=null; if(!y) return; var label=y.textContent.replace(/\s*\(Y\)\s*$/,''); y.textContent=label;
+  function disarm(){ armed=0; clearTimeout(T); y.textContent=label; y.classList.remove('arm42'); }
+  addEventListener('keydown',function(e){ var a=$('sz-ask'); if(!a||a.hidden) return; if((e.key||'').toLowerCase()==='y'){ e.preventDefault(); e.stopImmediatePropagation(); } },true);
+  addEventListener('click',function(e){ if(!e.target||e.target.id!=='sz-askyes') return; if(armed) { disarm(); return; }
+    e.preventDefault(); e.stopImmediatePropagation(); armed=1; y.textContent='Tap again to start over'; y.classList.add('arm42'); clearTimeout(T); T=setTimeout(disarm,3000); },true);
+  new MutationObserver(function(){ var a=$('sz-ask'); if(a&&a.hidden&&armed) disarm(); }).observe($('sz-ask'),{attributes:true,attributeFilter:['hidden']});
+  window.__G42ask=function(){ return {armed:armed,label:y.textContent}; }; })();
+/* 5 */
+var makeGoal42=makeGoal;
+makeGoal=function(k){ var g=makeGoal42.apply(this,arguments); if(k==='bounce'&&S&&S.started&&!S.over&&P) setTimeout(function(){ if(!S.over) pop(P.x,P.h+260,'WALL KICK GOAL','jump just as you hit a side wall','#7CF0FF',true); },400); return g; };
+/* 6 */
+var STUCK_FOG_S=8;
+fogSpeed=function(){ var slow=STUCK_HINT>0&&stuckT>=STUCK_HINT&&stuckT<STUCK_HINT+STUCK_FOG_S&&gt-inputAt<2; return fogSpeed37()*(slow?STUCK_FOG:1); };
+var pop42=pop; pop=function(x,h,t,s){ if(t==='RUN, THEN JUMP') s='fog slowed for 8 s'; return pop42.apply(this,[x,h,t,s].concat([].slice.call(arguments,4))); };
+window.__G42={ fallH:function(){ return S.fallH; } };
+//@@ V43
+/* ================= v43 (Kody 2026-11-29 "make the stings"): three chiptune stings built from the song "Sky Climb" =================
+   Same instruments as the song (square lead + triangle, triangle bass an octave down), C major, the lead motif G-E-G-A-G.
+   Unison and octaves only, every note in the key. They replace three stock Pixel Arcade sounds, so the big moments quote the game's
+   own tune: a won Waystone (short, 1.0 s), the end-of-run win (2.3 s), and the fog ending (1.9 s, gentle, lands on C major).
+   Goals keep the pack's "extra life" sound, so a goal and a Waystone no longer sound the same. */
+(function(){
+  var G5=783.99,E5=659.25,A5=880,C6=1046.5,D6=1174.66,E6=1318.51,G6=1567.98,D5=587.33,C5=523.25,B5=987.77;
+  function lead(f,t,d,v){ tone(f,f,t,d,'square',0.045*v); tone(f,f,t,d,'triangle',0.1*v); }
+  function bass(f,t,d,v){ tone(f,f,t,d,'triangle',0.16*v); }
+  function play(notes,bs,v){ if(muted) return; notes.forEach(function(n){ lead(n[0],n[1],n[2],v); }); (bs||[]).forEach(function(n){ bass(n[0],n[1],n[2],v); }); }
+  /* Waystone won: the motif, quick, up to C */
+  SND.wayWon=function(){ var u=0.075; play([[G5,0,u*1.4],[E5,u,u*1.4],[G5,u*2,u*1.4],[A5,u*3,u*1.4],[C6,u*4,0.55]],[[261.63,u*4,0.5]],0.41); };
+  /* win: the motif at song speed, a climb to G6, then home on C6 over a C bass octave */
+  SND.win=function(){ var u=0.1; play([[G5,0,u*2.6],[E5,u*3,u*0.9],[G5,u*4,u*1.8],[A5,u*6,u*1.8],[G5,u*8,u*1.8],[C6,u*10,u*0.9],[E6,u*11,u*0.9],[G6,u*12,u*1.8],[E6,u*14,u*0.9],[C6,u*15,0.85]],
+      [[130.81,0,u*2.6],[110,u*4,u*3.6],[87.31,u*8,u*1.8],[98,u*10,u*4.6],[130.81,u*15,0.85],[261.63,u*15,0.85]],1.08); };
+  /* fog ending: the motif slowed, stepping down G-E-D-C over A-F-G-C: a soft "next time", not a buzzer */
+  SND.over=function(){ var u=0.16; play([[G5,0,u*0.9],[E5,u,u*0.9],[G5,u*2,u*0.9],[A5,u*3,u*1.8],[G5,u*5,u*0.9],[E5,u*6,u*0.9],[D5,u*7,u*0.9],[C5,u*8,0.6]],
+      [[220,u*3,u*1.8],[174.61,u*5,u*1.8],[196,u*7,u*0.9],[130.81,u*8,0.6]],0.57); };
+  window.__G43={ wayWon:SND.wayWon, win:SND.win, over:SND.over };
+})();
+//@@ V45
+/* ================= v45 (Kody 2026-11-29: "wall jumping is just kinda insane... hug a wall and wall jump into double/triple... no real danger"):
+   late-game danger for wall chains, the crazy moves stay.
+   1 THORN WALLS from Ice Peaks (250 m) up: red thorn stretches on one side wall at a time, closer together in each higher zone.
+     You can't kick off thorns, and touching them in the air knocks you away and costs a heart (same rules as a rock: one heart at most
+     per 12 s, never the last heart). A banner names them the first time.
+   2 in a Rockfall stretch, a climber who hugs a wall gets more rocks dropped right at them.
+   3 fog runs 15% faster in Star Tower and 30% faster in Moon Base. */
+var TH_FROM=5000, TH_LEN=380, thornT=0, thornSaid=false, TH_FOG=[1,1,1,1.15,1.3];
+function thPeriod(h){ var z=zoneIx(h/20); return z>=4?620:z>=3?820:1080; }
+function thornSide(h){ if(h<TH_FROM) return 0; var p=thPeriod(h), d=h-TH_FROM, k=Math.floor(d/p); if(d-k*p<p-TH_LEN) return 0; return k%2?-1:1; }   /* 1 = left wall, -1 = right */
+function thornBody(){ var a=thornSide(P.h+8), b=thornSide(P.h+PH-8); return a||b; }
+function nearSide(){ return P.x<PW/2+12?1:P.x>W-PW/2-12?-1:0; }
+function thornHit(side){ thornT=0.7; P.vx=side*400; P.vy=Math.min(P.vy,-280); P.wallT=-9; endCombo(); CB.on=false; shk=RM()?0:8; SND.bonk(); fxAdd('bonk',P.x,P.h);
+  if(S.hearts>1&&!hurtSafe()){ S.hearts--; hurtAt=S.climbT||0; pop(P.x,P.h+160,'THORNS!',S.hearts+(S.hearts===1?' heart left':' hearts left'),'#FF4D6D',true); hud(); save(); } else pop(P.x,P.h+160,'THORNS!','',"#FF4D6D"); }
+var doJump45=doJump; doJump=function(vm){ var side=nearSide(), th=!P.on&&side&&thornBody()===side, had=S.mv.wall;
+  if(th){ S.mv.wall=0; P.wallT=-9; } try{ doJump45(vm); } finally { if(th) S.mv.wall=had; } };
+var rockStep45=rockStep; rockStep=function(dt){ var n0=rocks.length; rockStep45(dt); if(S.over) return;
+  if(rocks.length>n0){ var r=rocks[rocks.length-1]; if(r.warn>0&&(P.x<150||P.x>W-150)&&Math.random()<0.6) r.x=Math.max(60,Math.min(W-60,P.x)); }
+  thornT-=dt; var side=nearSide();
+  if(!P.on&&side&&thornT<=0&&thornBody()===side) thornHit(side);
+  if(!thornSaid&&(thornSide(cam+700)||thornSide(cam+350)||thornSide(cam))){ thornSaid=true; banner={t0:now(),txt:'Thorn Walls!',sub:"you can't kick off red walls",kind:'rock'}; SND.rockWarn(); } };
+var fogSpeed45=fogSpeed; fogSpeed=function(){ return fogSpeed45()*TH_FOG[zoneIx((S.top||0)/20)]; };
+var th45=false, drawWalls45=drawWalls; drawWalls=function(){ drawWalls45(); th45=true; };
+var drawMan45=drawMan; drawMan=function(x,y,ghost){ if(th45){ th45=false; cx.save(); cx.globalAlpha=1; drawThorns(); cx.restore(); } return drawMan45(x,y,ghost); };   /* thorns go over the backdrop and ledges, under the climber */
+function drawThorns(){ var tw=18, k=RM()?0:Math.sin(gt*5)*1.5;
+  for(var y=-12;y<H+12;y+=2){ var h=cam+640-y, s=thornSide(h); if(!s) continue; var x0=s>0?0:W-tw-3;
+    cx.fillStyle='#5A1022'; cx.fillRect(x0,y,tw+3,2); cx.globalAlpha=0.14; cx.fillStyle='#FF4D6D'; cx.fillRect(s>0?tw+3:W-tw-3-34,y,34,2); cx.globalAlpha=1; }
+  var y0=Math.floor((cam+640)/16)*16;     /* one thorn every 16 px of height, pointing into the tower */
+  for(var hh=y0-H-32;hh<=y0+32;hh+=16){ var s2=thornSide(hh+8); if(!s2) continue; var ys=Math.round(sy(hh+16)), bx=s2>0?tw+3:W-tw-3;
+    for(var r=0;r<8;r++){ var len=Math.round((r<4?r+1:8-r)*6+k); cx.fillStyle='#1B1328'; cx.fillRect(s2>0?bx:bx-len-2,ys+r*2-1,len+2,4); }
+    for(r=0;r<8;r++){ var l2=Math.round((r<4?r+1:8-r)*6+k)-2; if(l2<=0) continue; cx.fillStyle=r<3?'#FF8FA3':'#FF3B5C'; cx.fillRect(s2>0?bx:bx-l2,ys+r*2,l2,2); } } };
+window.__G45={side:thornSide, from:TH_FROM, said:function(){ return thornSaid; }};
+//@@ V46
+/* ================= v46 thorn look pass (Kody 2026-11-30 "thorns make it so much better. should we update the look" -> yes to all 3):
+   1 thorns fit each zone: icy spikes in Ice Peaks, purple crystal shards in Star Tower, yellow electric spikes in Moon Base;
+     every thorn keeps a red edge so "red = don't kick" holds everywhere
+   2 a red warning notch blinks (2 a second, steady with Reduce Motion) at the top of the wall before a thorn stretch scrolls in
+   3 a hit throws thorn chips off the wall and flashes that stretch of wall red */
+var TH46=[null,null,{a:'#F2FBFF',b:'#9FD0F5'},{a:'#D9A8FF',b:'#8A3FE0'},{a:'#FFF7A8',b:'#FFC21A'}], chips46=[], flash46=null;
+function th46(h){ return TH46[Math.max(2,zoneIx(h/20))]; }
+drawThorns=function(){ var tw=18, k=RM()?0:Math.sin(gt*5)*1.5, y, h, s;
+  for(y=-12;y<H+12;y+=2){ h=cam+640-y; s=thornSide(h); if(!s) continue; var x0=s>0?0:W-tw-3;
+    cx.fillStyle='#5A1022'; cx.fillRect(x0,y,tw+3,2); cx.globalAlpha=0.14; cx.fillStyle='#FF4D6D'; cx.fillRect(s>0?tw+3:W-tw-3-34,y,34,2); cx.globalAlpha=1; }
+  if(flash46&&!RM()){ var fe=(now()-flash46.t0)/1000; if(fe<0.35){ cx.globalAlpha=0.55*(1-fe/0.35); cx.fillStyle='#FF3B5C'; var fy=Math.round(sy(flash46.h+140)); cx.fillRect(flash46.side>0?0:W-tw-3-30,fy,tw+33,280); cx.globalAlpha=1; } }
+  var y0=Math.floor((cam+640)/16)*16;
+  for(var hh=y0-H-32;hh<=y0+32;hh+=16){ var s2=thornSide(hh+8); if(!s2) continue; var ys=Math.round(sy(hh+16)), bx=s2>0?tw+3:W-tw-3, z=zoneIx(hh/20), c=th46(hh), r, len;
+    var tall=z>=3?((hh/16)%2?1.15:0.8):1;                 /* crystal and electric spikes alternate long and short */
+    for(r=0;r<8;r++){ len=Math.round(((r<4?r+1:8-r)*7)*tall+k); cx.fillStyle='#1B1328'; cx.fillRect(s2>0?bx:bx-len-2,ys+r*2-1,len+2,4); }
+    for(r=0;r<8;r++){ len=Math.round(((r<4?r+1:8-r)*7)*tall+k)-2; if(len<=0) continue; cx.fillStyle='#FF3B5C'; cx.fillRect(s2>0?bx:bx-len,ys+r*2,len,2);   /* red edge */
+      var inl=len-4; if(inl>0&&r>0&&r<7){ cx.fillStyle=r<3?c.a:c.b; cx.fillRect(s2>0?bx:bx-inl,ys+r*2,inl,2); } }
+    if(z>=4&&!RM()&&((Math.floor(gt*8)+hh/16)%7===0)){ cx.fillStyle='#FFFFFF'; var tx=s2>0?bx+20:bx-24; cx.fillRect(tx,ys+5,4,2); cx.fillRect(tx+(s2>0?4:-4),ys+3,4,2); cx.fillRect(tx+(s2>0?8:-8),ys+7,4,2); } }
+  var top=cam+640;                                           /* warning: thorns just above the screen */
+  for(var a=20;a<=300;a+=20){ var s3=thornSide(top+a); if(!s3) continue; if(thornSide(top-4)===s3) break;
+    if(RM()||Math.floor(gt*4)%2===0){ var nx=s3>0?tw+5:W-tw-5, d=s3>0?1:-1; cx.fillStyle='#1B1328'; cx.fillRect(s3>0?nx-2:nx-30,4,32,30); cx.fillStyle='#FF3B5C';
+      for(var q=0;q<6;q++){ var l=q<3?(q+1)*8:(6-q)*8; cx.fillRect(d>0?nx:nx-l,6+q*4,l,4); } cx.fillStyle='#FFFFFF'; cx.fillRect(d>0?nx+3:nx-7,14,4,6); cx.fillRect(d>0?nx+3:nx-7,22,4,3); }
+    break; }
+  if(chips46.length){ var tn=now(); chips46=chips46.filter(function(o){ return tn-o.t0<650; });
+    chips46.forEach(function(o){ var e=(tn-o.t0)/1000; cx.globalAlpha=Math.min(1,(0.65-e)/0.25); cx.fillStyle='#1B1328'; var X=Math.round(o.x+o.vx*e), Y=Math.round(sy(o.h+o.vy*e-900*e*e)); cx.fillRect(X-1,Y-1,o.s+2,o.s+2); cx.fillStyle=o.c; cx.fillRect(X,Y,o.s,o.s); }); cx.globalAlpha=1; } };
+var thornHit46=thornHit; thornHit=function(side){ thornHit46(side); flash46={side:side,h:P.h,t0:now()}; if(RM()) return; var c=th46(P.h), x=side>0?24:W-24;
+  for(var i=0;i<10;i++) chips46.push({x:x,h:P.h+20+Math.random()*40,vx:side*(120+Math.random()*260),vy:120+Math.random()*320,s:i%3?4:6,c:i%3===0?'#FF3B5C':i%2?c.a:c.b,t0:now()}); };
+window.__G46={chips:function(){ return chips46.length; }, flash:function(){ return flash46; }, theme:th46};

@@ -24,7 +24,7 @@ const ok=(c,m,v)=>{ if(!c) fails++; console.log(c?'  ok':'  FAIL',m,v===undefine
  // 3 Waystone: 2 right from 1 heart fills all 3 hearts; the next Waystone is 30 ledges on; after 18 s of climbing it moves to the next floor
  const wy=await p.evaluate(()=>{ const G=__G,S=G.state(),P=G.man(),pl=G.plats(); const land=i=>{ while(pl.length<=i+5){ P.on=null; P.h+=2500; P.vy=0; G.step(1/60); } const q=G.plats()[i]; P.on=q; P.h=q.h; P.x=q.floor?300:G.cxAt(q); P.vx=0; P.vy=0; P.lastI=i; S.pi=i; S.top=Math.max(S.top,q.h); S.fog=q.h-900; };
    land(S.nextWay); G.step(1/60); G.step(1/60); const opened=!!S.way, at=S.way&&S.way.i; S.hearts=1; for(let k=0;k<2;k++){ const i=S.q.choices.findIndex(c=>c.ok); S.qDone=false; G.ans(i); if(S.way) G.newQ(); } G.pick();
-   const out={opened,at,hearts:S.hearts,next:S.nextWay}; land(at+3); for(let k=0;k<60*17;k++){ land(at+3); G.step(1/60); } out.at17=S.nextWay; for(let k=0;k<60*3;k++){ land(at+3); G.step(1/60); } out.at20=S.nextWay; out.floor=(Math.floor((at+3)/10)+1)*10; return out; });
+   const out={opened,at,hearts:S.hearts,next:S.nextWay}; land(at+3); for(let k=0;k<60*17;k++){ land(at+3); G.step(1/60); } out.at17=S.nextWay; for(let k=0;k<60*4;k++){ land(at+3); G.step(1/60); } out.at20=S.nextWay;   /* v42: never sooner than 20 s, so check at 21 s */ out.floor=(Math.floor((at+3)/10)+1)*10; return out; });
  ok(wy.opened&&wy.hearts===3,'2 right at a Waystone refills all hearts',wy);
  ok(wy.next===wy.at+30&&wy.at17===wy.at+30&&wy.at20===wy.floor,'the next Waystone is 30 ledges on, and after 18 s of climbing it moves to the next floor',wy);
  await p.close();

@@ -279,6 +279,9 @@ if os.path.exists(SOUND_BLOCK):
     t = t.replace('\n})();\n', '\n' + sb.rstrip('\n') + '\n})();\n')
 else:
     print('WARNING: no sound block at', SOUND_BLOCK, '- built with code sounds only')
+# ---- v40 sound pass (Kody 2026-11-29): after the sound block, so its picks are replaced. See the V40 part of remaster.js
+_e = t.rindex('\n})();\n', 0, t.index('<script>\n/* v35:') if '<script>\n/* v35:' in t else len(t)); assert 'PIXEL ARCADE SOUNDS' not in t or t.rindex('/PIXEL ARCADE SOUNDS') < _e
+t = t[:_e] + '\n' + parts['V40'].rstrip('\n') + '\n' + parts['V43'].rstrip('\n') + t[_e:]   # v43 stings, also after the sound block
 # ---- v10 harder platforming (Kody 2026-11-24 "make the platforming and the jumps hard, not just the fog"). Measured reach with
 # no upgrades: standing jump 147 px up, half-speed run 297, full run 392. v11 (Kody: running jumps 'mean', picked 'soften a lot'):
 # most rises stay standing-jump height (108-138 px); by ledge 140 up to 1 ledge in 5 is a tall one (175-220 px) that needs a run.
@@ -487,6 +490,17 @@ t = swap(t, "2 right: a new move and a heart back. Miss one", "2 right: a new mo
 t = swap(t, "S.fogOut?'The fog caught you! Right answers push it back, so keep going next time.':'Time!'", "S.fogOut?(S.answered<6?'The fog caught you! Take a running jump to climb faster.':'The fog caught you! Right answers push it back, so keep going next time.'):'Time!'")
 # ---- v38: small polish (welcome back after a reload, kinder low-score board line)
 t = swap(t, "/* ================= START / END", parts['V38'] + "\n/* ================= START / END")
+# ---- v39: final art pass (Kody 2026-11-29 "All"): see the V39 part of remaster.js
+t = swap(t, "/* ================= START / END", parts['V39'] + "\n/* ================= START / END")
+# ---- v41: game feel pass (answer tile pop/nudge, heart rings): see the V41 part of remaster.js
+t = swap(t, "/* ================= START / END", parts['V41'] + "\n/* ================= START / END")
+# ---- v42: balance check fixes (Kody 2026-11-29 "all of those should be fixed"): see the V42 part of remaster.js
+t = swap(t, "/* ================= START / END", parts['V42'] + "\n/* ================= START / END")
+# ---- v45: late-game wall danger (thorn walls, rocks at wall huggers, faster top-zone fog): see the V45 part of remaster.js
+t = swap(t, "/* ================= START / END", parts['V45'] + "\n/* ================= START / END")
+# ---- v46: thorn look pass (zone thorns, warning notch, hit chips + flash): see the V46 part of remaster.js
+t = swap(t, "/* ================= START / END", parts['V46'] + "\n/* ================= START / END")
+t = swap(t, "if(S.way||S.offer){ cam+=(P.h-cam)*Math.min(1,dt*6); return; }", "if(S.way||S.offer){ cam+=(P.h+wayCamT()-cam)*Math.min(1,dt*6); return; }")
 HOOKS = r"""<script>
 /* v35: the full test hooks stay only where tests run: a test copy opened from disk (name ends _mult, _test or _candidate, or
    it sits in the build's out/ folder), or localhost (QA checks). On the site __G.state() hands out a copy and the other
