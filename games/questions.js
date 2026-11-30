@@ -1723,7 +1723,7 @@ function makeSys(PFX){
   var RED='#E0262B', BLUE='#1C64D9';
   /* graph: window −6..6 on a WHITE card (Kody, 2026-11-30: dark graphs looked off on bright game cards). Line 1 red, line 2 blue; a second copy of the same line is drawn dashed on top */
   function graphSVG(L1,L2,same){ var S=380, u=S/12, X=function(x){ return ((x+6)*u).toFixed(1); }, Y=function(y){ return ((6-y)*u).toFixed(1); }, h='<rect x="0" y="0" width="'+S+'" height="'+S+'" rx="14" fill="#FFFFFF"/>';
-    for(var i=-6;i<=6;i++){ h+='<line x1="'+X(i)+'" y1="0" x2="'+X(i)+'" y2="'+S+'" stroke="#D3D9E3" stroke-width="2"/><line x1="0" y1="'+Y(i)+'" x2="'+S+'" y2="'+Y(i)+'" stroke="#D3D9E3" stroke-width="2"/>'; }
+    for(var i=-6;i<=6;i++){ h+='<line x1="'+X(i)+'" y1="0" x2="'+X(i)+'" y2="'+S+'" stroke="#A9B3C3" stroke-width="2"/><line x1="0" y1="'+Y(i)+'" x2="'+S+'" y2="'+Y(i)+'" stroke="#A9B3C3" stroke-width="2"/>'; }
     h+='<line x1="0" y1="'+Y(0)+'" x2="'+S+'" y2="'+Y(0)+'" stroke="#3B4252" stroke-width="3"/><line x1="'+X(0)+'" y1="0" x2="'+X(0)+'" y2="'+S+'" stroke="#3B4252" stroke-width="3"/>';
     [-4,-2,2,4].forEach(function(n){ h+='<text x="'+X(n)+'" y="'+(+Y(0)+24)+'" text-anchor="middle" font-size="20" fill="#3B4252" stroke="#FFFFFF" stroke-width="5" paint-order="stroke"'+FONT+'>'+num(n)+'</text>'+
       '<text x="'+(+X(0)-8)+'" y="'+(+Y(n)+7)+'" text-anchor="end" font-size="20" fill="#3B4252" stroke="#FFFFFF" stroke-width="5" paint-order="stroke"'+FONT+'>'+num(n)+'</text>'; });
@@ -1876,7 +1876,7 @@ function dedupe(q){ try{ q.visual=light(q.visual); }catch(e){} try{ var ex=' '+p
    well on the bright game cards. Grid light gray, axes and numbers dark, table/mapping text dark, line colors deepened so they stand out on
    white. Yellow dots stay bright (they have a dark outline); yellow arrows and labels turn amber. Systems of equations draws white already. */
 var LIGHT=[['fill="#FFF04D" stroke="#0E1016"','fill="#FFC400" stroke="#0E1016"'],['fill="#0E1016"','fill="#FFFFFF"'],
-  ['#2A3142','#D3D9E3'],['#343B4D','#B9C1CE'],['#C9D1E0','#3B4252'],['#9BA5B8','#3B4252'],['#F2F4F8','#1C2130'],['"#232838"','"#E9EDF3"'],['"#1C2130"','"#F1F4F8"'],
+  ['#2A3142','#A9B3C3'],['#343B4D','#B9C1CE'],['#C9D1E0','#3B4252'],['#9BA5B8','#3B4252'],['#F2F4F8','#1C2130'],['"#232838"','"#E9EDF3"'],['"#1C2130"','"#F1F4F8"'],
   ['#FF4B4B','#E0262B'],['#FFF04D','#B36A00'],['#3DE0FF','#0A84C2'],['#FF8BD8','#C2187A'],['#FF3DB4','#D0157E'],['#FFE14D','#FFC400'],['#2DE2C8','#0E9F8C']];
 function light(svg){ if(!svg||svg.indexOf('<svg')<0||svg.indexOf('data-light')>=0) return svg;
   var s=svg.replace(/#[0-9A-Fa-f]{6}/g,function(c){ return c.toUpperCase(); });
@@ -1911,9 +1911,16 @@ function forGame(PFX){
       if(!set.big) for(var j=q.choices.length-1;j>0;j--){ var x=Math.floor(Math.random()*(j+1)), c=q.choices[j]; q.choices[j]=q.choices[x]; q.choices[x]=c; }
       return keep(q,r.n); }
     return keep(fresh(),0); }
+  /* no repeats back to back (Kody, 2026-11-30): a question that matches one of the last few, picture and choices included, is drawn again,
+     and when the link has more than one kind of question the same kind doesn't come twice in a row (it would look like the same question) */
+  var recent=[], kinds=0; picked.forEach(function(t){ kinds+=t[2].length; });
+  function sig(q){ return q.prompt+'|'+(q.visual||'')+'|'+q.choices.map(function(c){ return c.key||c.html; }).sort().join('/'); }
   function fresh(){ var q; for(var n=0;n<20;n++){ if(!topicBag.length) topicBag=bag.slice().sort(function(){ return Math.random()-0.5; });
-      var t=topicBag.pop(), list=t[2], type; do{ type=list[Math.floor(Math.random()*list.length)]; }while(type===lastType&&list.length>1); lastType=type;
+      var t=topicBag.pop(), list=t[2], type; do{ type=list[Math.floor(Math.random()*list.length)]; }while(type===lastType&&list.length>1);
+      if(type===lastType&&kinds>1&&id!=='mult'&&n<10){ topicBag.unshift(t); continue; }   /* put it back for later, so topic weights stay the same */
+      lastType=type;
       q=dedupe(Q.build(type)); q.topic=t[1];
+      var s=sig(q); if(recent.indexOf(s)>=0&&n<19) continue; recent.push(s); if(recent.length>8) recent.shift();
       if(id!=='mult') return q;
       var k=Math.min(q.data.a,q.data.b)+'x'+Math.max(q.data.a,q.data.b); if(k!==lastFact){ lastFact=k; return q; } }
     return q; }
