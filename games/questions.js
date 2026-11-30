@@ -1729,7 +1729,7 @@ function makeSys(PFX){
       '<text x="'+(+X(0)-8)+'" y="'+(+Y(n)+7)+'" text-anchor="end" font-size="20" fill="#9BA5B8"'+FONT+'>'+num(n)+'</text>'; });
     function ln(L,col,w,dash){ return '<line x1="'+X(-7)+'" y1="'+Y(yAt(L,-7))+'" x2="'+X(7)+'" y2="'+Y(yAt(L,7))+'" stroke="'+col+'" stroke-width="'+w+'" stroke-linecap="round"'+(dash?' stroke-dasharray="14 12"':'')+'/>'; }
     h+=same? ln(L1,RED,10)+ln(L2,BLUE,5,true) : ln(L1,RED,6)+ln(L2,BLUE,6);
-    return '<svg class="'+PFX+'-graph" width="'+S+'" height="'+S+'" viewBox="0 0 '+S+' '+S+'" role="img" aria-label="Graph of two lines, one red and one blue">'+h+'</svg>'; }
+    return '<svg class="'+PFX+'-graph" width="'+S+'" height="'+S+'" viewBox="0 0 '+S+' '+S+'" role="img" aria-label="'+(same?'Graph of one red line with a blue dashed line on top of it':'Graph of two lines, one red and one blue')+'">'+h+'</svg>'; }
   /* a line that stays readable in the window: it must cross at least 6 units of x inside −6..6 */
   function inView(L){ var n=0; for(var x=-6;x<=6;x++){ var y=yAt(L,x); if(y>=-6&&y<=6) n++; } return n>=6; }
   /* lines that look clearly different (at least ~25° apart) */
