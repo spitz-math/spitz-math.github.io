@@ -106,3 +106,53 @@ Go-live steps: GO_LIVE.md. Gameplay check adapter draft: qa_adapter_jump_man.js.
 - v37 (Kody 2026-11-27 "Fix all" after the v36 balance check, /mnt/project-files/reviews/balance_super_jump_man_v36_2026-11-27/): STUCK HELP (6 s without new height while keys are in use = hint + fog at 40%; 10 s = Boost Jump until you get higher; idling gets none), 2 right refills ALL hearts, HURT_SAFE 12 s, FOG_HIT_CALM 8, FOG_MERCY 300, WAYSTONE PACE (every 30 ledges, or the next floor once 18 s of climbing have passed since the last one; S.wayAt lists passed Waystone ledges and isWayFloor/nextWayAfter no longer follow a fixed grid), the wall goal counts real Wall Kicks only, height pays 2 points a metre, restart box closes on any key but Y, name box ignores typing for 1.5 s after a restart, fog-out advice for short runs, 4 saves a second. `__G37.tune({...})`, `__G37.pace(s,min)`, `__G37.kickAir(b)` for sims. tests/v37.js; v4 and v28 updated for the 12 s rule; v4's rockfall check now stands in the real rock stretch (still fails on about 1 tower in 4).
   Bots (6 runs each): slower climber all right 14-22 questions, alive at 5:00 in 6 of 6 (v36: 6-8, out by 2:51); 70% right 6-23; all wrong 8-12, out at 2:43-4:00. Strong all right 11,373-12,514 with 20 questions. Jump mashing with all answers right still reaches about 21,800 in 4 of 6 runs (2,851-21,793); with all wrong 1,689-3,289. WAY_MIN_S and KICK_AIR were tried against it and left off.
 - v38 (Kody 2026-11-28 "fix the small polishes"): "Welcome back!" pause card after a reload, the "Not this time" card says "next Waystone in 30 ledges or less", a run under 30% right gets a next-run line instead of "Get 70% right to make the board" (game-side MutationObserver on #jm-end .spz-board; scorecode.js untouched), tests/v4.js rockfall check stays inside ledges 21-28 (was flaky about 1 in 4). Jump mashing finding from the v36 balance check was withdrawn: a skilled aiming bot scores 21-26k, above mashing. tests/v38.js.
+- v39 (Kody 2026-11-29 "All" on the pre-launch art pass, /mnt/project-files/reviews/art_pass_super_jump_man_2026-11-29/): V39 part in remaster.js.
+  Waystone card in the Burger Blaster card look (gold frame, tilt, coin numbers, check/cross slots, "Space or Enter" footer; Space also goes on) high
+  in the tower, camera drops 200 px during a Waystone (wayCamT) so the climber and stone show below it; New move card in the same frame. Rocks
+  recoloured to grey stone in code. Skies: each row's main colour is blended down the column (running sums, made one per 250 ms on the title
+  screen), the Ice Peaks aurora squiggle removed and redrawn as a soft curtain, drifting clouds / pink streaks / twinkling stars / a shooting star.
+  Summit lantern: round glow + outlined SUMMIT tag; reaching it shows a "Summit!" banner. Zone banners on a plate (title above the small line).
+  Moving-ledge arrows outside the ends. Waystone rune = up arrow (crosshair painted out); Waystones and gems drawn after the ledges.
+  End screen on the title painting with the gold card and a gold Play again. Right panel top shows the zone; Moves lists moves still to learn (dim, "?").
+  Side text 24 px+ (12 px at 960x540), Combo row moved clear of the F pill, title keycap text 22 px+. Fog = soft rising mist (pale in Star/Moon).
+  First-jump arrow hidden under the idle sign; big pops clamp by their width. Title painting + hub card climber recoloured to the sprite's darker
+  skin and dark hair (art/skin39.py, used by make_title.py and make_hubcard.py -> games/cards/jump_man_multiplication.webp).
+  Fix found by the tests: a tab that just reopened a saved run no longer saves (timer save) until a key or a run change, so it can't mark the playing tab stale.
+  Tests: tests/v39.js (12 checks); run_tests.sh runs it. 6x slowdown fps same as v38 (23-26).
+- v40 (Kody 2026-11-29 "fix finding 1 and any other fixes we need for sound", audit downloads/jump_man/ears_v39/findings.md): V40 part in
+  remaster.js, built in AFTER the Pixel Arcade sound block (build.py) so it replaces those picks. Song: same notes, bass an octave up
+  with a soft square edge, lighter kick, arpeggio and lead louder (share above 250 Hz 6% -> about 55%; laptop-speaker level +7 dB),
+  drops about 8 dB while paused. Waystone: lost round no second thud, move pick plays a short "learned" zip only when won (was the
+  round jingle again, even on a lost card). Checkpoint chime waits 80 ms and is skipped when a Waystone opens; softer (lowpass 3.2 kHz).
+  Fog hit louder (-40 -> -32 LUFS); own sounds for the fog rising, the Rockfall warning and a rock to the head; right answer = rising
+  3-note triangle chime, wrong = soft low 2-note dip (about 3 dB under the right one). Tests: tests/v40.js (6 checks).
+- v41 game feel pass (spitz-game-feel, 2026-11-29): V41 part, CSS only, on top of the v27 juice (which already covers the tower).
+  Right answer tile pops (scale overshoot + green glow), wrong tile nudges sideways; a lost heart rings pink and shakes in the left
+  panel, refilled hearts ring gold one after another. Reduce motion: no pop, nudge or shake. Tests: tests/v41.js (7 checks).
+- v42 balance check fixes (Kody 2026-11-29 "all of those should be fixed", reviews/balance_super_jump_man_v41_2026-11-29/RESULTS.md):
+  V42 part. WAY_MIN_S 20 (bots: skilled all right 20-22 questions, was 38-50; slower all right 16-20, unchanged); a save in mid-fall
+  keeps S.fallH (plus a save on pagehide) and a reload stands you on the highest ledge at or below it; the 6 s idle sign says
+  "MOVE! ROCKS ARE FALLING" in a Rockfall stretch; restart box: Y blocked, Yes needs a second tap in 3 s (game only, kit untouched);
+  a pop explains the Wall Kick goal; the stuck fog slowdown lasts 8 s per stuck spot, only while keys are pressed, and its hint says
+  "fog slowed for 8 s". Tests: tests/v42.js (7 checks).
+- v43 stings (Kody 2026-11-29 "make the stings"): V43 part, built after the sound block with V40. Three code stings from the "Sky Climb"
+  lead motif (G-E-G-A-G, C major, square + triangle like the song, unison/octaves only): SND.wayWon (Waystone won, 1.0 s, -35 LUFS,
+  goals keep the pack "life"), SND.win (2.3 s, -24, the loudest moment as before), SND.over (fog ending, 1.9 s, -35, was -40).
+  Listen file downloads/jump_man/v43_stings_old_then_new.mp3. tests/v40.js counts the new Waystone sting.
+- v44 fixes (Kody 2026-11-29 "arrows are on platforms that are not moving; gems and waystones are fading in and out"), in the V39 part:
+  (1) the v39 moving-ledge wrapper zeroed p.amp to hide the old arrows, which also made cxAt() return the still centre, so moving
+  ledges were DRAWN frozen while the arrows (and collisions) moved. Now it also sets p.cx to the real position while drawing.
+  (2) gems and Waystones are queued and drawn on the first drawMan call, which is a faint speed-trail copy when running fast
+  (globalAlpha 0.08-0.13), so they faded. The flush now draws at alpha 1. Tests: tests/v44.js (hooks window.__G44).
+- v45 late-game wall danger (Kody 2026-11-29: wall kick chains are "insane... no real danger"), V45 part (built before START / END):
+  thorn walls from 5000 px (Ice Peaks) up, one side at a time, 380 px stretches every 1080 / 820 / 620 px (zones 3 / 4 / 5): no Wall
+  Kick off thorns, touching them in the air knocks you away and costs a heart (rock rules: hurtSafe gap, never the last heart);
+  "Thorn Walls!" banner once; thorns drawn on the first drawMan call (over backdrop and ledges). Rockfall rocks land on a climber
+  within 150 px of a wall 60% of the time. Fog x1.15 in Star Tower, x1.3 in Moon Base. Bots (no wall kicks) barely change:
+  skilled right 24-26k, 22-24 q; slower p100 4.4-8.1k. Tests: tests/v45.js (window.__G45).
+- v46 thorn look (Kody 2026-11-30 yes to all 3) + zone box fix, V46 part: thorns themed per zone (ice white/blue, crystal purple
+  long/short, Moon Base yellow electric with sparks), red edge kept; a red notch blinks (4 Hz on/off = 2 a second, steady with RM) at the
+  top of the wall before a thorn stretch scrolls in; a hit throws 10 chips and flashes that wall stretch red for 0.35 s (RM: no chips/flash).
+  Zone box (Kody: "black box is extending outside of the box"): the v39 fill ran from x 30 to 322 over a gold frame whose inside is
+  46-313; now fillRect(46,34,268,94). Tests: tests/v46.js (window.__G46). Note: the tower is W=1054 wide (tests at the right wall use x 1034).
+- v47 (Kody 2026-11-30 'height text getting covered by the thorns'): floor height labels move from x 22 to 60 when left thorns are at that floor.
