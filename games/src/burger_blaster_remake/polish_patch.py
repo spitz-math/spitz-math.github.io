@@ -244,4 +244,48 @@ CSS5 = """
 @media (prefers-reduced-motion: reduce){ .bb-tray .c.right, .bb-tray .c.wrong{ animation:none; } }
 """
 rep("</style>", CSS5 + "</style>", h.count("</style>"))
+
+# ---- v35 (Kody 2026-11-29 "fix all" after balance check v34, reviews/balance_burger_blaster_deluxe_v34_2026-11-30/RESULTS.md) ----
+# 1. F5 mid-shot was an unlimited undo: a reload refunds the burger in flight ONCE per run (an accident), after that the shot is spent
+rep("if(S.fly){ S.burgers++; if(S.fly.spec) S.spec.unshift(S.fly.spec); S.shots=Math.max(0,S.shots-1); S.lvShots=Math.max(0,S.lvShots-1); S.fly=null; save(); }",
+    "if(S.fly){ if(!S.flyBack){ S.flyBack=1; S.burgers++; if(S.fly.spec) S.spec.unshift(S.fly.spec); S.shots=Math.max(0,S.shots-1); S.lvShots=Math.max(0,S.lvShots-1); } S.fly=null; save(); }")
+# 2. a special that has landed can't be set off any more (its hint goes, Space fires the next burger), and it clears away like a plain one.
+#    The Onion Bomb still counts on the ground: it goes off by itself or with Space.
+rep("return f.spec&&!f.used; })[0]||null;", "return f.spec&&!f.used&&(!f.hitAt||f.spec==='bomb'); })[0]||null;")
+rep("(!b.spec&&b.hitAt&&stepN-b.hitAt>170)", "(b.hitAt&&stepN-b.hitAt>170&&!(b.spec==='bomb'&&!b.used))")
+# 3. kinder end screen for a very low score: no 0 tiles, and the board line becomes a tip
+rep("['Munchers fed',S.fed+S.bonked]].map(function(a){", "['Munchers fed',S.fed+S.bonked]].filter(function(a){ return !((a[0]==='Best streak'&&!S.best)||(a[0]==='Accuracy'&&!S.correct)); }).map(function(a){")
+rep("$('bl-end').hidden=false;", "bbKindLine(acc2); $('bl-end').hidden=false;")
+JSK = r"""
+function bbKindLine(acc){ function go(){ try{ if(!(S.answered>=5&&acc<30)) return; var all=$('bl-end').querySelectorAll('*');
+    for(var i=0;i<all.length;i++){ var e=all[i]; if(!e.children.length&&/^🎯 Get \d+% right/.test(e.textContent)) e.textContent='🎯 Tip: a right answer loads a special burger. Try for one right answer every fort!'; } }catch(err){} }
+  go(); setTimeout(go,60); setTimeout(go,600); }
+"""
+rep("var KIT=SpitzKit.game(", JSK + "var KIT=SpitzKit.game(")
+# 4. Shift+R box: the Y key only counts 1 s after the box opens and not as a held key (a masher's stray Y can't wipe the run)
+rep("function askNew(o){ $('sz-ask').hidden=!o; }", "var askAt=0; function askNew(o){ if(o&&$('sz-ask').hidden) askAt=now(); $('sz-ask').hidden=!o; }")
+rep("if(k0(e)==='y') newRun();", "if(k0(e)==='y'){ if(!e.repeat&&now()-askAt>1000) newRun(); }")
+# 5a. skipping the fort-clear: the leftover confetti fades out instead of falling over the next fort's banner
+rep("function nextLevel(){ if(S.over) return; S.level++; S.clearing=false;",
+    "function nextLevel(){ if(S.over) return; try{ var cf=$('bl-confetti'); cf.style.transition='opacity .25s'; cf.style.opacity='0'; clearTimeout(bbCfT); bbCfT=setTimeout(function(){ cf.style.transition=''; cf.style.opacity=''; },2600); }catch(err){} S.level++; S.clearing=false;")
+rep("var KIT=SpitzKit.game(", "var bbCfT=0;\nvar KIT=SpitzKit.game(")
+# 5b. word pops (BONK, YUM) step up instead of landing on top of each other
+rep("pops.push({x:x,y:y,t:t,c:c,life:0,sum:+mm[1]}); return; } pops.push({x:x,y:y,t:t,c:c,life:0,big:1}); }",
+    "pops.push({x:x,y:bbPopY(x,y),t:t,c:c,life:0,sum:+mm[1]}); return; } pops.push({x:x,y:bbPopY(x,y),t:t,c:c,life:0,big:1}); } function bbPopY(x,y){ for(var k=0;k<6;k++){ var hit=false; for(var i=0;i<pops.length;i++){ var q=pops[i]; if(q.life<40&&Math.abs(q.x-x)<170&&Math.abs(q.y-y)<52){ hit=true; break; } } if(!hit) return y; y-=56; } return y; }")
+# 6a. Space, Enter or a click during the fort's name banner opens the card now (the King still drops in first)
+rep("if(e.key==='Enter'){ if(S.tray){ e.preventDefault(); if(e.repeat) return; trayNext(); } return; }",
+    "if(e.key==='Enter'){ if(S.tray){ e.preventDefault(); if(e.repeat) return; trayNext(); } else if(bbEarlyTray()) e.preventDefault(); return; }")
+rep("if(S.tray){ trayNext(); return; } if(skipClear()) return;", "if(S.tray){ trayNext(); return; } if(bbEarlyTray()) return; if(skipClear()) return;")
+rep("cv.addEventListener('pointerdown',function(e){ lastInput=now(); if(!S.started||S.over||S.tray) return;",
+    "cv.addEventListener('pointerdown',function(e){ lastInput=now(); if(!S.started||S.over||S.tray) return; if(bbEarlyTray()) return;")
+JSE = r"""
+function bbEarlyTray(){ if(FASTSIM||!S.started||S.over||S.won||S.tray||!S.trayDue||S.clearing) return false; if(fortOf(S.level).d==='king') return false; trayOpen(); return true; }
+"""
+rep("var KIT=SpitzKit.game(", JSE + "var KIT=SpitzKit.game(")
+# 6b. King win: after the 2 s moment, say that Space goes on
+rep("if(engine&&S.started&&!S.over){ var ls=liveSpec();",
+    "if(S.won&&!S.over&&wonAt&&now()-wonAt>2000){ canvasText('SPACE or click to see your score',W/2,860,40,'#FFF4DC'); dirty=true; }\n  if(engine&&S.started&&!S.over){ var ls=liveSpec();")
+# 7. the song fades out with the run instead of playing on for 2-3 s over the end screen
+rep("SONG.step=function(ctx,g,i,t,sd){ BBM.last=ctx.currentTime;", "SONG.step=function(ctx,g,i,t,sd){ if(S&&S.over){ if(BBM.src) bbmStop(ctx.currentTime,0.6); return; } BBM.last=ctx.currentTime;")
+rep("function endRun(){ if(!S.won&&!S.over) bbSting('over',0.7);", "function endRun(){ if(!S.won&&!S.over) bbSting('over',0.7); try{ if(BBM.src&&AC) bbmStop(AC.currentTime,0.8); }catch(err){}")
 open(dst, 'w').write(h); print('polish_patch ok', len(h))
