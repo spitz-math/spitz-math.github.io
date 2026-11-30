@@ -169,8 +169,8 @@ window.SpitzGames=[
      Games not listed here are always shown. Hidden games' files stay on the site. */
   /* Kody approved this schedule 2026-10-12 (Mondays 12:00 UTC) */
   var UNLOCK={ football_buds:'2026-11-30T12:00', /* Football Buds BLITZ: Kody 2026-11-30 "make it live" (unlock today; was a secret link since 2026-11-22) */
-    star_swarm:null, /* Star Swarm HD (2026-11-25): live at games/star_swarm.html as a secret link, off the hub until Kody picks its date */
-    jump_man_multiplication:null, /* Super Jump Man (2026-11): live at games/jump_man_multiplication.html as a secret link, off the hub until Kody picks its date */
+    star_swarm:'2026-11-30T12:00', /* Star Swarm HD: Kody 2026-11-30 "make it live" (unlock today; was a secret link since 2026-11-25) */
+    jump_man_multiplication:'2026-11-30T12:00', /* Super Jump Man: Kody 2026-11-30 "no more secret link make it public and available for all" (unlock today; v47, was a secret link since 2026-11-27) */
     mini_golf:'2026-10-19T12:00', brick_breaker:'2026-10-19T12:00', snake_arena:'2026-10-19T12:00',
     burger_blaster:'2026-11-30T12:00', /* Burger Blaster Deluxe: Kody 2026-11-30 "push it live... make it public" (unlock today; was a secret link) */
     pinball:'2026-10-26T12:00',
