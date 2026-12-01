@@ -2688,6 +2688,7 @@ function go(i){
   if(!$('#notePanel').hidden) closeNote(false);
   S.i=Math.max(0,Math.min(ITEMS.length-1,i));
   const it=ITEMS[S.i]; if(S.started) actEnter(it.n);
+  if(typeof calcFresh==='function') calcFresh(it.n);
   if(!cache[it.n]) cache[it.n]=build(it);
   host.replaceChildren(cache[it.n]);
   page.scrollTop=0; psgShow(it);
@@ -2934,6 +2935,13 @@ $('#chSci').onclick=()=>{ actTool('desmosScientific'); $('#chooser').hidden=true
   const f=$('#sciFrame'); if(!f.src) f.src='https://www.desmos.com/testing/texas/scientific'; f.hidden=false; applyCrop();
   $('#calcTtl').textContent='Calculator'; $('#calcSwitch').hidden=false; $('#calcExpand').hidden=false;
   const p=panels.calc; if(parseInt(p.style.height)<=300){ const top=Math.round(innerHeight*0.30); p.style.top=top+'px'; p.style.height=(innerHeight-top-18)+'px'; } };
+/* every question starts with a blank calculator, also when the student goes back to one (Kody checked STAAR/Cambium 11/9):
+   the basic calculator is cleared (memory too), Desmos through the API is set blank, and the Desmos testing page in a frame is loaded fresh */
+var calcN=null;   // var: go() can run before this line
+function calcFresh(n){ if(n===calcN) return; const first=calcN==null; calcN=n; if(first) return;
+  Object.assign(BC,{d:'0',acc:null,op:null,fresh:true,mem:0,last:'',err:false}); bcShow();
+  if(desmosCalc) try{ desmosCalc.setBlank(); }catch(e){}
+  ['desmosFrame','sciFrame'].forEach(id=>{ const f=document.getElementById(id); if(f&&f.getAttribute('src')) f.src=f.getAttribute('src'); }); }
 window.SpitzBasicCalc=on=>{ document.body.classList.toggle('bcalc',!!on); if(!on) openPanel('calc',false); };
 if(window.SPITZ_CALC||/[?&]basiccalc=1\b/.test(location.search)) window.SpitzBasicCalc(true);
 
