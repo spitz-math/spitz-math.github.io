@@ -2917,9 +2917,7 @@ function dzSnap(){ clearTimeout(DZ.t); DZ.t=null; const n=DZ.n; if(n==null||!des
   CW.dz[n]=v; if(DZ.vp) CW.dv[n]=DZ.vp; CW.rev++; if(window.__spitzChanged) window.__spitzChanged(); }
 function dzBase(n){ DZ.n=n; DZ.prev=(CW.dz[n]||[]).map(x=>x[0]==='~'?x.slice(1):x); DZ.last=JSON.stringify(CW.dz[n]||null); }
 function dzWatch(){ dzBase(ACT.cur); try{ desmosCalc.observeEvent('change',()=>{ if(DZ.n!==ACT.cur) return; clearTimeout(DZ.t); DZ.t=setTimeout(dzSnap,1200); }); }catch(e){} }
-window.dzLeave=n=>{ if(n===ACT.cur) return;
-  if(desmosCalc){ if(DZ.t) dzSnap(); DZ.n=null; try{ desmosCalc.setBlank(); }catch(e){} dzBase(n); }
-  ['desmosFrame','sciFrame'].forEach(id=>{ const f=document.getElementById(id); if(f&&f.src) f.src=f.src; }); };   /* the testing page in a frame (fallback, Science): load it fresh */
+window.dzLeave=n=>{ if(n===ACT.cur||!desmosCalc) return; if(DZ.t) dzSnap(); DZ.n=null; };   // keep the question being left; calcFresh() then blanks it and dzBase(n) starts the new one
 function desmosResize(){ if(desmosCalc&&desmosCalc.resize) try{ desmosCalc.resize(); }catch(e){} }
 if(window.ResizeObserver) new ResizeObserver(desmosResize).observe($('#desmosHost'));
 function showChooser(){ $('#chooser').hidden=false; $('#desmosFrame').hidden=true; $('#sciFrame').hidden=true; $('#desmosHost').hidden=true; $('#calcTtl').textContent='Choose A Calculator'; $('#calcSwitch').hidden=true; $('#calcExpand').hidden=true; $('#tiNote').hidden=true; }
@@ -2980,7 +2978,7 @@ $('#chSci').onclick=()=>{ actTool('desmosScientific'); $('#chooser').hidden=true
 var calcN=null;   // var: go() can run before this line
 function calcFresh(n){ if(n===calcN) return; const first=calcN==null; calcN=n; if(first) return;
   Object.assign(BC,{d:'0',acc:null,op:null,fresh:true,mem:0,last:'',err:false}); bcShow();
-  if(desmosCalc) try{ desmosCalc.setBlank(); }catch(e){}
+  if(desmosCalc){ DZ.n=null; try{ desmosCalc.setBlank(); }catch(e){} dzBase(n); }   // dzBase: the teacher's copy of Desmos now goes to question n
   ['desmosFrame','sciFrame'].forEach(id=>{ const f=document.getElementById(id); if(f&&f.getAttribute('src')) f.src=f.getAttribute('src'); }); }
 window.SpitzBasicCalc=on=>{ document.body.classList.toggle('bcalc',!!on); if(!on) openPanel('calc',false); };
 if(window.SPITZ_CALC||/[?&]basiccalc=1\b/.test(location.search)) window.SpitzBasicCalc(true);
