@@ -342,6 +342,8 @@ const A = {
     }),
   ],
 };
+/* the repeat-bug checks (Shift+R mash, reload after a miss, second tab, settings, nothing over the answers, one loop, whole pixels): what every kit game inherits */
+A.scenarios.push(...require('./_common').scenarios(A));
 /* while building: QA_ONLY=pause node tools/qa/run.js remake_kit runs only the scenarios with that word in the name */
 if (process.env.QA_ONLY) A.scenarios = A.scenarios.filter(s => s.name.includes(process.env.QA_ONLY));
 module.exports = A;

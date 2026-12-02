@@ -41,7 +41,7 @@ button:focus-visible,a:focus-visible{ outline:4px solid var(--rk-accent); outlin
 </style>
 <script src="../../kit.js"></script>
 <script src="../../questions.js"></script>
-<script src="../../scorecode.js"></script>
+<script src="../../scorecode.js" data-save="remake_kit_demo_v2"></script>
 <script src="remake_kit.js"></script>
 </head>
 <body>
@@ -122,7 +122,7 @@ RK.ask({ when:function(){ return S&&S.started&&!S.over; }, onYes:function(){ S=f
 RK.pause({ when:function(){ return S&&S.started&&!S.over; }, controls:CONTROLS, stats:function(){ return [['Score',S.score],['Gems',S.gems],['Best streak',S.best]]; }, onPause:function(){ keys={}; last=0; } });
 RK.idle({ after:6, text:'Move! Catch the gems', when:function(){ return S&&S.started&&!S.over; } });
 
-function begin(){ gems=[]; rocks=[]; ship.x=480; bestAtStart=RK.best.get(); RK.fx.clear(); }
+function begin(){ gems=[]; rocks=[]; ship.x=480; bestAtStart=RK.best.get(); RK.fx.reset(); }
 function toTitle(){ hud.show(false); card.close(); pick.close(); RK.fx.clear(); looks(true); title.show(); }
 function play(fromStart){ title.hide(); end.hide(); looks(false); hud.show(true); last=0; if(!fromStart){ begin(); if(!card.resume()) pick.resume(); } }
 function endRun(){ if(S.over) return; S.over=true; S.card=null; S.pick=null; save(); hud.show(false); card.close(); pick.close(); RK.fx.clear();
@@ -162,11 +162,11 @@ function draw(){ var c=$('dm-canvas').getContext('2d'); c.fillStyle=PAL.sky; c.f
   hud.set({ hearts:S.hearts, time:clock(S.left), score:S.score, dock:{ f:S.sinceDock/CFG.every, text:S.boost>0?'×2 points '+Math.ceil(S.boost)+' s':(CFG.every-S.sinceDock)+' gems to go' },
     streak:m>1?S.streak+' right = ×'+m+' points':nx?nx.more+' more right for ×'+nx.mult:'' });
   hud.hide('streak',m<=1&&!nx); hud.flag('time','warn',S.left<=20); hud.flag('dock','hot',S.boost>0); hud.flag('streak','hot',m>1); }
-function loop(ts){ var dt=last?Math.min(0.05,(ts-last)/1000):0; last=ts; step(dt); draw(); requestAnimationFrame(loop); }
+var loop=RK.loop({ update:function(dt){ step(dt); }, draw:draw });   /* one loop for the whole page: Play again can't double it */
 
 /* a reload mid-run lands back in the run, on the same question or pick if one was open */
 var saved=load(); if(saved){ S=saved; play(false); } else S=fresh('');
-requestAnimationFrame(loop);
+loop.start();
 
 /* test hooks, the shape the Gameplay checks read. Hooks set the scene; real keys and clicks do the action. */
 window.__G={ state:function(){ return S; }, results:RES, card:card, pick:pick, hud:hud, rk:RK, cfg:CFG, open:function(k){ return card.open(k||'dock'); }, end:endRun, step:step, ship:function(){ return ship; },

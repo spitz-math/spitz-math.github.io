@@ -40,8 +40,8 @@ def main():
         assert '</script>' not in js, f + ' holds a closing script tag'
         pre = ''
         if os.path.basename(f) == 'questions.js': seen_q[0] = True; pre = GO % (a.set, a.set) + OPEN
-        return pre + '<script>/* ' + os.path.basename(f) + ' */\n' + js + '\n</script>'
-    s = re.sub(r'<script src="([^"]+)"></script>', script, s)
+        return pre + '<script' + m.group(2) + '>/* ' + os.path.basename(f) + ' */\n' + js + '\n</script>'
+    s = re.sub(r'<script src="([^"]+)"([^>]*)></script>', script, s)   # extra attributes (data-save on scorecode.js) stay on the inlined tag
 
     def link(m):
         href = re.search(r'href="([^"]+)"', m.group(0)).group(1)
