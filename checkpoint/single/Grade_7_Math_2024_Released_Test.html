@@ -2918,7 +2918,8 @@ function dzSnap(){ clearTimeout(DZ.t); DZ.t=null; const n=DZ.n; if(n==null||!des
   CW.dz[n]=v; if(DZ.vp) CW.dv[n]=DZ.vp; CW.rev++; if(window.__spitzChanged) window.__spitzChanged(); }
 function dzBase(n){ DZ.n=n; DZ.prev=(CW.dz[n]||[]).map(x=>x[0]==='~'?x.slice(1):x); DZ.last=JSON.stringify(CW.dz[n]||null); }
 function dzWatch(){ dzBase(ACT.cur); try{ desmosCalc.observeEvent('change',()=>{ if(DZ.n!==ACT.cur) return; clearTimeout(DZ.t); DZ.t=setTimeout(dzSnap,1200); }); }catch(e){} }
-window.dzLeave=n=>{ if(n===ACT.cur||!desmosCalc) return; if(DZ.t) dzSnap(); DZ.n=null; };   // keep the question being left; calcFresh() then blanks it and dzBase(n) starts the new one
+window.dzLeave=n=>{ if(n===ACT.cur||n===DZ.n||!desmosCalc) return;   // n===DZ.n: back on the same question (from the end screen), keep watching it
+  if(DZ.t) dzSnap(); DZ.n=null; };   // keep the question being left; calcFresh() then blanks it and dzBase(n) starts the new one
 function desmosResize(){ if(desmosCalc&&desmosCalc.resize) try{ desmosCalc.resize(); }catch(e){} }
 if(window.ResizeObserver) new ResizeObserver(desmosResize).observe($('#desmosHost'));
 function showChooser(){ $('#chooser').hidden=false; $('#desmosFrame').hidden=true; $('#sciFrame').hidden=true; $('#desmosHost').hidden=true; $('#calcTtl').textContent='Choose A Calculator'; $('#calcSwitch').hidden=true; $('#calcExpand').hidden=true; $('#tiNote').hidden=true; }
