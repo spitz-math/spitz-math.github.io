@@ -364,3 +364,71 @@ function spawnMe() {''')
 s = rep(s, '</style>', '  #again, #overNext, #board, #over h3:nth-of-type(2) { display: none !important; } /* Spitz Knockout: one shift per page, no public leaderboard */\n</style>')
 s = rep(s, 'now - startedAt < 14000 ? 1 : 0;', 'now - startedAt < 30000 ? 1 : 0;')  # Spitz: the game's own hint stays up 30 s
 (out/'taxi_town.html').write_text(s)
+
+# ---- Snake Arena (series, TESTING row, 2026-12-03). Score = longest you got this round. Crash = back in 2.5 s.
+#      Boost = a longer start and a faster slither; a shield = crash and come back with half your length. Keys only (Kody: no mouse).
+s = common((src/'snake-arena.html').read_text(), 'snake-arena')
+s = rep(s, '  arena: 1100, ', '  arena: ((window.Party && Party.seats) || 6) > 14 ? 1450 : 1100, ')
+s = rep(s, '  seats: 6, ', '  seats: (window.Party && Party.seats) || 6, ')
+s = rep(s, '  food: 90, ', '  food: ((window.Party && Party.seats) || 6) > 14 ? 160 : 90, ')
+s = rep(s, '  me.len = CONFIG.startLen; me.best = me.len; me.alive = true; me.eaten.clear();',
+           '  me.len = Math.max(CONFIG.startLen + 6 * Party.boost, me.keep || 0); me.keep = 0; me.best = Math.floor(me.len); me.peak = Math.max(me.peak || 0, me.best); me.alive = true; me.eaten.clear();')
+s = rep(s, """  if (ATTRACT) { setTimeout(spawnMe, 600); return; }
+  showOver();""", """  if (ATTRACT) { setTimeout(spawnMe, 600); return; }
+  // Spitz Knockout: no game-over card. Back in a moment; a shield brings back half your length.
+  me.crashes = (me.crashes || 0) + 1;
+  if (Party.shields > 0 && me.len > CONFIG.startLen * 2) { Party.shields--; me.keep = Math.floor(me.len / 2); setTimeout(spawnMe, 1200); toastMsg(`SHIELD! You keep ${me.keep}`); }
+  else { setTimeout(spawnMe, 2500); toastMsg("Crashed! Back in 3…"); }""")
+s = rep(s, """  moveSnake(me, dt);
+  const head = me.path[0], w = width(me.len);""", """  { const sp = CONFIG.speed, bs = CONFIG.boostSpeed, m = Party.mul(); CONFIG.speed = sp * m; CONFIG.boostSpeed = bs * m; try { moveSnake(me, dt); } finally { CONFIG.speed = sp; CONFIG.boostSpeed = bs; } }
+  const head = me.path[0], w = width(me.len);""")
+s = rep(s, '  me.best = Math.max(me.best, Math.floor(me.len));', '  me.best = Math.max(me.best, Math.floor(me.len)); me.peak = Math.max(me.peak || 0, me.best);')
+s = rep(s, 'cv.addEventListener("pointermove", (e) => { if (e.pointerType === "touch" && !e.isPrimary) return;', 'cv.addEventListener("pointermove", (e) => { if (e.pointerType === "mouse") return; /* Spitz: keys only (Kody 2026-12-03) */ if (e.pointerType === "touch" && !e.isPrimary) return;')
+s = rep(s, 'cv.addEventListener("pointerdown", (e) => { e.preventDefault();', 'cv.addEventListener("pointerdown", (e) => { e.preventDefault(); if (e.pointerType === "mouse") return;')
+s = rep(s, 'const me = { path: [], len: CONFIG.startLen,', """Party.state = () => { if (!me.path.length && !me.peak) return { ready: false }; const p = Math.floor(me.peak || 0), c = me.crashes || 0;
+  return { ready: true, over: false, done: false, out: false, score: p, note: "Longest " + p + (c ? " · crashed " + c : "") + (me.alive ? "" : " · back soon") }; };
+let toastT2 = 0; function toastMsg(t) { const el = document.getElementById("sk-toast"); if (!el) return; el.textContent = t; el.hidden = false; clearTimeout(toastT2); toastT2 = setTimeout(() => { el.hidden = true; }, 2200); }
+const me = { path: [], len: CONFIG.startLen,""")
+s = rep(s, '</style>', """  #over, #again { display: none !important; } /* Spitz Knockout: no game-over card or public leaderboard */
+  #sk-toast { position: fixed; left: 50%; top: 38%; transform: translateX(-50%); padding: 10px 18px; border-radius: 12px; background: #0b1020d0; color: #fff; font: 800 22px system-ui, sans-serif; pointer-events: none; z-index: 9; }
+  #sk-toast[hidden] { display: none; }
+  #sk-hint { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); padding: 8px 14px; border-radius: 10px; background: #0b1020c0; color: #fff; font: 600 15px system-ui, sans-serif; pointer-events: none; transition: opacity .6s; }
+</style>""")
+s = rep(s, '<div id="over" hidden>', '<div id="sk-toast" hidden></div>\n<div id="over" hidden>')  # the room's top bar already shows how to play
+(out/'snake_arena.html').write_text(s)
+
+# ---- Last Circle (series, TESTING row, 2026-12-03, Kody's pick for a Paint Royale-style round). One match per round, shorter circle.
+#      Score: winner > still alive at the bell > out (time survived + kills). Boost = faster legs, an armor vest and a shield (one lethal hit leaves you at 40).
+#      Keys only (Kody: no mouse): Space shoots and aims at the closest enemy; otherwise you face the way you walk.
+s = common((src/'last-circle.html').read_text(), 'last-circle')
+s = rep(s, '  seats: 16, ', '  seats: Math.min(20, (window.Party && Party.seats) || 16), ')
+s = rep(s, '  lateJoinMs: 30000,', '  lateJoinMs: 45000,')
+s = rep(s, '  resultsMs: 10000,', '  resultsMs: 600000,')  # the show moves on, not the game
+s = rep(s, '  zone: [[30, 20, 0.36, 2], [18, 15, 0.21, 4], [14, 12, 0.11, 7], [10, 10, 0.05, 12], [8, 12, 0, 20]],',
+           '  zone: [[22, 15, 0.36, 3], [12, 12, 0.21, 5], [10, 10, 0.11, 8], [8, 8, 0.05, 12], [6, 10, 0, 20]],')  # Spitz: about 2 minutes
+s = rep(s, '  botCalmMs: 20000,', '  botCalmMs: 12000,')
+s = rep(s, '  resetFighter(me); Object.assign(me, { by: "", watch: null, cardOpen: false });',
+           '  resetFighter(me); Object.assign(me, { by: "", watch: null, cardOpen: false, deadAt: 0 }); me.ar = Math.min(100, 50 * Party.boost);')
+s = rep(s, '  if (me.hp <= 0) die(by, wpn);', '  if (me.hp <= 0 && Party.shields > 0) { Party.shields--; me.hp = 40; toast("SHIELD! Still in"); }\n  else if (me.hp <= 0) die(by, wpn);')
+s = rep(s, 'function die(by, wpn) {', 'function die(by, wpn) {\n  me.deadAt = performance.now();')
+s = rep(s, 'sp = CONFIG.speed * (me.healUntil', 'sp = CONFIG.speed * Party.mul() * (me.healUntil')
+s = rep(s, '  else if (mouse.seen && !sticks.move) me.a = Math.atan2(cam.y + (mouse.y - H / 2) / cam.z - me.y, cam.x + (mouse.x - W / 2) / cam.z - me.x);\n  else if (input.mx || input.my) me.a = Math.atan2(input.my, input.mx);',
+           '''  else { // Spitz: no mouse. Space aims at the closest enemy in range; otherwise face the way you walk
+    let tg = null, td = 560; for (const f of fighters()) { if (f === me || f.dead) continue; const d = dist(f, me); if (d < td) { td = d; tg = f; } }
+    if (tg && (keys.has(" ") || !(input.mx || input.my))) me.a = Math.atan2(tg.y - me.y, tg.x - me.x);
+    else if (input.mx || input.my) me.a = Math.atan2(input.my, input.mx); }''')
+s = rep(s, '  if (e.pointerType === "mouse") { mouse.x = e.clientX; mouse.y = e.clientY; mouse.seen = true; if (e.button === 0) mouse.down = true; return; }', '  if (e.pointerType === "mouse") return; // Spitz: keys only (Kody 2026-12-03)')
+s = rep(s, '  if (e.pointerType === "mouse") { mouse.x = e.clientX; mouse.y = e.clientY; mouse.seen = true; return; }', '  if (e.pointerType === "mouse") return;')
+s = rep(s, 'if (ATTRACT || !e.deltaY || performance.now() - wheelAt < 150) return;', 'return; // Spitz: no wheel weapon swaps (trackpad scrolls)\n  if (ATTRACT || !e.deltaY || performance.now() - wheelAt < 150) return;')
+s = rep(s, '"WASD move · mouse aim · click shoot · 1–4 weapons · R reload · H medkit"', '"Arrows/WASD move · Space shoots the closest enemy · 1–4 weapons · R reload · H medkit"')
+s = rep(s, 'playing && now - me.landedAt < 10000 ? 1 : 0;', 'playing && now - me.landedAt < 30000 ? 1 : 0;')
+s = rep(s, '</style>', '  #again, #again2 { display: none !important; } /* Spitz Knockout: the show starts the next round */\n</style>')
+s = rep(s, 'const fighters = () => FIGHTERS;', '''const fighters = () => FIGHTERS;
+Party.state = () => { const m = match(); if (!m || me.matchId !== m.id) return { ready: false };
+  const k = kills(me.id), t = Math.round(((me.deadAt || performance.now()) - (me.landedAt || performance.now())) / 1000), over = m.phase === "over";
+  if (!me.inMatch) return { ready: true, over, done: over, out: false, score: 0, note: "Landing next match" };
+  const won = over && m.winner === me.id;
+  return { ready: true, over, done: over, out: false, score: won ? 1e6 + k : !me.dead ? 5e5 + k * 1000 + t : t * 10 + k * 300,
+    note: won ? "WON! " + k + " KO" : (me.dead ? "Out after " + t + " s" : "Still in") + " · " + k + " KO" + (k === 1 ? "" : "s") }; };''')
+s = rep(s, 'function grant(f, k) {\n  if (GUNS[k]) {', 'function grant(f, k) {\n  f.mag ||= { p: 0, s: 0, r: 0 }; // Spitz: a fighter seen from another screen has no magazines yet (rare host-handoff crash)\n  if (GUNS[k]) {')
+(out/'last_circle.html').write_text(s)
