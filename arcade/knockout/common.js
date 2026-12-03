@@ -20,9 +20,16 @@ function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){ ret
 
 /* ---- the show's rounds ---- */
 var FINAL={ id:'final', name:'The Final: Tile Drop', file:'knockout_show.html', arena:'tiles', cap:110, keep:{ top:1 }, how:'Tiles fall after you step on them. Keep moving! Arrows/WASD, Space to jump.', kind:'final', boost:'faster legs and a higher jump' };
-var BLOB=function(i){ return { id:'blob', name:'Blob Feast · Round '+i+' of 5', file:'blob_feast.html', cap:150, keep:{ all:1 }, kind:'series', how:'Arrows/WASD or the mouse to move. Eat dots and smaller blobs. Space splits you to lunge.', boost:'a bigger start, faster wobble and a shield (get eaten and come back half your size)' }; };
+/* "everyone plays every round" games: kids stay in the room, points by place add up, and the board can switch the game (or the questions) between rounds */
+var GAMES={
+  blob:{ name:'Blob Feast', file:'blob_feast.html', how:'Arrows/WASD or the mouse to move. Eat dots and smaller blobs. Space splits you to lunge.', boost:'a bigger start, faster wobble and a shield (get eaten and come back half your size)' },
+  outbreak:{ name:'Outbreak', file:'outbreak.html', cap:100, how:'Arrows/WASD to run. Survivors: stay away from zombies (Space shoves, E uses an item). Bitten? Now you hunt!', boost:'faster legs (human or zombie)' },
+  taxi:{ name:'Taxi Town', file:'taxi_town.html', cap:140, how:'Arrows/WASD to drive, Space brakes. Stop by a waving rider, then drive them to the gold light. Most cash wins.', boost:'a faster top speed' },
+  food:{ name:'Food Chain', file:'food_chain.html', how:'Arrows/WASD or the mouse to move. Eat berries and smaller animals to evolve: mouse → rabbit → fox → wolf → bear → dragon. Space to dash.', boost:'start as a Rabbit, a faster run and a shield (get eaten and keep your animal)' },
+  claim:{ name:'Paint Claim', file:'paint_claim.html', how:'Arrows/WASD to turn. Leave your land, loop back, and the inside is yours. Don’t let anyone cross your trail!', boost:'a faster brush and a shield (a crash or a cut sends you home instead of out)' } };
+var GAME_ORDER=['blob','outbreak','taxi','food','claim'];
+function seriesOf(id){ var g=GAMES[id], a=[]; for(var i=0;i<5;i++) a.push({ id:id, name:g.name, file:g.file, cap:g.cap||150, keep:{ all:1 }, kind:'series', how:g.how, boost:g.boost }); return a; }
 var SETS={
-  'blob':[BLOB(1),BLOB(2),BLOB(3),BLOB(4),BLOB(5)],
   '3d':[
   { id:'red',   name:'Red Light',        file:'red_light.html',      cap:85, keep:{ f:0.8 }, how:'Run while the robot sings. FREEZE when it turns! Arrows/WASD.', kind:'race', boost:'a shield (one zap won’t send you back) and faster legs' },
   { id:'obby',  name:'Obby Tower',       file:'obby_tower.html',    cap:110, keep:{ f:0.8 }, how:'Climb the tower! Arrows/WASD to run, Space to jump. Fall and you go back to your last flag.', kind:'race', boost:'faster legs, a higher jump and a shield (a fall puts you back on that ledge)' },
@@ -35,7 +42,8 @@ var SETS={
   { id:'chairs',name:'Musical Chairs', file:'musical_chairs.html', cap:210, keep:{ f:0.5, min:3 }, how:'Walk round. When the music stops, grab a chair! Arrows/WASD or click a chair.', kind:'elim', boost:'a faster dash to the chairs' },
   { id:'draw',  name:'Quick Draw',     file:'quick_draw.html',     cap:120, keep:{ top:3 }, how:'Wait for DRAW!, then tap Space first. Too soon is a foul.', kind:'points', boost:'a free false start' },
   FINAL ] };
-var MODES={ 'blob':'Blob Feast (everyone plays every round)', '3d':'3D show (Fall Guys style)', '2d':'2D show (lighter on Chromebooks)' };
+GAME_ORDER.forEach(function(id){ SETS[id]=seriesOf(id); });
+var MODES={}; GAME_ORDER.forEach(function(id){ MODES[id]=GAMES[id].name; }); MODES['3d']='Knockout 3D (Fall Guys style)'; MODES['2d']='Knockout 2D (lighter)';
 function rounds(mode){ return SETS[mode]||SETS['2d']; }   /* shows started before the switch have no mode: the 2D rounds */
 var ROUNDS=SETS['2d'];
 /* how many go on from a round, given how many played it */
@@ -83,5 +91,5 @@ var PLACE_PTS=[10,7,5,4,3,2];   /* series rounds: points by place, then 1 for ev
 function placePts(i){ return i<PLACE_PTS.length? PLACE_PTS[i] : 1; }
 function series(mode){ var r=rounds(mode); return !!(r[0]&&r[0].kind==='series'); }
 function groupSize(mode){ return series(mode)? 20 : 10; }
-return { placePts:placePts, series:series, groupSize:groupSize, init:init, now:now, ref:ref, makeCode:makeCode, esc:esc, ROUNDS:ROUNDS, rounds:rounds, MODES:MODES, keepCount:keepCount, SKILLS:SKILLS, question:question, card:card };
+return { GAMES:GAMES, placePts:placePts, series:series, groupSize:groupSize, init:init, now:now, ref:ref, makeCode:makeCode, esc:esc, ROUNDS:ROUNDS, rounds:rounds, MODES:MODES, keepCount:keepCount, SKILLS:SKILLS, question:question, card:card };
 })();

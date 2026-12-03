@@ -1,8 +1,8 @@
 """Builds party/games/*.html from the untouched Multiplayer Agent starters in party/src/starters (MIT, see LICENSE_multiplayeragent.txt).
    Each game: Firebase room shim instead of the MP SDK, room from the link, Party hooks (boost, crowd effects, report for the show),
-   fixed bot seats, a longer join window. Run from the repo root: python3 party/src/patch_games.py"""
+   fixed bot seats, a longer join window. Run from the repo root: python3 arcade/knockout/src/patch_games.py"""
 import pathlib, re
-root = pathlib.Path(__file__).resolve().parents[2]; src = root/'party/src/starters'; out = root/'party/games'
+root = pathlib.Path(__file__).resolve().parents[3]; src = root/'arcade/knockout/src/starters'; out = root/'arcade/knockout/games'
 FB = ('<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>'
       '<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>'
       '<script src="../mpfb.js"></script><script src="party_pre.js"></script>')
@@ -260,3 +260,96 @@ s = rep(s, 'const me = { cells: [], alive: false,', '''Party.state = () => { if 
 const me = { cells: [], alive: false,''')
 s = rep(s, '</style>', '  #over, #again { display: none !important; } /* Spitz Knockout: no game-over card or public leaderboard */\n</style>')
 (out/'blob_feast.html').write_text(s)
+
+# ---- Paint Claim (series: everyone plays every round). Score = the most land you held this round. Out = back in 2.5 s with a new patch.
+#      Boost = a faster brush; a shield = a crash or a cut sends you home instead of out.
+s = common((src/'paint-claim.html').read_text(), 'paint-claim')
+s = rep(s, '  grid: 60, ', '  grid: ((window.Party && Party.seats) || 8) > 12 ? 76 : 60, ')
+s = rep(s, '  seats: 8, ', '  seats: (window.Party && Party.seats) || 8, ')
+s = rep(s, '  botAggr: [0.2, 0.5], ', '  botAggr: [0.1, 0.3], ') # Spitz: gentler bots
+s = rep(s, '  graceMs: 8000, ', '  graceMs: 12000,')
+s = rep(s, '  if (me.ready) stepRunner(me, dt, ATTRACT ? botThink : null);',
+           '  if (me.ready) { const sp = CONFIG.speed; CONFIG.speed = sp * (1 + (Party.mul() - 1) * 0.6); try { stepRunner(me, dt, ATTRACT ? botThink : null); } finally { CONFIG.speed = sp; } }')
+s = rep(s, '''  if (!me.alive) return;
+  me.alive = false; me.why = why;''', '''  if (!me.alive) return;
+  if (!ATTRACT && why !== "land" && Party.shields > 0 && ML) { // Spitz Knockout shield: back to your own land instead of out
+    let home = me.home0 && isMine(idx(me.home0.x, me.home0.y)) ? me.home0 : null;
+    if (!home) for (let i = 0; i < N * N; i++) if (G[i] === ML) { home = { x: i % N, y: (i / N) | 0 }; break; }
+    if (home) { Party.shields--; placeRunner(me, home.x, home.y, facingCenter(home)); toast("SHIELD! Back to your land"); publish(true); return; }
+  }
+  me.alive = false; me.why = why;''')
+s = rep(s, '''  if (ATTRACT) { setTimeout(spawnMe, 900); return; }
+  showOver();''', '''  if (ATTRACT) { setTimeout(spawnMe, 900); return; }
+  // Spitz Knockout: no game-over card. A new patch in 2.5 s; your best land this round still counts.
+  me.respawnAt = performance.now() + 2500;
+  toast(({ cut: `Cut by ${nameOf(me.by)}!`, self: "You crossed your own trail!", wall: "You hit the edge!", land: "Your land was taken!", long: "Trail too long!" }[why] || "Out!") + " Back in 3…");''')
+s = rep(s, '''  if (me.wantSpawn) { me.wantSpawn = false; spawnMe(); }
+  if (!me.alive) return;''', '''  if (me.wantSpawn) { me.wantSpawn = false; spawnMe(); }
+  if (!me.alive) { if (me.respawnAt && now > me.respawnAt) { me.respawnAt = 0; spawnMe(); } return; }''')
+s = rep(s, '  me.best = Math.max(me.best, pct(me.gridCells));', '  me.best = Math.max(me.best, pct(me.gridCells)); me.peak = Math.max(me.peak || 0, me.best);')
+s = rep(s, 'function spawnMe() {', '''Party.state = () => { if (!me.id) return { ready: false }; const p = me.peak || 0;
+  return { ready: true, over: false, done: false, out: false, score: Math.round(p * 10), note: "Most land " + p.toFixed(1) + "%" + (me.kills ? " · " + me.kills + " cut" + (me.kills === 1 ? "" : "s") : "") + (me.alive ? "" : " · back soon") }; };
+function spawnMe() {''')
+s = rep(s, '</style>', '  #over, #again { display: none !important; } /* Spitz Knockout: no game-over card or public leaderboard */\n</style>')
+(out/'paint_claim.html').write_text(s)
+
+# ---- Food Chain (series: everyone plays every round). Score = points (berries + animals eaten). Eaten = one tier down, never out (a mouse comes back as a mouse).
+#      Boost = start as a Rabbit and a faster run; a shield = get eaten and keep your animal. Arrows/WASD steer too.
+s = common((src/'food-chain.html').read_text(), 'food-chain')
+s = rep(s, '  world: 2400, ', '  world: ((window.Party && Party.seats) || 14) > 16 ? 2800 : 2400, ')
+s = rep(s, '  seats: 14, ', '  seats: (window.Party && Party.seats) || 14, ')
+s = rep(s, '  Object.assign(me, { t: ATTRACT ? 3 : 0,', '  Object.assign(me, { t: ATTRACT ? 3 : Math.min(1, Party.boost),')
+s = rep(s, '''function myTick(dt, now) {
+  if (!me.alive) return;''', '''const K = { l: 0, r: 0, u: 0, d: 0, used: false }; // arrows/WASD steer too (Chromebook trackpads)
+const KMAP = { ArrowLeft: "l", a: "l", A: "l", ArrowRight: "r", d: "r", D: "r", ArrowUp: "u", w: "u", W: "u", ArrowDown: "d", s: "d", S: "d" };
+addEventListener("keydown", (e) => { const k = KMAP[e.key]; if (k) { K[k] = 1; K.used = true; e.preventDefault(); } });
+addEventListener("keyup", (e) => { const k = KMAP[e.key]; if (k) K[k] = 0; });
+addEventListener("blur", () => { K.l = K.r = K.u = K.d = 0; });
+function myTick(dt, now) {
+  if (!me.alive) return;''')
+s = rep(s, '''  } else if (aim.stop) { aim.x = me.x; aim.y = me.y; }''', '''  } else if (K.used) { const kx = K.r - K.l, ky = K.d - K.u, L = Math.hypot(kx, ky) || 1; aim.x = me.x + (kx / L) * (kx || ky ? 300 : 0); aim.y = me.y + (ky / L) * (kx || ky ? 300 : 0); }
+  else if (aim.stop) { aim.x = me.x; aim.y = me.y; }''')
+s = rep(s, 'const setAim = (e) => { aim.sx', 'const setAim = (e) => { if (e.movementX || e.movementY || e.type === "pointerdown") K.used = false; aim.sx')
+s = rep(s, '  moveAnimal(me, aim.x, aim.y, dt, now);\n  if (starved(me))', '  { const T = TIERS[me.t], sp = T.speed; T.speed = sp * Party.mul(); try { moveAnimal(me, aim.x, aim.y, dt, now); } finally { T.speed = sp; } }\n  if (starved(me))')
+s = rep(s, '''  me.life++; me.killer = msg.en || "something"; shake = 16; sfx("ouch");
+  if (me.t > 0) {''', '''  me.life++; me.killer = msg.en || "something"; shake = 16; sfx("ouch");
+  if (!ATTRACT && Party.shields > 0 && me.t > 0) { Party.shields--; respawn(me); toast(`SHIELD! You're still a ${TIERS[me.t].name}`); publish(true); return; }
+  if (!ATTRACT && me.t === 0) { respawn(me); toast(`Eaten by ${me.killer}! Back as a mouse. Your points stay.`); publish(true); return; } // Spitz Knockout: never out
+  if (me.t > 0) {''')
+s = rep(s, 'const me = Object.assign(newAnimal(', '''Party.state = () => { if (!me.id || !me.alive && !me.pts) return { ready: !!me.id, over: false, done: false, out: false, score: 0, note: "Get ready…" };
+  return { ready: true, over: false, done: false, out: false, score: me.pts, note: me.pts + " pts · " + TIERS[me.t].name }; };
+const me = Object.assign(newAnimal(''')
+s = rep(s, '</style>', '  #over, #again { display: none !important; } /* Spitz Knockout: no game-over card or public leaderboard */\n</style>')
+s = rep(s, '"Move with the mouse · Space to dash"', '"Arrows/WASD or the mouse to move · Space to dash"')
+(out/'food_chain.html').write_text(s)
+
+# ---- Outbreak (series: everyone plays every round; one zombie round per page). Score = the game's own round points
+#      (seconds survived, bites, surviving to the end). Boost = faster legs. Bitten = you keep playing as a zombie.
+s = common((src/'outbreak-io.html').read_text(), 'outbreak-io')
+s = rep(s, '  seats: 10, ', '  seats: (window.Party && Party.seats) || 10, ')
+s = rep(s, '  maxFirst: 2, ', '  maxFirst: 3, ')
+s = rep(s, '  briefMs: 3500, ', '  briefMs: 9000, ')   # time for the whole class's pages to load before the zombies rise
+s = rep(s, '  overMs: 9000, ', '  overMs: 600000,')   # Spitz Knockout: one round per page
+s = rep(s, '  syncBots(Math.max(0, CONFIG.seats - humans.length - (ATTRACT ? 1 : 0)));', '  syncBots(Math.max(0, CONFIG.seats - Math.max(humans.length, Party.humans || 0) - (ATTRACT ? 1 : 0))); // classmates still loading get their seats')
+s = rep(s, '  stepBody(me, inp, dt, speed, z, stun);', '  stepBody(me, inp, dt, speed * Party.mul(), z, stun);')
+s = rep(s, 'function myTick(dt, now, G, w) {', '''Party.state = () => { const G = game(); if (!G || me.g !== G.id || !G.pp[net.sessionId]) return { ready: false };
+  const sc = scoreOf(G, net.sessionId), over = G.phase === "over";
+  return { ready: true, over, done: over, out: false, score: G.phase === "brief" ? 0 : sc.pts,
+    note: G.phase === "brief" ? "Get ready…" : (sc.human ? "Human · " + Math.floor(sc.ms / 1000) + "s" : "Zombie · " + sc.bites + " bite" + (sc.bites === 1 ? "" : "s")) + " · " + sc.pts + " pts" }; };
+function myTick(dt, now, G, w) {''')
+s = rep(s, '</style>', '  #again, #next, #board, #over h3:nth-of-type(2) { display: none !important; } /* Spitz Knockout: one round per page, no public leaderboard */\n</style>')
+(out/'outbreak.html').write_text(s)
+
+# ---- Taxi Town (series: everyone plays every round; one shift per page). Score = cash this shift. Boost = a faster top speed.
+s = common((src/'taxi-town.html').read_text(), 'taxi-town')
+s = rep(s, '  grid: 5, ', '  grid: ((window.Party && Party.seats) || 6) > 12 ? 6 : 5, ')
+s = rep(s, '  shiftMs: 150000, ', '  shiftMs: 125000, ')
+s = rep(s, '  resultsMs: 10000, ', '  resultsMs: 600000,')   # Spitz Knockout: one shift per page
+s = rep(s, '  seats: 6, ', '  seats: (window.Party && Party.seats) || 6, ')
+s = rep(s, 'want = Math.max(0, CONFIG.seats - humans - (ATTRACT ? 1 : 0));', 'want = Math.max(0, CONFIG.seats - Math.max(humans, Party.humans || 0) - (ATTRACT ? 1 : 0)); // classmates still loading get their seats')
+s = rep(s, '  const hit = drive(me, { gas: input.gas, brake: input.brake, steer }, dt, CONFIG.maxSpeed);', '  const hit = drive(me, { gas: input.gas, brake: input.brake, steer }, dt, CONFIG.maxSpeed * Party.mul());')
+s = rep(s, 'function spawnMe() {', '''Party.state = () => { const r = shift(); if (!r || !me.shiftId) return { ready: false }; const sc = r.sc[net.sessionId] || [0, 0], over = r.ph === "end";
+  return { ready: true, over, done: over, out: false, score: sc[0], note: "$" + sc[0] + " · " + (sc[1] || 0) + " ride" + (sc[1] === 1 ? "" : "s") }; };
+function spawnMe() {''')
+s = rep(s, '</style>', '  #again, #overNext, #board, #over h3:nth-of-type(2) { display: none !important; } /* Spitz Knockout: one shift per page, no public leaderboard */\n</style>')
+(out/'taxi_town.html').write_text(s)

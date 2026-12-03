@@ -1,4 +1,4 @@
-/* PARTY COPY, built by party/src/build_questions.py from games/questions.js. Do not edit; edit party/src/*.js and rebuild. */
+/* PARTY COPY, built by arcade/knockout/src/build_questions.py from games/questions.js. Do not edit; edit arcade/knockout/src/*.js and rebuild. */
 /* Spitz Arcade shared question sets.
    Every solo game loads this file. A game asks SpitzQ.forGame(prefix) for its questions,
    and the hub link picks the set and topics:  game.html?set=slope&topics=write,slope

@@ -32,7 +32,7 @@ function join(o){ return new Promise(function(ok,no){
     on:function(t,f){ (handlers[t]=handlers[t]||[]).push(f); },
     send:function(t,dd){ var r=room.child('m').push({t:t,d:clean(dd===undefined?null:dd),f:id,at:firebase.database.ServerValue.TIMESTAMP}); r.onDisconnect().remove(); setTimeout(function(){ r.remove(); },15000); },
     onJoin:function(){}, onLeave:function(){},
-    onDisconnect:function(f){ down.push(f); }, onReconnect:function(f){ up.push(f); },
+    onDisconnect:function(f){ down.push(f); }, onReconnect:function(f){ up.push(f); }, onLive:function(){}, live:null,
     leave:function(){ try{ meRef.remove(); room.child('p').off(); room.child('s').off(); room.child('m').off(); }catch(e){} return Promise.resolve(); } };
   /* ready once our own player is written */
   meRef.set({j:Date.now()}).then(function(){ ok(api); }, function(e){ no(e); });

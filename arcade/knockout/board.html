@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex">
 <title>Spitz Knockout - Board</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>👑</text></svg>">
-<link rel="stylesheet" href="../fonts/paytoneone-lexend-inter-15cb2e.css" onerror="this.onerror=null;this.href='https://fonts.googleapis.com/css2?family=Paytone+One&family=Lexend:wght@400;700;800&display=swap'">
+<link rel="stylesheet" href="../../fonts/paytoneone-lexend-inter-15cb2e.css" onerror="this.onerror=null;this.href='https://fonts.googleapis.com/css2?family=Paytone+One&family=Lexend:wght@400;700;800&display=swap'">
 <link rel="stylesheet" href="style.css">
 <style>
 body{ font-size:20px; }
@@ -39,10 +39,10 @@ body{ font-size:20px; }
 </style>
 </head>
 <body>
-<div id="top"><div class="logo">SPITZ <span>KNOCKOUT</span></div><div class="join"><small>Join at spitzmath.com/party</small><div class="code" id="code">····</div></div></div>
+<div id="top"><div class="logo">SPITZ <span>KNOCKOUT</span></div><div class="join"><small>Join at spitzmath.com/arcade/knockout</small><div class="code" id="code">····</div></div></div>
 <div id="main">
   <div class="row"><span class="label">QUESTIONS</span><span id="skills" class="row"></span></div>
-  <div class="row"><span class="label">ROUNDS</span><span id="modes" class="row"></span></div>
+  <div class="row"><span class="label">GAME</span><span id="modes" class="row"></span></div>
   <div class="row"><button class="btn go" id="start">Start the show</button><span class="label" id="plan"></span><span style="flex:1"></span><button class="btn small" id="newcode">New code</button><button class="btn small" id="end">End session</button></div>
   <div><div class="label" id="kidsl">IN THE ROOM</div><div class="kids" id="kids"></div></div>
   <div class="shows" id="shows"></div>
@@ -100,7 +100,9 @@ setInterval(function(){ var t=SK.now();
       if(end) finishRound(s,sh); return; }
     if(sh.phase==='result'&&t>=sh.endsAt){ var last=sh.round>=R.length-1||al.length<=1;
       if(last) return crownShow(s,sh);
-      return write(s,{ round:sh.round+1, phase:'card', endsAt:t+45000 }); }
+      /* switching on the board takes effect at the next round: the questions always, the game when both are everyone-plays games */
+      var sw={ round:sh.round+1, phase:'card', endsAt:t+45000, skill:skill }; if(SK.series(sh.mode)&&SK.series(mode)) sw.mode=mode;
+      return write(s,sw); }
   }); },500);
 function scoreOf(sh,id){ var r=repOf(sh,id); return r? (r.score||0)-(r.out?1e7:0) : -1e9; }
 function finishSeries(s,sh){ var R=SK.rounds(sh.mode), al=(sh.alive||[]).slice(), sp=Object.assign({},sh.sp||{}), gain={};
@@ -134,6 +136,8 @@ function draw(){ var t=SK.now(), ids=Object.keys(kids), on=here();
   [].forEach.call($('modes').children,function(b){ b.classList.toggle('on',b.dataset.k===mode); });
   $('start').disabled=running()||!on.length; $('start').textContent=Object.keys(shows).length?'Start the next show':'Start the show';
   var n=Math.ceil(on.length/SK.groupSize(mode)); $('plan').textContent=on.length? on.length+' in the room → '+(n||1)+' show'+(n>1?'s':'')+' · '+SK.SKILLS[skill].name : 'Students join with the code above';
+  if(running()){ var live=Object.keys(shows).map(function(k){ return shows[k]; }).filter(function(sh){ return sh&&sh.phase!=='crowned'; })[0];
+    if(live) $('plan').textContent='Next round: '+(SK.series(live.mode)&&SK.series(mode)? SK.MODES[mode] : SK.MODES[live.mode]||'')+' · '+SK.SKILLS[skill].name+' (tap a game or questions to switch)'; }
   $('kidsl').textContent='IN THE ROOM ('+on.length+')';
   $('kids').innerHTML=ids.map(function(id){ return '<span class="kid'+(on.indexOf(id)<0?' gone':'')+'">'+esc(kids[id].n)+'</span>'; }).join('');
   $('shows').innerHTML=Object.keys(shows).sort().map(function(s){ var sh=shows[s]; if(!sh) return ''; var R=SK.rounds(sh.mode), RD=R[sh.round]||R[0], names=sh.names||{};
