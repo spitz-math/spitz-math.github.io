@@ -76,7 +76,7 @@ s = post(s, r'''
 # ---- Knockout Show: the final, the falling-tiles round only. Score = how long you lasted; the crown on top. Boost = faster and springier.
 s = common((src/'knockout-show.html').read_text(), 'knockout-show')
 s = rep(s, '  seats: 10,  ', '  seats: (window.Party && Party.seats) || 10,  ')
-s = rep(s, 'show: ["sweeper", "rings", "tiles"],', 'show: ["tiles"],')
+s = rep(s, 'show: ["sweeper", "rings", "tiles"],', 'show: [["sweeper", "rings", "tiles"].find((a) => a === new URLSearchParams(location.search).get("arena")) || "tiles"], // Spitz Knockout plays one arena per page')
 s = rep(s, '    stepBody(me, inp.mx, inp.mz, inp.jump, dt, t, A, s.phase === "round");',
            '    { const sp = CONFIG.speed, jp = CONFIG.jump, k = Party.mul(); CONFIG.speed = sp * k; CONFIG.jump = jp * (1 + (k - 1) * 0.4); try { stepBody(me, inp.mx, inp.mz, inp.jump, dt, t, A, s.phase === "round"); } finally { CONFIG.speed = sp; CONFIG.jump = jp; } }')
 s = rep(s, 'const me = { ...newBody(), outKey: "", lastSend: 0, view: null };', '''const me = { ...newBody(), outKey: "", lastSend: 0, view: null };
@@ -85,4 +85,20 @@ Party.state = () => { const s = show(); if (!s) return { ready: false }; const i
   return { ready: true, over, done: over, out, score: s.win === id ? 1e6 : out ? 10 * (s.out.indexOf(id) + 1) : s.phase === "lobby" ? 0 : 1e5,
     note: s.phase === "lobby" ? "Get ready…" : out ? "Fell out!" : s.win === id ? "CROWNED!" : "Still standing!" }; };''')
 (out/'knockout_show.html').write_text(s)
+
+# ---- Red Light (3D qualifier). Score = finished first (by time), else how far up the field. Shield = a zap that doesn't send you back. Boost = faster legs.
+s = common((src/'red-light.html').read_text(), 'red-light')
+s = rep(s, '  seats: 8,  ', '  seats: (window.Party && Party.seats) || 8,  ')
+s = rep(s, '  briefMs: 3500,', '  briefMs: 7000,')
+s = rep(s, '  overMs: 9000,', '  overMs: 600000,')
+s = rep(s, '</style>', '  #again, #next, #board, #board + * { display: none !important; } .card h3:nth-of-type(2) { display: none; } /* Spitz Knockout: one round per page, no leaderboard */\n</style>')
+s = rep(s, '  if (goHome(me, id, g, t)) bigText(', '  { const z = zapOf(g, id); if (z && z[0] > me.homeFor && !stunned(g, id, t) && !isDone(g, id) && Party.shields > 0) { Party.shields--; me.homeFor = z[0]; bigText("SHIELD!<small>The zap bounced off. Keep going!</small>", 1500, true); } }\n  if (goHome(me, id, g, t)) bigText(')
+s = rep(s, '  if (G.phase === "brief" && t >= G.startAt) { G.phase = "play";', '  if (G.phase === "brief" && t >= G.startAt) { const want = Math.max(0, CONFIG.seats - livePlayers().length); for (const id of [...host.bots.keys()].reverse()) if (host.bots.size > want) { host.bots.delete(id); G.ln = G.ln.filter((x) => x !== id); } G.phase = "play";') # bots that filled seats for late joiners step aside at GO
+s = rep(s, 'syncBots(Math.max(0, CONFIG.seats - seated.length - (ATTRACT ? 1 : 0)));', 'syncBots(Math.max(0, CONFIG.seats - Math.max(seated.length, (window.Party && Party.humans) || 0) - (ATTRACT ? 1 : 0))); // bots only for the empty seats, not for classmates still loading')
+s = rep(s, '  stepBody(me, inp, dt, CONFIG.speed);', '  stepBody(me, inp, dt, CONFIG.speed * Party.mul());')
+s = rep(s, 'const me = { ...newBody(), id: "", gameId: -1, lastSend: 0, view: null, playAt: 0, mv: 0, pace: 0.95 };', 'const me = { ...newBody(), id: "", gameId: -1, lastSend: 0, view: null, playAt: 0, mv: 0, pace: 0.95 };\n' + '''Party.state = () => { const g = game(); if (!g || me.gameId !== g.id) return { ready: false }; const id = net.sessionId, f = g.fin.find((x) => x[0] === id), over = g.phase === "over";
+  const prog = Math.round(clamp((START - me.z) / (START - FINISH), 0, 1) * 100);
+  return { ready: true, over, done: over || !!f, out: false, score: f ? 1e6 - f[1] : g.phase === "brief" ? 0 : prog * 100,
+    note: f ? "Safe in " + (f[1] / 1000).toFixed(1) + "s" : g.phase === "brief" ? "Get ready…" : prog + "% of the way" }; };''')
+(out/'red_light.html').write_text(s)
 print('ok')

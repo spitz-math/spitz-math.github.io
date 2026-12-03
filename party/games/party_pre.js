@@ -4,7 +4,7 @@
   var q=new URLSearchParams(location.search);
   var name=(q.get('name')||'').slice(0,16);
   try{ if(name) localStorage.setItem('mpa-name',name); }catch(e){}
-  var P=window.Party={ name:name, boost:Math.max(0,Math.min(2,+q.get('boost')||0)), seats:+q.get('seats')||0,
+  var P=window.Party={ name:name, boost:Math.max(0,Math.min(2,+q.get('boost')||0)), seats:+q.get('seats')||0, humans:+q.get('humans')||0,
     shields:0, forgives:0, fastUntil:0,
     /* a crowd boost or the math card's boost: each game turns it into its own edge */
     fx:function(kind){ if(kind==='boost'){ P.shields++; P.forgives++; P.fastUntil=performance.now()+5000; } },

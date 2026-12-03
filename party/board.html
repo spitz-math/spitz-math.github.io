@@ -41,6 +41,7 @@ body{ font-size:20px; }
 <div id="top"><div class="logo">SPITZ <span>KNOCKOUT</span></div><div class="join"><small>Join at spitzmath.com/party</small><div class="code" id="code">····</div></div></div>
 <div id="main">
   <div class="row"><span class="label">QUESTIONS</span><span id="skills" class="row"></span></div>
+  <div class="row"><span class="label">ROUNDS</span><span id="modes" class="row"></span></div>
   <div class="row"><button class="btn go" id="start">Start the show</button><span class="label" id="plan"></span><span style="flex:1"></span><button class="btn small" id="newcode">New code</button><button class="btn small" id="end">End session</button></div>
   <div><div class="label" id="kidsl">IN THE ROOM</div><div class="kids" id="kids"></div></div>
   <div class="shows" id="shows"></div>
@@ -55,9 +56,9 @@ body{ font-size:20px; }
 /* ================= SPITZ KNOCKOUT: Mr. Spitz's board =================
    Makes the join code, splits the room into shows of up to 10, and runs every show: lobby → (math card → round → results) × 4 → crown.
    The board decides who qualifies from what each student's page reports; students' pages only follow. Keep this tab open during the show. */
-var $=function(id){ return document.getElementById(id); }, esc=SK.esc, R=SK.ROUNDS;
-var CODE='', skill='dr', kids={}, reps={}, crowd={}, shows={}, fx=[], pts={}, crowdSeen={};
-try{ CODE=sessionStorage.getItem('sk_board')||''; skill=localStorage.getItem('sk_skill')||'dr'; }catch(e){}
+var $=function(id){ return document.getElementById(id); }, esc=SK.esc;
+var CODE='', mode='3d', skill='dr', kids={}, reps={}, crowd={}, shows={}, fx=[], pts={}, crowdSeen={};
+try{ CODE=sessionStorage.getItem('sk_board')||''; skill=localStorage.getItem('sk_skill')||'dr'; mode=localStorage.getItem('sk_mode')||'3d'; }catch(e){}
 function open(code){ CODE=code; try{ sessionStorage.setItem('sk_board',code); }catch(e){} $('code').textContent=code;
   var b=SK.ref(code,'board'); b.set({ on:true, t:firebase.database.ServerValue.TIMESTAMP }); b.onDisconnect().update({ away:true });
   ['kids','rep','crowd','shows','pts'].forEach(function(k){ SK.ref(code,k).on('value',function(s){ var v=s.val()||{}; if(k==='kids') kids=v; else if(k==='rep') reps=v; else if(k==='crowd') crowd=v; else if(k==='shows') shows=v; else pts=v; draw(); }); });
@@ -66,6 +67,8 @@ open(CODE||SK.makeCode());
 
 $('skills').innerHTML=Object.keys(SK.SKILLS).map(function(k){ return '<button class="btn small" data-k="'+k+'">'+esc(SK.SKILLS[k].name)+'</button>'; }).join('');
 [].forEach.call($('skills').children,function(b){ b.onclick=function(){ skill=b.dataset.k; try{ localStorage.setItem('sk_skill',skill); }catch(e){} draw(); }; });
+$('modes').innerHTML=Object.keys(SK.MODES).map(function(k){ return '<button class="btn small" data-k="'+k+'">'+esc(SK.MODES[k])+'</button>'; }).join('');
+[].forEach.call($('modes').children,function(b){ b.onclick=function(){ mode=b.dataset.k; try{ localStorage.setItem('sk_mode',mode); }catch(e){} draw(); }; });
 $('newcode').onclick=function(){ if(running()&&!confirmTwice('newcode')) return; SK.ref(CODE).remove(); kids={}; reps={}; shows={}; fx=[]; pts={}; open(SK.makeCode()); };
 $('end').onclick=function(){ if(!confirmTwice('end')) return; SK.ref(CODE).remove(); try{ sessionStorage.removeItem('sk_board'); }catch(e){} location.reload(); };
 var armed={}; function confirmTwice(k){ if(armed[k]&&Date.now()-armed[k]<4000){ armed[k]=0; return true; } armed[k]=Date.now(); var b=$(k); var t=b.textContent; b.textContent='Tap again to confirm'; setTimeout(function(){ b.textContent=t; },4000); return false; }
@@ -77,7 +80,7 @@ function shuffle(a){ for(var i=a.length-1;i>0;i--){ var j=Math.floor(Math.random
 
 $('start').onclick=function(){ var ids=shuffle(here()); if(ids.length<1) return; var n=Math.ceil(ids.length/10), run=Date.now(), all={};
   for(var s=1;s<=n;s++){ var mine=ids.filter(function(_,i){ return i%n===s-1; }), names={}; mine.forEach(function(id){ names[id]=kids[id].n; });
-    all[s]={ run:run+s, round:0, phase:'lobby', endsAt:SK.now()+6000, skill:skill, players:mine, alive:mine, names:names, out:{}, place:{}, crown:'' }; }
+    all[s]={ run:run+s, round:0, phase:'lobby', endsAt:SK.now()+6000, skill:skill, mode:mode, players:mine, alive:mine, names:names, out:{}, place:{}, crown:'' }; }
   SK.ref(CODE,'shows').set(all); };
 
 /* ---- the show loop: the board moves every show along ---- */
@@ -85,23 +88,24 @@ function write(s,patch){ shows[s]=Object.assign({},shows[s],patch); SK.ref(CODE,
 function key(sh){ return sh.run+'-'+sh.round; }
 function repOf(sh,id){ var r=reps[id]; return r&&r.key===key(sh)? r : null; }
 setInterval(function(){ var t=SK.now();
-  Object.keys(shows).forEach(function(s){ var sh=shows[s]; if(!sh||sh.phase==='crowned') return; var RD=R[sh.round], al=sh.alive||[];
+  Object.keys(shows).forEach(function(s){ var sh=shows[s]; if(!sh||sh.phase==='crowned') return; var R=SK.rounds(sh.mode), RD=R[sh.round], al=sh.alive||[];
     if(sh.phase==='lobby'&&t>=sh.endsAt) return write(s,{ phase:'card', endsAt:t+45000 });
     if(sh.phase==='card'){ var doneAll=al.every(function(id){ var r=repOf(sh,id); return r&&r.card&&!r.card.partial; });
       if(doneAll||t>=sh.endsAt) return write(s,{ phase:'play', endsAt:t+RD.cap*1000+(RD.id==='final'?9000:0) }); return; }
     if(sh.phase==='play'){ var reps_=al.map(function(id){ return repOf(sh,id); }), keep=SK.keepCount(sh.round,al.length);
       var allOver=reps_.every(function(r){ return r&&r.over; }), stillIn=reps_.filter(function(r){ return !(r&&r.out); }).length;
       var started=t>sh.endsAt-RD.cap*1000+15000;
-      var end=allOver||t>=sh.endsAt||((RD.kind==='elim'||RD.kind==='final')&&started&&stillIn<=keep&&reps_.every(function(r){ return r; }));
+      var end=allOver||t>=sh.endsAt||((RD.kind==='elim'||RD.kind==='final')&&started&&stillIn<=keep&&(keep<al.length||RD.kind==='final')&&reps_.every(function(r){ return r; }));
       if(end) finishRound(s,sh); return; }
     if(sh.phase==='result'&&t>=sh.endsAt){ var last=sh.round>=R.length-1||al.length<=1;
       if(last) return crownShow(s,sh);
       return write(s,{ round:sh.round+1, phase:'card', endsAt:t+45000 }); }
   }); },500);
 function scoreOf(sh,id){ var r=repOf(sh,id); return r? (r.score||0)-(r.out?1e7:0) : -1e9; }
-function finishRound(s,sh){ var al=(sh.alive||[]).slice(), keep=SK.keepCount(sh.round,al.length);
+function finishRound(s,sh){ var R=SK.rounds(sh.mode), RD=R[sh.round]||{}, al=(sh.alive||[]).slice(), keep=SK.keepCount(sh.round,al.length);
   var ranked=al.slice().sort(function(a,b){ return scoreOf(sh,b)-scoreOf(sh,a)||(Math.random()-0.5); });
   if(sh.round>=R.length-1) keep=1;
+  else if(RD.kind==='elim') keep=Math.max(keep,al.filter(function(id){ var r=repOf(sh,id); return r&&!r.out; }).length); /* time ran out: everyone still standing goes through */
   var stay=ranked.slice(0,keep), out=Object.assign({},sh.out||{}), order=Object.assign({},sh.order||{});
   ranked.slice(keep).forEach(function(id,i){ out[id]=sh.round; order[id]=sh.round*100+(ranked.length-keep-i); });
   /* points: +2 for every round you get through */
@@ -120,11 +124,12 @@ var NEXT=function(s){ return function(){ var sh=shows[s]; if(!sh) return; var t=
   if(sh.phase==='lobby') write(s,{ endsAt:t }); else if(sh.phase==='card') write(s,{ endsAt:t }); else if(sh.phase==='play') finishRound(s,sh); else if(sh.phase==='result') write(s,{ endsAt:t }); }; };
 function draw(){ var t=SK.now(), ids=Object.keys(kids), on=here();
   [].forEach.call($('skills').children,function(b){ b.classList.toggle('on',b.dataset.k===skill); });
+  [].forEach.call($('modes').children,function(b){ b.classList.toggle('on',b.dataset.k===mode); });
   $('start').disabled=running()||!on.length; $('start').textContent=Object.keys(shows).length?'Start the next show':'Start the show';
   var n=Math.ceil(on.length/10); $('plan').textContent=on.length? on.length+' in the room → '+(n||1)+' show'+(n>1?'s':'')+' · '+SK.SKILLS[skill].name : 'Students join with the code above';
   $('kidsl').textContent='IN THE ROOM ('+on.length+')';
   $('kids').innerHTML=ids.map(function(id){ return '<span class="kid'+(on.indexOf(id)<0?' gone':'')+'">'+esc(kids[id].n)+'</span>'; }).join('');
-  $('shows').innerHTML=Object.keys(shows).sort().map(function(s){ var sh=shows[s]; if(!sh) return ''; var RD=R[sh.round]||R[0], names=sh.names||{};
+  $('shows').innerHTML=Object.keys(shows).sort().map(function(s){ var sh=shows[s]; if(!sh) return ''; var R=SK.rounds(sh.mode), RD=R[sh.round]||R[0], names=sh.names||{};
     var ph=sh.phase==='lobby'?'Get ready…':sh.phase==='card'?'Math card for '+RD.name:sh.phase==='play'?RD.name+' is on!':sh.phase==='result'?'Results: '+RD.name:'Show over';
     var left=Math.max(0,Math.ceil((sh.endsAt-t)/1000));
     if(sh.phase==='crowned') return '<div class="show"><h2>Show '+s+'<small>'+esc(SK.SKILLS[sh.skill].name)+'</small></h2><div class="crown"><div class="c">👑</div><div class="n">'+esc(names[sh.crown]||'')+'</div></div><div class="lst">'+

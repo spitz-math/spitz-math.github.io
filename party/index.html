@@ -110,7 +110,7 @@ function render(){
   var key=!SHOW? 'wait' : [SHOW.run,SHOW.round,SHOW.phase,alive()?'in':'out'].join('|');
   if(key===phaseKey) { tick(); return; } phaseKey=key;
   if(!SHOW){ leaveGame(); lobby('You’re in!','Waiting for Mr. Spitz to start the show.'); return; }
-  var R=SK.ROUNDS[SHOW.round]||SK.ROUNDS[0];
+  var RS=SK.rounds(SHOW.mode), R=RS[SHOW.round]||RS[0];
   if(SHOW.phase==='lobby'){ leaveGame(); lobby('Show '+showNo,'Get ready. First up: '+R.name+'.'); return; }
   if(SHOW.phase==='crowned'){ leaveGame(); crowned(); return; }
   if(!alive()){ leaveGame(); crowdMode(); return; }
@@ -142,8 +142,8 @@ var localBoost=0;
 /* ---- the round: the minigame in a frame; I report how I'm doing ---- */
 function playRound(R){ $('credit').hidden=true;
   var room='sk-'+me.code+'-s'+showNo+'-'+SHOW.run+'-r'+SHOW.round, boost=localBoost;
-  var seats=Math.max(4,(SHOW.alive||[]).length+(R.id==='final'?1:2));
-  var url='games/'+R.file+'?room='+encodeURIComponent(room)+'&name='+encodeURIComponent(me.name)+'&boost='+boost+'&seats='+seats;
+  var seats=Math.max(4,(SHOW.alive||[]).length+(R.arena?1:2));
+  var url='games/'+R.file+'?room='+encodeURIComponent(room)+'&name='+encodeURIComponent(me.name)+'&boost='+boost+'&seats='+seats+'&humans='+(SHOW.alive||[]).length+(R.arena?'&arena='+R.arena:'');
   app.innerHTML='<div id="bar"><span class="r">'+esc(R.name)+'</span><span>'+esc(R.how)+'</span><span class="sp"></span><span class="bst" id="bst"></span><span class="chip">⏱ <span data-ends></span></span></div><div id="stage"><iframe id="frame" allow="autoplay; fullscreen" title="'+esc(R.name)+'"></iframe><div id="fx"></div></div>';
   iframe=$('frame'); iframe.src=url; iframe.onload=function(){ try{ iframe.contentWindow.focus(); }catch(e){} };
   $('bst').textContent=boost? '⚡ Boost ×'+boost : '';
@@ -154,8 +154,8 @@ function playRound(R){ $('credit').hidden=true;
   tick(); }
 function leaveGame(){ clearInterval(pollT); if(iframe){ try{ iframe.src='about:blank'; }catch(e){} iframe=null; } }
 
-function roundResult(R){ $('credit').hidden=true; var last=SHOW.round>=SK.ROUNDS.length-1, stay=alive();
-  app.innerHTML='<div class="screen"><div class="big '+(stay?'mint':'pink')+'">'+(stay?(last?'LAST ONE STANDING!':'QUALIFIED!'):'Knocked out')+'</div><div class="say">'+(stay? (last?'The crown is yours...':'On to '+esc((SK.ROUNDS[SHOW.round+1]||{}).name||'the next round')+'.') : 'You join the Crowd. Keep answering to boost or splat the players still in!')+'</div></div>'; }
+function roundResult(R){ $('credit').hidden=true; var last=SHOW.round>=SK.rounds(SHOW.mode).length-1, stay=alive();
+  app.innerHTML='<div class="screen"><div class="big '+(stay?'mint':'pink')+'">'+(stay?(last?'LAST ONE STANDING!':'QUALIFIED!'):'Knocked out')+'</div><div class="say">'+(stay? (last?'The crown is yours...':'On to '+esc((SK.rounds(SHOW.mode)[SHOW.round+1]||{}).name||'the next round')+'.') : 'You join the Crowd. Keep answering to boost or splat the players still in!')+'</div></div>'; }
 
 /* ---- knocked out: the Crowd ---- */
 function crowdMode(){ $('credit').hidden=true;
