@@ -614,7 +614,7 @@ function hud(now) {
   const top = [...rows.values()].sort((a, b) => b.m - a.m).slice(0, 5);
   $("top").innerHTML = top.map((r) => `<div class="${r.mine ? "me" : ""}"><span>${esc(r.name)}</span><span>${Math.floor(r.m)}</span></div>`).join("");
   if (now > toastUntil) $("toast").style.opacity = 0;
-  $("hint").style.opacity = now - startedAt < 8000 ? 1 : 0;
+  $("hint").style.opacity = now - startedAt < 30000 ? 1 : 0;
   $("hint").textContent = touchUI ? "Drag to move · tap SPLIT to lunge at smaller blobs" : "Arrows/WASD to move · Space splits you to lunge";
   const n = livePlayers().length;
   $("net").textContent = netDown ? "Reconnecting…" : net.offline ? "Offline: playing with bots" : `Online · ${n} player${n === 1 ? "" : "s"}${isHost() ? " · you run the bots" : ""}`;

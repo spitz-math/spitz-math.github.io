@@ -260,6 +260,7 @@ s = rep(s, 'const me = { cells: [], alive: false,', '''Party.state = () => { if 
   return { ready: true, over: false, done: false, out: false, score: p, note: "Biggest " + p + (e ? " · ate " + e : "") + (me.alive ? "" : " · back soon") }; };
 const me = { cells: [], alive: false,''')
 s = rep(s, '</style>', '  #over, #again { display: none !important; } /* Spitz Knockout: no game-over card or public leaderboard */\n</style>')
+s = rep(s, 'now - startedAt < 8000 ? 1 : 0;', 'now - startedAt < 30000 ? 1 : 0;')  # Spitz: the game's own hint stays up 30 s
 (out/'blob_feast.html').write_text(s)
 
 # ---- Paint Claim (series: everyone plays every round). Score = the most land you held this round. Out = back in 2.5 s with a new patch.
@@ -292,6 +293,7 @@ s = rep(s, 'function spawnMe() {', '''Party.state = () => { if (!me.id) return {
   return { ready: true, over: false, done: false, out: false, score: Math.round(p * 10), note: "Most land " + p.toFixed(1) + "%" + (me.kills ? " · " + me.kills + " cut" + (me.kills === 1 ? "" : "s") : "") + (me.alive ? "" : " · back soon") }; };
 function spawnMe() {''')
 s = rep(s, '</style>', '  #over, #again { display: none !important; } /* Spitz Knockout: no game-over card or public leaderboard */\n</style>')
+s = rep(s, 'now - me.readyAt < 9000) ? 1 : 0;', 'now - me.readyAt < 30000) ? 1 : 0;')  # Spitz: the game's own hint stays up 30 s
 (out/'paint_claim.html').write_text(s)
 
 # ---- Food Chain (series: everyone plays every round). Score = points (berries + animals eaten). Eaten = one tier down, never out (a mouse comes back as a mouse).
@@ -322,6 +324,7 @@ s = rep(s, 'const me = Object.assign(newAnimal(', '''Party.state = () => { if (!
 const me = Object.assign(newAnimal(''')
 s = rep(s, '</style>', '  #over, #again { display: none !important; } /* Spitz Knockout: no game-over card or public leaderboard */\n</style>')
 s = rep(s, '"Move with the mouse · Space to dash"', '"Arrows/WASD or the mouse to move · Space to dash"')
+s = rep(s, 'now - startedAt < 9000 && me.alive ? 1 : 0;', 'now - startedAt < 30000 && me.alive ? 1 : 0;')  # Spitz: the game's own hint stays up 30 s
 (out/'food_chain.html').write_text(s)
 
 # ---- Outbreak (series: everyone plays every round; one zombie round per page). Score = the game's own round points
@@ -353,4 +356,5 @@ s = rep(s, 'function spawnMe() {', '''Party.state = () => { const r = shift(); i
   return { ready: true, over, done: over, out: false, score: sc[0], note: "$" + sc[0] + " · " + (sc[1] || 0) + " ride" + (sc[1] === 1 ? "" : "s") }; };
 function spawnMe() {''')
 s = rep(s, '</style>', '  #again, #overNext, #board, #over h3:nth-of-type(2) { display: none !important; } /* Spitz Knockout: one shift per page, no public leaderboard */\n</style>')
+s = rep(s, 'now - startedAt < 14000 ? 1 : 0;', 'now - startedAt < 30000 ? 1 : 0;')  # Spitz: the game's own hint stays up 30 s
 (out/'taxi_town.html').write_text(s)
