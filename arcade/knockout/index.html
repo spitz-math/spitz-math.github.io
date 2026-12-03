@@ -31,6 +31,12 @@
 #bar .bst{ color:var(--mint); }
 #stage{ position:relative; flex:1; display:flex; }
 #frame{ flex:1; border:0; width:100%; height:calc(100vh - 42px); background:#000; display:block; }
+#howto{ position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); width:min(720px,86%); background:#0d0819f0; border:4px solid var(--gold,#ffd23f); border-radius:20px; padding:22px 26px; text-align:center; pointer-events:none; transition:opacity .8s; z-index:5; }
+#howto b{ display:block; font-family:'Paytone One',sans-serif; font-size:34px; color:var(--gold,#ffd23f); margin-bottom:8px; }
+#howto span{ display:block; font-size:22px; line-height:1.35; color:#fff; font-weight:700; }
+#howto.gone{ opacity:0; }
+.howbox{ margin:18px auto 0; max-width:720px; background:#0d081988; border:2px solid #ffffff33; border-radius:16px; padding:14px 20px; font-size:20px; line-height:1.35; font-weight:700; }
+.howbox b{ color:var(--gold,#ffd23f); display:block; font-size:15px; letter-spacing:.08em; margin-bottom:4px; }
 #fx{ position:absolute; inset:0; pointer-events:none; overflow:hidden; }
 .toast{ position:absolute; left:50%; top:14px; transform:translateX(-50%); background:#0d0819ee; border:3px solid var(--mint); color:#fff; padding:10px 18px; border-radius:14px; font-weight:800; font-size:20px; white-space:nowrap; }
 .toast.bad{ border-color:var(--pink); }
@@ -111,7 +117,7 @@ function render(){
   if(key===phaseKey) { tick(); return; } phaseKey=key;
   if(!SHOW){ leaveGame(); lobby('You’re in!','Waiting for Mr. Spitz to start the show.'); return; }
   var RS=SK.rounds(SHOW.mode), R=RS[SHOW.round]||RS[0];
-  if(SHOW.phase==='lobby'){ leaveGame(); lobby('Show '+showNo,'Get ready. First up: '+R.name+'.'); return; }
+  if(SHOW.phase==='lobby'){ leaveGame(); lobby(R.name,'Get ready! A math card first, then we play.',R.how); return; }
   if(SHOW.phase==='crowned'){ leaveGame(); crowned(); return; }
   if(!alive()){ leaveGame(); crowdMode(); return; }
   if(SHOW.phase==='card'){ leaveGame(); mathCard(R); return; }
@@ -120,7 +126,8 @@ function render(){
 }
 function tick(){ var t=document.querySelector('[data-ends]'); if(t&&SHOW) t.textContent=Math.max(0,Math.ceil((SHOW.endsAt-SK.now())/1000)); }
 setInterval(tick,500);
-function lobby(big,say){ $('credit').hidden=false; app.innerHTML='<div class="screen"><div class="eyebrow">— SPITZ ARCADE —</div><div class="big">'+esc(big)+'</div><div class="say">'+esc(say)+'</div><div style="margin-top:18px"><span class="chip">'+esc(me.name)+'</span></div></div>'; }
+function howBox(how){ return '<div class="howbox"><b>HOW TO PLAY</b>'+esc(how)+'</div>'; }
+function lobby(big,say,how){ $('credit').hidden=false; app.innerHTML='<div class="screen"><div class="eyebrow">— SPITZ ARCADE —</div><div class="big">'+esc(big)+'</div><div class="say">'+esc(say)+'</div>'+(how?howBox(how):'')+'<div style="margin-top:18px"><span class="chip">'+esc(me.name)+'</span></div></div>'; }
 
 /* ---- before a round: 2 questions, plus a spare if exactly one is missed; right answers (up to 2) = boost level ---- */
 function mathCard(R){ $('credit').hidden=true;
@@ -132,7 +139,7 @@ function mathCard(R){ $('credit').hidden=true;
     var right=res.filter(Boolean).length, wrong=res.length-right;
     var need = res.length<2 || (res.length===2&&right===1);
     if(!need){ var boost=Math.min(2,right); report({ card:{ right:right, asked:res.length, boost:boost } }); localBoost=boost;
-      $('cardbox').innerHTML='<div class="big '+(boost?'mint':'pink')+'">'+(boost===2?'MAX BOOST!':boost===1?'Boost ×1':'No boost this time')+'</div><div class="say">'+(boost? 'You start '+esc(R.name)+' with '+(boost===2?'double boost: ':'')+esc(R.boost)+'.' : 'You still play. Next card, next chance.')+'<br>Waiting for everyone else…</div>'; return; }
+      $('cardbox').innerHTML='<div class="big '+(boost?'mint':'pink')+'">'+(boost===2?'MAX BOOST!':boost===1?'Boost ×1':'No boost this time')+'</div><div class="say">'+(boost? 'You start '+esc(R.name)+' with '+(boost===2?'double boost: ':'')+esc(R.boost)+'.' : 'You still play. Next card, next chance.')+'<br>Waiting for everyone else…</div>'+howBox(R.how); return; }
     var q=SK.question(skill);
     SK.card($('cardbox'),q,{ title:res.length===2?'SPARE QUESTION':'BOOST UP!', sub:(res.length===2?'One more chance':'Question '+(res.length+1)+' of 2')+' · '+SK.SKILLS[skill].name, slots:slots(),
       onDone:function(ok){ res.push(ok); report({ card:{ right:res.filter(Boolean).length, asked:res.length, boost:Math.min(2,res.filter(Boolean).length), partial:true } }); next(); } }); }
@@ -144,7 +151,8 @@ function playRound(R){ $('credit').hidden=true;
   var room='sk-'+me.code+'-s'+showNo+'-'+SHOW.run+'-r'+SHOW.round, boost=localBoost;
   var seats=R.kind==='series'? Math.max(12,(SHOW.alive||[]).length+3) : Math.max(4,(SHOW.alive||[]).length+(R.arena?1:2));   /* Blob Feast: a few bots stay in as snacks */
   var url='games/'+R.file+'?room='+encodeURIComponent(room)+'&name='+encodeURIComponent(me.name)+'&boost='+boost+'&seats='+seats+'&humans='+(SHOW.alive||[]).length+(R.arena?'&arena='+R.arena:'');
-  app.innerHTML='<div id="bar"><span class="r">'+(R.kind==='series'?'<small style="display:block;font-size:13px;opacity:.75">Round '+(SHOW.round+1)+' of '+SK.rounds(SHOW.mode).length+'</small>':'')+esc(R.name)+'</span><span>'+esc(R.how)+'</span><span class="sp"></span><span class="bst" id="bst"></span><span class="chip">⏱ <span data-ends></span></span></div><div id="stage"><iframe id="frame" allow="autoplay; fullscreen" title="'+esc(R.name)+'"></iframe><div id="fx"></div></div>';
+  app.innerHTML='<div id="bar"><span class="r">'+(R.kind==='series'?'<small style="display:block;font-size:13px;opacity:.75">Round '+(SHOW.round+1)+' of '+SK.rounds(SHOW.mode).length+'</small>':'')+esc(R.name)+'</span><span>'+esc(R.how)+'</span><span class="sp"></span><span class="bst" id="bst"></span><span class="chip">⏱ <span data-ends></span></span></div><div id="stage"><iframe id="frame" allow="autoplay; fullscreen" title="'+esc(R.name)+'"></iframe><div id="fx"></div><div id="howto"><b>'+esc(R.name)+'</b><span>'+esc(R.how)+'</span></div></div>';
+  setTimeout(function(){ var h=document.getElementById('howto'); if(h) h.classList.add('gone'); },10000);   /* the directions stay big for the first 10 s, then live in the top bar */
   iframe=$('frame'); iframe.src=url; iframe.onload=function(){ try{ iframe.contentWindow.focus(); }catch(e){} };
   $('bst').textContent=boost? '⚡ Boost ×'+boost : '';
   lastRep=''; clearInterval(pollT);

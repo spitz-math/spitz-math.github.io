@@ -143,7 +143,7 @@ function draw(){ var t=SK.now(), ids=Object.keys(kids), on=here();
   $('shows').innerHTML=Object.keys(shows).sort().map(function(s){ var sh=shows[s]; if(!sh) return ''; var R=SK.rounds(sh.mode), RD=R[sh.round]||R[0], names=sh.names||{};
     var ph=sh.phase==='lobby'?'Get ready…':sh.phase==='card'?'Math card for '+RD.name:sh.phase==='play'?RD.name+' is on!':sh.phase==='result'?'Results: '+RD.name:'Show over';
     var left=Math.max(0,Math.ceil((sh.endsAt-t)/1000));
-    if(sh.phase==='crowned') return '<div class="show"><h2>Show '+s+'<small>'+esc(SK.SKILLS[sh.skill].name)+'</small></h2><div class="crown"><div class="c">👑</div><div class="n">'+esc(names[sh.crown]||'')+'</div></div><div class="lst">'+
+    if(sh.phase==='crowned') return '<div class="show"><h2>'+(SK.series(sh.mode)? 'Final scores' : 'Show '+s)+'<small>'+esc(SK.SKILLS[sh.skill].name)+'</small></h2><div class="crown"><div class="c">👑</div><div class="n">'+esc(names[sh.crown]||'')+'</div></div><div class="lst">'+
       Object.keys(sh.place||{}).sort(function(a,b){ return sh.place[a]-sh.place[b]; }).slice(0,5).map(function(id){ return '<div><span class="nt">'+sh.place[id]+'</span><span class="nm">'+esc(names[id])+'</span></div>'; }).join('')+'</div></div>';
     var al=(sh.alive||[]).slice(), ser=SK.series(sh.mode), sp=sh.sp||{}, gain=sh.gain||{}; if(ser) al.sort(function(a,b){ return (sp[b]||0)-(sp[a]||0); }); var outIds=(sh.players||[]).filter(function(id){ return al.indexOf(id)<0; });
     var alH=al.map(function(id){ var r=repOf(sh,id), note=sh.phase==='card'? (r&&r.card? (r.card.partial?'answering… ':'')+'⚡'.repeat(r.card.boost||0)+(r.card.partial?'':' ready') : 'answering…') : sh.phase==='play'? (r&&r.note!=null? r.note+(r.out?' ✗':'') : 'loading…') : '';
@@ -151,7 +151,7 @@ function draw(){ var t=SK.now(), ids=Object.keys(kids), on=here();
       return '<div><span class="nm">'+esc(names[id])+'</span><span class="nt '+(r&&r.out?'no':'')+'">'+esc(note)+'</span></div>'; }).join('');
     var crH=outIds.map(function(id){ var c=crowd[id]; return '<div><span class="nm">'+esc(names[id])+'</span><span class="nt">'+(c? c.right+' right':'')+'</span></div>'; }).join('')||'<div><span class="nt">Nobody yet</span></div>';
     var feed=fx.filter(function(f){ return f&&f.run===sh.run; }).slice(-5).reverse().map(function(f){ return '<div>'+esc(f.fn)+(f.kind==='boost'?' ⚡ boosted ':' 🍅 splatted ')+esc(f.tn)+'</div>'; }).join('');
-    return '<div class="show"><h2>Show '+s+'<small>Round '+(sh.round+1)+' of '+R.length+' · '+esc(SK.SKILLS[sh.skill].name)+'</small><span class="t">'+left+'</span></h2><div class="ph">'+esc(ph)+
+    return '<div class="show"><h2>'+(SK.series(sh.mode)? esc(RD.name) : 'Show '+s)+'<small>Round '+(sh.round+1)+' of '+R.length+' · '+esc(SK.SKILLS[sh.skill].name)+'</small><span class="t">'+left+'</span></h2><div class="ph">'+esc(ph)+
       ' <button class="btn small" data-next="'+s+'" style="min-height:44px;margin-left:8px">Skip ahead</button></div>'+(ser? '<div class="lst" style="columns:2;column-gap:40px"><span class="label" style="column-span:all;display:block">PLAYERS ('+al.length+') · points this show</span>'+alH+'</div></div>'
       : '<div class="cols"><div class="lst"><span class="label">STILL IN ('+al.length+')</span>'+alH+'</div><div class="lst"><span class="label">THE CROWD</span>'+crH+'<div class="feed">'+feed+'</div></div></div></div>'); }).join('');
   [].forEach.call(document.querySelectorAll('[data-next]'),function(b){ b.onclick=NEXT(b.dataset.next); });

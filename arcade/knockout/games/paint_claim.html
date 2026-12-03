@@ -869,7 +869,7 @@ function hud(now) {
   $("top").innerHTML = rows.slice(0, 5).map((r) => `<div class="${r.mine ? "me" : ""}"><i style="background:${r.color}"></i><span>${esc(r.name)}</span><b>${pct(r.cells).toFixed(1)}%</b></div>`).join("");
   $("feed").innerHTML = feed.filter((f) => now - f.at < 6000).map((f) => `<div style="color:${shade(f.color, 0.75)}">${esc(f.text)}</div>`).join("");
   if (now > toastUntil) $("toast").style.opacity = 0;
-  $("hint").style.opacity = me.alive && (!me.ready || now - me.readyAt < 9000) ? 1 : 0;
+  $("hint").style.opacity = me.alive && (!me.ready || now - me.readyAt < 30000) ? 1 : 0;
   $("hint").innerHTML = me.alive && !me.ready ? `<span>${touchUI ? "Swipe" : "Press an arrow key or move the mouse"} to start</span>` :
     `<span>Leave your land, loop back home: everything inside is yours<small>${touchUI ? "Swipe to turn" : "Arrow keys, WASD or the mouse to turn"} · cross a trail to cut it</small></span>`;
   const n = livePlayers().length;
