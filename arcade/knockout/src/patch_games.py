@@ -295,6 +295,8 @@ function spawnMe() {''')
 s = rep(s, '</style>', '  #over, #again { display: none !important; } /* Spitz Knockout: no game-over card or public leaderboard */\n</style>')
 s = rep(s, 'now - me.readyAt < 9000) ? 1 : 0;', 'now - me.readyAt < 30000) ? 1 : 0;')  # Spitz: the game's own hint stays up 30 s
 s = rep(s, '"Arrow keys, WASD or the mouse to turn"', '"Arrow keys or WASD to turn"')
+s = rep(s, 'if (e.pointerType === "mouse") { mouse.on = true; mouse.x = e.clientX; mouse.y = e.clientY; return; }', 'if (e.pointerType === "mouse") return; // Spitz: keys only, no mouse (Kody 2026-12-03)')
+s = rep(s, 'if (e.pointerType === "mouse") { if (Math.hypot(e.clientX - mouse.x, e.clientY - mouse.y) > 4) { mouse.on = true; if ($("over").hidden) go(); } mouse.x = e.clientX; mouse.y = e.clientY; return; }', 'if (e.pointerType === "mouse") return;')
 (out/'paint_claim.html').write_text(s)
 
 # ---- Food Chain (series: everyone plays every round). Score = points (berries + animals eaten). Eaten = one tier down, never out (a mouse comes back as a mouse).
@@ -326,6 +328,7 @@ const me = Object.assign(newAnimal(''')
 s = rep(s, '</style>', '  #over, #again { display: none !important; } /* Spitz Knockout: no game-over card or public leaderboard */\n</style>')
 s = rep(s, '"Move with the mouse · Space to dash"', '"Arrows/WASD to move · Space to dash"')
 s = rep(s, 'now - startedAt < 9000 && me.alive ? 1 : 0;', 'now - startedAt < 30000 && me.alive ? 1 : 0;')  # Spitz: the game's own hint stays up 30 s
+s = rep(s, 'const setAim = (e) => { if (e.movementX', 'const setAim = (e) => { if (e.pointerType === "mouse") return; /* Spitz: keys only, no mouse (Kody 2026-12-03) */ if (e.movementX')
 (out/'food_chain.html').write_text(s)
 
 # ---- Outbreak (series: everyone plays every round; one zombie round per page). Score = the game's own round points
@@ -344,6 +347,7 @@ s = rep(s, 'function myTick(dt, now, G, w) {', '''Party.state = () => { const G 
 function myTick(dt, now, G, w) {''')
 s = rep(s, '</style>', '  #again, #next, #board, #over h3:nth-of-type(2) { display: none !important; } /* Spitz Knockout: one round per page, no public leaderboard */\n</style>')
 s = s.replace('"WASD or hold the mouse to run', '"Arrows/WASD to run')
+s = rep(s, 'if (e.pointerType === "mouse") { if (e.button === 2) tryShove(); else mouse.down = true; mouse.x = e.clientX; mouse.y = e.clientY; return; }', 'if (e.pointerType === "mouse") return; // Spitz: keys only, no mouse (Kody 2026-12-03)')
 (out/'outbreak.html').write_text(s)
 
 # ---- Taxi Town (series: everyone plays every round; one shift per page). Score = cash this shift. Boost = a faster top speed.

@@ -734,7 +734,7 @@ $("again").onclick = startRun;
 // ── INPUT ───────────────────────────────────────────────────────────────────────────
 const touchUI = matchMedia("(pointer: coarse)").matches && !ATTRACT;
 document.body.classList.toggle("touch", touchUI);
-const setAim = (e) => { if (e.movementX || e.movementY || e.type === "pointerdown") K.used = false; aim.sx = e.clientX - SW / 2; aim.sy = e.clientY - SH / 2; aim.stop = false; };
+const setAim = (e) => { if (e.pointerType === "mouse") return; /* Spitz: keys only, no mouse (Kody 2026-12-03) */ if (e.movementX || e.movementY || e.type === "pointerdown") K.used = false; aim.sx = e.clientX - SW / 2; aim.sy = e.clientY - SH / 2; aim.stop = false; };
 cv.addEventListener("pointermove", (e) => { if (e.pointerType === "touch" && !e.isPrimary) return; setAim(e); });
 cv.addEventListener("pointerdown", (e) => { e.preventDefault(); unlockAudio(); if (e.isPrimary) setAim(e); else dash(); }); // a second finger dashes too
 cv.addEventListener("contextmenu", (e) => e.preventDefault()); // the mouse steers: right-click must not open the browser menu

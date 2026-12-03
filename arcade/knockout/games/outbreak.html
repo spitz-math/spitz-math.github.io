@@ -1322,7 +1322,7 @@ function readInput() {
 cv.addEventListener("contextmenu", (e) => e.preventDefault());
 cv.addEventListener("pointerdown", (e) => {
   e.preventDefault(); unlockAudio();
-  if (e.pointerType === "mouse") { if (e.button === 2) tryShove(); else mouse.down = true; mouse.x = e.clientX; mouse.y = e.clientY; return; }
+  if (e.pointerType === "mouse") return; // Spitz: keys only, no mouse (Kody 2026-12-03)
   if (stick.id >= 0) return;
   cv.setPointerCapture(e.pointerId);
   Object.assign(stick, { id: e.pointerId, ox: e.clientX, oy: e.clientY, mx: 0, my: 0 });
