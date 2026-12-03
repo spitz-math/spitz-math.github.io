@@ -100,5 +100,34 @@ s = rep(s, 'const me = { ...newBody(), id: "", gameId: -1, lastSend: 0, view: nu
   const prog = Math.round(clamp((START - me.z) / (START - FINISH), 0, 1) * 100);
   return { ready: true, over, done: over || !!f, out: false, score: f ? 1e6 - f[1] : g.phase === "brief" ? 0 : prog * 100,
     note: f ? "Safe in " + (f[1] / 1000).toFixed(1) + "s" : g.phase === "brief" ? "Get ready…" : prog + "% of the way" }; };''')
+# Red Light restyled to match Knockout Show: the same candy sky and pink slime, floating donuts, light-blue lanes, and bean contestants.
+s = rep(s, 'g.addColorStop(0, "#56b4ff"); g.addColorStop(0.6, "#bfe6ff"); g.addColorStop(1, "#f2fbff");', 'g.addColorStop(0, "#5fc0ff"); g.addColorStop(0.55, "#c8e8ff"); g.addColorStop(1, "#ffc2e6");')
+s = rep(s, 'scene.fog = new THREE.Fog("#e2f4ff", 55, 150);', 'scene.fog = new THREE.Fog("#ffcdea", 55, 150);')
+s = rep(s, 'new THREE.HemisphereLight("#eef8ff", "#6da04a", 1.5)', 'new THREE.HemisphereLight("#ffffff", "#d08ad0", 1.5)')
+s = rep(s, 'c.fillStyle = "#79c055"; c.fillRect(0, 0, w, h); for (let i = 0; i < 300; i++) { c.fillStyle = Math.random() < 0.5 ? "#6fb54f" : "#86cc5f"; c.fillRect(Math.random() * w, Math.random() * h, 2, 2); }',
+           'c.fillStyle = "#ff6fb8"; c.fillRect(0, 0, w, h); c.fillStyle = "#ff85c4"; for (let i = 0; i < 5; i++) { c.beginPath(); c.arc((i * 23) % 64, (i * 37) % 64, 3 + (i % 3) * 2, 0, 7); c.fill(); }')
+s = rep(s, 'mat("#ffffff", { map: grass, roughness: 1 }), 0, -0.01, 0, false);', 'mat("#ffffff", { map: grass, roughness: 1, emissive: "#ff3d9a", emissiveIntensity: 0.35 }), 0, -1.2, 0, false);\n  add(new THREE.BoxGeometry(CONFIG.fieldW + 3, 1.2, START - FINISH + 16), mat("#4dabff"), 0, -0.61, (START + FINISH) / 2 - 1.5, false); // the runway floats over the slime')
+s = rep(s, 'c.fillStyle = i % 2 ? "#93d769" : "#86cc5f";', 'c.fillStyle = i % 2 ? "#c9ecff" : "#7fd0ff";')
+s = rep(s, '  scene.add(bushes, blooms);\n}', '''  scene.add(bushes, blooms);
+  trunk.visible = crown.visible = bushes.visible = blooms.visible = false; // no park here: floating donuts, like the Knockout arenas
+  const donuts = new THREE.InstancedMesh(new THREE.TorusGeometry(2.6, 1, 10, 20), mat("#ffffff", { roughness: 0.4 }), 18);
+  for (let i = 0; i < 18; i++) { const a = (i / 18) * Math.PI * 2, r = 45 + (i % 3) * 12; donuts.setMatrixAt(i, M4.compose(V3.set(Math.cos(a) * r, 2 + (i % 4) * 5, Math.sin(a) * r), Q.setFromEuler(E3.set(i * 0.7, i, 0)), SC.set(1, 1, 1))); donuts.setColorAt(i, new THREE.Color(COLORS[i % COLORS.length])); }
+  scene.add(donuts);
+}''')
+s = rep(s, '''  part(bodyGeo, bodyMat, 0, 0.78, 0);
+  const head = new THREE.Group(); head.position.y = 1.6; rig.add(head);
+  part(headGeo, skin, 0, 0, 0, head);
+  part(hairGeo, hairs[hash(color) % hairs.length], 0, 0.02, -0.03, head);
+  for (const s of [-1, 1]) part(eyeGeo, black, s * 0.15, 0.05, 0.4, head);
+  const arms = [-1, 1].map((s) => { const p = new THREE.Group(); p.position.set(s * 0.5, 1.1, 0); rig.add(p); part(armGeo, bodyMat, 0, -0.24, 0, p); return p; });''',
+'''  part(beanGeo, bodyMat, 0, 0, 0); // a Knockout bean: one capsule, big googly eyes
+  const head = new THREE.Group(); head.position.y = 1.28; rig.add(head);
+  for (const s of [-1, 1]) { part(beanEyeGeo, beanWhite, s * 0.19, 0, 0.38, head); part(beanPupilGeo, beanDark, s * 0.19, 0, 0.51, head); }
+  const arms = [-1, 1].map((s) => { const p = new THREE.Group(); p.position.set(s * 0.52, 1.0, 0); rig.add(p); part(armGeo, bodyMat, 0, -0.24, 0, p); return p; });''')
+s = rep(s, 'function makeKid(color, name) {', '''const beanGeo = new THREE.CapsuleGeometry(0.5, 0.7, 4, 14).translate(0, 0.85, 0), beanEyeGeo = new THREE.SphereGeometry(0.15, 10, 8), beanPupilGeo = new THREE.SphereGeometry(0.08, 8, 6);
+const beanWhite = mat("#ffffff", { roughness: 0.3 }), beanDark = new THREE.MeshBasicMaterial({ color: "#1b1030" });
+function makeKid(color, name) {''')
+s = rep(s, 'bodyMat = mat(color, { roughness: 0.55 });', 'bodyMat = mat(color, { roughness: 0.4 });')
+s = rep(s, 'shoe = mat("#3a3f4f")', 'shoe = mat("#ffffff", { roughness: 0.4 })')
 (out/'red_light.html').write_text(s)
 print('ok')
