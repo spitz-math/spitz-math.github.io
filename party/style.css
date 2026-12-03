@@ -1,0 +1,36 @@
+/* Spitz Knockout: shared look (student page + board). Dark show-night stage, paper question cards. */
+:root{ --bg:#170f2a; --bg2:#241640; --ink:#2B1B14; --paper:#FFF4DC; --pink:#ff4d8d; --gold:#ffd23f; --mint:#3fe0a0; --sky:#4dabff; --text:#f6f1ff; --muted:#b8a9d9;
+  --c-m:#b4570a; --c-pt:#8a5a00; --c-ans:#7a2fb8; --c-x:#0e8a7a; --c-b:#c2187a; --display:'Paytone One',system-ui,sans-serif; --body:'Lexend',system-ui,sans-serif; }
+*{ box-sizing:border-box; }
+html,body{ margin:0; height:100%; background:var(--bg); color:var(--text); font-family:var(--body); }
+body{ background:radial-gradient(1200px 700px at 50% -10%, #3a1d6b 0%, var(--bg) 60%) fixed; }
+button{ font-family:var(--body); }
+.c-m{ color:var(--c-m); } .c-pt{ color:var(--c-pt); } .c-ans{ color:var(--c-ans); } .c-x{ color:var(--c-x); } .c-b{ color:var(--c-b); }
+.sp-eq{ white-space:nowrap; font-weight:800; }
+.sp-fr{ display:inline-flex; flex-direction:column; vertical-align:middle; text-align:center; font-size:.9em; line-height:1.05; margin:0 .08em; }
+.sp-fr>span:first-child{ border-bottom:2px solid currentColor; padding:0 .1em; }
+.sp-graph{ width:100%; height:auto; max-width:330px; display:block; }
+/* the card */
+.sk-card{ text-align:left; background:var(--paper); color:#1c1209; border:7px solid var(--ink); border-radius:22px; box-shadow:10px 10px 0 #0008; padding:18px 22px 14px; transform:rotate(-1deg); max-width:980px; margin:0 auto; }
+.sk-head{ display:flex; justify-content:space-between; align-items:center; gap:12px; }
+.sk-head b{ font:400 34px/1 var(--display); color:var(--pink); -webkit-text-stroke:2px var(--ink); paint-order:stroke fill; letter-spacing:.5px; }
+.sk-slots{ display:flex; gap:8px; } .sk-slots i{ width:34px; height:34px; border-radius:50%; border:4px solid var(--ink); background:#fff; display:inline-block; }
+.sk-slots i.ok{ background:var(--mint); } .sk-slots i.no{ background:#ff8fa3; } .sk-slots i.spare{ border-style:dashed; }
+.sk-sub{ font-weight:700; color:#6b5a48; margin:6px 0 8px; font-size:18px; }
+.sk-body{ display:flex; gap:18px; align-items:flex-start; }
+.sk-vis{ flex:0 0 330px; } .sk-main{ flex:1; min-width:0; }
+.sk-prompt{ font-size:24px; font-weight:700; line-height:1.35; margin-bottom:12px; }
+.sk-choices{ display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+.sk-ch{ display:flex; align-items:center; gap:10px; text-align:left; background:#fff; border:4px solid var(--ink); border-radius:14px; box-shadow:5px 5px 0 var(--ink); padding:10px 12px; font-size:21px; font-weight:700; color:#1c1209; cursor:pointer; min-height:64px; }
+.sk-ch i{ flex:0 0 34px; height:34px; border-radius:50%; background:var(--gold); border:3px solid var(--ink); font-style:normal; font-weight:800; display:grid; place-items:center; font-size:18px; }
+.sk-ch:hover:not(:disabled){ transform:translate(-1px,-1px); box-shadow:6px 6px 0 var(--ink); }
+.sk-ch.ok{ background:#b6f5cf; } .sk-ch.no{ background:#ffc2cf; } .sk-ch.dim{ opacity:.45; }
+.sk-foot{ margin-top:12px; font-size:18px; color:#4b3a2a; min-height:28px; line-height:1.35; }
+.sk-foot .good{ color:#0f8a4a; } .sk-foot .bad{ color:#c0143c; } .sk-foot em{ font-style:normal; font-weight:700; color:#6b5a48; white-space:nowrap; }
+.credit{ position:fixed; right:16px; bottom:12px; font-size:14px; color:var(--muted); font-weight:700; }
+.credit::before{ content:''; display:inline-block; width:18px; height:3px; background:var(--pink); vertical-align:middle; margin-right:6px; border-radius:2px; }
+@media (max-width:820px){ .sk-body{ flex-direction:column; } .sk-vis{ flex:none; width:100%; } .sk-choices{ grid-template-columns:1fr; } }
+@media (prefers-reduced-motion:reduce){ .sk-card{ transform:none; } }
+/* a narrow card (the crowd view, small screens) stacks the answers in one column so inequalities never wrap */
+.sk-card{ container-type:inline-size; }
+@container (max-width:860px){ .sk-choices{ grid-template-columns:1fr; } .sk-vis{ flex-basis:280px; } }

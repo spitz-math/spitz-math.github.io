@@ -1,0 +1,88 @@
+"""Builds party/games/*.html from the untouched Multiplayer Agent starters in party/src/starters (MIT, see LICENSE_multiplayeragent.txt).
+   Each game: Firebase room shim instead of the MP SDK, room from the link, Party hooks (boost, crowd effects, report for the show),
+   fixed bot seats, a longer join window. Run from the repo root: python3 party/src/patch_games.py"""
+import pathlib, re
+root = pathlib.Path(__file__).resolve().parents[2]; src = root/'party/src/starters'; out = root/'party/games'
+FB = ('<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>'
+      '<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>'
+      '<script src="../mpfb.js"></script><script src="party_pre.js"></script>')
+def rep(s, old, new, n=1):
+    assert s.count(old) >= 1, ('missing', old[:80]); return s.replace(old, new, n)
+def common(s, slug):
+    s = rep(s, '<script src="https://cdn.multiplayeragent.com/sdk/mp.global.js"></script>', FB)
+    s = re.sub(r"room: '([a-z\-]+)'", "room: (new URLSearchParams(location.search).get('room')||'\\1')", s, count=1)
+    s = rep(s, '<head>', '<head>\n<!-- Spitz Party minigame, remixed from the Multiplayer Agent starter "%s" (MIT License, Copyright (c) 2026 Multiplayer Agent). -->' % slug)
+    return s
+def post(s, code):  # a classic script after the game's own (top-level names of classic scripts are shared)
+    i = s.rindex('</body>'); return s[:i] + '<script>\n' + code + '\n</script>\n' + s[i:]
+
+# ---- Flap Race: qualifier. Score = finished first (by time), else how far you got. Shield = a crash that doesn't send you back.
+s = common((src/'flap-race.html').read_text(), 'flap-race')
+s = post(s, r'''
+(function(){ var P=window.Party;
+  CONFIG.countMs=7000; CONFIG.raceMs=45000; CONFIG.heatEvery=600000; if(P.seats) CONFIG.seats=P.seats;
+  var _step=stepBird, _hit=hitsSomething, ghostUntil=0;
+  stepBird=function(b,dt,now,t,racing){
+    if(b!==me) return _step.apply(this,arguments);
+    var keep={x:b.x,y:b.y,vy:b.vy,cp:b.cp}, ghost=now<ghostUntil;
+    if(ghost) hitsSomething=function(){ return false; };
+    var ev; try{ ev=_step.apply(this,arguments); } finally { hitsSomething=_hit; }
+    if(ev==='crash'&&P.shields>0){ P.shields--; ghostUntil=now+1300; Object.assign(b,{st:'fly',x:Math.max(keep.x,b.x),y:keep.y,vy:-CONFIG.flap*0.6,cp:keep.cp,crashes:b.crashes-1}); P.saved=(P.saved||0)+1; return null; }
+    return ev; };
+  P.state=function(){ var m=heat(); if(!m) return {ready:false};
+    var over=m.phase==='results'&&me.h===m.id, done=me.st==='done'&&me.h===m.id;
+    if(me.h===m.id&&m.phase==='race') P.bestX=Math.max(P.bestX||0,me.x);
+    var bx=P.bestX||0;
+    return { ready:true, over:over, done:done, out:false, score: done? 1e6-me.ft : Math.max(0,Math.round(bx)),
+      note: done? 'Finished!' : 'Made it '+Math.max(0,Math.min(99,Math.round(100*bx/course.finish)))+'%', shields:P.shields }; };
+})();''')
+(out/'flap_race.html').write_text(s)
+
+# ---- Musical Chairs: elimination. Score = rounds lasted; still in = top. Boost = faster dash to a chair.
+s = common((src/'musical-chairs.html').read_text(), 'musical-chairs')
+s = rep(s, 'want = inp.go ? { go: inp.go, speed: CONFIG.run } : { vx: inp.mx * CONFIG.run, vy: inp.my * CONFIG.run }; }',
+           'want = inp.go ? { go: inp.go, speed: CONFIG.run * Party.mul() } : { vx: inp.mx * CONFIG.run * Party.mul(), vy: inp.my * CONFIG.run * Party.mul() }; }')
+s = rep(s, 'ctx.save(); ctx.scale(1 / 32, 1 / 32); ctx.fillStyle = floorPat; ctx.fillRect(-vw * 32, -vh * 32, vw * 64, vh * 64); ctx.restore();',
+           'ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(floorImg(), 0, 0); ctx.restore();')
+s = rep(s, 'function draw(g, all, t, now, dt) {', '''let floorC = null;
+function floorImg() { // Spitz Party: the planks drawn once per screen size, then copied (a scaled pattern fill every frame halved the frame rate on Chromebooks)
+  if (floorC && floorC.width === cv.width && floorC.height === cv.height) return floorC;
+  floorC = document.createElement("canvas"); floorC.width = cv.width; floorC.height = cv.height;
+  const c = floorC.getContext("2d"); c.scale(DPR * 2, DPR * 2); c.fillStyle = floorPat; c.fillRect(0, 0, W / 2, H / 2); return floorC; }
+function draw(g, all, t, now, dt) {''')
+s = post(s, r'''
+(function(){ var P=window.Party;
+  CONFIG.briefMs=8000; CONFIG.overMs=600000; if(P.seats) CONFIG.seats=P.seats;
+  P.state=function(){ var g=game(); if(!g) return {ready:false}; var id=net.sessionId, inNow=isIn(g,id), o=(g.outs||[]).find(function(x){ return x[0]===id; });
+    return { ready:true, over:g.phase==='over', out:!!o&&!inNow, done:g.phase==='over',
+      score: g.phase==='over'&&g.win===id? 1e6 : inNow? 1e5+g.r : o? o[2]*10 : 0, note: inNow? 'Still in! Round '+g.r : o? 'Out in round '+o[2] : 'Joining…' }; };
+})();''')
+(out/'musical_chairs.html').write_text(s)
+
+# ---- Quick Draw: first to 3. Score = round wins. Boost = a false start that doesn't count.
+s = common((src/'quick-draw.html').read_text(), 'quick-draw')
+s = rep(s, 'if (d.phase === "wait" || !me.seenAt) { // too soon',
+           'if ((d.phase === "wait" || !me.seenAt) && Party.forgives > 0) { Party.forgives--; Party.saved = (Party.saved || 0) + 1; me.fouled = false; return; }\n  if (d.phase === "wait" || !me.seenAt) { // too soon')
+s = rep(s, 'const newMatch = (id) => ({ id, n: 1, phase: "ready", endsAt: Date.now() + CONFIG.readyMs,', 'const newMatch = (id) => ({ id, n: 1, phase: "ready", endsAt: Date.now() + 6000,')
+s = post(s, r'''
+(function(){ var P=window.Party;
+  CONFIG.target=3; CONFIG.matchMs=600000; if(P.seats) CONFIG.seats=P.seats;
+  P.state=function(){ var d=duel(); if(!d) return {ready:false}; var pts=(d.scores||{})[net.sessionId]||0;
+    return { ready:true, over:d.phase==='match', out:false, done:d.phase==='match', score: pts*1000+(d.phase==='match'&&d.champ===net.sessionId?500:0)-Math.min(999,(me.best||999)),
+      note: pts+' point'+(pts===1?'':'s') }; };
+})();''')
+(out/'quick_draw.html').write_text(s)
+
+# ---- Knockout Show: the final, the falling-tiles round only. Score = how long you lasted; the crown on top. Boost = faster and springier.
+s = common((src/'knockout-show.html').read_text(), 'knockout-show')
+s = rep(s, '  seats: 10,  ', '  seats: (window.Party && Party.seats) || 10,  ')
+s = rep(s, 'show: ["sweeper", "rings", "tiles"],', 'show: ["tiles"],')
+s = rep(s, '    stepBody(me, inp.mx, inp.mz, inp.jump, dt, t, A, s.phase === "round");',
+           '    { const sp = CONFIG.speed, jp = CONFIG.jump, k = Party.mul(); CONFIG.speed = sp * k; CONFIG.jump = jp * (1 + (k - 1) * 0.4); try { stepBody(me, inp.mx, inp.mz, inp.jump, dt, t, A, s.phase === "round"); } finally { CONFIG.speed = sp; CONFIG.jump = jp; } }')
+s = rep(s, 'const me = { ...newBody(), outKey: "", lastSend: 0, view: null };', '''const me = { ...newBody(), outKey: "", lastSend: 0, view: null };
+Party.state = () => { const s = show(); if (!s) return { ready: false }; const id = net.sessionId, inR = s.inRound.includes(id);
+  const out = s.phase !== "lobby" && inR && (s.out.includes(id) || me.outKey === keyOf(s)), over = s.phase === "results" || s.phase === "end";
+  return { ready: true, over, done: over, out, score: s.win === id ? 1e6 : out ? 10 * (s.out.indexOf(id) + 1) : s.phase === "lobby" ? 0 : 1e5,
+    note: s.phase === "lobby" ? "Get ready…" : out ? "Fell out!" : s.win === id ? "CROWNED!" : "Still standing!" }; };''')
+(out/'knockout_show.html').write_text(s)
+print('ok')

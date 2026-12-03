@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Spitz Knockout - Board</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>👑</text></svg>">
+<link rel="stylesheet" href="../fonts/paytoneone-lexend-inter-15cb2e.css" onerror="this.onerror=null;this.href='https://fonts.googleapis.com/css2?family=Paytone+One&family=Lexend:wght@400;700;800&display=swap'">
+<link rel="stylesheet" href="style.css">
+<style>
+body{ font-size:20px; }
+#top{ display:flex; align-items:center; gap:24px; padding:14px 26px; border-bottom:3px solid #2c1d4d; background:#0d0819; }
+.logo{ font:400 40px/1 var(--display); color:var(--gold); -webkit-text-stroke:2px #000; paint-order:stroke fill; } .logo span{ color:var(--pink); }
+.join{ margin-left:auto; text-align:right; } .join small{ display:block; color:var(--muted); font-weight:700; font-size:18px; }
+.code{ font:400 64px/1 var(--display); letter-spacing:.14em; color:#fff; }
+#main{ padding:18px 26px 70px; display:grid; gap:18px; }
+.row{ display:flex; gap:12px; flex-wrap:wrap; align-items:center; }
+.btn{ font:800 22px var(--body); border:4px solid #000; border-radius:14px; padding:12px 20px; min-height:72px; cursor:pointer; box-shadow:5px 5px 0 #000; background:var(--bg2); color:#fff; }
+.btn.on{ background:var(--gold); color:#1c1209; } .btn.go{ background:var(--pink); font-family:var(--display); font-weight:400; font-size:30px; } .btn.small{ min-height:54px; font-size:18px; padding:8px 14px; }
+.btn:disabled{ opacity:.45; }
+.label{ font-weight:800; color:var(--muted); font-size:18px; letter-spacing:.06em; }
+.kids{ display:flex; flex-wrap:wrap; gap:8px; } .kid{ background:var(--bg2); border:2px solid #4b3680; border-radius:999px; padding:6px 14px; font-weight:700; font-size:22px; } .kid.gone{ opacity:.4; }
+.shows{ display:grid; grid-template-columns:repeat(auto-fit,minmax(520px,1fr)); gap:18px; }
+.show{ background:var(--bg2); border:3px solid #3d2a66; border-radius:20px; padding:16px 18px; }
+.show h2{ margin:0; font:400 34px var(--display); color:var(--gold); display:flex; gap:12px; align-items:baseline; }
+.show h2 small{ font:700 20px var(--body); color:var(--muted); } .show h2 .t{ margin-left:auto; color:#fff; }
+.ph{ font-weight:800; color:var(--mint); margin:4px 0 10px; font-size:22px; }
+.cols{ display:grid; grid-template-columns:1.3fr 1fr; gap:14px; }
+.lst div{ display:flex; gap:8px; align-items:center; padding:5px 0; border-top:1px solid #3d2a66; font-size:21px; }
+.lst .nm{ font-weight:800; flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .lst .nt{ color:var(--muted); font-size:17px; white-space:nowrap; }
+.lst .ok{ color:var(--mint); } .lst .no{ color:#ff8fa3; }
+.lst .feed{ display:block; border:0; margin-top:10px; font-size:18px; color:var(--muted); min-height:80px; } .lst .feed div{ display:block; border:0; padding:2px 0; font-size:18px; }
+.crown{ text-align:center; padding:10px 0; } .crown .c{ font-size:72px; } .crown .n{ font:400 52px var(--display); color:var(--gold); -webkit-text-stroke:2px #000; paint-order:stroke fill; }
+.stand{ background:var(--bg2); border:3px solid #3d2a66; border-radius:20px; padding:14px 18px; }
+.stand ol{ margin:6px 0 0; padding-left:30px; columns:2; font-size:22px; font-weight:700; } .stand li{ padding:3px 0; } .stand li b{ color:var(--gold); }
+#keys{ position:fixed; left:16px; bottom:12px; color:var(--muted); font-size:15px; font-weight:700; }
+</style>
+</head>
+<body>
+<div id="top"><div class="logo">SPITZ <span>KNOCKOUT</span></div><div class="join"><small>Join at spitzmath.com/party</small><div class="code" id="code">····</div></div></div>
+<div id="main">
+  <div class="row"><span class="label">QUESTIONS</span><span id="skills" class="row"></span></div>
+  <div class="row"><button class="btn go" id="start">Start the show</button><span class="label" id="plan"></span><span style="flex:1"></span><button class="btn small" id="newcode">New code</button><button class="btn small" id="end">End session</button></div>
+  <div><div class="label" id="kidsl">IN THE ROOM</div><div class="kids" id="kids"></div></div>
+  <div class="shows" id="shows"></div>
+  <div class="stand" id="stand" hidden><span class="label">TODAY’S STANDINGS</span><ol id="standl"></ol></div>
+</div>
+<div id="keys">F full screen</div>
+<div class="credit">Made by Spitz 🍔</div>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="common.js"></script>
+<script>
+/* ================= SPITZ KNOCKOUT: Mr. Spitz's board =================
+   Makes the join code, splits the room into shows of up to 10, and runs every show: lobby → (math card → round → results) × 4 → crown.
+   The board decides who qualifies from what each student's page reports; students' pages only follow. Keep this tab open during the show. */
+var $=function(id){ return document.getElementById(id); }, esc=SK.esc, R=SK.ROUNDS;
+var CODE='', skill='dr', kids={}, reps={}, crowd={}, shows={}, fx=[], pts={}, crowdSeen={};
+try{ CODE=sessionStorage.getItem('sk_board')||''; skill=localStorage.getItem('sk_skill')||'dr'; }catch(e){}
+function open(code){ CODE=code; try{ sessionStorage.setItem('sk_board',code); }catch(e){} $('code').textContent=code;
+  var b=SK.ref(code,'board'); b.set({ on:true, t:firebase.database.ServerValue.TIMESTAMP }); b.onDisconnect().update({ away:true });
+  ['kids','rep','crowd','shows','pts'].forEach(function(k){ SK.ref(code,k).on('value',function(s){ var v=s.val()||{}; if(k==='kids') kids=v; else if(k==='rep') reps=v; else if(k==='crowd') crowd=v; else if(k==='shows') shows=v; else pts=v; draw(); }); });
+  SK.ref(code,'fx').limitToLast(40).on('child_added',function(s){ fx.push(s.val()); if(fx.length>40) fx.shift(); draw(); }); }
+open(CODE||SK.makeCode());
+
+$('skills').innerHTML=Object.keys(SK.SKILLS).map(function(k){ return '<button class="btn small" data-k="'+k+'">'+esc(SK.SKILLS[k].name)+'</button>'; }).join('');
+[].forEach.call($('skills').children,function(b){ b.onclick=function(){ skill=b.dataset.k; try{ localStorage.setItem('sk_skill',skill); }catch(e){} draw(); }; });
+$('newcode').onclick=function(){ if(running()&&!confirmTwice('newcode')) return; SK.ref(CODE).remove(); kids={}; reps={}; shows={}; fx=[]; pts={}; open(SK.makeCode()); };
+$('end').onclick=function(){ if(!confirmTwice('end')) return; SK.ref(CODE).remove(); try{ sessionStorage.removeItem('sk_board'); }catch(e){} location.reload(); };
+var armed={}; function confirmTwice(k){ if(armed[k]&&Date.now()-armed[k]<4000){ armed[k]=0; return true; } armed[k]=Date.now(); var b=$(k); var t=b.textContent; b.textContent='Tap again to confirm'; setTimeout(function(){ b.textContent=t; },4000); return false; }
+addEventListener('keydown',function(e){ if((e.key==='f'||e.key==='F')&&!e.ctrlKey){ if(document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(function(){}); } });
+
+function here(){ var t=SK.now(); return Object.keys(kids).filter(function(id){ return kids[id]&&kids[id].hb&&t-kids[id].hb<25000; }); }
+function running(){ return Object.keys(shows).some(function(k){ return shows[k]&&shows[k].phase!=='crowned'; }); }
+function shuffle(a){ for(var i=a.length-1;i>0;i--){ var j=Math.floor(Math.random()*(i+1)), t=a[i]; a[i]=a[j]; a[j]=t; } return a; }
+
+$('start').onclick=function(){ var ids=shuffle(here()); if(ids.length<1) return; var n=Math.ceil(ids.length/10), run=Date.now(), all={};
+  for(var s=1;s<=n;s++){ var mine=ids.filter(function(_,i){ return i%n===s-1; }), names={}; mine.forEach(function(id){ names[id]=kids[id].n; });
+    all[s]={ run:run+s, round:0, phase:'lobby', endsAt:SK.now()+6000, skill:skill, players:mine, alive:mine, names:names, out:{}, place:{}, crown:'' }; }
+  SK.ref(CODE,'shows').set(all); };
+
+/* ---- the show loop: the board moves every show along ---- */
+function write(s,patch){ shows[s]=Object.assign({},shows[s],patch); SK.ref(CODE,'shows/'+s).update(patch); }
+function key(sh){ return sh.run+'-'+sh.round; }
+function repOf(sh,id){ var r=reps[id]; return r&&r.key===key(sh)? r : null; }
+setInterval(function(){ var t=SK.now();
+  Object.keys(shows).forEach(function(s){ var sh=shows[s]; if(!sh||sh.phase==='crowned') return; var RD=R[sh.round], al=sh.alive||[];
+    if(sh.phase==='lobby'&&t>=sh.endsAt) return write(s,{ phase:'card', endsAt:t+45000 });
+    if(sh.phase==='card'){ var doneAll=al.every(function(id){ var r=repOf(sh,id); return r&&r.card&&!r.card.partial; });
+      if(doneAll||t>=sh.endsAt) return write(s,{ phase:'play', endsAt:t+RD.cap*1000+(RD.id==='final'?9000:0) }); return; }
+    if(sh.phase==='play'){ var reps_=al.map(function(id){ return repOf(sh,id); }), keep=SK.keepCount(sh.round,al.length);
+      var allOver=reps_.every(function(r){ return r&&r.over; }), stillIn=reps_.filter(function(r){ return !(r&&r.out); }).length;
+      var started=t>sh.endsAt-RD.cap*1000+15000;
+      var end=allOver||t>=sh.endsAt||((RD.kind==='elim'||RD.kind==='final')&&started&&stillIn<=keep&&reps_.every(function(r){ return r; }));
+      if(end) finishRound(s,sh); return; }
+    if(sh.phase==='result'&&t>=sh.endsAt){ var last=sh.round>=R.length-1||al.length<=1;
+      if(last) return crownShow(s,sh);
+      return write(s,{ round:sh.round+1, phase:'card', endsAt:t+45000 }); }
+  }); },500);
+function scoreOf(sh,id){ var r=repOf(sh,id); return r? (r.score||0)-(r.out?1e7:0) : -1e9; }
+function finishRound(s,sh){ var al=(sh.alive||[]).slice(), keep=SK.keepCount(sh.round,al.length);
+  var ranked=al.slice().sort(function(a,b){ return scoreOf(sh,b)-scoreOf(sh,a)||(Math.random()-0.5); });
+  if(sh.round>=R.length-1) keep=1;
+  var stay=ranked.slice(0,keep), out=Object.assign({},sh.out||{}), order=Object.assign({},sh.order||{});
+  ranked.slice(keep).forEach(function(id,i){ out[id]=sh.round; order[id]=sh.round*100+(ranked.length-keep-i); });
+  /* points: +2 for every round you get through */
+  stay.forEach(function(id){ addPts(id,2); });
+  write(s,{ phase:'result', endsAt:SK.now()+(sh.round>=R.length-1?3000:7000), alive:stay, out:out, order:order, last:ranked.map(function(id){ return [id,(repOf(sh,id)||{}).note||'—']; }) }); }
+function crownShow(s,sh){ var players=sh.players||[], crownId=(sh.alive||[])[0]||'', order=sh.order||{};
+  var ranked=players.slice().sort(function(a,b){ var A=a===crownId?1e9:(order[a]||0), B=b===crownId?1e9:(order[b]||0); return B-A; }), place={};
+  ranked.forEach(function(id,i){ place[id]=i+1; }); if(crownId) addPts(crownId,10);
+  /* crowd answers count too: 1 point each, once */
+  players.forEach(function(id){ var c=crowd[id]; if(!c) return; var seen=crowdSeen[id]||0; if(c.right>seen){ addPts(id,Math.min(8,c.right-seen)); crowdSeen[id]=c.right; } });   /* crowd answers: 1 point each, up to 8 a show, so the crown still matters most */
+  write(s,{ phase:'crowned', crown:crownId, place:place }); }
+function addPts(id,n){ var p=pts[id]||{ n:(kids[id]||{}).n||'?', pts:0 }; p.pts+=n; p.n=(kids[id]||{}).n||p.n; pts[id]=p; SK.ref(CODE,'pts/'+id).set(p); }
+
+/* ---- drawing ---- */
+var NEXT=function(s){ return function(){ var sh=shows[s]; if(!sh) return; var t=SK.now();
+  if(sh.phase==='lobby') write(s,{ endsAt:t }); else if(sh.phase==='card') write(s,{ endsAt:t }); else if(sh.phase==='play') finishRound(s,sh); else if(sh.phase==='result') write(s,{ endsAt:t }); }; };
+function draw(){ var t=SK.now(), ids=Object.keys(kids), on=here();
+  [].forEach.call($('skills').children,function(b){ b.classList.toggle('on',b.dataset.k===skill); });
+  $('start').disabled=running()||!on.length; $('start').textContent=Object.keys(shows).length?'Start the next show':'Start the show';
+  var n=Math.ceil(on.length/10); $('plan').textContent=on.length? on.length+' in the room → '+(n||1)+' show'+(n>1?'s':'')+' · '+SK.SKILLS[skill].name : 'Students join with the code above';
+  $('kidsl').textContent='IN THE ROOM ('+on.length+')';
+  $('kids').innerHTML=ids.map(function(id){ return '<span class="kid'+(on.indexOf(id)<0?' gone':'')+'">'+esc(kids[id].n)+'</span>'; }).join('');
+  $('shows').innerHTML=Object.keys(shows).sort().map(function(s){ var sh=shows[s]; if(!sh) return ''; var RD=R[sh.round]||R[0], names=sh.names||{};
+    var ph=sh.phase==='lobby'?'Get ready…':sh.phase==='card'?'Math card for '+RD.name:sh.phase==='play'?RD.name+' is on!':sh.phase==='result'?'Results: '+RD.name:'Show over';
+    var left=Math.max(0,Math.ceil((sh.endsAt-t)/1000));
+    if(sh.phase==='crowned') return '<div class="show"><h2>Show '+s+'<small>'+esc(SK.SKILLS[sh.skill].name)+'</small></h2><div class="crown"><div class="c">👑</div><div class="n">'+esc(names[sh.crown]||'')+'</div></div><div class="lst">'+
+      Object.keys(sh.place||{}).sort(function(a,b){ return sh.place[a]-sh.place[b]; }).slice(0,5).map(function(id){ return '<div><span class="nt">'+sh.place[id]+'</span><span class="nm">'+esc(names[id])+'</span></div>'; }).join('')+'</div></div>';
+    var al=sh.alive||[], outIds=(sh.players||[]).filter(function(id){ return al.indexOf(id)<0; });
+    var alH=al.map(function(id){ var r=repOf(sh,id), note=sh.phase==='card'? (r&&r.card? (r.card.partial?'answering… ':'')+'⚡'.repeat(r.card.boost||0)+(r.card.partial?'':' ready') : 'answering…') : sh.phase==='play'? (r&&r.note!=null? r.note+(r.out?' ✗':'') : 'loading…') : '';
+      return '<div><span class="nm">'+esc(names[id])+'</span><span class="nt '+(r&&r.out?'no':'')+'">'+esc(note)+'</span></div>'; }).join('');
+    var crH=outIds.map(function(id){ var c=crowd[id]; return '<div><span class="nm">'+esc(names[id])+'</span><span class="nt">'+(c? c.right+' right':'')+'</span></div>'; }).join('')||'<div><span class="nt">Nobody yet</span></div>';
+    var feed=fx.filter(function(f){ return f&&f.run===sh.run; }).slice(-5).reverse().map(function(f){ return '<div>'+esc(f.fn)+(f.kind==='boost'?' ⚡ boosted ':' 🍅 splatted ')+esc(f.tn)+'</div>'; }).join('');
+    return '<div class="show"><h2>Show '+s+'<small>Round '+(sh.round+1)+' of '+R.length+' · '+esc(SK.SKILLS[sh.skill].name)+'</small><span class="t">'+left+'</span></h2><div class="ph">'+esc(ph)+
+      ' <button class="btn small" data-next="'+s+'" style="min-height:44px;margin-left:8px">Skip ahead</button></div><div class="cols"><div class="lst"><span class="label">STILL IN ('+al.length+')</span>'+alH+'</div><div class="lst"><span class="label">THE CROWD</span>'+crH+'<div class="feed">'+feed+'</div></div></div></div>'; }).join('');
+  [].forEach.call(document.querySelectorAll('[data-next]'),function(b){ b.onclick=NEXT(b.dataset.next); });
+  var st=Object.keys(pts).map(function(id){ return pts[id]; }).filter(Boolean).sort(function(a,b){ return b.pts-a.pts; }).slice(0,10);
+  $('stand').hidden=!st.length; $('standl').innerHTML=st.map(function(p){ return '<li>'+esc(p.n)+' <b>'+p.pts+'</b></li>'; }).join(''); }
+setInterval(draw,1000);
+</script>
+</body>
+</html>
