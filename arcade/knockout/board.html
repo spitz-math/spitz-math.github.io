@@ -43,6 +43,7 @@ body{ font-size:20px; }
 <div id="main">
   <div class="row"><span class="label">QUESTIONS</span><span id="skills" class="row"></span></div>
   <div class="row"><span class="label">GAME</span><span id="modes" class="row"></span></div>
+  <div class="row"><span class="label">TESTING</span><span id="tmodes" class="row"></span><span class="label" style="opacity:.7">new games we’re trying out</span></div>
   <div class="row"><button class="btn go" id="start">Start the show</button><span class="label" id="plan"></span><span style="flex:1"></span><button class="btn small" id="newcode">New code</button><button class="btn small" id="end">End session</button></div>
   <div><div class="label" id="kidsl">IN THE ROOM</div><div class="kids" id="kids"></div></div>
   <div class="shows" id="shows"></div>
@@ -71,7 +72,9 @@ $('skills').innerHTML=Object.keys(SK.SKILLS).filter(function(k){ return !SK.SKIL
 function pickSkill(k){ if(!SK.SKILLS[k]) return; skill=k; try{ localStorage.setItem('sk_skill',skill); }catch(e){} draw(); }
 [].forEach.call($('skills').querySelectorAll('button'),function(b){ b.onclick=function(){ pickSkill(b.dataset.k); }; });
 $('more').onchange=function(){ pickSkill($('more').value); };
-$('modes').innerHTML=Object.keys(SK.MODES).map(function(k){ return '<button class="btn small" data-k="'+k+'">'+esc(SK.MODES[k])+'</button>'; }).join('');
+$('tmodes').innerHTML=SK.TEST_ORDER.map(function(k){ return '<button class="btn small" data-k="'+k+'">'+esc(SK.MODES[k])+'</button>'; }).join('');
+[].forEach.call($('tmodes').children,function(b){ b.onclick=function(){ mode=b.dataset.k; try{ localStorage.setItem('sk_mode',mode); }catch(e){} draw(); }; });
+$('modes').innerHTML=Object.keys(SK.MODES).filter(function(k){ return SK.TEST_ORDER.indexOf(k)<0; }).map(function(k){ return '<button class="btn small" data-k="'+k+'">'+esc(SK.MODES[k])+'</button>'; }).join('');
 [].forEach.call($('modes').children,function(b){ b.onclick=function(){ mode=b.dataset.k; try{ localStorage.setItem('sk_mode',mode); }catch(e){} draw(); }; });
 $('newcode').onclick=function(){ if(running()&&!confirmTwice('newcode')) return; SK.ref(CODE).remove(); kids={}; reps={}; shows={}; fx=[]; pts={}; open(SK.makeCode()); };
 $('end').onclick=function(){ if(!confirmTwice('end')) return; SK.ref(CODE).remove(); try{ sessionStorage.removeItem('sk_board'); }catch(e){} location.reload(); };
@@ -140,6 +143,7 @@ function draw(){ var t=SK.now(), ids=Object.keys(kids), on=here();
   [].forEach.call($('skills').querySelectorAll('button'),function(b){ b.classList.toggle('on',b.dataset.k===skill); });
   var mo=$('more'); if(mo){ mo.value=SK.SKILLS[skill].more?skill:''; mo.classList.toggle('on',!!SK.SKILLS[skill].more); }
   [].forEach.call($('modes').children,function(b){ b.classList.toggle('on',b.dataset.k===mode); });
+  [].forEach.call($('tmodes').children,function(b){ b.classList.toggle('on',b.dataset.k===mode); });
   $('start').disabled=running()||!on.length; $('start').textContent=Object.keys(shows).length?'Start the next show':'Start the show';
   var n=Math.ceil(on.length/SK.groupSize(mode)); $('plan').textContent=on.length? on.length+' in the room → '+(n||1)+' show'+(n>1?'s':'')+' · '+SK.SKILLS[skill].name : 'Students join with the code above';
   if(running()){ var live=Object.keys(shows).map(function(k){ return shows[k]; }).filter(function(sh){ return sh&&sh.phase!=='crowned'; })[0];
