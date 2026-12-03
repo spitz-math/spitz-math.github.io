@@ -20,7 +20,9 @@ function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){ ret
 
 /* ---- the show's rounds ---- */
 var FINAL={ id:'final', name:'The Final: Tile Drop', file:'knockout_show.html', arena:'tiles', cap:110, keep:{ top:1 }, how:'Tiles fall after you step on them. Keep moving! Arrows/WASD, Space to jump.', kind:'final', boost:'faster legs and a higher jump' };
+var BLOB=function(i){ return { id:'blob', name:'Blob Feast · Round '+i+' of 5', file:'blob_feast.html', cap:150, keep:{ all:1 }, kind:'series', how:'Arrows/WASD or the mouse to move. Eat dots and smaller blobs. Space splits you to lunge.', boost:'a bigger start, faster wobble and a shield (get eaten and come back half your size)' }; };
 var SETS={
+  'blob':[BLOB(1),BLOB(2),BLOB(3),BLOB(4),BLOB(5)],
   '3d':[
   { id:'red',   name:'Red Light',        file:'red_light.html',      cap:85, keep:{ f:0.8 }, how:'Run while the robot sings. FREEZE when it turns! Arrows/WASD.', kind:'race', boost:'a shield (one zap won’t send you back) and faster legs' },
   { id:'obby',  name:'Obby Tower',       file:'obby_tower.html',    cap:110, keep:{ f:0.8 }, how:'Climb the tower! Arrows/WASD to run, Space to jump. Fall and you go back to your last flag.', kind:'race', boost:'faster legs, a higher jump and a shield (a fall puts you back on that ledge)' },
@@ -33,11 +35,12 @@ var SETS={
   { id:'chairs',name:'Musical Chairs', file:'musical_chairs.html', cap:210, keep:{ f:0.5, min:3 }, how:'Walk round. When the music stops, grab a chair! Arrows/WASD or click a chair.', kind:'elim', boost:'a faster dash to the chairs' },
   { id:'draw',  name:'Quick Draw',     file:'quick_draw.html',     cap:120, keep:{ top:3 }, how:'Wait for DRAW!, then tap Space first. Too soon is a foul.', kind:'points', boost:'a free false start' },
   FINAL ] };
-var MODES={ '3d':'3D show (Fall Guys style)', '2d':'2D show (lighter on Chromebooks)' };
+var MODES={ 'blob':'Blob Feast (everyone plays every round)', '3d':'3D show (Fall Guys style)', '2d':'2D show (lighter on Chromebooks)' };
 function rounds(mode){ return SETS[mode]||SETS['2d']; }   /* shows started before the switch have no mode: the 2D rounds */
 var ROUNDS=SETS['2d'];
 /* how many go on from a round, given how many played it */
 function keepCount(rd,n){ var k=(rd&&rd.keep)||{ top:1 };   /* rd.keep: {f: share that goes on, min} or {top: how many} */
+  if(k.all) return n;
   if(k.top) return Math.min(n,k.top);
   if(n<=2) return n;
   return n<=3? n : Math.min(n-1, Math.max(k.min||1, Math.ceil(n*k.f))); }
@@ -76,5 +79,9 @@ function card(el,q,o){ var answered=false, wait=false; el.__q=q;   /* el.__q: le
   btns.forEach(function(b){ b.onclick=function(){ pickI(+b.dataset.i); }; });
   foot.onclick=function(){ if(wait){ wait=false; done(false); } };
   document.addEventListener('keydown',key); }
-return { init:init, now:now, ref:ref, makeCode:makeCode, esc:esc, ROUNDS:ROUNDS, rounds:rounds, MODES:MODES, keepCount:keepCount, SKILLS:SKILLS, question:question, card:card };
+var PLACE_PTS=[10,7,5,4,3,2];   /* series rounds: points by place, then 1 for everyone else who played */
+function placePts(i){ return i<PLACE_PTS.length? PLACE_PTS[i] : 1; }
+function series(mode){ var r=rounds(mode); return !!(r[0]&&r[0].kind==='series'); }
+function groupSize(mode){ return series(mode)? 20 : 10; }
+return { placePts:placePts, series:series, groupSize:groupSize, init:init, now:now, ref:ref, makeCode:makeCode, esc:esc, ROUNDS:ROUNDS, rounds:rounds, MODES:MODES, keepCount:keepCount, SKILLS:SKILLS, question:question, card:card };
 })();

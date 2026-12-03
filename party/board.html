@@ -29,6 +29,7 @@ body{ font-size:20px; }
 .cols{ display:grid; grid-template-columns:1.3fr 1fr; gap:14px; }
 .lst div{ display:flex; gap:8px; align-items:center; padding:5px 0; border-top:1px solid #3d2a66; font-size:21px; }
 .lst .nm{ font-weight:800; flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .lst .nt{ color:var(--muted); font-size:17px; white-space:nowrap; }
+.lst div{ break-inside:avoid; }
 .lst .ok{ color:var(--mint); } .lst .no{ color:#ff8fa3; }
 .lst .feed{ display:block; border:0; margin-top:10px; font-size:18px; color:var(--muted); min-height:80px; } .lst .feed div{ display:block; border:0; padding:2px 0; font-size:18px; }
 .crown{ text-align:center; padding:10px 0; } .crown .c{ font-size:72px; } .crown .n{ font:400 52px var(--display); color:var(--gold); -webkit-text-stroke:2px #000; paint-order:stroke fill; }
@@ -58,7 +59,7 @@ body{ font-size:20px; }
    The board decides who qualifies from what each student's page reports; students' pages only follow. Keep this tab open during the show. */
 var $=function(id){ return document.getElementById(id); }, esc=SK.esc;
 var CODE='', mode='3d', skill='dr', kids={}, reps={}, crowd={}, shows={}, fx=[], pts={}, crowdSeen={};
-try{ CODE=sessionStorage.getItem('sk_board')||''; skill=localStorage.getItem('sk_skill')||'dr'; mode=localStorage.getItem('sk_mode')||'3d'; }catch(e){}
+try{ CODE=sessionStorage.getItem('sk_board')||''; skill=localStorage.getItem('sk_skill')||'dr'; mode=localStorage.getItem('sk_mode')||'blob'; if(!SK.MODES[mode]) mode='blob'; }catch(e){}
 function open(code){ CODE=code; try{ sessionStorage.setItem('sk_board',code); }catch(e){} $('code').textContent=code;
   var b=SK.ref(code,'board'); b.set({ on:true, t:firebase.database.ServerValue.TIMESTAMP }); b.onDisconnect().update({ away:true });
   ['kids','rep','crowd','shows','pts'].forEach(function(k){ SK.ref(code,k).on('value',function(s){ var v=s.val()||{}; if(k==='kids') kids=v; else if(k==='rep') reps=v; else if(k==='crowd') crowd=v; else if(k==='shows') shows=v; else pts=v; draw(); }); });
@@ -78,9 +79,9 @@ function here(){ var t=SK.now(); return Object.keys(kids).filter(function(id){ r
 function running(){ return Object.keys(shows).some(function(k){ return shows[k]&&shows[k].phase!=='crowned'; }); }
 function shuffle(a){ for(var i=a.length-1;i>0;i--){ var j=Math.floor(Math.random()*(i+1)), t=a[i]; a[i]=a[j]; a[j]=t; } return a; }
 
-$('start').onclick=function(){ var ids=shuffle(here()); if(ids.length<1) return; var n=Math.ceil(ids.length/10), run=Date.now(), all={};
+$('start').onclick=function(){ var ids=shuffle(here()); if(ids.length<1) return; var n=Math.ceil(ids.length/SK.groupSize(mode)), run=Date.now(), all={};
   for(var s=1;s<=n;s++){ var mine=ids.filter(function(_,i){ return i%n===s-1; }), names={}; mine.forEach(function(id){ names[id]=kids[id].n; });
-    all[s]={ run:run+s, round:0, phase:'lobby', endsAt:SK.now()+6000, skill:skill, mode:mode, players:mine, alive:mine, names:names, out:{}, place:{}, crown:'' }; }
+    all[s]={ run:run+s, round:0, phase:'lobby', endsAt:SK.now()+6000, skill:skill, mode:mode, players:mine, alive:mine, names:names, out:{}, place:{}, crown:'', sp:{} }; }
   SK.ref(CODE,'shows').set(all); };
 
 /* ---- the show loop: the board moves every show along ---- */
@@ -102,7 +103,12 @@ setInterval(function(){ var t=SK.now();
       return write(s,{ round:sh.round+1, phase:'card', endsAt:t+45000 }); }
   }); },500);
 function scoreOf(sh,id){ var r=repOf(sh,id); return r? (r.score||0)-(r.out?1e7:0) : -1e9; }
-function finishRound(s,sh){ var R=SK.rounds(sh.mode), RD=R[sh.round]||{}, al=(sh.alive||[]).slice(), keep=SK.keepCount(RD,al.length);
+function finishSeries(s,sh){ var R=SK.rounds(sh.mode), al=(sh.alive||[]).slice(), sp=Object.assign({},sh.sp||{}), gain={};
+  /* everyone plays every round: points by place (10, 7, 5, 4, 3, 2, then 1), totals add up over the show */
+  var played=al.filter(function(id){ return repOf(sh,id); }).sort(function(a,b){ return scoreOf(sh,b)-scoreOf(sh,a)||(Math.random()-0.5); });
+  played.forEach(function(id,i){ var g=SK.placePts(i); gain[id]=g; sp[id]=(sp[id]||0)+g; addPts(id,g); });
+  write(s,{ phase:'result', endsAt:SK.now()+(sh.round>=R.length-1?4000:9000), sp:sp, gain:gain, last:played.map(function(id){ return [id,(repOf(sh,id)||{}).note||'—']; }) }); }
+function finishRound(s,sh){ if(SK.series(sh.mode)) return finishSeries(s,sh); var R=SK.rounds(sh.mode), RD=R[sh.round]||{}, al=(sh.alive||[]).slice(), keep=SK.keepCount(RD,al.length);
   var ranked=al.slice().sort(function(a,b){ return scoreOf(sh,b)-scoreOf(sh,a)||(Math.random()-0.5); });
   if(sh.round>=R.length-1) keep=1;
   else if(RD.kind==='elim') keep=Math.max(keep,al.filter(function(id){ var r=repOf(sh,id); return r&&!r.out; }).length); /* time ran out: everyone still standing goes through */
@@ -112,6 +118,7 @@ function finishRound(s,sh){ var R=SK.rounds(sh.mode), RD=R[sh.round]||{}, al=(sh
   stay.forEach(function(id){ addPts(id,2); });
   write(s,{ phase:'result', endsAt:SK.now()+(sh.round>=R.length-1?3000:7000), alive:stay, out:out, order:order, last:ranked.map(function(id){ return [id,(repOf(sh,id)||{}).note||'—']; }) }); }
 function crownShow(s,sh){ var players=sh.players||[], crownId=(sh.alive||[])[0]||'', order=sh.order||{};
+  if(SK.series(sh.mode)){ var sp=sh.sp||{}, byPts=players.slice().sort(function(a,b){ return (sp[b]||0)-(sp[a]||0); }), pl={}; byPts.forEach(function(id,i){ pl[id]=i+1; }); crownId=byPts[0]||''; if(crownId) addPts(crownId,5); return write(s,{ phase:'crowned', crown:crownId, place:pl }); }
   var ranked=players.slice().sort(function(a,b){ var A=a===crownId?1e9:(order[a]||0), B=b===crownId?1e9:(order[b]||0); return B-A; }), place={};
   ranked.forEach(function(id,i){ place[id]=i+1; }); if(crownId) addPts(crownId,10);
   /* crowd answers count too: 1 point each, once */
@@ -126,7 +133,7 @@ function draw(){ var t=SK.now(), ids=Object.keys(kids), on=here();
   [].forEach.call($('skills').children,function(b){ b.classList.toggle('on',b.dataset.k===skill); });
   [].forEach.call($('modes').children,function(b){ b.classList.toggle('on',b.dataset.k===mode); });
   $('start').disabled=running()||!on.length; $('start').textContent=Object.keys(shows).length?'Start the next show':'Start the show';
-  var n=Math.ceil(on.length/10); $('plan').textContent=on.length? on.length+' in the room → '+(n||1)+' show'+(n>1?'s':'')+' · '+SK.SKILLS[skill].name : 'Students join with the code above';
+  var n=Math.ceil(on.length/SK.groupSize(mode)); $('plan').textContent=on.length? on.length+' in the room → '+(n||1)+' show'+(n>1?'s':'')+' · '+SK.SKILLS[skill].name : 'Students join with the code above';
   $('kidsl').textContent='IN THE ROOM ('+on.length+')';
   $('kids').innerHTML=ids.map(function(id){ return '<span class="kid'+(on.indexOf(id)<0?' gone':'')+'">'+esc(kids[id].n)+'</span>'; }).join('');
   $('shows').innerHTML=Object.keys(shows).sort().map(function(s){ var sh=shows[s]; if(!sh) return ''; var R=SK.rounds(sh.mode), RD=R[sh.round]||R[0], names=sh.names||{};
@@ -134,13 +141,15 @@ function draw(){ var t=SK.now(), ids=Object.keys(kids), on=here();
     var left=Math.max(0,Math.ceil((sh.endsAt-t)/1000));
     if(sh.phase==='crowned') return '<div class="show"><h2>Show '+s+'<small>'+esc(SK.SKILLS[sh.skill].name)+'</small></h2><div class="crown"><div class="c">👑</div><div class="n">'+esc(names[sh.crown]||'')+'</div></div><div class="lst">'+
       Object.keys(sh.place||{}).sort(function(a,b){ return sh.place[a]-sh.place[b]; }).slice(0,5).map(function(id){ return '<div><span class="nt">'+sh.place[id]+'</span><span class="nm">'+esc(names[id])+'</span></div>'; }).join('')+'</div></div>';
-    var al=sh.alive||[], outIds=(sh.players||[]).filter(function(id){ return al.indexOf(id)<0; });
+    var al=(sh.alive||[]).slice(), ser=SK.series(sh.mode), sp=sh.sp||{}, gain=sh.gain||{}; if(ser) al.sort(function(a,b){ return (sp[b]||0)-(sp[a]||0); }); var outIds=(sh.players||[]).filter(function(id){ return al.indexOf(id)<0; });
     var alH=al.map(function(id){ var r=repOf(sh,id), note=sh.phase==='card'? (r&&r.card? (r.card.partial?'answering… ':'')+'⚡'.repeat(r.card.boost||0)+(r.card.partial?'':' ready') : 'answering…') : sh.phase==='play'? (r&&r.note!=null? r.note+(r.out?' ✗':'') : 'loading…') : '';
+      if(ser&&sh.phase==='result') note=(gain[id]?'+'+gain[id]+' · ':'')+(sp[id]||0)+' pts'; if(ser&&sh.phase==='card') note=(sp[id]||0)+' pts · '+note;
       return '<div><span class="nm">'+esc(names[id])+'</span><span class="nt '+(r&&r.out?'no':'')+'">'+esc(note)+'</span></div>'; }).join('');
     var crH=outIds.map(function(id){ var c=crowd[id]; return '<div><span class="nm">'+esc(names[id])+'</span><span class="nt">'+(c? c.right+' right':'')+'</span></div>'; }).join('')||'<div><span class="nt">Nobody yet</span></div>';
     var feed=fx.filter(function(f){ return f&&f.run===sh.run; }).slice(-5).reverse().map(function(f){ return '<div>'+esc(f.fn)+(f.kind==='boost'?' ⚡ boosted ':' 🍅 splatted ')+esc(f.tn)+'</div>'; }).join('');
     return '<div class="show"><h2>Show '+s+'<small>Round '+(sh.round+1)+' of '+R.length+' · '+esc(SK.SKILLS[sh.skill].name)+'</small><span class="t">'+left+'</span></h2><div class="ph">'+esc(ph)+
-      ' <button class="btn small" data-next="'+s+'" style="min-height:44px;margin-left:8px">Skip ahead</button></div><div class="cols"><div class="lst"><span class="label">STILL IN ('+al.length+')</span>'+alH+'</div><div class="lst"><span class="label">THE CROWD</span>'+crH+'<div class="feed">'+feed+'</div></div></div></div>'; }).join('');
+      ' <button class="btn small" data-next="'+s+'" style="min-height:44px;margin-left:8px">Skip ahead</button></div>'+(ser? '<div class="lst" style="columns:2;column-gap:40px"><span class="label" style="column-span:all;display:block">PLAYERS ('+al.length+') · points this show</span>'+alH+'</div></div>'
+      : '<div class="cols"><div class="lst"><span class="label">STILL IN ('+al.length+')</span>'+alH+'</div><div class="lst"><span class="label">THE CROWD</span>'+crH+'<div class="feed">'+feed+'</div></div></div></div>'); }).join('');
   [].forEach.call(document.querySelectorAll('[data-next]'),function(b){ b.onclick=NEXT(b.dataset.next); });
   var st=Object.keys(pts).map(function(id){ return pts[id]; }).filter(Boolean).sort(function(a,b){ return b.pts-a.pts; }).slice(0,10);
   $('stand').hidden=!st.length; $('standl').innerHTML=st.map(function(p){ return '<li>'+esc(p.n)+' <b>'+p.pts+'</b></li>'; }).join(''); }

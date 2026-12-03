@@ -219,3 +219,44 @@ s = rep(s, '`<small>Round ${g.round} · first to ${CONFIG.winsToWin}</small>READ
 s = rep(s, '`Round ${g.round} · first to ${CONFIG.winsToWin} wins<small>', '`Last one on the ring wins<small>')
 (out/'sumo_bumpers.html').write_text(s)
 print('ok')
+
+# ---- Blob Feast (series: everyone plays every round). Score = the biggest you got this round. Eaten = back in 2.5 s.
+#      Boost = a bigger start and faster wobble; a shield = get eaten and come back with half your size. Arrows/WASD steer too.
+s = common((src/'blob-feast.html').read_text(), 'blob-feast')
+s = rep(s, '  world: 2000, ', '  world: ((window.Party && Party.seats) || 10) > 14 ? 2500 : 2000, ')
+s = rep(s, '  seats: 10, ', '  seats: (window.Party && Party.seats) || 10, ')
+s = rep(s, '  botMass: [18, 110], ', '  botMass: [15, 60],   ') # Spitz: bots are snacks and pests, not bosses
+s = rep(s, '  botChase: [0.25, 0.6],', '  botChase: [0.15, 0.4],')
+s = rep(s, 'm: ATTRACT ? 170 : CONFIG.startMass,', 'm: ATTRACT ? 170 : Math.max(CONFIG.startMass + 15 * Party.boost, me.keep || 0),')
+s = rep(s, '  me.alive = true; me.best = totalMass(me.cells);', '  me.keep = 0; me.alive = true; me.best = totalMass(me.cells);')
+s = rep(s, '''function myTick(dt, now) {
+  if (!me.alive) return;''', '''const K = { l: 0, r: 0, u: 0, d: 0, used: false }; // arrows/WASD steer too (Chromebook trackpads)
+const KMAP = { ArrowLeft: "l", a: "l", A: "l", ArrowRight: "r", d: "r", D: "r", ArrowUp: "u", w: "u", W: "u", ArrowDown: "d", s: "d", S: "d" };
+addEventListener("keydown", (e) => { const k = KMAP[e.key]; if (k) { K[k] = 1; K.used = true; e.preventDefault(); } });
+addEventListener("keyup", (e) => { const k = KMAP[e.key]; if (k) K[k] = 0; });
+addEventListener("blur", () => { K.l = K.r = K.u = K.d = 0; });
+function myTick(dt, now) {
+  if (!me.alive) { if (me.respawnAt && now > me.respawnAt) { me.respawnAt = 0; spawnMe(); } return; }''')
+s = rep(s, '} else { aim.x = cam.x + aim.sx / cam.z; aim.y = cam.y + aim.sy / cam.z; }',
+           '''} else if (K.used) { const kx = K.r - K.l, ky = K.d - K.u, L = Math.hypot(kx, ky) || 1; // keys: head that way; let go and you stop
+    aim.x = c0.x + (kx / L) * (kx || ky ? 420 : 0); aim.y = c0.y + (ky / L) * (kx || ky ? 420 : 0); aim.sx = (aim.x - cam.x) * cam.z; aim.sy = (aim.y - cam.y) * cam.z;
+  } else { aim.x = cam.x + aim.sx / cam.z; aim.y = cam.y + aim.sy / cam.z; }''')
+s = rep(s, 'cv.addEventListener("pointermove", (e) => {', 'cv.addEventListener("pointermove", (e) => { if (e.movementX || e.movementY) K.used = false;')
+s = rep(s, '''  moveCells(me.cells, aim.x, aim.y, dt, now);
+  // pellets''', '''  { const sp = CONFIG.speed; CONFIG.speed = sp * Party.mul(); try { moveCells(me.cells, aim.x, aim.y, dt, now); } finally { CONFIG.speed = sp; } }
+  me.lastMass = totalMass(me.cells);
+  // pellets''')
+s = rep(s, '  if (mass > me.best) me.best = mass;', '  if (mass > me.best) me.best = mass;\n  if (mass > (me.peak || 0)) me.peak = mass;')
+s = rep(s, '''  if (ATTRACT) { setTimeout(spawnMe, 900); return; }
+  showOver();''', '''  if (ATTRACT) { setTimeout(spawnMe, 900); return; }
+  // Spitz Knockout: no game-over card. You're back in a moment; a shield brings back half your size.
+  if (Party.shields > 0 && me.lastMass > CONFIG.startMass * 2) { Party.shields--; me.keep = Math.floor(me.lastMass / 2); me.respawnAt = performance.now() + 1200; toast(`SHIELD! You keep ${me.keep}`); }
+  else { me.respawnAt = performance.now() + 2500; toast(me.killer ? `Eaten by ${me.killer}! Back in 3…` : "Eaten! Back in 3…"); }
+  me.eatenTimes = (me.eatenTimes || 0) + 1;''')
+s = rep(s, 'toast(`You ate ${msg.n || "a blob"}!`);', 'toast(`You ate ${msg.n || "a blob"}!`); me.eats = (me.eats || 0) + 1;')
+s = rep(s, '"Move with the mouse · Space splits you toward it"', '"Arrows/WASD or the mouse to move · Space splits you to lunge"')
+s = rep(s, 'const me = { cells: [], alive: false,', '''Party.state = () => { if (!me.cells.length && !me.peak) return { ready: false }; const p = Math.floor(me.peak || 0), e = me.eats || 0;
+  return { ready: true, over: false, done: false, out: false, score: p, note: "Biggest " + p + (e ? " · ate " + e : "") + (me.alive ? "" : " · back soon") }; };
+const me = { cells: [], alive: false,''')
+s = rep(s, '</style>', '  #over, #again { display: none !important; } /* Spitz Knockout: no game-over card or public leaderboard */\n</style>')
+(out/'blob_feast.html').write_text(s)
