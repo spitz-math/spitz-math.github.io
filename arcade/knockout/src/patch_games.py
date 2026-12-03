@@ -230,7 +230,7 @@ s = rep(s, '  botChase: [0.25, 0.6],', '  botChase: [0.15, 0.4],')
 s = rep(s, 'm: ATTRACT ? 170 : CONFIG.startMass,', 'm: ATTRACT ? 170 : Math.max(CONFIG.startMass + 15 * Party.boost, me.keep || 0),')
 s = rep(s, '  me.alive = true; me.best = totalMass(me.cells);', '  me.keep = 0; me.alive = true; me.best = totalMass(me.cells);')
 s = rep(s, '''function myTick(dt, now) {
-  if (!me.alive) return;''', '''const K = { l: 0, r: 0, u: 0, d: 0, used: false }; // arrows/WASD steer too (Chromebook trackpads)
+  if (!me.alive) return;''', '''const K = { l: 0, r: 0, u: 0, d: 0, used: true, lx: 1, ly: 0 }; // Spitz: arrows/WASD only, no mouse steering (Kody 2026-12-03)
 const KMAP = { ArrowLeft: "l", a: "l", A: "l", ArrowRight: "r", d: "r", D: "r", ArrowUp: "u", w: "u", W: "u", ArrowDown: "d", s: "d", S: "d" };
 addEventListener("keydown", (e) => { const k = KMAP[e.key]; if (k) { K[k] = 1; K.used = true; e.preventDefault(); } });
 addEventListener("keyup", (e) => { const k = KMAP[e.key]; if (k) K[k] = 0; });
@@ -239,9 +239,10 @@ function myTick(dt, now) {
   if (!me.alive) { if (me.respawnAt && now > me.respawnAt) { me.respawnAt = 0; spawnMe(); } return; }''')
 s = rep(s, '} else { aim.x = cam.x + aim.sx / cam.z; aim.y = cam.y + aim.sy / cam.z; }',
            '''} else if (K.used) { const kx = K.r - K.l, ky = K.d - K.u, L = Math.hypot(kx, ky) || 1; // keys: head that way; let go and you stop
+    if (kx || ky) { K.lx = kx / L; K.ly = ky / L; } // the last way you went: Space splits that way
     aim.x = c0.x + (kx / L) * (kx || ky ? 420 : 0); aim.y = c0.y + (ky / L) * (kx || ky ? 420 : 0); aim.sx = (aim.x - cam.x) * cam.z; aim.sy = (aim.y - cam.y) * cam.z;
   } else { aim.x = cam.x + aim.sx / cam.z; aim.y = cam.y + aim.sy / cam.z; }''')
-s = rep(s, 'cv.addEventListener("pointermove", (e) => {', 'cv.addEventListener("pointermove", (e) => { if (e.movementX || e.movementY) K.used = false;')
+s = rep(s, 'if (splitCells(me.cells, aim.x, aim.y,', '{ const c = centerOf(me.cells); aim.x = c.x + K.lx * 420; aim.y = c.y + K.ly * 420; }\n  if (splitCells(me.cells, aim.x, aim.y,')
 s = rep(s, '''  moveCells(me.cells, aim.x, aim.y, dt, now);
   // pellets''', '''  { const sp = CONFIG.speed; CONFIG.speed = sp * Party.mul(); try { moveCells(me.cells, aim.x, aim.y, dt, now); } finally { CONFIG.speed = sp; } }
   me.lastMass = totalMass(me.cells);
@@ -254,7 +255,7 @@ s = rep(s, '''  if (ATTRACT) { setTimeout(spawnMe, 900); return; }
   else { me.respawnAt = performance.now() + 2500; toast(me.killer ? `Eaten by ${me.killer}! Back in 3…` : "Eaten! Back in 3…"); }
   me.eatenTimes = (me.eatenTimes || 0) + 1;''')
 s = rep(s, 'toast(`You ate ${msg.n || "a blob"}!`);', 'toast(`You ate ${msg.n || "a blob"}!`); me.eats = (me.eats || 0) + 1;')
-s = rep(s, '"Move with the mouse · Space splits you toward it"', '"Arrows/WASD or the mouse to move · Space splits you to lunge"')
+s = rep(s, '"Move with the mouse · Space splits you toward it"', '"Arrows/WASD to move · Space splits you to lunge"')
 s = rep(s, 'const me = { cells: [], alive: false,', '''Party.state = () => { if (!me.cells.length && !me.peak) return { ready: false }; const p = Math.floor(me.peak || 0), e = me.eats || 0;
   return { ready: true, over: false, done: false, out: false, score: p, note: "Biggest " + p + (e ? " · ate " + e : "") + (me.alive ? "" : " · back soon") }; };
 const me = { cells: [], alive: false,''')

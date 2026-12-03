@@ -392,10 +392,11 @@ function publish(force) {
 const isSafe = () => performance.now() < me.safeUntil;
 function split() {
   if (!me.alive) return;
+  { const c = centerOf(me.cells); aim.x = c.x + K.lx * 420; aim.y = c.y + K.ly * 420; }
   if (splitCells(me.cells, aim.x, aim.y, performance.now(), () => me.nextId++ % 1000)) { pop(520); publish(true); }
 }
 
-const K = { l: 0, r: 0, u: 0, d: 0, used: false }; // arrows/WASD steer too (Chromebook trackpads)
+const K = { l: 0, r: 0, u: 0, d: 0, used: true, lx: 1, ly: 0 }; // Spitz: arrows/WASD only, no mouse steering (Kody 2026-12-03)
 const KMAP = { ArrowLeft: "l", a: "l", A: "l", ArrowRight: "r", d: "r", D: "r", ArrowUp: "u", w: "u", W: "u", ArrowDown: "d", s: "d", S: "d" };
 addEventListener("keydown", (e) => { const k = KMAP[e.key]; if (k) { K[k] = 1; K.used = true; e.preventDefault(); } });
 addEventListener("keyup", (e) => { const k = KMAP[e.key]; if (k) K[k] = 0; });
@@ -409,6 +410,7 @@ function myTick(dt, now) {
     if (now > me.brain.think) { me.brain.think = now + 250; thinkBot(me.brain, frameOthers, now); }
     aim.x = me.brain.target.x; aim.y = me.brain.target.y;
   } else if (K.used) { const kx = K.r - K.l, ky = K.d - K.u, L = Math.hypot(kx, ky) || 1; // keys: head that way; let go and you stop
+    if (kx || ky) { K.lx = kx / L; K.ly = ky / L; } // the last way you went: Space splits that way
     aim.x = c0.x + (kx / L) * (kx || ky ? 420 : 0); aim.y = c0.y + (ky / L) * (kx || ky ? 420 : 0); aim.sx = (aim.x - cam.x) * cam.z; aim.sy = (aim.y - cam.y) * cam.z;
   } else { aim.x = cam.x + aim.sx / cam.z; aim.y = cam.y + aim.sy / cam.z; } // the spot under the pointer (near a wall the camera stops following, so not from the blob)
   { const sp = CONFIG.speed; CONFIG.speed = sp * Party.mul(); try { moveCells(me.cells, aim.x, aim.y, dt, now); } finally { CONFIG.speed = sp; } }
@@ -613,7 +615,7 @@ function hud(now) {
   $("top").innerHTML = top.map((r) => `<div class="${r.mine ? "me" : ""}"><span>${esc(r.name)}</span><span>${Math.floor(r.m)}</span></div>`).join("");
   if (now > toastUntil) $("toast").style.opacity = 0;
   $("hint").style.opacity = now - startedAt < 8000 ? 1 : 0;
-  $("hint").textContent = touchUI ? "Drag to move · tap SPLIT to lunge at smaller blobs" : "Arrows/WASD or the mouse to move · Space splits you to lunge";
+  $("hint").textContent = touchUI ? "Drag to move · tap SPLIT to lunge at smaller blobs" : "Arrows/WASD to move · Space splits you to lunge";
   const n = livePlayers().length;
   $("net").textContent = netDown ? "Reconnecting…" : net.offline ? "Offline: playing with bots" : `Online · ${n} player${n === 1 ? "" : "s"}${isHost() ? " · you run the bots" : ""}`;
 }
@@ -635,7 +637,7 @@ $("again").onclick = spawnMe;
 const touchUI = matchMedia("(pointer: coarse)").matches && !ATTRACT;
 document.body.classList.toggle("touch", touchUI);
 const setAim = (e) => { aim.sx = e.clientX - SW / 2; aim.sy = e.clientY - SH / 2; };
-cv.addEventListener("pointermove", (e) => { if (e.movementX || e.movementY) K.used = false; if (e.pointerType === "touch" && !e.isPrimary) return; setAim(e); });
+cv.addEventListener("pointermove", (e) => { if (e.pointerType === "touch" && !e.isPrimary) return; setAim(e); });
 cv.addEventListener("pointerdown", (e) => { e.preventDefault(); unlockAudio(); if (e.isPrimary) setAim(e); else split(); }); // a second finger splits too
 cv.addEventListener("pointerup", (e) => { if (e.pointerType === "touch" && e.isPrimary) aim.sx = aim.sy = 0; }); // finger lifted: stop where you are
 cv.addEventListener("contextmenu", (e) => e.preventDefault()); // right-click doesn't open the browser menu over the game

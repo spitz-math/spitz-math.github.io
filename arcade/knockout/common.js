@@ -22,7 +22,7 @@ function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){ ret
 var FINAL={ id:'final', name:'The Final: Tile Drop', file:'knockout_show.html', arena:'tiles', cap:110, keep:{ top:1 }, how:'Tiles fall after you step on them. Keep moving! Arrows/WASD, Space to jump.', kind:'final', boost:'faster legs and a higher jump' };
 /* "everyone plays every round" games: kids stay in the room, points by place add up, and the board can switch the game (or the questions) between rounds */
 var GAMES={
-  blob:{ name:'Blob Feast', file:'blob_feast.html', how:'Arrows/WASD or the mouse to move. Eat dots and smaller blobs. Space splits you to lunge.', boost:'a bigger start, faster wobble and a shield (get eaten and come back half your size)' },
+  blob:{ name:'Blob Feast', file:'blob_feast.html', how:'Arrows/WASD to move. Eat dots and smaller blobs. Space splits you to lunge.', boost:'a bigger start, faster wobble and a shield (get eaten and come back half your size)' },
   outbreak:{ name:'Outbreak', file:'outbreak.html', cap:100, how:'Arrows/WASD to run. Survivors: stay away from zombies (Space shoves, E uses an item). Bitten? Now you hunt!', boost:'faster legs (human or zombie)' },
   taxi:{ name:'Taxi Town', file:'taxi_town.html', cap:140, how:'Arrows/WASD to drive, Space brakes. Stop by a waving rider, then drive them to the gold light. Most cash wins.', boost:'a faster top speed' },
   food:{ name:'Food Chain', file:'food_chain.html', how:'Arrows/WASD or the mouse to move. Eat berries and smaller animals to evolve: mouse → rabbit → fox → wolf → bear → dragon. Space to dash.', boost:'start as a Rabbit, a faster run and a shield (get eaten and keep your animal)' },
