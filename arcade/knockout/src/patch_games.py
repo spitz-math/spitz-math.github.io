@@ -431,4 +431,28 @@ Party.state = () => { const m = match(); if (!m || me.matchId !== m.id) return {
   return { ready: true, over, done: over, out: false, score: won ? 1e6 + k : !me.dead ? 5e5 + k * 1000 + t : t * 10 + k * 300,
     note: won ? "WON! " + k + " KO" : (me.dead ? "Out after " + t + " s" : "Still in") + " · " + k + " KO" + (k === 1 ? "" : "s") }; };''')
 s = rep(s, 'function grant(f, k) {\n  if (GUNS[k]) {', 'function grant(f, k) {\n  f.mag ||= { p: 0, s: 0, r: 0 }; // Spitz: a fighter seen from another screen has no magazines yet (rare host-handoff crash)\n  if (GUNS[k]) {')
+# Spitz: paint blasters, not guns (Kody 2026-12-03). Words and colors only; the game plays the same.
+s = rep(s, 'f: { name: "Fists",', 'f: { name: "Bonk",')
+s = rep(s, 'p: { name: "Pistol", dmg', 'p: { name: "Splat Pistol", dmg')
+s = rep(s, 's: { name: "Shotgun", dmg', 's: { name: "Paint Shotgun", dmg')
+s = rep(s, 'r: { name: "Rifle", dmg', 'r: { name: "Paint Rifle", dmg')
+s = rep(s, 'color: "#ffd166" },\n  s: { name: "Paint Shotgun"', 'color: "#ff4fa3" },\n  s: { name: "Paint Shotgun"')  # pistol paint: hot pink
+s = rep(s, 'color: "#ff8a5b" },\n  r: { name: "Paint Rifle"', 'color: "#ffb21e" },\n  r: { name: "Paint Rifle"')  # shotgun paint: orange
+s = rep(s, '''const LOOT = { p: { name: "Pistol", color: "#ffd166" }, s: { name: "Shotgun", color: "#ff8a5b" }, r: { name: "Rifle", color: "#7bdcff" },
+  a: { name: "Ammo", color: "#f2c94c" }, v: { name: "Armor", color: "#5ab8ff" }, m: { name: "Medkit", color: "#ff6b6b" } };''',
+ '''const LOOT = { p: { name: "Splat Pistol", color: "#ff4fa3" }, s: { name: "Paint Shotgun", color: "#ffb21e" }, r: { name: "Paint Rifle", color: "#7bdcff" },
+  a: { name: "Paint", color: "#f2c94c" }, v: { name: "Splash Guard", color: "#5ab8ff" }, m: { name: "Towel", color: "#7be0a0" } };''')
+s = rep(s, 'toast(`You took out ${nameOf(msg.v)}`)', 'toast(`You splatted ${nameOf(msg.v)}!`)')
+s = rep(s, '`<kbd>H</kbd><b>Medkit</b><span></span>`', '`<kbd>H</kbd><b>Towel</b><span></span>`')
+s = rep(s, '${me.inMatch ? ` · ${mine} kill${mine === 1 ? "" : "s"}` : ""}', '${me.inMatch ? ` · ${mine} splat${mine === 1 ? "" : "s"}` : ""}')
+s = rep(s, '"Using a medkit…"', '"Toweling off…"')
+s = rep(s, '`${g.name} ${me.mag[me.w]} / ${me.ammo}` : `Fists · ammo ${me.ammo}`', '`${g.name} ${me.mag[me.w]} / ${me.ammo} paint` : `Bonk · paint ${me.ammo}`')
+s = rep(s, '"Reloading…"', '"Refilling…"')
+s = rep(s, '`#${place} of ${total} · ${mine} kill${mine === 1 ? "" : "s"}`', '`#${place} of ${total} · ${mine} splat${mine === 1 ? "" : "s"}`')
+s = rep(s, '` · taken out by ${nameOf(me.by)}`', '` · splatted by ${nameOf(me.by)}`')
+s = rep(s, '<span>${r.k} kill${r.k === 1 ? "" : "s"}</span>', '<span>${r.k} splat${r.k === 1 ? "" : "s"}</span>')
+s = rep(s, '"Arrows/WASD move · Space shoots the closest enemy · 1–4 weapons · R reload · H medkit"', '"Arrows/WASD move · Space fires paint at the closest player · 1–4 blasters · R refill · H towel"')
+s = rep(s, '" · " + k + " KO" + (k === 1 ? "" : "s")', '" · " + k + " splat" + (k === 1 ? "" : "s")')
+s = rep(s, '"WON! " + k + " KO"', '"WON! " + k + " splat" + (k === 1 ? "" : "s")')
+s = rep(s, '<h3>Most kills in one match</h3><ol id="board"><li class="note">Loading…</li></ol>', '<ol id="board" hidden></ol>')  # no public leaderboard in the room
 (out/'last_circle.html').write_text(s)
