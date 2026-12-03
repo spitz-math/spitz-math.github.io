@@ -108,8 +108,10 @@ function scoreOf(sh,id){ var r=repOf(sh,id); return r? (r.score||0)-(r.out?1e7:0
 function finishSeries(s,sh){ var R=SK.rounds(sh.mode), al=(sh.alive||[]).slice(), sp=Object.assign({},sh.sp||{}), gain={};
   /* everyone plays every round: points by place (10, 7, 5, 4, 3, 2, then 1), totals add up over the show */
   var played=al.filter(function(id){ return repOf(sh,id); }).sort(function(a,b){ return scoreOf(sh,b)-scoreOf(sh,a)||(Math.random()-0.5); });
-  played.forEach(function(id,i){ var g=SK.placePts(i); gain[id]=g; sp[id]=(sp[id]||0)+g; addPts(id,g); });
-  write(s,{ phase:'result', endsAt:SK.now()+(sh.round>=R.length-1?4000:9000), sp:sp, gain:gain, last:played.map(function(id){ return [id,(repOf(sh,id)||{}).note||'—']; }) }); }
+  /* ties share the better place (everyone on $0 all get the same points, not 1st to 10th by luck) */
+  var pl={}; played.forEach(function(id){ var me=scoreOf(sh,id); pl[id]= me>0? played.filter(function(o){ return scoreOf(sh,o)>me; }).length : -1; }); /* -1 = scored nothing: 1 point */
+  played.forEach(function(id){ var g=pl[id]<0? 1 : SK.placePts(pl[id]); gain[id]=g; sp[id]=(sp[id]||0)+g; addPts(id,g); });
+  write(s,{ phase:'result', endsAt:SK.now()+(sh.round>=R.length-1?4000:9000), sp:sp, gain:gain, pl:pl, last:played.map(function(id){ return [id,(repOf(sh,id)||{}).note||'—']; }) }); }
 function finishRound(s,sh){ if(SK.series(sh.mode)) return finishSeries(s,sh); var R=SK.rounds(sh.mode), RD=R[sh.round]||{}, al=(sh.alive||[]).slice(), keep=SK.keepCount(RD,al.length);
   var ranked=al.slice().sort(function(a,b){ return scoreOf(sh,b)-scoreOf(sh,a)||(Math.random()-0.5); });
   if(sh.round>=R.length-1) keep=1;

@@ -163,9 +163,9 @@ function playRound(R){ $('credit').hidden=true;
 function leaveGame(){ clearInterval(pollT); if(iframe){ try{ iframe.src='about:blank'; }catch(e){} iframe=null; } }
 
 function roundResult(R){ $('credit').hidden=true; var last=SHOW.round>=SK.rounds(SHOW.mode).length-1, stay=alive();
-  if(R.kind==='series'){ var order=(SHOW.last||[]).map(function(x){ return x[0]; }), i=order.indexOf(me.id), g=(SHOW.gain||{})[me.id]||0, tot=(SHOW.sp||{})[me.id]||0;
+  if(R.kind==='series'){ var order=(SHOW.last||[]).map(function(x){ return x[0]; }), i=(SHOW.pl&&me.id in SHOW.pl)?SHOW.pl[me.id]:order.indexOf(me.id), tie=i>=0&&Object.keys(SHOW.pl||{}).filter(function(k){ return SHOW.pl[k]===i; }).length>1, g=(SHOW.gain||{})[me.id]||0, tot=(SHOW.sp||{})[me.id]||0;
     var sp=SHOW.sp||{}, rank=(SHOW.players||[]).filter(function(id){ return (sp[id]||0)>tot; }).length+1;
-    app.innerHTML='<div class="screen"><div class="big '+(i===0?'mint':'')+'">'+(i<0?'Round over':i===0?'1ST PLACE!':'You placed '+ordinal(i+1))+'</div><div class="say">'+(g?'+'+g+' points · ':'')+tot+' total · '+ordinal(rank)+' in the show</div>'+
+    app.innerHTML='<div class="screen"><div class="big '+(i===0?'mint':'')+'">'+(i<0?((SHOW.pl&&SHOW.pl[me.id]===-1)?'No score this round':'Round over'):i===0?(tie?'TIED FOR 1ST!':'1ST PLACE!'):(tie?'Tied for ':'You placed ')+ordinal(i+1))+'</div><div class="say">'+(g?'+'+g+' points · ':'')+tot+' total · '+ordinal(rank)+' in the show</div>'+
       '<div class="say" style="color:var(--muted);margin-top:10px">'+(last?'Final scores coming up…':'Round '+(SHOW.round+2)+' is next. Everyone plays again!')+'</div></div>'; return; }
   app.innerHTML='<div class="screen"><div class="big '+(stay?'mint':'pink')+'">'+(stay?(last?'LAST ONE STANDING!':'QUALIFIED!'):'Knocked out')+'</div><div class="say">'+(stay? (last?'The crown is yours...':'On to '+esc((SK.rounds(SHOW.mode)[SHOW.round+1]||{}).name||'the next round')+'.') : 'You join the Crowd. Keep answering to boost or splat the players still in!')+'</div></div>'; }
 

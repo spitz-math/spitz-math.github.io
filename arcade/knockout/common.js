@@ -25,7 +25,7 @@ var GAMES={
   blob:{ name:'Blob Feast', file:'blob_feast.html', how:'Arrows/WASD to move. Eat dots and smaller blobs. Space splits you to lunge.', boost:'a bigger start, faster wobble and a shield (get eaten and come back half your size)' },
   outbreak:{ name:'Outbreak', file:'outbreak.html', cap:100, how:'Arrows/WASD to run. Survivors: stay away from zombies (Space shoves, E uses an item). Bitten? Now you hunt!', boost:'faster legs (human or zombie)' },
   taxi:{ name:'Taxi Town', file:'taxi_town.html', cap:140, how:'Arrows/WASD to drive, Space brakes. Stop by a waving rider, then drive them to the gold light. Most cash wins.', boost:'a faster top speed' },
-  food:{ name:'Food Chain', file:'food_chain.html', how:'Arrows/WASD or the mouse to move. Eat berries and smaller animals to evolve: mouse → rabbit → fox → wolf → bear → dragon. Space to dash.', boost:'start as a Rabbit, a faster run and a shield (get eaten and keep your animal)' },
+  food:{ name:'Food Chain', file:'food_chain.html', how:'Arrows/WASD to move. Eat berries and smaller animals to evolve: mouse → rabbit → fox → wolf → bear → dragon. Space to dash.', boost:'a Rabbit start, a faster run and a shield (get eaten and keep your animal)' },
   claim:{ name:'Paint Claim', file:'paint_claim.html', how:'Arrows/WASD to turn. Leave your land, loop back, and the inside is yours. Don’t let anyone cross your trail!', boost:'a faster brush and a shield (a crash or a cut sends you home instead of out)' } };
 var GAME_ORDER=['blob','outbreak','taxi','food','claim'];
 function seriesOf(id){ var g=GAMES[id], a=[]; for(var i=0;i<5;i++) a.push({ id:id, name:g.name, file:g.file, cap:g.cap||150, keep:{ all:1 }, kind:'series', how:g.how, boost:g.boost }); return a; }
