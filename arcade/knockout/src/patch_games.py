@@ -294,6 +294,7 @@ s = rep(s, 'function spawnMe() {', '''Party.state = () => { if (!me.id) return {
 function spawnMe() {''')
 s = rep(s, '</style>', '  #over, #again { display: none !important; } /* Spitz Knockout: no game-over card or public leaderboard */\n</style>')
 s = rep(s, 'now - me.readyAt < 9000) ? 1 : 0;', 'now - me.readyAt < 30000) ? 1 : 0;')  # Spitz: the game's own hint stays up 30 s
+s = rep(s, '"Arrow keys, WASD or the mouse to turn"', '"Arrow keys or WASD to turn"')
 (out/'paint_claim.html').write_text(s)
 
 # ---- Food Chain (series: everyone plays every round). Score = points (berries + animals eaten). Eaten = one tier down, never out (a mouse comes back as a mouse).
@@ -323,7 +324,7 @@ s = rep(s, 'const me = Object.assign(newAnimal(', '''Party.state = () => { if (!
   return { ready: true, over: false, done: false, out: false, score: me.pts, note: me.pts + " pts · " + TIERS[me.t].name }; };
 const me = Object.assign(newAnimal(''')
 s = rep(s, '</style>', '  #over, #again { display: none !important; } /* Spitz Knockout: no game-over card or public leaderboard */\n</style>')
-s = rep(s, '"Move with the mouse · Space to dash"', '"Arrows/WASD or the mouse to move · Space to dash"')
+s = rep(s, '"Move with the mouse · Space to dash"', '"Arrows/WASD to move · Space to dash"')
 s = rep(s, 'now - startedAt < 9000 && me.alive ? 1 : 0;', 'now - startedAt < 30000 && me.alive ? 1 : 0;')  # Spitz: the game's own hint stays up 30 s
 (out/'food_chain.html').write_text(s)
 
@@ -342,6 +343,7 @@ s = rep(s, 'function myTick(dt, now, G, w) {', '''Party.state = () => { const G 
     note: G.phase === "brief" ? "Get ready…" : (sc.human ? "Human · " + Math.floor(sc.ms / 1000) + "s" : "Zombie · " + sc.bites + " bite" + (sc.bites === 1 ? "" : "s")) + " · " + sc.pts + " pts" }; };
 function myTick(dt, now, G, w) {''')
 s = rep(s, '</style>', '  #again, #next, #board, #over h3:nth-of-type(2) { display: none !important; } /* Spitz Knockout: one round per page, no public leaderboard */\n</style>')
+s = s.replace('"WASD or hold the mouse to run', '"Arrows/WASD to run')
 (out/'outbreak.html').write_text(s)
 
 # ---- Taxi Town (series: everyone plays every round; one shift per page). Score = cash this shift. Boost = a faster top speed.
