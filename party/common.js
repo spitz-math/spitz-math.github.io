@@ -19,27 +19,28 @@ function makeCode(){ var L='BCDFGHJKLMNPQRSTVWXZ', r=''; for(var i=0;i<4;i++) r+
 function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
 
 /* ---- the show's rounds ---- */
-var FINAL={ id:'final', name:'The Final: Tile Drop', file:'knockout_show.html', arena:'tiles', cap:110, how:'Tiles fall after you step on them. Keep moving! Arrows/WASD, Space to jump.', kind:'final', boost:'faster legs and a higher jump' };
+var FINAL={ id:'final', name:'The Final: Tile Drop', file:'knockout_show.html', arena:'tiles', cap:110, keep:{ top:1 }, how:'Tiles fall after you step on them. Keep moving! Arrows/WASD, Space to jump.', kind:'final', boost:'faster legs and a higher jump' };
 var SETS={
   '3d':[
-  { id:'red',   name:'Red Light',        file:'red_light.html',      cap:85,  how:'Run while the robot sings. FREEZE when it turns! Arrows/WASD.', kind:'race', boost:'a shield (one zap won’t send you back) and faster legs' },
-  { id:'sweep', name:'Spinning Sweeper', file:'knockout_show.html', arena:'sweeper', cap:70, how:'Jump the low red bar (Space). Stay down when the yellow bar comes!', kind:'elim', boost:'faster legs and a higher jump' },
-  { id:'rings', name:'Shrinking Rings',  file:'knockout_show.html', arena:'rings',   cap:70, how:'The rings drop from the outside in. Dodge the cannonball shadows! Arrows/WASD, Space to jump.', kind:'elim', boost:'faster legs and a higher jump' },
+  { id:'red',   name:'Red Light',        file:'red_light.html',      cap:85, keep:{ f:0.8 }, how:'Run while the robot sings. FREEZE when it turns! Arrows/WASD.', kind:'race', boost:'a shield (one zap won’t send you back) and faster legs' },
+  { id:'obby',  name:'Obby Tower',       file:'obby_tower.html',    cap:110, keep:{ f:0.8 }, how:'Climb the tower! Arrows/WASD to run, Space to jump. Fall and you go back to your last flag.', kind:'race', boost:'faster legs, a higher jump and a shield (a fall puts you back on that ledge)' },
+  { id:'sweep', name:'Spinning Sweeper', file:'knockout_show.html', arena:'sweeper', cap:70, keep:{ f:0.75, min:3 }, how:'Jump the low red bar (Space). Stay down when the yellow bar comes!', kind:'elim', boost:'faster legs and a higher jump' },
+  { id:'rings', name:'Shrinking Rings',  file:'knockout_show.html', arena:'rings', cap:70, keep:{ f:0.75, min:3 }, how:'The rings drop from the outside in. Dodge the cannonball shadows! Arrows/WASD, Space to jump.', kind:'elim', boost:'faster legs and a higher jump' },
+  { id:'sumo',  name:'Sumo Bumpers',     file:'sumo_bumpers.html',  cap:110, keep:{ top:3 }, how:'Bump everyone off the ring! Arrows/WASD to roll, Space to dash.', kind:'elim', boost:'a faster roll and a harder dash' },
   FINAL ],
   '2d':[
-  { id:'flap',  name:'Flap Race',      file:'flap_race.html',      cap:70,  how:'Flap through the pipes. Space, click or tap to flap.', kind:'race',  boost:'a shield (a crash won’t send you back)' },
-  { id:'chairs',name:'Musical Chairs', file:'musical_chairs.html', cap:210, how:'Walk round. When the music stops, grab a chair! Arrows/WASD or click a chair.', kind:'elim', boost:'a faster dash to the chairs' },
-  { id:'draw',  name:'Quick Draw',     file:'quick_draw.html',     cap:120, how:'Wait for DRAW!, then tap Space first. Too soon is a foul.', kind:'points', boost:'a free false start' },
+  { id:'flap',  name:'Flap Race',      file:'flap_race.html',      cap:70, keep:{ f:0.7 }, how:'Flap through the pipes. Space, click or tap to flap.', kind:'race',  boost:'a shield (a crash won’t send you back)' },
+  { id:'chairs',name:'Musical Chairs', file:'musical_chairs.html', cap:210, keep:{ f:0.5, min:3 }, how:'Walk round. When the music stops, grab a chair! Arrows/WASD or click a chair.', kind:'elim', boost:'a faster dash to the chairs' },
+  { id:'draw',  name:'Quick Draw',     file:'quick_draw.html',     cap:120, keep:{ top:3 }, how:'Wait for DRAW!, then tap Space first. Too soon is a foul.', kind:'points', boost:'a free false start' },
   FINAL ] };
 var MODES={ '3d':'3D show (Fall Guys style)', '2d':'2D show (lighter on Chromebooks)' };
 function rounds(mode){ return SETS[mode]||SETS['2d']; }   /* shows started before the switch have no mode: the 2D rounds */
 var ROUNDS=SETS['2d'];
 /* how many go on from a round, given how many played it */
-function keepCount(round,n){ if(n<=2) return n;
-  if(round===0) return n<=3? n : Math.ceil(n*0.7);
-  if(round===1) return n<=3? n : Math.max(3,Math.ceil(n*0.5));
-  if(round===2) return Math.min(n,3);
-  return 1; }
+function keepCount(rd,n){ var k=(rd&&rd.keep)||{ top:1 };   /* rd.keep: {f: share that goes on, min} or {top: how many} */
+  if(k.top) return Math.min(n,k.top);
+  if(n<=2) return n;
+  return n<=3? n : Math.min(n-1, Math.max(k.min||1, Math.ceil(n*k.f))); }
 
 /* ---- questions: Mr. Spitz picks the skill on the board ---- */
 var SKILLS={

@@ -92,7 +92,7 @@ setInterval(function(){ var t=SK.now();
     if(sh.phase==='lobby'&&t>=sh.endsAt) return write(s,{ phase:'card', endsAt:t+45000 });
     if(sh.phase==='card'){ var doneAll=al.every(function(id){ var r=repOf(sh,id); return r&&r.card&&!r.card.partial; });
       if(doneAll||t>=sh.endsAt) return write(s,{ phase:'play', endsAt:t+RD.cap*1000+(RD.id==='final'?9000:0) }); return; }
-    if(sh.phase==='play'){ var reps_=al.map(function(id){ return repOf(sh,id); }), keep=SK.keepCount(sh.round,al.length);
+    if(sh.phase==='play'){ var reps_=al.map(function(id){ return repOf(sh,id); }), keep=SK.keepCount(RD,al.length);
       var allOver=reps_.every(function(r){ return r&&r.over; }), stillIn=reps_.filter(function(r){ return !(r&&r.out); }).length;
       var started=t>sh.endsAt-RD.cap*1000+15000;
       var end=allOver||t>=sh.endsAt||((RD.kind==='elim'||RD.kind==='final')&&started&&stillIn<=keep&&(keep<al.length||RD.kind==='final')&&reps_.every(function(r){ return r; }));
@@ -102,7 +102,7 @@ setInterval(function(){ var t=SK.now();
       return write(s,{ round:sh.round+1, phase:'card', endsAt:t+45000 }); }
   }); },500);
 function scoreOf(sh,id){ var r=repOf(sh,id); return r? (r.score||0)-(r.out?1e7:0) : -1e9; }
-function finishRound(s,sh){ var R=SK.rounds(sh.mode), RD=R[sh.round]||{}, al=(sh.alive||[]).slice(), keep=SK.keepCount(sh.round,al.length);
+function finishRound(s,sh){ var R=SK.rounds(sh.mode), RD=R[sh.round]||{}, al=(sh.alive||[]).slice(), keep=SK.keepCount(RD,al.length);
   var ranked=al.slice().sort(function(a,b){ return scoreOf(sh,b)-scoreOf(sh,a)||(Math.random()-0.5); });
   if(sh.round>=R.length-1) keep=1;
   else if(RD.kind==='elim') keep=Math.max(keep,al.filter(function(id){ var r=repOf(sh,id); return r&&!r.out; }).length); /* time ran out: everyone still standing goes through */

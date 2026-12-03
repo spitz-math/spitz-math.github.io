@@ -130,4 +130,92 @@ function makeKid(color, name) {''')
 s = rep(s, 'bodyMat = mat(color, { roughness: 0.55 });', 'bodyMat = mat(color, { roughness: 0.4 });')
 s = rep(s, 'shoe = mat("#3a3f4f")', 'shoe = mat("#ffffff", { roughness: 0.4 })')
 (out/'red_light.html').write_text(s)
+
+# ---- Obby Tower (3D race). Everyone starts together at GO. Score = reached the top first (by time), else how far up.
+# Boost = faster legs and a higher jump; a shield puts you back on the ledge you fell from instead of the last checkpoint. No saves.
+s = common((src/'obby-tower.html').read_text(), 'obby-tower')
+s = rep(s, '  seats: 6,  ', '  seats: (window.Party && Party.seats) || 6,  ')
+s = rep(s, '</style>', '  #again, #board { display: none !important; } .card h3 { display: none; } /* Spitz Knockout: one climb per page, no leaderboard */\n</style>')
+s = rep(s, 'function loadSave() {', 'function loadSave() { return Promise.resolve({}); // Spitz Knockout: every climb starts at the bottom')
+s = rep(s, 'function writeSave() {', 'function writeSave() { return; // no saves in Spitz Knockout')
+s = rep(s, 'const clock = () => Date.now() + clockSync.offset;', '''const clock = () => Date.now() + clockSync.offset;
+const goAt = () => Number(S.shared.go) || 0, goNow = () => !!goAt() && clock() >= goAt(); // Spitz Knockout: one shared GO for everyone''')
+s = rep(s, '  syncClock(now);\n', '  syncClock(now);\n  if (isHost() && !S.shared.go && !host.goSet) { host.goSet = true; net.setShared("go", clock() + 10000); } // give classmates time to load\n')
+s = rep(s, '    const ev = stepBody(b, botInput(b, t, now), dt, t);', '    const ev = stepBody(b, botInput(b, t, now), goNow() ? dt : 0, t);')
+s = rep(s, '  if (me.done) move = { mx: 0, mz: 0, jump: false };\n  const ev = stepBody(me, move, dt, t);',
+           '  if (me.done || !goNow()) move = { mx: 0, mz: 0, jump: false };\n  let ev; { const sp = CONFIG.speed, jp = CONFIG.jump, k = Party.mul(); CONFIG.speed = sp * k; CONFIG.jump = jp * (1 + (k - 1) * 0.4); try { ev = stepBody(me, move, dt, t); } finally { CONFIG.speed = sp; CONFIG.jump = jp; } }')
+s = rep(s, '  if (me.y < spawnOf(me.cp).y - CONFIG.fallBelow || (me.cp > 0 && g && g.ground)) {',
+           '''  if ((me.y < spawnOf(me.cp).y - CONFIG.fallBelow || (me.cp > 0 && g && g.ground)) && Party.shields > 0 && me.pi > spawnOf(me.cp).i) { // shield: back on the ledge you fell from
+    Party.shields--; const p = course.path[me.pi], at = platPos(p, t); Object.assign(me, makeBody(at.x, at.y + p.h / 2, at.z), { ry: -p.th }); toast("SHIELD! Back on the ledge", 1500);
+  }
+  if (me.y < spawnOf(me.cp).y - CONFIG.fallBelow || (me.cp > 0 && g && g.ground)) {''')
+s = rep(s, 'function hud(now) {\n', '''function hud(now) {
+  if (!ATTRACT && !goNow()) { const m = $("msg"); m.textContent = goAt() ? "Get ready… " + Math.max(1, Math.ceil((goAt() - clock()) / 1000)) : "Get ready…"; m.classList.add("on"); }
+  else if (!ATTRACT && !host.goShown) { host.goShown = true; toast("GO!", 1200); }
+''')
+s = rep(s, 'let myAvatar = null;', '''let myAvatar = null;
+Party.state = () => { if (!net) return { ready: false }; const go = goNow(), ms = me.done && me.startAt && me.doneAt ? me.doneAt - me.startAt : 0, cps = course.checkpoints.length - 1;
+  return { ready: true, over: me.done, done: me.done, out: false, score: me.done ? 1e6 - Math.min(999999, ms) : go ? me.pi * 100 + me.cp : 0,
+    note: me.done ? "Top in " + (ms / 1000).toFixed(1) + "s" : !go ? "Get ready…" : me.cp ? "Checkpoint " + me.cp + "/" + cps : "Climbing" }; };''')
+# the candy look (Knockout Show's sky, slime and donuts; bean climbers)
+s = rep(s, 'scene.background = new THREE.Color("#8fd3ff");\nscene.fog = new THREE.Fog("#8fd3ff", 45, 130);', 'scene.fog = new THREE.Fog("#ffcdea", 60, 160);')
+s = rep(s, 'new THREE.HemisphereLight("#ffffff", "#5a7a9a", 1.35)', 'new THREE.HemisphereLight("#ffffff", "#d08ad0", 1.5)')
+s = rep(s, '// The island, the tower, clouds (the same for everyone: seeded)', '''scene.background = canvasTex(4, 256, (c, w, h) => { const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, "#5fc0ff"); g.addColorStop(0.55, "#c8e8ff"); g.addColorStop(1, "#ffc2e6"); c.fillStyle = g; c.fillRect(0, 0, w, h); });
+{ const slimeTex = canvasTex(64, 64, (c) => { c.fillStyle = "#ff6fb8"; c.fillRect(0, 0, 64, 64); c.fillStyle = "#ff85c4"; for (let i = 0; i < 5; i++) { c.beginPath(); c.arc((i * 23) % 64, (i * 37) % 64, 3 + (i % 3) * 2, 0, 7); c.fill(); } }, true);
+  slimeTex.repeat.set(30, 30); const slime = new THREE.Mesh(new THREE.PlaneGeometry(600, 600), new THREE.MeshStandardMaterial({ map: slimeTex, emissive: "#ff3d9a", emissiveIntensity: 0.35 })); slime.rotation.x = -Math.PI / 2; slime.position.y = -9; scene.add(slime); }
+// The island, the tower, clouds (the same for everyone: seeded)''')
+s = rep(s, 'c.fillStyle = "#5fbf4a"; c.fillRect(0, 0, 64, 64); c.fillStyle = "#58b445";', 'c.fillStyle = "#c9ecff"; c.fillRect(0, 0, 64, 64); c.fillStyle = "#7fd0ff";')
+s = rep(s, 'new THREE.MeshStandardMaterial({ color: "#8a6a45" }), new THREE.MeshStandardMaterial({ map: grass }), new THREE.MeshStandardMaterial({ color: "#8a6a45" })', 'new THREE.MeshStandardMaterial({ color: "#4dabff" }), new THREE.MeshStandardMaterial({ map: grass }), new THREE.MeshStandardMaterial({ color: "#4dabff" })')
+s = rep(s, 'c.fillStyle = "#e9e4f5"; c.fillRect(0, 0, 64, 64); c.fillStyle = "#d4cbea";', 'c.fillStyle = "#ffffff"; c.fillRect(0, 0, 64, 64); c.fillStyle = "#ffc2e6";')
+s = rep(s, 'scene.add(clouds);', '''clouds.visible = false; scene.add(clouds);
+{ const donuts = new THREE.InstancedMesh(new THREE.TorusGeometry(2.6, 1, 10, 20), new THREE.MeshStandardMaterial({ roughness: 0.4 }), 22);
+  for (let i = 0; i < 22; i++) { const a = (i / 22) * Math.PI * 2, r = 45 + (i % 3) * 12; mtx.compose(new THREE.Vector3(Math.cos(a) * r, (i % 6) * (course.topY / 5), Math.sin(a) * r), new THREE.Quaternion().setFromEuler(new THREE.Euler(i * 0.7, i, 0)), new THREE.Vector3(1, 1, 1)); donuts.setMatrixAt(i, mtx); donuts.setColorAt(i, new THREE.Color(COLORS[i % COLORS.length])); }
+  scene.add(donuts); }''')
+s = rep(s, 'scene.add(trees);', 'trees.visible = false; scene.add(trees);')
+s = rep(s, '''  part(0.8, 0.85, 0.45, body, 0, 1.18, 0);
+  const head = part(0.6, 0.6, 0.6, skin, 0, 1.92, 0);
+  part(0.1, 0.12, 0.05, dark, -0.13, 0.04, 0.31, head); part(0.1, 0.12, 0.05, dark, 0.13, 0.04, 0.31, head);''',
+'''  { const bean = new THREE.Mesh(new THREE.CapsuleGeometry(0.5, 0.7, 4, 14), body); bean.position.y = 1.05; g.add(bean); } // a Knockout bean with googly eyes
+  const head = new THREE.Group(); head.position.y = 1.48; g.add(head);
+  for (const sx of [-1, 1]) { const e = new THREE.Mesh(new THREE.SphereGeometry(0.15, 10, 8), new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.3 })); e.position.set(sx * 0.19, 0, 0.38); head.add(e); const p = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 6), new THREE.MeshBasicMaterial({ color: "#1b1030" })); p.position.set(sx * 0.19, 0, 0.51); head.add(p); }''')
+s = rep(s, 'g.userData = { legs: [limb(-0.2, 0.75, 0.34, 0.75, dark), limb(0.2, 0.75, 0.34, 0.75, dark)], arms: [limb(-0.56, 1.55, 0.26, 0.75, body), limb(0.56, 1.55, 0.26, 0.75, body)] };',
+           'g.userData = { legs: [limb(-0.2, 0.32, 0.26, 0.3, skin), limb(0.2, 0.32, 0.26, 0.3, skin)], arms: [limb(-0.55, 1.3, 0.2, 0.55, body), limb(0.55, 1.3, 0.2, 0.55, body)] };')
+s = rep(s, 'skin = new THREE.MeshStandardMaterial({ color: "#ffe0bd" })', 'skin = new THREE.MeshStandardMaterial({ color: "#ffffff" })')
+(out/'obby_tower.html').write_text(s)
+
+# ---- Sumo Bumpers (3D knockout). One round: last on the ring wins. Score = how long you stayed on. Boost = a faster roll and a harder dash.
+s = common((src/'sumo-bumpers.html').read_text(), 'sumo-bumpers')
+s = rep(s, '  seats: 6,  ', '  seats: (window.Party && Party.seats) || 6,  ')
+s = rep(s, '  winsToWin: 3,', '  winsToWin: 1,')
+s = rep(s, '  introMs: 3500,', '  introMs: 9000,')
+s = rep(s, '  resultsMs: 12000,', '  resultsMs: 600000,')
+s = rep(s, '</style>', '  #again, #board { display: none !important; } .card h3:last-of-type { display: none; } /* Spitz Knockout: one round per page, no leaderboard */\n</style>')
+s = rep(s, '  stepBody(me, inp.mx, inp.mz, inp.dash, dt, t);\n', '  { const ac = CONFIG.accel, ds = CONFIG.dashSpeed, k = Party.mul(); CONFIG.accel = ac * k; CONFIG.dashSpeed = ds * (1 + (k - 1) * 0.6); try { stepBody(me, inp.mx, inp.mz, inp.dash, dt, t); } finally { CONFIG.accel = ac; CONFIG.dashSpeed = ds; } }\n')
+s = rep(s, 'let botsSeen = { raw: "", at: 0 };', '''let botsSeen = { raw: "", at: 0 };
+Party.state = () => { const g = net && game(); if (!g) return { ready: false }; const id = net.sessionId, inR = g.inRound.includes(id), key = keyOf(g);
+  const out = inR && (g.out.includes(id) || me.outKey === key), over = g.phase !== "fight", won = g.win === id || g.rw === id;
+  return { ready: true, over, done: over, out, score: won ? 1e6 : out ? 10 * (Math.max(0, g.out.indexOf(id)) + 1) : arenaTime(g) < 0 ? 0 : 1e5,
+    note: won ? "Last one on the ring!" : out ? "Splashed!" : arenaTime(g) < 0 ? "Get ready…" : "Still on the ring!" }; };''')
+# the candy look
+s = rep(s, 'g.addColorStop(0, "#2c2366"); g.addColorStop(0.45, "#a2477a"); g.addColorStop(0.75, "#ff8a5c"); g.addColorStop(1, "#ffc98a");', 'g.addColorStop(0, "#5fc0ff"); g.addColorStop(0.55, "#c8e8ff"); g.addColorStop(1, "#ffc2e6");')
+s = rep(s, 'scene.fog = new THREE.Fog("#f39a78", 70, 190);', 'scene.fog = new THREE.Fog("#ffcdea", 70, 190);')
+s = rep(s, 'new THREE.HemisphereLight("#ffe9d6", "#b98a8a", 1.6)', 'new THREE.HemisphereLight("#ffffff", "#d08ad0", 1.5)')
+s = rep(s, 'new THREE.DirectionalLight("#ffd0a0", 1.9)', 'new THREE.DirectionalLight("#fff4e0", 1.6)')
+s = rep(s, 'c.fillStyle = "#26507e"; c.fillRect(0, 0, w, h); c.lineWidth = 2;', 'c.fillStyle = "#ff6fb8"; c.fillRect(0, 0, w, h); c.lineWidth = 2;')
+s = rep(s, 'c.strokeStyle = i % 2 ? "#3a6c9c" : "#335f8f";', 'c.strokeStyle = i % 2 ? "#ff85c4" : "#ff7cbe";')
+s = rep(s, 'c.fillStyle = "#b9837f"; for (let i = 0; i < 3; i++)', 'c.fillStyle = "#ff9ad0"; for (let i = 0; i < 3; i++)')
+s = rep(s, 'emissive: "#1a1840", emissiveIntensity: 0.5 }));', 'emissive: "#ff3d9a", emissiveIntensity: 0.35 }));')
+s = rep(s, 'c.fillStyle = "#7c4f45"; c.fillRect(0, 0, 64, 64); c.fillStyle = "#6a4039";', 'c.fillStyle = "#ffffff"; c.fillRect(0, 0, 64, 64); c.fillStyle = "#ff6fb5";')
+s = rep(s, 'scene.add(rocks);', 'rocks.visible = false; scene.add(rocks);')
+s = rep(s, 'const LANTERNS = 22, lanterns = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.32, 0.26, 0.6, 8), new THREE.MeshBasicMaterial({ color: "#ffc061" }), LANTERNS);',
+           'const LANTERNS = 22, lanterns = new THREE.InstancedMesh(new THREE.TorusGeometry(2.6, 1, 10, 20), new THREE.MeshStandardMaterial({ roughness: 0.4 }), LANTERNS); // floating donuts, like the Knockout arenas')
+s = rep(s, 'lanterns.frustumCulled = false; scene.add(lanterns);', 'lanterns.frustumCulled = false; scene.add(lanterns);\nfor (let i = 0; i < LANTERNS; i++) lanterns.setColorAt(i, new THREE.Color(["#ff5d73", "#ff9f43", "#ffd23f", "#3fc78a", "#4da3ff", "#b77dff", "#ff6fb5"][i % 7]));')
+s = rep(s, 'const tops = ["#f7dfb4", "#eda06c"];', 'const tops = ["#c9ecff", "#7fd0ff"];')
+s = rep(s, '[mat("#ffffff"), mat("#a49088")], r.n);', '[mat("#ffffff"), mat("#4dabff")], r.n);')
+s = rep(s, 'c.fillStyle = "#f7dfb4"; c.fillRect(0, 0, 256, 256);', 'c.fillStyle = "#c9ecff"; c.fillRect(0, 0, 256, 256);')
+s = s.replace('c.fillStyle = "#d8463c";', 'c.fillStyle = "#ff6fb5";')
+s = rep(s, '[mat("#c9a77e"), mat("#ffffff", { map: emblem }), mat("#c9a77e")]', '[mat("#4dabff"), mat("#ffffff", { map: emblem }), mat("#4dabff")]')
+s = rep(s, '`<small>Round ${g.round} · first to ${CONFIG.winsToWin}</small>READY`', '`<small>Last one on the ring wins</small>READY`')
+s = rep(s, '`Round ${g.round} · first to ${CONFIG.winsToWin} wins<small>', '`Last one on the ring wins<small>')
+(out/'sumo_bumpers.html').write_text(s)
 print('ok')
