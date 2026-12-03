@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Spitz Knockout</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>👑</text></svg>">
+<link rel="stylesheet" href="../../fonts/paytoneone-lexend-inter-15cb2e.css" onerror="this.onerror=null;this.href='https://fonts.googleapis.com/css2?family=Paytone+One&family=Lexend:wght@400;700;800&display=swap'">
+<link rel="stylesheet" href="style.css">
+<style>
+#app{ min-height:100vh; display:flex; flex-direction:column; }
+.screen{ flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:24px 16px; text-align:center; }
+.eyebrow{ font-weight:800; letter-spacing:.2em; color:var(--muted); font-size:14px; }
+.logo{ font:400 72px/1 var(--display); color:var(--gold); -webkit-text-stroke:3px #000; paint-order:stroke fill; text-shadow:0 6px 0 #0008; margin:10px 0 4px; }
+.logo span{ color:var(--pink); }
+.tag{ color:var(--muted); font-size:18px; margin-bottom:26px; }
+.join{ background:var(--bg2); border:3px solid #3d2a66; border-radius:20px; padding:22px; display:grid; gap:14px; width:min(420px,100%); text-align:left; }
+.join label{ font-weight:800; font-size:15px; color:var(--muted); }
+.join input{ width:100%; font:700 26px var(--body); padding:12px 14px; border-radius:12px; border:3px solid #4b3680; background:#120b22; color:#fff; }
+#code{ text-transform:uppercase; letter-spacing:.3em; }
+.go{ font:400 28px var(--display); background:var(--pink); color:#fff; border:4px solid #000; border-radius:14px; padding:12px; cursor:pointer; box-shadow:5px 5px 0 #000; }
+.go:disabled{ opacity:.5; }
+.err{ color:#ff8fa3; font-weight:700; min-height:22px; }
+.big{ font:400 54px/1.05 var(--display); color:var(--gold); -webkit-text-stroke:2px #000; paint-order:stroke fill; margin:8px 0; }
+.big.pink{ color:var(--pink); } .big.mint{ color:var(--mint); }
+.say{ font-size:22px; max-width:760px; line-height:1.4; }
+.chip{ display:inline-block; background:var(--bg2); border:2px solid #4b3680; border-radius:999px; padding:6px 14px; margin:4px; font-weight:700; }
+#bar{ display:flex; align-items:center; gap:14px; padding:6px 14px; background:#0d0819; border-bottom:2px solid #2c1d4d; font-weight:700; font-size:16px; min-height:40px; }
+#bar .r{ color:var(--gold); font-family:var(--display); font-weight:400; font-size:20px; } #bar .sp{ flex:1; }
+#bar .bst{ color:var(--mint); }
+#stage{ position:relative; flex:1; display:flex; }
+#frame{ flex:1; border:0; width:100%; height:calc(100vh - 42px); background:#000; display:block; }
+#fx{ position:absolute; inset:0; pointer-events:none; overflow:hidden; }
+.toast{ position:absolute; left:50%; top:14px; transform:translateX(-50%); background:#0d0819ee; border:3px solid var(--mint); color:#fff; padding:10px 18px; border-radius:14px; font-weight:800; font-size:20px; white-space:nowrap; }
+.toast.bad{ border-color:var(--pink); }
+.splat{ position:absolute; opacity:.93; transition:opacity .6s; }
+.fog{ position:absolute; inset:0; background:radial-gradient(circle at 50% 55%, transparent 0 18%, #cfc6e8f2 34%); transition:opacity .6s; }
+.wobble{ animation:wob .35s ease-in-out 8 alternate; } @keyframes wob{ from{ transform:rotate(-2.4deg) scale(1.01); } to{ transform:rotate(2.4deg) scale(1.01); } }
+@media (prefers-reduced-motion:reduce){ .wobble{ animation:none; } }
+/* crowd */
+.crowd{ display:grid; grid-template-columns:minmax(0,1fr) 300px; gap:20px; width:min(1300px,100%); align-items:start; text-align:left; }
+.tray{ background:var(--bg2); border:3px solid #3d2a66; border-radius:18px; padding:14px; }
+.tray h3{ margin:0 0 4px; font:400 26px var(--display); color:var(--gold); }
+.tray .tok{ font-size:18px; color:var(--muted); margin-bottom:10px; } .tray .tok b{ color:var(--mint); font-size:26px; }
+.pl{ display:flex; align-items:center; gap:6px; padding:6px 0; border-top:1px solid #3d2a66; }
+.pl .nm{ flex:1; font-weight:800; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.pl button{ border:3px solid #000; border-radius:10px; font-weight:800; font-size:15px; padding:6px 8px; cursor:pointer; }
+.pl .b{ background:var(--mint); } .pl .s{ background:#ff6b6b; color:#fff; } .pl button:disabled{ opacity:.35; cursor:default; }
+.feed{ font-size:14px; color:var(--muted); margin-top:8px; } .feed div{ padding:2px 0; }
+@media (max-width:900px){ .crowd{ grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div class="credit" id="credit">Made by Spitz 🍔</div>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="questions_party.js"></script>
+<script src="common.js"></script>
+<script>
+/* ================= SPITZ KNOCKOUT: the student page =================
+   Join with Mr. Spitz's code and your name. A show is four rounds; before each one a quick math card earns a boost
+   (2 questions, plus a spare if you miss one). Knocked out? You join the Crowd: keep answering, and every right answer
+   is a boost or a splat you throw at someone still in. The board (board.html) runs the show; this page follows it. */
+var $=function(id){ return document.getElementById(id); }, app=$('app'), esc=SK.esc;
+var me={ code:'', id:'', name:'' }, SHOW=null, showNo=null, phaseKey='', tokens=0, crowdStats={right:0,asked:0,throws:0}, lastSplatAt={}, iframe=null, pollT=0, lastRep='', fxSeen={}, joinedAt=0;
+var RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function joinScreen(err){
+  var saved={}; try{ saved=JSON.parse(localStorage.getItem('sk_me')||'{}'); }catch(e){}
+  $('credit').hidden=false;
+  app.innerHTML='<div class="screen"><div class="eyebrow">— SPITZ ARCADE —</div><div class="logo">SPITZ <span>KNOCKOUT</span></div><div class="tag">Four rounds. One crown. Math gets you boosts.</div>'+
+    '<form class="join" id="jf"><div><label for="code">Code on the board</label><input id="code" maxlength="4" autocomplete="off" value="'+esc(saved.code||'')+'"></div>'+
+    '<div><label for="nm">First name and last initial</label><input id="nm" maxlength="16" autocomplete="off" placeholder="Maya R" value="'+esc(saved.name||'')+'"></div>'+
+    '<div class="err" id="err">'+esc(err||'')+'</div><button class="go" id="go">Join the show</button></form></div>';
+  $(saved.code?'nm':'code').focus();
+  $('jf').onsubmit=function(e){ e.preventDefault(); var code=$('code').value.trim().toUpperCase().replace(/[^A-Z]/g,''), nm=$('nm').value.trim().replace(/\s+/g,' ');
+    if(code.length!==4){ $('err').textContent='The code has 4 letters.'; return; }
+    if(nm.length<2){ $('err').textContent='Type your first name and last initial.'; return; }
+    $('go').disabled=true; $('err').textContent='Connecting…';
+    SK.ref(code,'board').once('value').then(function(s){ var b=s.val();
+      if(!b||!b.on){ $('go').disabled=false; $('err').textContent='No show with that code. Check the board.'; return; }
+      var id=saved.code===code&&saved.name===nm&&saved.id? saved.id : 'k'+Math.random().toString(36).slice(2,9);
+      me={ code:code, id:id, name:nm }; try{ localStorage.setItem('sk_me',JSON.stringify(me)); }catch(e){}
+      start(); }, function(){ $('go').disabled=false; $('err').textContent='Can’t reach the show. Check the Wi-Fi and try again.'; }); };
+}
+
+function start(){
+  var kid=SK.ref(me.code,'kids/'+me.id); kid.set({ n:me.name, hb:firebase.database.ServerValue.TIMESTAMP });
+  setInterval(function(){ kid.update({ hb:firebase.database.ServerValue.TIMESTAMP }); },5000);
+  joinedAt=SK.now();
+  /* which show am I in? the board writes each show's players */
+  SK.ref(me.code,'shows').on('value',function(s){ var all=s.val()||{}, mine=null, no=null;
+    Object.keys(all).forEach(function(k){ var sh=all[k]; if(sh&&sh.players&&sh.players.indexOf(me.id)>=0&&(!mine||sh.run>mine.run)){ mine=sh; no=k; } });
+    SHOW=mine; showNo=no; render(); });
+  SK.ref(me.code,'fx').limitToLast(30).on('child_added',function(s){ var f=s.val(); if(!f) return; fxSeen[s.key]=f; if(f.to&&f.kind==='splat') lastSplatAt[f.to]=Math.max(lastSplatAt[f.to]||0,f.at||0);
+    if(f.to===me.id&&f.at>SK.now()-8000) gotFx(f); feedRender(); });
+  SK.ref(me.code,'board').on('value',function(s){ var b=s.val(); if(!b||!b.on){ leaveGame(); app.innerHTML='<div class="screen"><div class="big">That’s the show!</div><div class="say">Thanks for playing.</div></div>'; } });
+  render();
+}
+
+function alive(){ return !!SHOW&&(SHOW.alive||[]).indexOf(me.id)>=0; }
+function rkey(){ return SHOW? SHOW.run+'-'+SHOW.round : ''; }
+var repKey=''; function report(o){ var k=rkey(), r=Object.assign({ key:k, n:me.name },o), ref=SK.ref(me.code,'rep/'+me.id);
+  if(k!==repKey){ repKey=k; ref.set(r); } else ref.update(r); }   /* a new round starts a fresh report, so last round's "over" never carries over */
+
+/* every change of the show re-renders only when the phase (or my place in it) changes */
+function render(){
+  var key=!SHOW? 'wait' : [SHOW.run,SHOW.round,SHOW.phase,alive()?'in':'out'].join('|');
+  if(key===phaseKey) { tick(); return; } phaseKey=key;
+  if(!SHOW){ leaveGame(); lobby('You’re in!','Waiting for Mr. Spitz to start the show.'); return; }
+  var RS=SK.rounds(SHOW.mode), R=RS[SHOW.round]||RS[0];
+  if(SHOW.phase==='lobby'){ leaveGame(); lobby('Show '+showNo,'Get ready. First up: '+R.name+'.'); return; }
+  if(SHOW.phase==='crowned'){ leaveGame(); crowned(); return; }
+  if(!alive()){ leaveGame(); crowdMode(); return; }
+  if(SHOW.phase==='card'){ leaveGame(); mathCard(R); return; }
+  if(SHOW.phase==='play'){ playRound(R); return; }
+  if(SHOW.phase==='result'){ leaveGame(); roundResult(R); return; }
+}
+function tick(){ var t=document.querySelector('[data-ends]'); if(t&&SHOW) t.textContent=Math.max(0,Math.ceil((SHOW.endsAt-SK.now())/1000)); }
+setInterval(tick,500);
+function lobby(big,say){ $('credit').hidden=false; app.innerHTML='<div class="screen"><div class="eyebrow">— SPITZ ARCADE —</div><div class="big">'+esc(big)+'</div><div class="say">'+esc(say)+'</div><div style="margin-top:18px"><span class="chip">'+esc(me.name)+'</span></div></div>'; }
+
+/* ---- before a round: 2 questions, plus a spare if exactly one is missed; right answers (up to 2) = boost level ---- */
+function mathCard(R){ $('credit').hidden=true;
+  var res=[], key=rkey(), skill=SHOW.skill;
+  app.innerHTML='<div class="screen"><div class="say" style="margin-bottom:14px">Next: <b>'+esc(R.name)+'</b>. Right answers earn '+esc(R.boost)+'. <span class="chip">⏱ <span data-ends></span></span></div><div id="cardbox" style="width:min(1000px,100%)"></div></div>';
+  tick();
+  function slots(){ var h=''; for(var i=0;i<Math.max(2,res.length);i++) h+='<i class="'+(res[i]===true?'ok':res[i]===false?'no':'')+(i===2?' spare':'')+'"></i>'; return h; }
+  function next(){ if(phaseKey.indexOf(SHOW.run+'|'+SHOW.round+'|card')!==0) return;
+    var right=res.filter(Boolean).length, wrong=res.length-right;
+    var need = res.length<2 || (res.length===2&&right===1);
+    if(!need){ var boost=Math.min(2,right); report({ card:{ right:right, asked:res.length, boost:boost } }); localBoost=boost;
+      $('cardbox').innerHTML='<div class="big '+(boost?'mint':'pink')+'">'+(boost===2?'MAX BOOST!':boost===1?'Boost ×1':'No boost this time')+'</div><div class="say">'+(boost? 'You start '+esc(R.name)+' with '+(boost===2?'double boost: ':'')+esc(R.boost)+'.' : 'You still play. Next card, next chance.')+'<br>Waiting for everyone else…</div>'; return; }
+    var q=SK.question(skill);
+    SK.card($('cardbox'),q,{ title:res.length===2?'SPARE QUESTION':'BOOST UP!', sub:(res.length===2?'One more chance':'Question '+(res.length+1)+' of 2')+' · '+SK.SKILLS[skill].name, slots:slots(),
+      onDone:function(ok){ res.push(ok); report({ card:{ right:res.filter(Boolean).length, asked:res.length, boost:Math.min(2,res.filter(Boolean).length), partial:true } }); next(); } }); }
+  next(); }
+var localBoost=0;
+
+/* ---- the round: the minigame in a frame; I report how I'm doing ---- */
+function playRound(R){ $('credit').hidden=true;
+  var room='sk-'+me.code+'-s'+showNo+'-'+SHOW.run+'-r'+SHOW.round, boost=localBoost;
+  var seats=R.kind==='series'? Math.max(12,(SHOW.alive||[]).length+3) : Math.max(4,(SHOW.alive||[]).length+(R.arena?1:2));   /* Blob Feast: a few bots stay in as snacks */
+  var url='games/'+R.file+'?room='+encodeURIComponent(room)+'&name='+encodeURIComponent(me.name)+'&boost='+boost+'&seats='+seats+'&humans='+(SHOW.alive||[]).length+(R.arena?'&arena='+R.arena:'');
+  app.innerHTML='<div id="bar"><span class="r">'+(R.kind==='series'?'<small style="display:block;font-size:13px;opacity:.75">Round '+(SHOW.round+1)+' of '+SK.rounds(SHOW.mode).length+'</small>':'')+esc(R.name)+'</span><span>'+esc(R.how)+'</span><span class="sp"></span><span class="bst" id="bst"></span><span class="chip">⏱ <span data-ends></span></span></div><div id="stage"><iframe id="frame" allow="autoplay; fullscreen" title="'+esc(R.name)+'"></iframe><div id="fx"></div></div>';
+  iframe=$('frame'); iframe.src=url; iframe.onload=function(){ try{ iframe.contentWindow.focus(); }catch(e){} };
+  $('bst').textContent=boost? '⚡ Boost ×'+boost : '';
+  lastRep=''; clearInterval(pollT);
+  pollT=setInterval(function(){ var st=null; try{ st=iframe.contentWindow.partyState&&iframe.contentWindow.partyState(); }catch(e){}
+    if(!st||!st.ready) return; var r={ score:st.score, over:!!st.over, out:!!st.out, note:st.note||'' }, j=JSON.stringify(r);
+    if(j!==lastRep){ lastRep=j; report(r); } },700);
+  tick(); }
+function leaveGame(){ clearInterval(pollT); if(iframe){ try{ iframe.src='about:blank'; }catch(e){} iframe=null; } }
+
+function roundResult(R){ $('credit').hidden=true; var last=SHOW.round>=SK.rounds(SHOW.mode).length-1, stay=alive();
+  if(R.kind==='series'){ var order=(SHOW.last||[]).map(function(x){ return x[0]; }), i=order.indexOf(me.id), g=(SHOW.gain||{})[me.id]||0, tot=(SHOW.sp||{})[me.id]||0;
+    var sp=SHOW.sp||{}, rank=(SHOW.players||[]).filter(function(id){ return (sp[id]||0)>tot; }).length+1;
+    app.innerHTML='<div class="screen"><div class="big '+(i===0?'mint':'')+'">'+(i<0?'Round over':i===0?'1ST PLACE!':'You placed '+ordinal(i+1))+'</div><div class="say">'+(g?'+'+g+' points · ':'')+tot+' total · '+ordinal(rank)+' in the show</div>'+
+      '<div class="say" style="color:var(--muted);margin-top:10px">'+(last?'Final scores coming up…':'Round '+(SHOW.round+2)+' is next. Everyone plays again!')+'</div></div>'; return; }
+  app.innerHTML='<div class="screen"><div class="big '+(stay?'mint':'pink')+'">'+(stay?(last?'LAST ONE STANDING!':'QUALIFIED!'):'Knocked out')+'</div><div class="say">'+(stay? (last?'The crown is yours...':'On to '+esc((SK.rounds(SHOW.mode)[SHOW.round+1]||{}).name||'the next round')+'.') : 'You join the Crowd. Keep answering to boost or splat the players still in!')+'</div></div>'; }
+
+/* ---- knocked out: the Crowd ---- */
+function crowdMode(){ $('credit').hidden=true;
+  if(SHOW.phase==='crowned'){ crowned(); return; }
+  app.innerHTML='<div class="screen" style="justify-content:flex-start"><div class="crowd"><div id="cardbox"></div><div class="tray"><h3>THE CROWD</h3><div class="tok">Throws: <b id="tok">'+tokens+'</b> · each right answer = 1 throw</div><div id="pls"></div><div class="feed" id="feed"></div></div></div></div>';
+  var ask=function(){ if(!document.getElementById('cardbox')) return; var q=SK.question(SHOW.skill);
+    SK.card($('cardbox'),q,{ title:'CROWD QUESTION', sub:SK.SKILLS[SHOW.skill].name+' · right = 1 throw', foot:'Right answers earn throws: boost someone, or splat them.', rightLine:'+1 throw!',
+      onDone:function(ok){ crowdStats.asked++; if(ok){ crowdStats.right++; tokens++; } SK.ref(me.code,'crowd/'+me.id).set({ n:me.name, right:crowdStats.right, asked:crowdStats.asked, throws:crowdStats.throws }); plsRender(); ask(); } }); };
+  ask(); plsRender(); feedRender(); }
+function plsRender(){ var el=$('pls'); if(!el||!SHOW) return; if($('tok')) $('tok').textContent=tokens;
+  var names=SHOW.names||{}, ids=(SHOW.alive||[]).filter(function(id){ return id!==me.id; });
+  el.innerHTML=ids.length? ids.map(function(id){ var cool=SK.now()-(lastSplatAt[id]||0)<7000;
+    return '<div class="pl"><span class="nm">'+esc(names[id]||'?')+'</span><button class="b" data-id="'+id+'" data-k="boost" '+(tokens?'':'disabled')+'>⚡ Boost</button><button class="s" data-id="'+id+'" data-k="splat" '+(tokens&&!cool?'':'disabled')+'>🍅 Splat</button></div>'; }).join('')
+    : '<div class="pl">Nobody left to throw at.</div>';
+  [].forEach.call(el.querySelectorAll('button'),function(b){ b.onclick=function(){ throwAt(b.dataset.id,b.dataset.k); }; }); }
+setInterval(plsRender,1500);
+function throwAt(id,kind){ if(!tokens||!SHOW) return; if(kind==='splat'&&SK.now()-(lastSplatAt[id]||0)<7000) return;
+  tokens--; crowdStats.throws++;
+  SK.ref(me.code,'fx').push({ from:me.id, fn:me.name, to:id, tn:(SHOW.names||{})[id]||'', kind:kind, at:firebase.database.ServerValue.TIMESTAMP, show:showNo, run:SHOW.run });
+  SK.ref(me.code,'crowd/'+me.id).update({ throws:crowdStats.throws }); if(kind==='splat') lastSplatAt[id]=SK.now(); plsRender(); }
+function feedRender(){ var el=$('feed'); if(!el) return; var list=Object.keys(fxSeen).map(function(k){ return fxSeen[k]; }).filter(function(f){ return SHOW&&f.run===SHOW.run; }).slice(-6).reverse();
+  el.innerHTML=list.map(function(f){ return '<div>'+esc(f.fn)+(f.kind==='boost'?' ⚡ boosted ':' 🍅 splatted ')+esc(f.tn)+'</div>'; }).join(''); }
+
+/* ---- a throw landed on me ---- */
+function gotFx(f){ if(!iframe||!SHOW||SHOW.phase!=='play') return; var box=$('fx'); if(!box) return;
+  var t=document.createElement('div'); t.className='toast'+(f.kind==='splat'?' bad':''); t.textContent=f.kind==='boost'? '⚡ '+f.fn+' sent you a BOOST!' : '🍅 '+f.fn+' splatted you!'; box.appendChild(t); setTimeout(function(){ t.remove(); },2600);
+  if(f.kind==='boost'){ try{ iframe.contentWindow.partyFx('boost'); }catch(e){} $('bst').textContent='⚡ Boost!'; return; }
+  var pick=Math.floor(Math.random()*(RM?2:3));
+  if(pick===0){ for(var i=0;i<4;i++){ var s=document.createElement('div'); s.className='splat'; var w=150+Math.random()*130;
+      s.style.cssText='left:'+(10+Math.random()*70)+'%;top:'+(15+Math.random()*60)+'%;width:'+w+'px;height:'+w+'px';
+      s.innerHTML='<svg viewBox="0 0 100 100" width="100%" height="100%"><path fill="#d7261e" d="M50 8c8 0 9 14 17 12s16-8 18 2-10 13-6 20 16 6 12 16-16 3-18 11 2 18-8 20-10-12-18-11-14 12-21 5 4-15-2-21-19-3-18-13 15-7 15-15-11-15-3-21 14 4 19-1S42 8 50 8z"/></svg>';
+      box.appendChild(s); (function(s){ setTimeout(function(){ s.style.opacity=0; },2400); setTimeout(function(){ s.remove(); },3100); })(s); } }
+  else if(pick===1){ var fg=document.createElement('div'); fg.className='fog'; box.appendChild(fg); setTimeout(function(){ fg.style.opacity=0; },2600); setTimeout(function(){ fg.remove(); },3300); }
+  else { iframe.classList.remove('wobble'); void iframe.offsetWidth; iframe.classList.add('wobble'); setTimeout(function(){ iframe&&iframe.classList.remove('wobble'); },3000); }
+  try{ iframe.contentWindow.focus(); }catch(e){} }
+
+function crowned(){ $('credit').hidden=false; var names=SHOW.names||{}, crown=SHOW.crown, mine=(SHOW.place||{})[me.id];
+  app.innerHTML='<div class="screen"><div class="eyebrow">— SPITZ ARCADE —</div><div style="font-size:84px">👑</div><div class="big">'+esc(crown?names[crown]||'':'The show is over')+'</div><div class="say">'+(crown===me.id?'You won the crown!':crown?'wins the crown!':'')+'</div>'+
+    '<div class="say" style="margin-top:16px">You finished <b>'+(mine?ordinal(mine):'—')+'</b>'+(crowdStats.asked?' · Crowd: '+crowdStats.right+' of '+crowdStats.asked+' right, '+crowdStats.throws+' throws':'')+'</div><div class="say" style="color:var(--muted);margin-top:10px">Next show starts from the board.</div></div>'; }
+function ordinal(n){ var s=['th','st','nd','rd'], v=n%100; return n+(s[(v-20)%10]||s[v]||s[0]); }
+
+/* a reload in the middle of a show puts you straight back in */
+(function(){ var saved={}; try{ saved=JSON.parse(localStorage.getItem('sk_me')||'{}'); }catch(e){}
+  if(saved.code&&saved.id&&sessionStorage.getItem('sk_live')===saved.code){ me=saved; SK.ref(me.code,'board').once('value').then(function(s){ if(s.val()&&s.val().on) start(); else joinScreen(); }); }
+  else joinScreen();
+  var _start=start; start=function(){ try{ sessionStorage.setItem('sk_live',me.code); }catch(e){} _start(); };
+})();
+</script>
+</body>
+</html>

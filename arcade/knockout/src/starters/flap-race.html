@@ -1,0 +1,673 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Flap Race</title>
+<style>
+  html, body { -webkit-tap-highlight-color: transparent; /* no blue flash on every tap */ margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; background: #79c8f2; }
+  body { font: 15px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #fff; user-select: none; -webkit-user-select: none; }
+  canvas { display: block; width: 100vw; height: 100vh; height: 100dvh; touch-action: none; cursor: pointer; }
+  .hud { position: fixed; pointer-events: none; text-shadow: 0 2px 0 #0006, 0 0 6px #0004; }
+  #time { top: calc(max(8px, env(safe-area-inset-top)) + 38px); left: max(14px, env(safe-area-inset-left)); font: 900 30px/1 system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+  #time small { display: block; margin-top: 4px; font-size: 13px; font-weight: 700; }
+  #place { top: calc(max(8px, env(safe-area-inset-top)) + 40px); right: max(14px, env(safe-area-inset-right)); font: 900 30px/1 system-ui, sans-serif; text-align: right; }
+  #place small { display: block; margin-top: 4px; font-size: 13px; font-weight: 700; }
+  #msg { top: 28%; left: 0; right: 0; text-align: center; font: 900 52px/1.05 system-ui, sans-serif; color: #ffe14d; -webkit-text-stroke: 2px #6a3c00; }
+  #msg small { display: block; font-size: 18px; color: #fff; -webkit-text-stroke: 0; margin-top: 8px; }
+  #hint { bottom: calc(max(10px, env(safe-area-inset-bottom)) + 26px); left: 50%; transform: translateX(-50%); width: min(420px, 88vw); text-align: center; font-size: 15px; font-weight: 700; padding: 8px 12px; border-radius: 12px; background: #0005; box-sizing: border-box; }
+  #hint:empty { display: none; }
+  #net { bottom: max(6px, env(safe-area-inset-bottom)); left: 0; right: 0; text-align: center; font-size: 12px; opacity: .9; }
+  #over { position: fixed; inset: 0; display: grid; place-items: center; background: #0b2a4566; }
+  #over[hidden] { display: none; }
+  .card { box-sizing: border-box; width: min(380px, calc(100vw - 32px)); max-height: 86vh; overflow: auto; padding: 20px; border-radius: 16px; background: #183a5cf2; border: 2px solid #ffffff33; text-align: center; }
+  .card h2 { margin: 0 0 4px; font-size: 28px; color: #ffe14d; }
+  .card h3 { margin: 14px 0 4px; font-size: 13px; color: #9fe0ff; text-align: left; }
+  .card ol { margin: 0; padding-left: 24px; font-size: 14px; text-align: left; } .card li span { float: right; font-variant-numeric: tabular-nums; } .card li.me { color: #ffe14d; font-weight: 700; }
+  .card li.note { list-style: none; margin-left: -24px; } /* a status line, not a numbered entry */
+  .card p { margin: 10px 0 0; font-size: 13px; opacity: .8; }
+  .row { display: flex; gap: 10px; margin-top: 16px; }
+  button.go { flex: 1; min-height: 48px; border: 0; border-radius: 12px; background: #ffe14d; color: #3a2a00; font: 800 16px system-ui, sans-serif; cursor: pointer; }
+  button.go.alt { background: #ffffff22; color: #fff; }
+  @media (max-width: 560px) { #msg { font-size: 42px; } #time, #place { font-size: 24px; } }
+</style>
+<script src="https://cdn.multiplayeragent.com/sdk/mp.global.js"></script>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div class="hud" id="time"></div>
+<div class="hud" id="place"></div>
+<div class="hud" id="msg"></div>
+<div class="hud" id="hint"></div>
+<div class="hud" id="net">Connecting…</div>
+<div id="over" hidden><div class="card">
+  <h2 id="overTitle"></h2><div id="overSub"></div>
+  <h3>This heat</h3><ol id="results"></ol>
+  <h3>Fastest heats ever</h3><ol id="board"><li class="note">Loading…</li></ol>
+  <div class="row"><button class="go alt" id="skin">Change bird</button><button class="go" id="again">Next heat</button></div><p id="next"></p>
+</div></div>
+<script>
+/* ═══ FLAP RACE · a Multiplayer Agent starter ════════════════════════════════════════
+ * Everyone flaps through the same pipe course at once. Crash and you're back at the last
+ * checkpoint; first through the finish wins the heat. A new heat starts every minute.
+ * Drop-in, 2–20 players; bots fill the sky until enough people join.
+ *
+ * WHERE THINGS ARE (search for the "── " headers):
+ *   CONFIG ........ flapping, the course, heat timing, bots
+ *   COURSE ........ pipes and checkpoints built from the heat's seed (the same for everyone)
+ *   CONNECTION .... MP_CONNECT, joining, the offline room, who is host, the shared clock
+ *   BIRDS ......... flapping, gravity, crashing and respawning (the same code for people and bots)
+ *   BOTS .......... the bot brain: aim for the next gap, flap with a little jitter
+ *   HEATS (HOST) .. countdown, race, results, the finish order. Only the host writes these.
+ *   ME ............ my bird, my time, my finish
+ *   VIEWS ......... everyone else, as see-through ghosts eased toward their latest spot
+ *   DRAW .......... sky, hills, pipes, checkpoints, the finish, birds, particles, the progress bar
+ *   HUD & RESULTS . time, place, banners, results, leaderboard, sounds
+ *   INPUT ......... Space / Up / click / tap to flap
+ *
+ * HOW THE MULTIPLAYER WORKS (a relay room: no server code):
+ *   - The course is never sent: everyone builds it from the heat's seed. Sliding pipes move on the
+ *     SHARED CLOCK (the host writes `clk` every 2 seconds, everyone keeps the offset).
+ *   - Each player writes its OWN entity: `p` (one JSON field: heat, position, speed, state,
+ *     checkpoint, finish time) about 12 times a second, `hb` (heartbeat) once a second, and
+ *     `n`/`c`/`k` (name, color, bird look) once. You crash and finish on your own screen.
+ *   - Birds don't bump each other: everyone else is a see-through ghost.
+ *   - The HOST is the lowest sessionId among live players (heartbeat seen in the last 3s),
+ *     worked out every frame. Only the host writes `clk`, `bots` (the bot birds, ~10/s) and
+ *     `heat` {id, v, phase: count|race|results, seed, startAt, endsAt, nextAt, names, fin}.
+ *     It reads everyone's `p` to write the finish order (`fin`: [id, time, ms after GO it arrived]).
+ *   - Intent to the host: "again" {h} (skip the rest of heat h's results).
+ *   - The host checks each finish it reads (past the finish line, no faster than a clean run) and orders
+ *     the finishers by when each crossed on its own screen (its start + its time), not when it heard.
+ *   - A host whose tab froze or went to the background (a frame gap over 1s) stops hosting, waits
+ *     700ms for fresh state, then adopts it like a newly elected host: it never writes its stale copy.
+ *   - Someone who joins mid-heat starts flying from the start line at once; their time starts then.
+ *   - ?attract plays offline with bots only (the preview video is recorded from it).
+ *   - Leaderboard "best-heat": each player's fastest finish (stored as 600000 - ms, so higher is better).
+ */
+
+// ── CONFIG ──────────────────────────────────────────────────────────────────────────
+const CONFIG = {
+  speed: 230,            // px/s forward (everyone flies at the same speed: it's all about not crashing)
+  gravity: 1500,         // px/s²
+  flap: 440,             // px/s up from one flap
+  maxFall: 620,          // px/s
+  pipes: 22,             // pipes in a course
+  pipeGap: [180, 138],   // gap height at the start and at the end of the course, px
+  pipeEvery: [300, 255], // px between pipes at the start and at the end
+  checkpointEvery: 4,    // a checkpoint after every this many pipes
+  crashMs: 600,          // the tumble after a crash, before you're back at the checkpoint
+  holdMs: 1100,          // back at a checkpoint you hover until you flap (or this long)
+  countMs: 3000,         // "3, 2, 1" before a heat
+  raceMs: 50000,         // a heat ends this long after GO, finished or not
+  afterLastMs: 2500,     // ... or this long after the last bird in the race finishes
+  heatEvery: 60000,      // a new heat starts this often (results fill the rest of the minute)
+  seats: 6,              // bots fill the sky up to this many birds
+  botAim: 0.1,           // how far off the middle of the gap a bot aims, as a share of the gap
+  botLate: 0.05,         // seconds of jitter in a bot's flap timing
+  botSlip: 0.035,        // chance (each flap) a bot flaps a bit too much or too little
+  botMiss: 0.045,        // chance (each pipe) a bot misjudges the gap and clips it
+  sendMs: 80,            // how often your bird is sent (~12/s)
+  board: "best-heat",    // leaderboard: fastest heat (stored as 600000 - ms)
+};
+const BOT_NAMES = ["Pip", "Tweety", "Feathers", "Nibbles", "Skipper", "Zazu", "Chirp", "Peaches", "Mango", "Bluey", "Sunny", "Wobble"];
+const COLORS = ["#ffd23f", "#ff6b6b", "#4dabff", "#7ee08a", "#ff9f43", "#c77dff", "#ff7ab6", "#40e0d0", "#f4f4f4", "#a0c4ff", "#ffb4a2", "#b5e48c"];
+const LOOKS = ["plain", "crown", "shades", "bow", "cap", "mohawk"]; // bird accessories (cosmetic)
+
+// ── COURSE ──────────────────────────────────────────────────────────────────────────
+// x grows along the course from the start line (0); y grows downward, 0 is the top of the sky.
+const SKY = 540, GROUND = 488, PW = 74, BR = 13; // world height, ground line, pipe width, bird radius
+function mulberry32(a) { return () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+let course = { seed: 0, pipes: [], checks: [0], finish: 1000 };
+/** Build the course for a seed: pipes ([x, gap middle, gap height, slide]), checkpoints and the finish line. */
+function useCourse(seed) {
+  if (course.seed === seed) return;
+  const rnd = mulberry32(seed), pipes = [], checks = [0];
+  let x = 620, mid = 250;
+  for (let i = 0; i < CONFIG.pipes; i++) {
+    const k = i / (CONFIG.pipes - 1), gap = CONFIG.pipeGap[0] + (CONFIG.pipeGap[1] - CONFIG.pipeGap[0]) * k;
+    mid = Math.max(70 + gap / 2, Math.min(GROUND - 60 - gap / 2, mid + (rnd() - 0.5) * (150 + k * 130)));
+    const slide = i > 9 && rnd() < 0.3 ? 30 + rnd() * 30 : 0; // later pipes sometimes slide up and down
+    const m = Math.max(70 + gap / 2 + slide, Math.min(GROUND - 60 - gap / 2 - slide, mid)); // a sliding gap stays inside the sky at both ends of its slide
+    pipes.push([x, Math.round(m), Math.round(gap), Math.round(slide), rnd() * 6]);
+    if ((i + 1) % CONFIG.checkpointEvery === 0 && i < CONFIG.pipes - 2) checks.push(x + PW + 70);
+    x += CONFIG.pipeEvery[0] + (CONFIG.pipeEvery[1] - CONFIG.pipeEvery[0]) * k + rnd() * 40;
+  }
+  course = { seed, pipes, checks, finish: x + 120 };
+}
+/** The middle of a pipe's gap at clock time t (seconds): sliding pipes bob up and down. */
+const gapMid = (p, t) => p[1] + (p[3] ? Math.sin(t * 1.9 + p[4]) * p[3] : 0);
+/** Does a bird at (x, y) touch a pipe or the ground? */
+function hitsSomething(x, y, t) {
+  if (y > GROUND - BR) return true;
+  for (const p of course.pipes) {
+    if (x + BR < p[0] || x - BR > p[0] + PW) continue;
+    const m = gapMid(p, t), top = m - p[2] / 2, bot = m + p[2] / 2, cx = Math.max(p[0], Math.min(p[0] + PW, x));
+    if (Math.hypot(x - cx, y - Math.min(y, top)) < BR - 1) return true; // the top pipe (everything above the gap)
+    if (Math.hypot(x - cx, y - Math.max(y, bot)) < BR - 1) return true; // the bottom pipe
+  }
+  return false;
+}
+/** The last checkpoint at or behind x. */
+const checkpointAt = (x) => { let c = 0; for (const k of course.checks) if (k <= x) c = k; return c; };
+/** The next pipe ahead of x (or null past the last one). */
+const pipeAhead = (x) => course.pipes.find((p) => p[0] + PW > x - BR) || null;
+
+// ── CONNECTION ──────────────────────────────────────────────────────────────────────
+// The builder fills these in for this game. Downloaded from GitHub? Put your own pk_ key here.
+const MP_CONNECT = {
+  key: 'pk_REPLACE_ME',
+  room: 'flap-race',
+  endpoint: 'wss://live.multiplayeragent.com',
+  apiUrl: 'https://api.multiplayeragent.com',
+};
+const ATTRACT = new URLSearchParams(location.search).has("attract");
+
+/** Same shape as the SDK client, kept in this tab: offline play and ?attract. */
+function localRoom() {
+  const id = "local", state = { entities: { players: { [id]: {} } }, shared: {} }, subs = [];
+  let queued = false;
+  const emit = () => { if (!queued) { queued = true; queueMicrotask(() => { queued = false; subs.forEach((f) => f(state)); }); } };
+  const put = (o, k, v) => { if (typeof k === "object") Object.assign(o, k); else o[k] = v; emit(); };
+  return {
+    sessionId: id, state, offline: true,
+    me: { set: (k, v) => put(state.entities.players[id], k, v) },
+    setShared: (k, v) => put(state.shared, k, v),
+    onState: (f) => { subs.push(f); f(state); }, onJoin() {}, onLeave() {}, on() {}, send() {},
+    onDisconnect() {}, onReconnect() {}, leave: async () => {},
+  };
+}
+async function connect() {
+  if (ATTRACT || typeof MP === "undefined") return localRoom();
+  try {
+    const mp = await Promise.race([MP.join({ ...MP_CONNECT }), new Promise((_, no) => setTimeout(() => no(new Error("timed out")), 10000))]);
+    window.mp = mp; // the builder calls window.mp.leave() when the page closes
+    return mp;
+  } catch (e) {
+    console.warn("Playing offline:", e && e.message);
+    return localRoom();
+  }
+}
+const parse = (v, fb) => { if (typeof v !== "string") return fb; try { return JSON.parse(v); } catch { return fb; } };
+const parsed = new Map();
+/** A JSON value from state, parsed once per change (read-only: never mutate what this returns). */
+function parseOnce(key, raw, fallback) {
+  const c = parsed.get(key);
+  if (c && c.raw === raw) return c.v;
+  const v = parse(raw, fallback); parsed.set(key, { raw, v }); return v;
+}
+let net = null, S = { entities: { players: {} }, shared: {} };
+const seenHb = new Map();
+/** Players whose heartbeat moved in the last 3s (plus us), sorted by sessionId. */
+function livePlayers() {
+  const now = performance.now(), out = [];
+  for (const [id, p] of Object.entries(S.entities.players || {})) {
+    const s = seenHb.get(id);
+    if (!s || s.hb !== p.hb) seenHb.set(id, { hb: p.hb, at: now });
+    if (id === net.sessionId || now - seenHb.get(id).at < 3000) out.push(id);
+  }
+  return out.sort();
+}
+const isHost = () => livePlayers()[0] === net.sessionId;
+// The shared clock: the host's Date.now() plus its own offset, learned from `clk` changes.
+const clockSync = { offset: 0, seen: undefined, samples: [], lastWrite: 0 };
+const clock = () => Date.now() + clockSync.offset;
+function syncClock(now) {
+  if (host.acting) { if (now - clockSync.lastWrite > 2000) { clockSync.lastWrite = now; net.setShared("clk", clock()); } return; }
+  const clk = Number(S.shared.clk);
+  if (!clk || clk === clockSync.seen) return;
+  if (clockSync.seen !== undefined) { // the first value we see may be old; later changes are fresh
+    clockSync.samples = [...clockSync.samples.slice(-4), clk - Date.now()];
+    clockSync.offset = Math.max(...clockSync.samples); // the least-delayed sample is the best
+  }
+  clockSync.seen = clk;
+}
+
+// ── BIRDS ───────────────────────────────────────────────────────────────────────────
+// st: "hold" (hovering at the start or a checkpoint until the first flap), "fly", "crash" (tumbling), "done" (finished).
+function newBird(id) { return { id, name: "", color: "#ffd23f", look: "plain", x: 0, y: 250, vy: 0, st: "hold", cp: 0, h: 0, startAt: 0, crashAt: 0, holdAt: 0, ft: 0, flapAt: -1e9, crashes: 0 }; }
+/** Put a bird on the start line for heat m (startAt = when its own clock starts). */
+function startBird(b, m, lane, startAt) { Object.assign(b, { x: -40, y: 140 + (lane % 8) * 40, vy: 0, st: "hold", cp: 0, h: m.id, startAt, crashAt: 0, holdAt: 0, ft: 0, crashes: 0 }); }
+function flap(b, now) {
+  if (b.st === "crash" || b.st === "done") return false;
+  if (b.st === "hold") b.st = "fly";
+  b.vy = -CONFIG.flap; b.flapAt = now;
+  return true;
+}
+/** One step of a bird. Returns "crash", "finish" or null. t = clock seconds; racing = the heat is on. */
+function stepBird(b, dt, now, t, racing) {
+  if (b.st === "done") { b.x += CONFIG.speed * dt; b.vy = Math.min(80, b.vy + 600 * dt); b.y = Math.max(40, Math.min(GROUND - 60, b.y + b.vy * dt)); if (b.y >= GROUND - 60) b.vy = -160; return null; } // a victory glide
+  if (b.st === "crash") { // tumble, then back to the checkpoint
+    b.vy = Math.min(CONFIG.maxFall, b.vy + CONFIG.gravity * dt); b.y = Math.min(GROUND - BR, b.y + b.vy * dt); b.x += CONFIG.speed * 0.2 * dt;
+    if (now - b.crashAt > CONFIG.crashMs) { const p = pipeAhead(b.cp + 1); Object.assign(b, { st: "hold", x: b.cp, y: p ? gapMid(p, t) : 250, vy: 0, holdAt: now }); }
+    return null;
+  }
+  if (b.st === "hold") { b.y += Math.sin(now / 180) * 0.3; if (racing && b.holdAt && now - b.holdAt > CONFIG.holdMs) b.st = "fly"; return null; }
+  if (!racing) return null;
+  b.vy = Math.min(CONFIG.maxFall, b.vy + CONFIG.gravity * dt);
+  b.y = Math.max(BR, b.y + b.vy * dt);
+  b.x += CONFIG.speed * dt;
+  b.cp = Math.max(b.cp, checkpointAt(b.x));
+  if (b.x >= course.finish) { b.st = "done"; b.ft = Math.round(clock() - b.startAt); return "finish"; }
+  if (hitsSomething(b.x, b.y, t)) { Object.assign(b, { st: "crash", crashAt: now, vy: -220, crashes: b.crashes + 1 }); return "crash"; }
+  return null;
+}
+
+// ── BOTS ────────────────────────────────────────────────────────────────────────────
+/** The bot brain (also your autopilot in the preview): pick a height in the next gap and flap to stay near it. */
+function botFlap(b, now, t) {
+  if (b.st === "crash" || b.st === "done") { if (b.brain) b.brain.pipe = null; return false; } // after a crash it sizes up the pipe afresh
+  if (b.st === "hold") { // a moment to react, at the start and back at a checkpoint
+    if (!b.goAt) b.goAt = now + 120 + Math.random() * 480;
+    if (now < b.goAt) return false;
+    b.goAt = 0; return flap(b, now);
+  }
+  const p = pipeAhead(b.x);
+  const br = b.brain || (b.brain = { pipe: null, aim: 0, waitUntil: 0 });
+  const skill = b.skill ?? 0.8; // 0.55 (wobbly) to 1 (steady), picked when the bot is made
+  if (p !== br.pipe) {
+    br.pipe = p; br.aim = p ? (Math.random() - 0.5) * 2 * (CONFIG.botAim + (1 - skill) * 0.25) * p[2] : 0;
+    if (p && Math.random() < CONFIG.botMiss * (1.5 - skill)) br.aim = (Math.random() < 0.5 ? -1 : 1) * (p[2] / 2 - 6); // misjudges this one: aims at the edge
+  }
+  const ahead = p ? (p[0] - b.x) / CONFIG.speed : 1, target = p ? gapMid(p, t + Math.max(0, ahead)) + br.aim : 250;
+  // one flap lifts a bird about 65px, so flapping once it's 30px below the target keeps it bobbing around the target
+  const climb = b.y > target + 90 && b.vy > -200; // far below the gap: flap again sooner
+  if (b.y > target + 30 && (b.vy > 0 || climb) && now > br.waitUntil) {
+    br.waitUntil = now + 90 + Math.random() * CONFIG.botLate * 1000;
+    flap(b, now);
+    if (Math.random() < CONFIG.botSlip * (1.6 - skill)) b.vy *= Math.random() < 0.5 ? 0.55 : 1.35; // a fumble: too soft or too hard
+    return true;
+  }
+  return false;
+}
+
+// ── HEATS (HOST) ────────────────────────────────────────────────────────────────────
+const host = { acting: false, last: null, bots: new Map(), lastBots: 0, again: false };
+/** The heat as state has it, or the host's own newer write that hasn't come back yet. `v` only goes up. */
+function heat() {
+  const m = parseOnce("heat", S.shared.heat, null);
+  return host.last && host.acting && (!m || host.last.v > m.v) ? host.last : m;
+}
+function writeHeat(m) { m = { ...m, v: (heat()?.v ?? 0) + 1 }; host.last = m; net.setShared("heat", JSON.stringify(m)); return m; }
+const humansHere = () => livePlayers().filter((id) => !(ATTRACT && id === me.id) && (id === me.id || S.entities.players[id]?.n));
+function adopt() {
+  host.acting = true; host.last = null; host.bots.clear();
+  for (const b of parseOnce("bots", S.shared.bots, [])) host.bots.set(b.id, Object.assign(newBird(b.id), { name: b.n, color: b.c, look: b.k, x: b.x, y: b.y, vy: b.vy || 0, st: b.st || "fly", cp: b.cp || 0, h: b.h, startAt: b.sa || 0, ft: b.ft || 0, crashes: b.cr || 0, skill: b.sk ?? 0.8 }));
+}
+function newHeat(prev) {
+  const c = clock(), id = (prev ? prev.id : 0) + 1, startAt = prev ? Math.max(c + CONFIG.countMs, prev.nextAt) : c + CONFIG.countMs;
+  // bots for this heat: enough to fill the sky (old bots keep their names and looks)
+  const want = Math.max(0, CONFIG.seats - humansHere().length);
+  while (host.bots.size > want) host.bots.delete([...host.bots.keys()].pop());
+  while (host.bots.size < want) {
+    const used = new Set([...host.bots.values()].map((b) => b.name)), colors = new Set([...humansHere().map(colorOf), ...[...host.bots.values()].map((b) => b.color)]);
+    const bid = "b" + Math.random().toString(36).slice(2, 6);
+    host.bots.set(bid, Object.assign(newBird(bid), { name: BOT_NAMES.find((n) => !used.has(n)) || "Bot", color: COLORS.find((cc) => !colors.has(cc)) || "#ccc", look: LOOKS[Math.floor(Math.random() * LOOKS.length)], skill: 0.55 + Math.random() * 0.45 }));
+  }
+  const names = {};
+  for (const hid of humansHere()) names[hid] = nameOf(hid).slice(0, 16); // short: the heat field must stay under 2048 characters
+  for (const b of host.bots.values()) names[b.id] = b.name;
+  return { id, phase: "count", seed: 1 + Math.floor(Math.random() * 2e9), startAt, endsAt: startAt + CONFIG.raceMs, nextAt: startAt + CONFIG.heatEvery, names, fin: [] };
+}
+/** Everyone in this heat as the host sees them: [id, state, finish time, own start time, x] (people who left drop out). */
+function racersNow(m) {
+  const out = [];
+  for (const id of livePlayers()) {
+    if (ATTRACT && id === me.id) continue;
+    if (id === me.id) { if (me.h === m.id) out.push([id, me.st, me.ft, me.startAt, me.x]); continue; }
+    const p = parseOnce("p:" + id, S.entities.players[id]?.p, null);
+    if (p && p.h === m.id) out.push([id, p.st, +p.ft || 0, +p.sa || 0, +p.x || 0]);
+  }
+  for (const b of host.bots.values()) if (b.h === m.id) out.push([b.id, b.st, b.ft, b.startAt, b.x]);
+  return out;
+}
+function hostTick(dt, now, t) {
+  if (!host.acting) adopt();
+  let m = heat();
+  const c = clock();
+  if (!m) m = writeHeat(newHeat(null));
+  useCourse(m.seed);
+  if (m.phase === "count" && c >= m.startAt) m = writeHeat({ ...m, phase: "race" });
+  if (m.phase === "race") {
+    const racers = racersNow(m);
+    let fin = m.fin, names = m.names, changed = false;
+    const fastest = ((course.finish + 40) / CONFIG.speed) * 1000 - 150; // a clean run from the start line can't be quicker than this
+    for (const [id, st, ft, sa, x] of racers) {
+      if (!names[id]) { names = { ...names, [id]: nameOf(id).slice(0, 16) }; changed = true; }
+      if (st === "done" && ft >= fastest && x >= course.finish - 40 && !fin.some((f) => f[0] === id)) {
+        // arrival (ms after GO) = when the bird crossed on its own screen, so a photo finish isn't won by whoever the host hears first
+        const seen = Math.round(c - m.startAt), arrived = Math.round(sa + ft - m.startAt);
+        fin = [...fin, [id, ft, Math.max(seen - 1500, Math.min(seen, arrived))]].sort((a, b) => a[2] - b[2]); changed = true;
+      }
+    }
+    const flying = racers.filter(([, st]) => st !== "done").length;
+    let endsAt = m.endsAt;
+    if (fin.length && !flying) endsAt = Math.min(endsAt, m.startAt + fin[fin.length - 1][2] + CONFIG.afterLastMs);
+    if (changed || endsAt !== m.endsAt) m = writeHeat({ ...m, fin, names, endsAt });
+    if (c >= m.endsAt) m = writeHeat({ ...m, phase: "results", nextAt: Math.max(Math.min(m.nextAt, c + 9000), c + 6000) });
+  } else if (m.phase === "results" && (c >= m.nextAt - CONFIG.countMs || host.again)) m = writeHeat(newHeat({ ...m, nextAt: host.again ? c : m.nextAt }));
+  host.again = false;
+  useCourse(m.seed);
+  // the bots fly (the host steps them here, from its own copy)
+  let lane = 1;
+  for (const b of host.bots.values()) {
+    if (b.h !== m.id) startBird(b, m, lane, m.startAt);
+    lane++;
+    const racing = m.phase === "race";
+    if (racing) botFlap(b, now, t);
+    stepBird(b, dt, now, t, racing);
+  }
+  if (now - host.lastBots > 100) { // ~10/s, one message for every bot
+    host.lastBots = now;
+    net.setShared("bots", JSON.stringify([...host.bots.values()].map((b) => ({ id: b.id, n: b.name, c: b.color, k: b.look, sk: +b.skill.toFixed(2), ...wire(b) }))));
+  }
+}
+
+// ── ME ──────────────────────────────────────────────────────────────────────────────
+const myName = (() => { try { return localStorage.getItem("mpa-name") || ""; } catch { return ""; } })() ||
+  ["Speedy", "Fluffy", "Zippy", "Lucky", "Breezy", "Tiny"][Math.floor(Math.random() * 6)] + " " + ["Finch", "Robin", "Wren", "Sparrow", "Jay", "Lark"][Math.floor(Math.random() * 6)];
+const me = Object.assign(newBird(""), { name: myName, lastSend: 0, shownFor: -1, best: 0 });
+me.look = (() => { try { return LOOKS.includes(localStorage.getItem("flap-race-look")) ? localStorage.getItem("flap-race-look") : ""; } catch { return ""; } })() || LOOKS[Math.floor(Math.random() * LOOKS.length)];
+let wantFlap = false;
+/** The wire shape of a bird: my `p`, or one bot in `bots`. */
+const wire = (b) => ({ h: b.h, x: Math.round(b.x), y: Math.round(b.y), vy: Math.round(b.vy), st: b.st, cp: b.cp, ft: b.ft, sa: b.startAt, cr: b.crashes });
+const botView = (id) => (host.acting ? host.bots.get(id) : null) || parseOnce("bots", S.shared.bots, []).find((b) => b.id === id);
+const colorOf = (id) => (id === me.id ? me.color : S.entities.players?.[id]?.c || botView(id)?.color || botView(id)?.c || "#ccc");
+const nameOf = (id) => (id === me.id ? myName : S.entities.players?.[id]?.n || botView(id)?.name || botView(id)?.n || heat()?.names?.[id] || "Bird");
+const fmt = (ms) => `${Math.floor(ms / 1000)}.${String(Math.floor((ms % 1000) / 10)).padStart(2, "0")}s`;
+function myTick(dt, now, t, m) {
+  if (ATTRACT) return; // the preview just watches the bots
+  if (me.h !== m.id) { // a new heat (or I just arrived): line up. Mid-race, my own clock starts now.
+    startBird(me, m, 0, m.phase === "race" ? clock() : m.startAt);
+    if (m.phase === "results") me.st = "hold";
+    publish(true);
+  }
+  const racing = m.phase === "race";
+  if (wantFlap && racing && flap(me, now)) sfx("flap");
+  wantFlap = false;
+  const ev = stepBird(me, dt, now, t, racing);
+  if (ev === "crash") { feathers(me); shake = 8; sfx("crash"); publish(true); }
+  if (ev === "finish") { confetti(me); sfx("finish"); publish(true); if (!me.best || me.ft < me.best) me.best = me.ft; submitTime(me.ft); }
+  if (me.st === "hold" && me.holdAt && racing && now - me.holdAt < 60) publish(true);
+  publish(false);
+}
+function publish(force) {
+  const now = performance.now();
+  if (!force && now - me.lastSend < CONFIG.sendMs) return;
+  me.lastSend = now;
+  net.me.set("p", JSON.stringify(wire(me)));
+}
+/** Two people in one color (or a bot has mine): the one with the higher sessionId picks a free color. */
+function fixColor() {
+  const others = Object.entries(S.entities.players || {}).filter(([id]) => id !== net.sessionId);
+  const botColors = (host.acting ? [...host.bots.values()].map((b) => b.color) : parseOnce("bots", S.shared.bots, []).map((b) => b.c));
+  if (!others.some(([id, p]) => p.c === me.color && id < net.sessionId) && !botColors.includes(me.color)) return;
+  const taken = new Set([...others.map(([, p]) => p.c), ...botColors]), free = COLORS.find((c) => !taken.has(c));
+  if (free) { me.color = free; net.me.set("c", free); }
+}
+
+// ── VIEWS ───────────────────────────────────────────────────────────────────────────
+// Everyone else (and, off the host, the bots): ghosts eased toward their latest spot, a little ahead with their speed.
+const views = new Map();
+function syncViews(dt, now, m) {
+  const seen = new Set();
+  const list = [...parseOnce("bots", host.acting ? "[]" : S.shared.bots, []).map((b) => [b.id, b, b.n, b.c, b.k]),
+    ...livePlayers().filter((id) => id !== me.id).map((id) => { const p = S.entities.players[id]; return [id, p?.p, p?.n, p?.c, p?.k]; })];
+  for (const [id, raw, name, color, look] of list) {
+    const f = typeof raw === "string" ? parseOnce("p:" + id, raw, null) : raw;
+    if (!f || typeof f.x !== "number" || f.h !== m.id) continue;
+    seen.add(id);
+    let v = views.get(id);
+    if (!v) { v = Object.assign(newBird(id), { x: f.x, y: f.y, raw: null, at: now }); views.set(id, v); }
+    if (raw !== v.raw) {
+      if (f.st === "crash" && v.st !== "crash") feathers({ ...v, color: color || "#ccc" }, 6);
+      if (f.vy < v.vy - 200) v.flapAt = now;
+      Object.assign(v, { raw, at: now, gx: f.x, gy: f.y, vy: f.vy, st: f.st, cp: f.cp, ft: f.ft, name: name || nameOf(id), color: color || "#ccc", look: look || "plain", h: f.h });
+      if (Math.abs(v.gx - v.x) > 200) { v.x = v.gx; v.y = v.gy; } // respawned at a checkpoint: jump there
+    }
+    const ahead = Math.min(0.15, (now - v.at) / 1000), moving = v.st === "fly" || v.st === "done";
+    const k = 1 - Math.pow(0.0001, dt);
+    v.x += (v.gx + (moving ? CONFIG.speed * ahead : 0) - v.x) * k;
+    v.y += (v.gy - v.y) * k;
+  }
+  for (const id of views.keys()) if (!seen.has(id)) views.delete(id);
+}
+/** Every bird in this heat as this screen shows it (me last, so I'm drawn on top). */
+function birds(m) {
+  const out = [];
+  if (host.acting) for (const b of host.bots.values()) if (b.h === m.id) out.push(b);
+  for (const v of views.values()) out.push(v);
+  if (!ATTRACT && me.h === m.id) out.push(me);
+  return out;
+}
+
+// ── DRAW ────────────────────────────────────────────────────────────────────────────
+const cv = document.getElementById("game"), ctx = cv.getContext("2d");
+let W = 0, H = 0, DPR = 1, Z = 1, cam = { x: 0, y: SKY / 2 }, shake = 0;
+const touchUI = matchMedia("(pointer: coarse)").matches && !ATTRACT;
+/** Zoom: the whole sky fits the height, but a narrow (phone) screen still shows at least 560px of course. */
+function fit() { DPR = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; cv.width = W * DPR; cv.height = H * DPR; Z = ATTRACT ? (H / SKY) * 1.6 : Math.min(H / SKY, W / 560); }
+addEventListener("resize", fit); addEventListener("orientationchange", fit); fit();
+function shade(hex, k) { const n = parseInt(hex.slice(1), 16); return `rgb(${Math.min(255, ((n >> 16) & 255) * k) | 0},${Math.min(255, ((n >> 8) & 255) * k) | 0},${Math.min(255, (n & 255) * k) | 0})`; }
+const bits = [];
+function feathers(b, n = 14) { for (let i = 0; i < n; i++) { const a = Math.random() * Math.PI * 2, s = 60 + Math.random() * 160; bits.push({ x: b.x, y: b.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 60, life: 0.6 + Math.random() * 0.5, color: i % 3 ? b.color : "#fff", g: 500, r: 3 }); } }
+function confetti(b) { for (let i = 0; i < 40; i++) { const a = Math.random() * Math.PI * 2, s = 80 + Math.random() * 260; bits.push({ x: b.x, y: b.y, vx: Math.cos(a) * s + 120, vy: Math.sin(a) * s - 120, life: 1 + Math.random(), color: COLORS[i % COLORS.length], g: 400, r: 3 }); } }
+function stepFx(dt) {
+  for (let i = bits.length - 1; i >= 0; i--) { const p = bits[i]; p.life -= dt; p.vy += p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; if (p.life <= 0) bits.splice(i, 1); }
+  if (bits.length > 300) bits.splice(0, bits.length - 300);
+  shake *= Math.pow(0.02, dt);
+}
+// Zones along the course: the sky turns from day to sunset to dusk as you fly.
+const ZONES = [{ sky: ["#5fb8f0", "#bfe9ff"], hill: "#8fd18a", far: "#b7e0c0" }, { sky: ["#ff9a6b", "#ffd9a0"], hill: "#c78a5a", far: "#e8b98c" }, { sky: ["#3b3f8f", "#c87db8"], hill: "#4c4a85", far: "#7a6aa5" }];
+const mix = (a, b, k) => { const p = parseInt(a.slice(1), 16), q = parseInt(b.slice(1), 16), c = (s) => Math.round(((p >> s) & 255) * (1 - k) + ((q >> s) & 255) * k); return `rgb(${c(16)},${c(8)},${c(0)})`; };
+/** The look at course position x, blended smoothly from one zone into the next. */
+function zoneAt(x) {
+  const f = Math.max(0, Math.min(ZONES.length - 1, (x / course.finish) * ZONES.length - 0.5)), i = Math.floor(f), k = f - i, a = ZONES[i], b = ZONES[Math.min(i + 1, ZONES.length - 1)];
+  return { sky: [mix(a.sky[0], b.sky[0], k), mix(a.sky[1], b.sky[1], k)], hill: mix(a.hill, b.hill, k), far: mix(a.far, b.far, k) };
+}
+const wx = (x) => (x - cam.x) * Z; // world x -> screen x
+function drawBird(b, now, ghost, label) {
+  const x = wx(b.x), y = b.y * Z, s = Z, tilt = b.st === "crash" ? now / 60 : Math.max(-0.5, Math.min(1.1, b.vy / 600));
+  if (x < -40 || x > W + 40) return;
+  ctx.save(); ctx.translate(x, y); ctx.globalAlpha = ghost ? (ATTRACT ? 0.92 : 0.45) : 1; ctx.rotate(tilt); ctx.scale(s, s);
+  const wing = Math.sin(Math.min(1, (now - b.flapAt) / 160) * Math.PI) * -9 + (b.st === "hold" ? Math.sin(now / 70) * 4 : 0);
+  ctx.fillStyle = "#00000033"; ctx.beginPath(); ctx.ellipse(1, 3, BR + 1, BR - 2, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = b.color; ctx.beginPath(); ctx.ellipse(0, 0, BR + 2, BR - 1, 0, 0, Math.PI * 2); ctx.fill(); // body
+  ctx.fillStyle = shade(b.color, 1.18); ctx.beginPath(); ctx.ellipse(-2, 4, 9, 6, 0, 0, Math.PI * 2); ctx.fill(); // belly
+  ctx.fillStyle = shade(b.color, 0.75); ctx.beginPath(); ctx.ellipse(-5, 1 + wing * 0.4, 8, 5, -0.4 + wing * 0.05, 0, Math.PI * 2); ctx.fill(); // wing
+  ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(6, -5, 5, 0, Math.PI * 2); ctx.fill(); // eye
+  ctx.fillStyle = "#1b1b1b"; ctx.beginPath(); ctx.arc(7.5, -5, 2.3, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "#ff8c1a"; ctx.beginPath(); ctx.moveTo(11, -1); ctx.lineTo(19, 2); ctx.lineTo(11, 5); ctx.fill(); // beak
+  ctx.fillStyle = "#e06a00"; ctx.fillRect(11, 2, 7, 1.5);
+  drawLook(b.look);
+  ctx.restore();
+  if (label) {
+    ctx.globalAlpha = ghost ? 0.7 : 1; ctx.font = "800 12px system-ui, sans-serif"; ctx.textAlign = "center"; ctx.lineWidth = 3; ctx.strokeStyle = "#0008";
+    ctx.strokeText(label, x, y - 22 * Z); ctx.fillStyle = b === me ? "#ffe14d" : "#fff"; ctx.fillText(label, x, y - 22 * Z); ctx.globalAlpha = 1;
+  }
+}
+/** The bird's accessory, drawn in bird space (facing right, centered on the body). */
+function drawLook(look) {
+  if (look === "crown") { ctx.fillStyle = "#ffcc00"; ctx.beginPath(); ctx.moveTo(-6, -11); ctx.lineTo(-6, -19); ctx.lineTo(-2, -14); ctx.lineTo(1, -20); ctx.lineTo(4, -14); ctx.lineTo(7, -19); ctx.lineTo(7, -11); ctx.fill(); }
+  else if (look === "shades") { ctx.fillStyle = "#111"; ctx.fillRect(1, -8, 12, 5); ctx.fillRect(-3, -7, 5, 1.5); }
+  else if (look === "bow") { ctx.fillStyle = "#ff3d8b"; ctx.beginPath(); ctx.moveTo(-2, -13); ctx.lineTo(-9, -18); ctx.lineTo(-9, -8); ctx.fill(); ctx.beginPath(); ctx.moveTo(-2, -13); ctx.lineTo(5, -18); ctx.lineTo(5, -8); ctx.fill(); }
+  else if (look === "cap") { ctx.fillStyle = "#2b6cff"; ctx.beginPath(); ctx.arc(0, -9, 9, Math.PI, 0); ctx.fill(); ctx.fillRect(4, -10, 12, 3); }
+  else if (look === "mohawk") { ctx.fillStyle = "#ff3b3b"; for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.moveTo(-8 + i * 4, -10); ctx.lineTo(-6 + i * 4, -20 + (i % 2) * 3); ctx.lineTo(-4 + i * 4, -10); ctx.fill(); } }
+}
+function drawPipe(p, t, oy) {
+  const x = wx(p[0]), w = PW * Z, m = gapMid(p, t), top = (m - p[2] / 2) * Z, bot = (m + p[2] / 2) * Z, g = GROUND * Z;
+  if (x > W || x + w < 0) return;
+  const body = ctx.createLinearGradient(x, 0, x + w, 0); body.addColorStop(0, "#3fae3a"); body.addColorStop(0.35, "#8ee26a"); body.addColorStop(1, "#2b7d2a");
+  ctx.fillStyle = body; ctx.fillRect(x + 4 * Z, -oy - 10, w - 8 * Z, top + oy + 10); ctx.fillRect(x + 4 * Z, bot, w - 8 * Z, g - bot);
+  ctx.fillStyle = "#1f5e20"; ctx.fillRect(x, top - 22 * Z, w, 22 * Z); ctx.fillRect(x, bot, w, 22 * Z); // caps
+  ctx.fillStyle = body; ctx.fillRect(x + 2 * Z, top - 20 * Z, w - 4 * Z, 18 * Z); ctx.fillRect(x + 2 * Z, bot + 2 * Z, w - 4 * Z, 18 * Z);
+  if (p[3]) { ctx.fillStyle = "#ffe14d"; ctx.fillRect(x + w / 2 - 6 * Z, top - 14 * Z, 12 * Z, 4 * Z); ctx.fillRect(x + w / 2 - 6 * Z, bot + 10 * Z, 12 * Z, 4 * Z); } // sliding pipes have a yellow stripe
+}
+function draw(m, t, now) {
+  const all = birds(m), z = zoneAt(cam.x + W / Z / 3);
+  // camera: me, else (watching / the preview) the leading bird still flying
+  const lead = all.filter((b) => b.st !== "done").sort((a, b) => b.x - a.x)[0] || all.sort((a, b) => b.x - a.x)[0];
+  const focus = !ATTRACT && me.h === m.id && me.st !== "done" ? me : ATTRACT ? (all.filter((b) => b.st !== "done").sort((a, b) => b.x - a.x)[Math.min(1, all.length - 1)] || lead) : lead;
+  const want = (focus ? focus.x : 0) - W / Z * 0.3;
+  cam.x += Math.abs(want - cam.x) > 600 ? want - cam.x : (want - cam.x) * Math.min(1, 0.2);
+  if (ATTRACT && all.length) { const half = H / Z / 2, mean = all.reduce((a, b) => a + b.y, 0) / all.length; cam.y += (Math.max(half, Math.min(SKY - half, mean)) - cam.y) * 0.04; } // the preview zooms in and follows the flock up and down
+  const oy = ATTRACT ? H / 2 - cam.y * Z : Math.max(H / 2 - cam.y * Z, H - 170 - GROUND * Z); // on a tall screen the course sits low, with sky above and a strip of ground below
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  const sx = (Math.random() - 0.5) * shake, sy = (Math.random() - 0.5) * shake;
+  ctx.translate(sx, sy);
+  const sky = ctx.createLinearGradient(0, 0, 0, H); sky.addColorStop(0, z.sky[0]); sky.addColorStop(1, z.sky[1]);
+  ctx.fillStyle = sky; ctx.fillRect(-10, -10, W + 20, H + 20);
+  for (let i = 0; i < 9; i++) { // clouds, far away (they drift slowly)
+    const cx = ((i * 380 - cam.x * 0.15 - now * 0.008) % (W + 300) + W + 300) % (W + 300) - 150, cy = oy * 0.6 + (40 + (i * 67) % 180) * Z;
+    ctx.fillStyle = "#ffffffc0"; ctx.beginPath(); for (const [dx, dy, r] of [[0, 0, 26], [24, -10, 30], [52, 0, 24], [26, 8, 26]]) { ctx.moveTo(cx + dx * Z + r * Z, cy + dy * Z); ctx.arc(cx + dx * Z, cy + dy * Z, r * Z, 0, Math.PI * 2); } ctx.fill();
+  }
+  ctx.translate(0, oy);
+  for (const [k, col, hgt] of [[0.3, z.far, 150], [0.55, z.hill, 95]]) { // two rows of hills
+    ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(0, H);
+    for (let x = 0; x <= W + 20; x += 20) { const u = (x / Z + cam.x * k) / 140; ctx.lineTo(x, (GROUND - hgt * (0.55 + 0.45 * Math.sin(u) * Math.sin(u * 0.37 + 1))) * Z); }
+    ctx.lineTo(W, H); ctx.fill();
+  }
+  for (const c of course.checks) if (c > 0) { // checkpoints: a dashed line and a flag
+    const x = wx(c); if (x < -20 || x > W + 20) continue;
+    ctx.strokeStyle = "#ffffff99"; ctx.lineWidth = 3; ctx.setLineDash([10, 10]); ctx.beginPath(); ctx.moveTo(x, 30 * Z); ctx.lineTo(x, GROUND * Z); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = "#ff5d73"; ctx.beginPath(); ctx.moveTo(x, 30 * Z); ctx.lineTo(x + 26 * Z, 40 * Z); ctx.lineTo(x, 50 * Z); ctx.fill();
+  }
+  { const x = wx(course.finish); if (x > -60 && x < W + 60) { const sq = 18 * Z; for (let r = Math.floor(-oy / sq) - 1; r * sq < GROUND * Z; r++) for (let c = 0; c < 2; c++) { ctx.fillStyle = (r + c) % 2 ? "#111" : "#fff"; ctx.fillRect(x + c * sq, r * sq, sq, sq); } } } // the finish: a checkered wall you fly through
+  for (const p of course.pipes) drawPipe(p, t, oy);
+  ctx.fillStyle = "#d9b26a"; ctx.fillRect(-10, GROUND * Z, W + 20, H + Math.abs(oy) + 20); // the ground: sand with moving stripes
+  ctx.fillStyle = "#6cc04a"; ctx.fillRect(-10, GROUND * Z, W + 20, 8 * Z);
+  ctx.fillStyle = "#c79c55"; for (let x = -((cam.x * Z) % (28 * Z)); x < W; x += 28 * Z) ctx.fillRect(x, (GROUND + 12) * Z, 14 * Z, 6 * Z);
+  if (m.phase !== "race" || cam.x < 200) { const x = wx(0); ctx.fillStyle = "#fff"; ctx.fillRect(x - 2, 30 * Z, 4, (GROUND - 30) * Z); } // the start line
+  const showNames = !ATTRACT && (m.phase === "count" || clock() - m.startAt < 3000);
+  for (const b of all) if (b !== me) drawBird(b, now, true, showNames ? b.name : "");
+  if (!ATTRACT && me.h === m.id) drawBird(me, now, false, "YOU");
+  for (const p of bits) { ctx.globalAlpha = Math.min(1, p.life * 2); ctx.fillStyle = p.color; ctx.fillRect(wx(p.x) - p.r * Z / 2, p.y * Z - p.r * Z / 2, p.r * Z, p.r * Z); }
+  ctx.globalAlpha = 1;
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  if (!ATTRACT) drawTrack(m, all);
+}
+/** The race at a glance: a bar along the top with the checkpoints, the finish, and a dot for every bird. */
+function drawTrack(m, all) {
+  const x0 = 70, x1 = W - 70, y = 22, L = course.finish;
+  ctx.fillStyle = "#00000044"; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x0 - 8, y - 9, x1 - x0 + 16, 18, 9) : ctx.rect(x0 - 8, y - 9, x1 - x0 + 16, 18); ctx.fill();
+  ctx.fillStyle = "#ffffff66"; for (const c of course.checks) if (c > 0) ctx.fillRect(x0 + (x1 - x0) * c / L - 1, y - 6, 2, 12);
+  ctx.fillStyle = "#fff"; ctx.fillRect(x1 - 1, y - 8, 3, 16);
+  for (const b of [...all.filter((q) => q !== me), ...(all.includes(me) ? [me] : [])]) {
+    const px = x0 + (x1 - x0) * Math.max(0, Math.min(1, b.x / L));
+    ctx.fillStyle = b === me ? "#fff" : "#0006"; ctx.beginPath(); ctx.arc(px, y, b === me ? 8 : 6, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = b.color; ctx.beginPath(); ctx.arc(px, y, b === me ? 6 : 4.5, 0, Math.PI * 2); ctx.fill();
+  }
+}
+
+// ── HUD & RESULTS ───────────────────────────────────────────────────────────────────
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+let board = null, dropped = false, announced = "";
+const startedAt = performance.now();
+const ordinal = (n) => n + (n % 10 === 1 && n % 100 !== 11 ? "st" : n % 10 === 2 && n % 100 !== 12 ? "nd" : n % 10 === 3 && n % 100 !== 13 ? "rd" : "th");
+function hud(m, now) {
+  const c = clock(), all = birds(m), wn = (id) => (id === me.id ? "You" : m.names[id] || nameOf(id));
+  let msg = "";
+  if (m.phase === "count") { const s = Math.ceil((m.startAt - c) / 1000); msg = s > 0 && s <= 3 ? `${s}<small>Heat ${m.id} · first through the finish wins</small>` : s > 3 ? `<small>Next heat in ${s}s</small>` : "GO!"; }
+  else if (m.phase === "race" && c - m.startAt < 700) msg = "GO!";
+  else if (m.phase === "race" && m.fin.length && c - m.startAt - m.fin[0][2] < 2500) msg = m.fin[0][0] === me.id ? "YOU WIN THE HEAT!" : `${esc(wn(m.fin[0][0]).toUpperCase())} WINS THE HEAT!`;
+  else if (!ATTRACT && m.phase === "race" && me.st === "hold" && me.x > 0) msg = "<small>Back at the checkpoint. Flap to go!</small>";
+  else if (!ATTRACT && m.phase === "race" && me.st === "done") { const i = m.fin.findIndex((f) => f[0] === me.id); msg = `${i >= 0 ? ordinal(i + 1).toUpperCase() : "DONE"}!<small>${fmt(me.ft)}</small>`; }
+  $("msg").innerHTML = msg;
+  if (msg !== announced) { announced = msg; if (/GO!|WIN/.test(msg)) sfx(/GO!/.test(msg) ? "go" : "win"); else if (/^\d/.test(msg)) sfx("tick"); }
+  if (ATTRACT) { for (const id of ["time", "place", "hint", "net"]) $(id).textContent = ""; $("over").hidden = true; return; }
+  const racing = m.phase === "race", mine = me.h === m.id;
+  const myTime = me.st === "done" ? me.ft : racing && mine ? Math.max(0, c - me.startAt) : 0;
+  $("time").innerHTML = `${fmt(myTime)}<small>${me.best ? "best " + fmt(me.best) : "your time"}</small>`;
+  const myFin = m.fin.findIndex((f) => f[0] === me.id);
+  const place = myFin >= 0 ? myFin + 1 : 1 + all.filter((b) => b !== me && (b.st === "done" || b.x > me.x)).length; // finished birds are ahead of anyone still flying
+  $("place").innerHTML = mine ? `${ordinal(place)}<small>of ${all.length} · ${me.crashes} crash${me.crashes === 1 ? "" : "es"}</small>` : "";
+  $("hint").textContent = performance.now() - startedAt < 15000 && m.phase !== "results" ? (touchUI ? "Tap anywhere to flap · crash and you're back at the last flag" : "Space, ↑ or click to flap · crash and you're back at the last flag") : "";
+  const n = livePlayers().length;
+  $("net").textContent = net.offline ? "Offline: playing with bots" : dropped ? "Reconnecting…" : `Online · ${n} player${n === 1 ? "" : "s"}${isHost() ? " · you run the heats" : ""}`;
+  const showOver = m.phase === "results";
+  $("over").hidden = !showOver;
+  if (showOver) {
+    const w = m.fin[0];
+    $("overTitle").textContent = !w ? "Nobody finished!" : w[0] === me.id ? "You win the heat!" : `${wn(w[0])} wins the heat!`;
+    const mi = m.fin.findIndex((f) => f[0] === me.id);
+    $("overSub").textContent = mi >= 0 ? `You came ${ordinal(mi + 1)} in ${fmt(m.fin[mi][1])}.` : "You didn't make the finish this time.";
+    const dnf = Object.keys(m.names).filter((id) => !m.fin.some((f) => f[0] === id));
+    $("results").innerHTML = [...m.fin.map(([id, ms]) => `<li class="${id === me.id ? "me" : ""}">${esc(id === me.id ? myName : m.names[id] || nameOf(id))}${id === w[0] ? " 🏆" : ""}<span>${fmt(ms)}</span></li>`),
+      ...dnf.map((id) => `<li class="${id === me.id ? "me" : ""}">${esc(id === me.id ? myName : m.names[id] || nameOf(id))}<span>DNF</span></li>`)].join("");
+    $("next").textContent = `Next heat in ${Math.max(0, Math.ceil((m.nextAt - c) / 1000))}s`;
+    if (me.shownFor !== m.id) { me.shownFor = m.id; showBoard(); }
+  }
+}
+function submitTime(ms) { if (board && ms > 0) board.submit(Math.max(0, 600000 - ms)).catch(() => null); }
+function showBoard() {
+  const list = $("board");
+  if (!board) { list.innerHTML = `<li class="note">Leaderboards need a connection.</li>`; return; }
+  list.innerHTML = `<li class="note">Loading…</li>`;
+  board.top(10).then(({ entries }) => {
+    list.innerHTML = entries.length ? entries.map((e) => `<li>${esc(e.username || "Player")}<span>${fmt(600000 - e.score)}</span></li>`).join("") : `<li class="note">No finishes yet. Be the first.</li>`;
+  }).catch(() => { list.innerHTML = `<li class="note">Couldn't load the leaderboard.</li>`; });
+}
+$("again").onclick = () => { if (host.acting) host.again = true; else net.send("again", { h: heat()?.id }); };
+$("skin").onclick = () => { me.look = LOOKS[(LOOKS.indexOf(me.look) + 1) % LOOKS.length]; net.me.set("k", me.look); try { localStorage.setItem("flap-race-look", me.look); } catch {} };
+let audio = null; // made on the first tap or key (browsers block sound before that)
+function sfx(kind) {
+  if (!audio || ATTRACT) return;
+  const [f0, f1, dur, vol, type] = { flap: [500, 760, 0.07, 0.04, "triangle"], crash: [260, 60, 0.35, 0.1, "sawtooth"], finish: [660, 1320, 0.4, 0.07, "triangle"],
+    tick: [660, 660, 0.08, 0.05, "sine"], go: [880, 1320, 0.25, 0.06, "triangle"], win: [520, 1040, 0.5, 0.06, "triangle"] }[kind];
+  const t = audio.currentTime, o = audio.createOscillator(), g = audio.createGain();
+  o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g).connect(audio.destination); o.start(t); o.stop(t + dur);
+}
+
+// ── INPUT ───────────────────────────────────────────────────────────────────────────
+addEventListener("keydown", (e) => {
+  const k = e.key.toLowerCase();
+  try { audio ||= new AudioContext(); } catch {}
+  if ([" ", "arrowup", "w", "enter"].includes(k)) { e.preventDefault(); if (!e.repeat) wantFlap = true; }
+});
+cv.addEventListener("pointerdown", (e) => { e.preventDefault(); try { audio ||= new AudioContext(); } catch {} if (e.button === 0) wantFlap = true; });
+cv.addEventListener("contextmenu", (e) => e.preventDefault()); // right-click doesn't open the browser menu over the game
+document.addEventListener("touchmove", (e) => e.preventDefault(), { passive: false });
+
+// ── MAIN LOOP ───────────────────────────────────────────────────────────────────────
+let last = performance.now(), lastReal = performance.now(), lastHb = 0, lastHud = 0, hostHoldUntil = 0, wokeAt = -1, stateAt = 0;
+function frame(now) {
+  requestAnimationFrame(frame); // first, so one error can't stop the game
+  const real = performance.now(); // (the frame's own timestamp can be from before a long freeze ended)
+  if (real - lastReal > 1000) { host.acting = false; host.last = null; wokeAt = real; } // woke from a freeze or a background tab: wait for fresh state and adopt it (never write our stale copy)
+  lastReal = real;
+  if (wokeAt >= 0 && stateAt > wokeAt) { hostHoldUntil = stateAt + 700; wokeAt = -1; }
+  const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now; // never negative: the first frame can be stamped before `last`
+  if (real - lastHb > 1000) { lastHb = real; net.me.set("hb", Date.now()); fixColor(); }
+  const t = clock() / 1000;
+  if (isHost() && wokeAt < 0 && real >= hostHoldUntil && !dropped) hostTick(dt, real, t); else host.acting = false;
+  syncClock(real);
+  const m = heat();
+  if (!m) return;
+  useCourse(m.seed);
+  syncViews(dt, real, m);
+  myTick(dt, real, t, m);
+  stepFx(dt);
+  draw(m, t, real);
+  if (real - lastHud > 100) { lastHud = real; hud(m, real); }
+}
+
+(async function start() {
+  net = await connect();
+  net.onState((st) => { S = st; stateAt = performance.now(); });
+  net.on("again", (d) => { if (host.acting && d && d.h === heat()?.id) host.again = true; }); // only for the heat that's showing its results
+  net.onDisconnect(() => { dropped = true; $("net").textContent = "Reconnecting…"; });
+  net.onReconnect(() => { dropped = false; });
+  if (!net.offline && typeof MP !== "undefined") board = MP.auth({ key: MP_CONNECT.key, apiUrl: MP_CONNECT.apiUrl }).leaderboard(CONFIG.board);
+  const taken = new Set([...Object.entries(S.entities.players || {}).filter(([id]) => id !== net.sessionId).map(([, p]) => p.c), ...parse(S.shared.bots, []).map((b) => b.c)]);
+  me.id = net.sessionId; me.color = COLORS.find((c) => !taken.has(c)) || COLORS[Math.floor(Math.random() * COLORS.length)];
+  net.me.set({ n: myName, c: me.color, k: me.look, hb: Date.now() });
+  if (ATTRACT) Object.assign(CONFIG, { seats: 9, countMs: 600, raceMs: 42000, afterLastMs: 800, heatEvery: 45000, botSlip: 0.03 }); // a clean run takes about 32s, so the race must last longer than that
+  last = lastReal = performance.now(); // joining can take a few seconds: that's not a freeze
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

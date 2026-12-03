@@ -1,0 +1,794 @@
+<!doctype html>
+<html lang="en">
+<head>
+<!-- Spitz Party minigame, remixed from the Multiplayer Agent starter "food-chain" (MIT License, Copyright (c) 2026 Multiplayer Agent). -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Food Chain</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; background: #7dbb5a; }
+  body { font: 15px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #24331c; user-select: none; -webkit-user-select: none; }
+  canvas { display: block; width: 100vw; height: 100vh; height: 100dvh; touch-action: none; cursor: crosshair; }
+  .hud { position: fixed; pointer-events: none; }
+  #tier { top: max(12px, env(safe-area-inset-top)); left: max(14px, env(safe-area-inset-left)); width: 190px; padding: 8px 12px 10px; border-radius: 14px; background: #fffbefd9; box-shadow: 0 2px 12px #0002; }
+  #tier:empty { display: none; }
+  #tier b { display: block; font-size: 22px; font-weight: 900; line-height: 1.1; }
+  #tier small { display: block; font-size: 12px; font-weight: 700; opacity: .65; }
+  #tier .bar { height: 9px; margin-top: 6px; border-radius: 5px; background: #24331c22; overflow: hidden; }
+  #tier .bar i { display: block; height: 100%; border-radius: 5px; background: linear-gradient(90deg, #f4a73b, #e8553a); transition: width .25s; }
+  #top { top: max(12px, env(safe-area-inset-top)); right: max(14px, env(safe-area-inset-right)); font-size: 13px; min-width: 150px; padding: 8px 12px; border-radius: 12px; background: #fffbefc0; box-shadow: 0 2px 12px #0002; }
+  #top:empty { display: none; }
+  #top div { display: flex; justify-content: space-between; gap: 12px; } #top .me { color: #c2410c; font-weight: 800; }
+  #chain { bottom: calc(max(12px, env(safe-area-inset-bottom)) + 22px); left: 0; right: 0; display: flex; justify-content: center; gap: 4px; padding: 0 8px; }
+  #chain span { padding: 3px 8px; border-radius: 9px; font-size: 12px; font-weight: 800; background: #fffbefb0; color: #24331c99; }
+  #chain .eat { background: #c8f2a8e0; color: #1f5b12; } #chain .run { background: #ffc9bce0; color: #9b1c0c; } #chain .you { background: #24331c; color: #fff; }
+  #net { bottom: max(4px, env(safe-area-inset-bottom)); left: max(14px, env(safe-area-inset-left)); font-size: 12px; opacity: .7; }
+  #toast { top: 18%; left: 0; right: 0; text-align: center; font-size: 26px; font-weight: 900; color: #fff; text-shadow: 0 2px 0 #24331c, 0 0 14px #24331c88; transition: opacity .5s; padding: 0 12px; }
+  #hint { top: 32%; left: 0; right: 0; text-align: center; font-size: 15px; font-weight: 800; padding: 0 16px; color: #fff; text-shadow: 0 1px 3px #000a; transition: opacity .8s; }
+  #over { position: fixed; inset: 0; display: grid; place-items: center; background: #24331c66; }
+  #over[hidden], #dash[hidden] { display: none; }
+  .card { box-sizing: border-box; width: min(384px, calc(100vw - 32px)); max-height: 82vh; overflow: auto; padding: 22px; border-radius: 18px; background: #fffbef; box-shadow: 0 10px 40px #0004; text-align: center; }
+  .card h2 { margin: 0 0 4px; font-size: 26px; }
+  .card h3 { margin: 14px 0 4px; font-size: 13px; color: #7b7a64; text-transform: uppercase; letter-spacing: .06em; }
+  .card ol { text-align: left; margin: 0 0 16px; padding-left: 26px; font-size: 14px; min-height: 40px; }
+  .card li span { float: right; font-variant-numeric: tabular-nums; }
+  .card li.note { list-style: none; margin-left: -26px; } /* a status line, not a numbered entry */
+  button.go { width: 100%; min-height: 48px; border: 0; border-radius: 12px; background: #e8553a; color: #fff; font: 800 17px system-ui, sans-serif; cursor: pointer; }
+  #dash { position: fixed; right: max(18px, env(safe-area-inset-right)); bottom: calc(max(18px, env(safe-area-inset-bottom)) + 40px); width: 84px; height: 84px; border-radius: 50%;
+          border: 3px solid #24331c55; background: #fffbefaa; color: #24331c; font: 800 15px system-ui, sans-serif; touch-action: none; }
+  #dash.on { background: #f4a73b88; } #dash.wait { opacity: .45; }
+  @media (max-width: 440px) { #chain span { padding: 3px 5px; font-size: 11px; } #tier { width: 150px; } #top { min-width: 120px; font-size: 12px; } }
+  #over, #again { display: none !important; } /* Spitz Knockout: no game-over card or public leaderboard */
+</style>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script><script src="../mpfb.js"></script><script src="party_pre.js"></script>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div class="hud" id="tier"></div>
+<div class="hud" id="top"></div>
+<div class="hud" id="toast"></div>
+<div class="hud" id="hint"></div>
+<div class="hud" id="chain"></div>
+<div class="hud" id="net">Connecting…</div>
+<button id="dash" hidden>DASH</button>
+<div id="over" hidden>
+  <div class="card">
+    <h2 id="overTitle">Eaten!</h2>
+    <div id="overScore"></div>
+    <h3>Most points, all time</h3>
+    <ol id="board"><li class="note">Loading the leaderboard…</li></ol>
+    <button class="go" id="again">Play again as a mouse</button>
+  </div>
+</div>
+<script>
+/* ═══ FOOD CHAIN · a Multiplayer Agent starter ═════════════════════════════════════════
+ * Eat your way up the food chain: mouse, rabbit, fox, wolf, bear, dragon. Drop-in, 2–30
+ * players; bots fill empty seats.
+ *
+ * WHERE THINGS ARE (search for the "── " headers):
+ *   CONFIG ........ every number worth tuning: world, the six animals, speeds, terrain, bots
+ *   MAP ........... bushes, ponds and mud, built from one seed so every screen has the same map
+ *   CONNECTION .... MP_CONNECT, joining, the offline room, who is host
+ *   ANIMALS ....... moving through grass, mud, water and bushes (the same code for people and bots)
+ *   EATING ........ who can eat whom, bites, the host's checks, getting eaten
+ *   WORLD (HOST) .. berries and bots. Only the host writes these.
+ *   ME ............ steering, dashing, evolving. Each player writes only its own.
+ *   DRAW .......... camera, meadow, animals, bushes, effects
+ *   HUD & OVER .... tier and XP, room top 5, the food-chain strip, game-over card, leaderboard
+ *   INPUT ......... mouse, touch, keyboard
+ *
+ * HOW THE MULTIPLAYER WORKS (a relay room: no server code):
+ *   - Each player writes its OWN entity: `a` (one packed JSON field: alive, x, y, facing,
+ *     tier, xp, points, hidden, shielded, dashing, life number) about 12 times a second,
+ *     `hb` (heartbeat) once a second, and `n`/`c` (name, collar color) once.
+ *   - The HOST is the lowest sessionId among live players (heartbeat seen in the last 3s),
+ *     worked out every frame. Only the host writes the shared fields `food0`…`food2`
+ *     ({v, b: berries}) and `bots`. A new host adopts what is in state.
+ *   - Eating is decided by the EATER, checked by the host: when your animal touches one
+ *     lower on the chain you send "bite" {to, l} (l = the victim's life number). The host
+ *     checks tiers, distance (with slack), the spawn shield and hiding, then sends "eaten"
+ *     {to, by, l, xp, pts, ...} to everyone (an "eaten" from anyone else is ignored). The
+ *     victim drops a tier and respawns; the eater adds the xp. The host bites for its bots
+ *     the same way and applies its own.
+ *   - Berries: you get the xp at once and send the host "berry" {k, x, y}; the host moves it.
+ *   - The map is the same on every screen: it is built from CONFIG.mapSeed (mulberry32).
+ *   - ?attract plays offline with bots only (the preview video is recorded from it).
+ *   - Leaderboard "chain-points": each player's best points, sent when a mouse is eaten
+ *     (that ends your run) and on a new best every 30s.
+ */
+
+// ── CONFIG ──────────────────────────────────────────────────────────────────────────
+const CONFIG = {
+  world: ((window.Party && Party.seats) || 14) > 16 ? 2800 : 2400,           // the meadow is world × world px
+  seats: (window.Party && Party.seats) || 14,             // bots fill the room up to this many animals (keep it under 18: all bots share one field)
+  berries: 150,          // berries on the map (split over 3 shared fields)
+  berryXp: [1, 1, 1, 0.5, 0.5, 0.5], // xp from one berry, per tier (big animals need meat)
+  meatXp: [4, 6, 9, 12, 16, 20], // xp for eating a mouse, rabbit, fox, wolf, bear, dragon
+  points: [5, 10, 20, 35, 55, 80],// points for eating each of them (a berry is 1 point)
+  bitePad: 0.35,         // you bite when your edge reaches this far into a smaller animal (share of its size)
+  dashSpeed: 1.75,       // dash multiplies your speed by this ...
+  dashMs: 550,           // ... for this long ...
+  dashCooldown: 2600,    // ... and you can dash again after this
+  shieldMs: 4000,        // ms a freshly spawned animal can't be eaten
+  hunger: [0, 0, 0, 0, 0.35, 1.1], // xp lost per second, per tier: bears and dragons starve back down a tier at 0
+  startXp: [0, 0, 0, 0, 10, 16],    // xp you start a tier with (a buffer for the hungry ones)
+  mudSlow: [0.85, 0.85, 0.8, 0.55, 0.5, 1], // speed in mud, per tier (big animals sink)
+  waterSlow: [0.5, 0.55, 0.6, 0.6, 0.65, 1],// speed in a pond, per tier (dragons fly over everything)
+  botTiers: [0, 0, 0, 0, 1, 1, 1, 2, 2, 3, 3, 4], // a new bot starts at one of these tiers
+  botSight: 380,         // px a bot can see (plus a bit per tier)
+  botMiss: 0.18,         // chance a bot fails to notice a hunter on one look
+  mapSeed: 20261110,     // change it for a different meadow
+  board: "chain-points", // leaderboard name
+};
+// The food chain, bottom to top. r = body size in px, speed in px/s, need = xp to evolve.
+const TIERS = [
+  { name: "Mouse",  r: 15, speed: 250, need: 6 },
+  { name: "Rabbit", r: 19, speed: 268, need: 12 },
+  { name: "Fox",    r: 24, speed: 262, need: 20 },
+  { name: "Wolf",   r: 29, speed: 255, need: 30 },
+  { name: "Bear",   r: 37, speed: 238, need: 42 },
+  { name: "Dragon", r: 46, speed: 252, need: 0 },
+];
+const HIDE_MAX = 2;   // mice, rabbits and foxes fit in a bush (and only they can catch someone hiding there)
+const BOT_NAMES = ["Nibbles", "Clover", "Pepper", "Thistle", "Hazel", "Bramble", "Acorn", "Juniper", "Sorrel", "Fennel", "Moss", "Pippin", "Rowan", "Basil", "Willow", "Tansy", "Sage", "Burdock"];
+const COLORS = ["#e63946", "#3a86ff", "#ffbe0b", "#8338ec", "#06d6a0", "#ff006e", "#fb5607", "#00b4d8", "#ffffff", "#2b2d42"];
+
+// ── MAP ─────────────────────────────────────────────────────────────────────────────
+// Built the same way on every screen from one seed (shared randomness without sending it).
+const ATTRACT = new URLSearchParams(location.search).has("attract");
+if (ATTRACT) Object.assign(CONFIG, { world: 1150, seats: 18, berries: 90, botTiers: [0, 0, 0, 0, 1, 1, 1, 2, 2, 3, 4, 5], shieldMs: 1200, botMiss: 0.1, botSight: 520 });
+const W = CONFIG.world;
+function mulberry32(a) { return () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+const MAP = (() => {
+  const r = mulberry32(CONFIG.mapSeed), k = W / 2400, out = { bushes: [], ponds: [], mud: [] };
+  const free = (x, y, rad) => [...out.bushes, ...out.ponds, ...out.mud].every((c) => Math.hypot(c.x - x, c.y - y) > c.r + rad + 30);
+  const blob = (list, n, r0, r1, parts) => {
+    for (let i = 0, tries = 0; i < n && tries < 400; tries++) {
+      const rad = (r0 + r() * (r1 - r0)) * Math.max(0.75, k), x = 120 + r() * (W - 240), y = 120 + r() * (W - 240);
+      if (!free(x, y, rad)) continue;
+      for (let p = 0; p < parts; p++) { const a = r() * 6.28, d = p ? rad * 0.55 : 0; list.push({ x: x + Math.cos(a) * d, y: y + Math.sin(a) * d, r: p ? rad * (0.55 + r() * 0.3) : rad, g: i }); }
+      i++;
+    }
+  };
+  blob(out.ponds, Math.round(7 * k * k) + 2, 110, 170, 3);
+  blob(out.mud, Math.round(5 * k * k) + 2, 75, 115, 3);
+  blob(out.bushes, Math.round(46 * k * k) + 6, 44, 66, 1);
+  return out;
+})();
+const inAny = (list, x, y, pad = 0) => list.find((c) => (c.x - x) ** 2 + (c.y - y) ** 2 < (c.r + pad) ** 2) || null;
+
+// ── CONNECTION ──────────────────────────────────────────────────────────────────────
+// The builder fills these in for this game. Downloaded from GitHub? Put your own pk_ key here.
+const MP_CONNECT = {
+  key: 'pk_REPLACE_ME',
+  room: (new URLSearchParams(location.search).get('room')||'food-chain'),
+  endpoint: 'wss://live.multiplayeragent.com',
+  apiUrl: 'https://api.multiplayeragent.com',
+};
+
+/** Same shape as the SDK client, kept in this tab: offline play and ?attract. */
+function localRoom() {
+  const id = "local", state = { entities: { players: { [id]: {} } }, shared: {} }, subs = [];
+  let queued = false;
+  const emit = () => { if (!queued) { queued = true; queueMicrotask(() => { queued = false; subs.forEach((f) => f(state)); }); } };
+  const put = (o, k, v) => { if (typeof k === "object") Object.assign(o, k); else o[k] = v; emit(); };
+  return {
+    sessionId: id, state, offline: true,
+    me: { set: (k, v) => put(state.entities.players[id], k, v) },
+    setShared: (k, v) => put(state.shared, k, v),
+    onState: (f) => { subs.push(f); f(state); }, onJoin() {}, onLeave() {}, on() {}, send() {},
+    onDisconnect() {}, onReconnect() {}, leave: async () => {},
+  };
+}
+async function connect() {
+  if (ATTRACT || typeof MP === "undefined") return localRoom();
+  try {
+    const mp = await Promise.race([MP.join({ ...MP_CONNECT }), new Promise((_, no) => setTimeout(() => no(new Error("timed out")), 10000))]);
+    window.mp = mp; // the builder calls window.mp.leave() when the page closes
+    return mp;
+  } catch (e) {
+    console.warn("Playing offline:", e && e.message);
+    return localRoom();
+  }
+}
+const parse = (v, fallback) => { if (typeof v !== "string") return fallback; try { return JSON.parse(v); } catch { return fallback; } };
+const memo = new Map();
+/** A JSON value from state, parsed once per change (read-only: never mutate what this returns). */
+function parseOnce(key, raw, fallback) {
+  const m = memo.get(key);
+  if (m && m.raw === raw) return m.v;
+  const v = parse(raw, fallback); memo.set(key, { raw, v }); return v;
+}
+const shared = (key, fallback) => parseOnce("s:" + key, S.shared[key], null) ?? fallback;
+let net = null, S = { entities: { players: {} }, shared: {} };
+const seenHb = new Map(); // sessionId -> { hb, at } on OUR clock
+/** Players whose heartbeat moved in the last 3s (plus us), sorted by sessionId. */
+function livePlayers() {
+  const now = performance.now(), out = [];
+  for (const [id, p] of Object.entries(S.entities.players || {})) {
+    const s = seenHb.get(id);
+    if (!s || s.hb !== p.hb) seenHb.set(id, { hb: p.hb, at: now });
+    if (id === net.sessionId || now - seenHb.get(id).at < 3000) out.push(id);
+  }
+  return out.sort();
+}
+let hostHold = 0, lastTick = performance.now(); // lastTick: when frame() last ran; hostHold: after a freeze, no hosting before this time (see frame())
+const isHost = () => performance.now() > hostHold && performance.now() - lastTick < 1000 && livePlayers()[0] === net.sessionId; // a tab whose loop has stopped doesn't host
+
+// ── ANIMALS ─────────────────────────────────────────────────────────────────────────
+// An animal: { id, name, color, x, y, vx, vy, f (facing), t (tier), xp, pts, life, shieldUntil, dashUntil, dashReady, hidden }
+const rnd = (a, b) => a + Math.random() * (b - a);
+const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+const R = (t) => TIERS[Math.max(0, Math.min(5, t | 0))].r;
+const canHide = (a) => a.t <= HIDE_MAX && !!inAny(MAP.bushes, a.x, a.y, -R(a.t) * 0.4);
+
+/** Move toward (tx, ty) at this tier's speed, slowed by mud and water; wolves and bears can't push into bushes. */
+function moveAnimal(a, tx, ty, dt, now) {
+  const tier = TIERS[a.t], dashing = now < a.dashUntil;
+  let sp = tier.speed * (dashing ? CONFIG.dashSpeed : 1);
+  if (a.t < 5) { if (inAny(MAP.ponds, a.x, a.y)) sp *= CONFIG.waterSlow[a.t]; else if (inAny(MAP.mud, a.x, a.y)) sp *= CONFIG.mudSlow[a.t]; }
+  const dx = tx - a.x, dy = ty - a.y, d = Math.hypot(dx, dy) || 1, want = sp * Math.min(1, d / (tier.r + 24)); // ease off near the target
+  const k = 1 - Math.exp(-(dashing ? 14 : 8) * dt);
+  a.vx += ((dx / d) * want - a.vx) * k; a.vy += ((dy / d) * want - a.vy) * k;
+  a.x = Math.max(tier.r, Math.min(W - tier.r, a.x + a.vx * dt)); a.y = Math.max(tier.r, Math.min(W - tier.r, a.y + a.vy * dt));
+  if (a.t > HIDE_MAX && a.t < 5) for (const b of MAP.bushes) { // too big for a bush: slide around it
+    const bx = a.x - b.x, by = a.y - b.y, bd = Math.hypot(bx, by) || 1, min = b.r + tier.r * 0.6;
+    if (bd < min) { a.x = b.x + (bx / bd) * min; a.y = b.y + (by / bd) * min; }
+  }
+  if (Math.hypot(a.vx, a.vy) > 20) { let turn = Math.atan2(a.vy, a.vx) - a.f; turn = Math.atan2(Math.sin(turn), Math.cos(turn)); a.f += turn * Math.min(1, dt * 10); }
+  a.hidden = canHide(a);
+  a.xp -= CONFIG.hunger[a.t] * dt; // big animals get hungry: keep eating or shrink
+}
+/** A hungry animal whose bar ran out drops a tier (with half a bar). */
+function starved(a) { if (a.xp > 0 || !CONFIG.hunger[a.t]) { a.xp = Math.max(0, a.xp); return false; } a.t--; a.xp = (TIERS[a.t].need || 0) * 0.5; return true; }
+function tryDash(a, now) { if (now < a.dashReady) return false; a.dashUntil = now + CONFIG.dashMs; a.dashReady = now + CONFIG.dashCooldown; return true; }
+/** Wire shape of an animal (my `a`, or one bot in `bots`). */
+const wire = (a) => ({ al: a.alive ? 1 : 0, x: Math.round(a.x), y: Math.round(a.y), f: +a.f.toFixed(2), t: a.t, xp: Math.max(0, Math.round(a.xp)), p: a.pts,
+  h: a.hidden ? 1 : 0, s: performance.now() < a.shieldUntil ? 1 : 0, d: performance.now() < a.dashUntil ? 1 : 0, l: a.life });
+
+// ── EATING ──────────────────────────────────────────────────────────────────────────
+/** Can `a` eat `b` right now? Lower on the chain, not shielded, and if `b` hides in a bush, only a small hunter can reach it. */
+const canEat = (a, b) => b.alive && a.t > b.t && !b.s && !(b.h && a.t > HIDE_MAX);
+/** Does `a` touch `b` enough to bite? */
+const touches = (a, b, slack = 0) => dist(a, b) < R(a.t) + R(b.t) * CONFIG.bitePad + slack;
+
+/** Everyone's latest true position, by id (for the host's checks): me, live players' published entities, bots. */
+function animalById(id) {
+  if (id === me.id) return { ...wire(me), alive: me.alive, s: performance.now() < me.shieldUntil, h: me.hidden };
+  if (isHost() && world.bots.has(id)) { const b = world.bots.get(id); return { ...wire(b), alive: b.alive, s: performance.now() < b.shieldUntil, h: b.hidden }; }
+  const p = S.entities.players?.[id], a = p && parseOnce("a:" + id, p.a, null);
+  return a && livePlayers().includes(id) ? { ...a, alive: !!a.al, s: !!a.s, h: !!a.h } : null;
+}
+/** HOST: `eaterId` says it bit `victimId` (at life number `life`). Check it, then tell everyone. */
+const bitesDone = new Map(); // "victim:life" -> time: a repeat bite is ignored
+function applyBite(eaterId, victimId, life) {
+  const e = animalById(eaterId), v = animalById(victimId), key = victimId + ":" + life;
+  if (!e || !v || !e.alive || v.l !== life || bitesDone.has(key) || !canEat(e, v)) return;
+  if (!touches(e, v, eaterId === me.id || world.bots.has(eaterId) ? 4 : 110)) return; // people's positions are ~0.1s old: allow slack
+  bitesDone.set(key, performance.now());
+  const msg = { to: victimId, by: eaterId, l: life, vt: v.t, et: e.t, x: v.x, y: v.y, xp: CONFIG.meatXp[v.t], pts: CONFIG.points[v.t], en: nameOf(eaterId), vn: nameOf(victimId) };
+  net.send("eaten", msg); onEaten(msg);
+}
+/** "eaten" (from the host, or the host's own call): effects for all; the victim drops a tier, the eater grows. */
+function onEaten(msg) {
+  if (!msg) return;
+  burst(msg.x, msg.y, "#e8553a", 18); burst(msg.x, msg.y, "#fff", 8);
+  if (msg.to === me.id && msg.l === me.life && me.alive) die(msg);
+  if (msg.by === me.id && me.alive) { gain(me, msg.xp, msg.pts); popText(`+${msg.pts}`, me.x, me.y - R(me.t) - 10); toast(`You ate ${msg.vn}!`); sfx("chomp"); }
+  if (isHost()) {
+    const vb = world.bots.get(msg.to); if (vb && vb.life === msg.l) knockDown(vb);
+    const eb = world.bots.get(msg.by); if (eb) gain(eb, msg.xp, msg.pts);
+  }
+}
+/** Add xp (and points); evolve when the bar is full. */
+function gain(a, xp, pts) {
+  a.xp += xp; a.pts += pts;
+  if (a.t < 5 && a.xp >= TIERS[a.t].need) {
+    a.t++; a.xp = CONFIG.startXp[a.t]; a.best = Math.max(a.best || 0, a.t);
+    burst(a.x, a.y, "#ffd166", 30); ring(a.x, a.y, R(a.t));
+    if (a === me) { toast(`You evolved into a ${TIERS[a.t].name}!`); sfx("evolve"); publish(true); }
+  }
+}
+/** Eaten (a bot, on the host): one tier down, back in somewhere safe. */
+function knockDown(b) {
+  b.life++; b.t = Math.max(0, b.t - 1); b.xp = 0; b.alive = false; b.backAt = performance.now() + 1400;
+}
+function respawn(a) {
+  const at = safeSpot(a.t);
+  Object.assign(a, { x: at.x, y: at.y, vx: 0, vy: 0, alive: true, shieldUntil: performance.now() + CONFIG.shieldMs, dashUntil: 0, dashReady: 0 });
+}
+/** A spot at least 380px from anything that could eat this tier. */
+function safeSpot(t) {
+  const hunters = allAnimals().filter((o) => o.t > t);
+  for (let tries = 0; tries < 40; tries++) {
+    const p = { x: rnd(80, W - 80), y: rnd(80, W - 80) };
+    if (!inAny(MAP.ponds, p.x, p.y) && !inAny(MAP.bushes, p.x, p.y) && hunters.every((o) => dist(o, p) > 380)) return p;
+  }
+  return { x: rnd(80, W - 80), y: rnd(80, W - 80) };
+}
+
+// ── WORLD (HOST) ────────────────────────────────────────────────────────────────────
+const FOOD_FIELDS = 3, PER_FIELD = Math.ceil(CONFIG.berries / FOOD_FIELDS); // berries live in shared fields food0..food2 as {v, b}
+const berry = () => {
+  for (let tries = 0; tries < 20; tries++) { // most grow at the edge of a bush
+    const b = MAP.bushes[Math.floor(Math.random() * MAP.bushes.length)], a = rnd(0, 6.28), near = Math.random() < 0.65;
+    const x = near ? b.x + Math.cos(a) * (b.r + rnd(8, 40)) : rnd(30, W - 30), y = near ? b.y + Math.sin(a) * (b.r + rnd(8, 40)) : rnd(30, W - 30);
+    if (x > 20 && y > 20 && x < W - 20 && y < W - 20 && !inAny(MAP.ponds, x, y)) return [Math.round(x), Math.round(y)];
+  }
+  return [Math.round(rnd(30, W - 30)), Math.round(rnd(30, W - 30))];
+};
+const world = { food: [], v: [], bots: new Map(), wasHost: false, dirty: new Set(), lastFood: 0, lastBots: 0, lastSpawn: 0 };
+
+/** Become host: take over the berries and bots exactly as state has them. */
+function adoptWorld() {
+  world.food = []; world.v = [];
+  for (let k = 0; k < FOOD_FIELDS; k++) {
+    const f = shared("food" + k, null);
+    world.food.push(Array.isArray(f?.b) ? f.b.slice(0, PER_FIELD).map((p) => [p[0], p[1]]) : []); world.v.push(f?.v || 0);
+    while (world.food[k].length < PER_FIELD) { world.food[k].push(berry()); world.dirty.add(k); }
+  }
+  world.bots.clear();
+  const now = performance.now();
+  for (const b of shared("bots", [])) {
+    world.bots.set(b.i, Object.assign(newAnimal(b.i, b.n, b.c, b.t), { x: b.x, y: b.y, f: b.f || 0, xp: b.xp || 0, pts: b.p || 0, life: b.l || 0, alive: !!b.al,
+      backAt: now + 1200, shieldUntil: b.s ? now + 1000 : 0, think: 0, target: { x: b.x, y: b.y }, aggr: rnd(0.55, 0.95), hideUntil: 0 })); // aggr isn't on the wire: without it an adopted bot never hunts
+  }
+}
+function newAnimal(id, name, color, t) {
+  return { id, name, color, x: W / 2, y: W / 2, vx: 0, vy: 0, f: rnd(0, 6.28), t, xp: 0, pts: 0, life: 0, alive: false, shieldUntil: 0, dashUntil: 0, dashReady: 0, hidden: false, best: t };
+}
+function spawnBot(id) {
+  const used = new Set([...world.bots.values()].map((b) => b.name)), colors = takenColors();
+  const b = newAnimal(id, BOT_NAMES.find((n) => !used.has(n)) || "Critter", COLORS.find((c) => !colors.has(c) && c !== me.color) || COLORS[Math.floor(Math.random() * COLORS.length)],
+    CONFIG.botTiers[Math.floor(Math.random() * CONFIG.botTiers.length)]);
+  Object.assign(b, { think: 0, target: { x: W / 2, y: W / 2 }, aggr: rnd(0.55, 0.95), hideUntil: 0 });
+  respawn(b); world.bots.set(id, b);
+}
+/** A "berry" intent (or my own / a bot's bite): move that berry somewhere new, if it's still there and the eater is near it. */
+function applyBerry(from, msg) {
+  const list = Number.isInteger(msg.k) ? world.food[msg.k] : null;
+  if (!list) return;
+  const i = list.findIndex((p) => p[0] === msg.x && p[1] === msg.y);
+  if (i < 0) return;
+  if (from !== "bot" && from !== me.id) { const a = animalById(from); if (!a || Math.hypot(a.x - msg.x, a.y - msg.y) > R(a.t) + 140) return; } // too far: refuse
+  list[i] = berry(); world.dirty.add(msg.k);
+}
+
+/** One bot's brain: run from hunters (into a bush if it fits), chase what it can eat, else graze. */
+function thinkBot(b, others, now) {
+  if (!b.target) b.target = { x: b.x, y: b.y };
+  // Blocked (a wolf or bear pushing into a bush for a berry behind it): walk somewhere else for a while.
+  const moved = b.lastAt ? dist(b, b.lastAt) : 99; b.lastAt = { x: b.x, y: b.y };
+  if (moved < 12 && dist(b.target, b) > R(b.t) + 6 && !(b.hideUntil > now && b.hidden)) { b.stuckUntil = now + 2500; b.target = { x: rnd(100, W - 100), y: rnd(100, W - 100) }; }
+  const sight = CONFIG.botSight + b.t * 30;
+  let threat = null, prey = null, td = sight, pd = sight + 80;
+  for (const o of others) {
+    if (!o.alive || o.id === b.id) continue;
+    const d = dist(o, b);
+    if (o.t > b.t && d < td && !(o.h && d > 80) && Math.random() > CONFIG.botMiss) { td = d; threat = o; }
+    if (canEat(b, o) && d < pd && !(o.h && d > 70)) { pd = d; prey = o; }
+  }
+  if (b.hideUntil > now && b.hidden) { b.target = { x: b.x, y: b.y }; if (!threat || td > 260) b.hideUntil = Math.min(b.hideUntil, now + 600); return; } // sit still in the leaves
+  if (threat && td < 300) {
+    const bush = b.t <= HIDE_MAX && MAP.bushes.filter((c) => dist(c, b) < 260 && dist(c, threat) > dist(c, b)).sort((p, q) => dist(p, b) - dist(q, b))[0];
+    if (bush) { b.target = { x: bush.x, y: bush.y }; b.hideUntil = now + rnd(1500, 3500); }
+    else { const a = Math.atan2(b.y - threat.y, b.x - threat.x) + rnd(-0.5, 0.5), keep = (v) => Math.max(60, Math.min(W - 60, v)); b.target = { x: keep(b.x + Math.cos(a) * 400), y: keep(b.y + Math.sin(a) * 400) }; } // away, but along the fence rather than into it
+    if (td < 170) tryDash(b, now);
+    return;
+  }
+  if (now < b.stuckUntil) return; // still walking off from what blocked it
+  if (prey && Math.random() < b.aggr) {
+    b.target = { x: prey.x + (prey.vx || 0) * 0.25, y: prey.y + (prey.vy || 0) * 0.25 };
+    if (pd < 170 && Math.random() < 0.5) tryDash(b, now);
+    return;
+  }
+  let best = null, bd = 520; // graze: the nearest berry, now and then a new direction
+  for (const list of world.food) for (const p of list) { const d = Math.abs(p[0] - b.x) + Math.abs(p[1] - b.y); if (d < bd) { bd = d; best = p; } }
+  if (best && Math.random() > 0.08) b.target = { x: best[0], y: best[1] };
+  else if (dist(b.target, b) < 40 || Math.random() < 0.1) b.target = { x: rnd(100, W - 100), y: rnd(100, W - 100) };
+}
+
+/** A bot (or the attract autopilot) eats what it touches. Bot bites are checked by the host like anyone's. */
+function botEats(b, now) {
+  for (const { k, p } of berriesNear(b)) { gain(b, CONFIG.berryXp[b.t], 1); applyBerry("bot", { k, x: p[0], y: p[1] }); }
+  for (const o of frameAll) if (o.id !== b.id && canEat(b, o) && touches(b, o)) applyBite(b.id, o.id, o.l);
+}
+
+function hostTick(dt, now) {
+  if (!world.wasHost) { adoptWorld(); world.wasHost = true; }
+  const humans = livePlayers().length - (ATTRACT ? 1 : 0);
+  const wantBots = Math.max(0, CONFIG.seats - humans);
+  if (world.bots.size < wantBots && now - world.lastSpawn > 600) { spawnBot("b" + Math.random().toString(36).slice(2, 6)); world.lastSpawn = now; }
+  if (world.bots.size > wantBots) { const [id] = world.bots.keys(); world.bots.delete(id); }
+  for (const b of world.bots.values()) {
+    if (!b.alive) { if (now > b.backAt) respawn(b); continue; }
+    if (now > b.think) { b.think = now + rnd(170, 330); thinkBot(b, frameAll, now); }
+    moveAnimal(b, b.target.x, b.target.y, dt, now);
+    if (starved(b)) burst(b.x, b.y, "#c9b48a", 14);
+    botEats(b, now);
+  }
+  if (now - world.lastBots > 100) { // ~10/s, one message for every bot
+    world.lastBots = now;
+    net.setShared("bots", JSON.stringify([...world.bots.values()].map((b) => ({ i: b.id, n: b.name, c: b.color, ...wire(b) }))));
+  }
+  if (now - world.lastFood > 200 && world.dirty.size) { // only the berry fields that changed, at most 5/s
+    world.lastFood = now;
+    for (const k of world.dirty) { world.v[k] = Math.max(world.v[k], shared("food" + k, {}).v || 0) + 1; net.setShared("food" + k, JSON.stringify({ v: world.v[k], b: world.food[k] })); }
+    world.dirty.clear();
+  }
+  for (const [key, at] of bitesDone) if (now - at > 10000) bitesDone.delete(key);
+}
+
+// ── ME ──────────────────────────────────────────────────────────────────────────────
+const myName = (() => { try { return localStorage.getItem("mpa-name") || ""; } catch { return ""; } })() ||
+  ["Swift", "Sly", "Fuzzy", "Brave", "Lucky", "Sneaky"][Math.floor(Math.random() * 6)] + " " + ["Whisker", "Paw", "Tail", "Fang", "Snout", "Ears"][Math.floor(Math.random() * 6)];
+Party.state = () => { if (!me.id || !me.alive && !me.pts) return { ready: !!me.id, over: false, done: false, out: false, score: 0, note: "Get ready…" };
+  return { ready: true, over: false, done: false, out: false, score: me.pts, note: me.pts + " pts · " + TIERS[me.t].name }; };
+const me = Object.assign(newAnimal("", myName, COLORS[0], 0), { mine: true, lastSend: 0, berried: new Map(), bit: new Map(), lastSubmit: 0, submitted: 0, killer: "", best: 0 });
+const aim = { sx: 0, sy: 0, x: 0, y: 0, stop: true }; // the pointer on screen (from the center) and in the world; stop = stand still (no pointer yet, or the touch finger lifted)
+
+function startRun() {
+  Object.assign(me, { t: ATTRACT ? 3 : Math.min(1, Party.boost), xp: 0, pts: 0, best: ATTRACT ? 3 : 0, killer: "", submitted: 0 });
+  me.life++; respawn(me); cam.x = me.x; cam.y = me.y;
+  $("over").hidden = true;
+  publish(true);
+}
+function publish(force) {
+  const now = performance.now();
+  if (!force && now - me.lastSend < 80) return; // ~12/s
+  me.lastSend = now;
+  net.me.set("a", JSON.stringify(wire(me)));
+}
+function dash() { if (me.alive && tryDash(me, performance.now())) { sfx("dash"); publish(true); } }
+
+const K = { l: 0, r: 0, u: 0, d: 0, used: false }; // arrows/WASD steer too (Chromebook trackpads)
+const KMAP = { ArrowLeft: "l", a: "l", A: "l", ArrowRight: "r", d: "r", D: "r", ArrowUp: "u", w: "u", W: "u", ArrowDown: "d", s: "d", S: "d" };
+addEventListener("keydown", (e) => { const k = KMAP[e.key]; if (k) { K[k] = 1; K.used = true; e.preventDefault(); } });
+addEventListener("keyup", (e) => { const k = KMAP[e.key]; if (k) K[k] = 0; });
+addEventListener("blur", () => { K.l = K.r = K.u = K.d = 0; });
+function myTick(dt, now) {
+  if (!me.alive) return;
+  if (ATTRACT) { // the preview drives your animal with the bot brain
+    if (!me.think || now > me.think) { me.think = now + 250; me.aggr = 1; thinkBot(me, frameAll, now); }
+    aim.x = me.target.x; aim.y = me.target.y;
+  } else if (K.used) { const kx = K.r - K.l, ky = K.d - K.u, L = Math.hypot(kx, ky) || 1; aim.x = me.x + (kx / L) * (kx || ky ? 300 : 0); aim.y = me.y + (ky / L) * (kx || ky ? 300 : 0); }
+  else if (aim.stop) { aim.x = me.x; aim.y = me.y; } // touch: the finger is up, so stand still
+  else { aim.x = cam.x + aim.sx / cam.z; aim.y = cam.y + aim.sy / cam.z; } // the spot under the pointer, through the camera (near a wall the camera stops following)
+  { const T = TIERS[me.t], sp = T.speed; T.speed = sp * Party.mul(); try { moveAnimal(me, aim.x, aim.y, dt, now); } finally { T.speed = sp; } }
+  if (starved(me)) { toast(`Too hungry: back to ${TIERS[me.t].name}`); burst(me.x, me.y, "#c9b48a", 14); publish(true); }
+  // berries: mine at once, the host moves them
+  for (const { k, p } of berriesNear(me)) {
+    const key = p[0] + "," + p[1];
+    if (me.berried.has(key)) continue;
+    me.berried.set(key, now); gain(me, CONFIG.berryXp[me.t], 1); sfx("berry");
+    if (isHost()) applyBerry(me.id, { k, x: p[0], y: p[1] }); else net.send("berry", { k, x: p[0], y: p[1] });
+  }
+  // bites: I decide I touched something smaller; the host checks it
+  for (const o of frameAll) {
+    if (o.id === me.id || !canEat(me, o) || !touches(me, o)) continue;
+    const key = o.id + ":" + o.l;
+    if (me.bit.has(key) && now - me.bit.get(key) < 700) continue;
+    me.bit.set(key, now); chomp(o.x, o.y);
+    if (isHost()) applyBite(me.id, o.id, o.l); else net.send("bite", { to: o.id, l: o.l });
+  }
+  if (me.pts > me.submitted && board && now - me.lastSubmit > 30000) { me.lastSubmit = now; me.submitted = me.pts; board.submit(me.pts).catch(() => null); }
+  publish(false);
+}
+/** I was eaten (the host checked it): one tier down, or out if I was a mouse. */
+function die(msg) {
+  me.life++; me.killer = msg.en || "something"; shake = 16; sfx("ouch");
+  if (!ATTRACT && Party.shields > 0 && me.t > 0) { Party.shields--; respawn(me); toast(`SHIELD! You're still a ${TIERS[me.t].name}`); publish(true); return; }
+  if (!ATTRACT && me.t === 0) { respawn(me); toast(`Eaten by ${me.killer}! Back as a mouse. Your points stay.`); publish(true); return; } // Spitz Knockout: never out
+  if (me.t > 0) { me.t--; me.xp = 0; respawn(me); toast(`Eaten by ${me.killer}! Back to ${TIERS[me.t].name}`); publish(true); return; }
+  me.alive = false; publish(true);
+  if (ATTRACT) { setTimeout(startRun, 800); return; }
+  showOver();
+}
+/** Berries touching an animal. */
+function berriesNear(a) {
+  const out = [], r = R(a.t) + 4, host = isHost();
+  for (let k = 0; k < FOOD_FIELDS; k++) for (const p of host ? world.food[k] || [] : shared("food" + k, {}).b || []) {
+    const dx = p[0] - a.x, dy = p[1] - a.y;
+    if (dx * dx + dy * dy < r * r) out.push({ k, p });
+  }
+  return out;
+}
+
+/** Everyone in the room this frame (eased for others, exact for me and the host's bots). Rebuilt every frame. */
+let frameAll = [];
+const eased = new Map(); // id -> drawn copy
+function gatherAnimals(dt) {
+  const out = [], seen = new Set(), k = 1 - Math.pow(0.0004, dt);
+  const add = (id, name, color, a, exact, isBot) => {
+    seen.add(id);
+    let e = eased.get(id);
+    if (!e || exact || Math.hypot(a.x - e.x, a.y - e.y) > 300 || a.l !== e.l) { e = { ...a, id, name, color, bot: isBot, vx: 0, vy: 0 }; eased.set(id, e); }
+    else {
+      const px = e.x, py = e.y; e.x += (a.x - e.x) * k; e.y += (a.y - e.y) * k;
+      e.vx = (e.x - px) / Math.max(dt, 0.001); e.vy = (e.y - py) / Math.max(dt, 0.001);
+      let turn = a.f - e.f; turn = Math.atan2(Math.sin(turn), Math.cos(turn)); e.f += turn * Math.min(1, dt * 10);
+      Object.assign(e, { t: a.t, xp: a.xp, p: a.p, h: a.h, s: a.s, d: a.d, l: a.l, al: a.al, name, color });
+    }
+    e.alive = !!a.al;
+    out.push(e);
+  };
+  const live = new Set(livePlayers());
+  for (const [id, p] of Object.entries(S.entities.players || {})) {
+    if (id === me.id || !live.has(id)) continue; // a closed tab stays in state ~30s: skip it
+    const a = parseOnce("a:" + id, p.a, null);
+    if (a && a.al) add(id, p.n || "Player", p.c || "#fff", a, false, false);
+  }
+  if (isHost()) { for (const b of world.bots.values()) if (b.alive) { const w = wire(b); out.push(Object.assign(w, { id: b.id, name: b.name, color: b.color, bot: true, alive: true, vx: b.vx, vy: b.vy, f: b.f, x: b.x, y: b.y })); seen.add(b.id); eased.delete(b.id); } }
+  else for (const b of shared("bots", [])) if (b.al) add(b.i, b.n, b.c, b, false, true);
+  for (const id of eased.keys()) if (!seen.has(id)) eased.delete(id);
+  if (me.alive) out.push(Object.assign(wire(me), { id: me.id, name: myName, color: me.color, mine: true, alive: true, vx: me.vx, vy: me.vy, f: me.f, x: me.x, y: me.y }));
+  return out;
+}
+const allAnimals = () => frameAll;
+const nameOf = (id) => id === me.id ? myName : (S.entities.players?.[id] || {}).n || world.bots.get(id)?.name || (shared("bots", []).find((b) => b.i === id) || {}).n || "Someone";
+const takenColors = () => new Set([...Object.entries(S.entities.players || {}).filter(([id]) => id !== net.sessionId).map(([, p]) => p.c), ...(isHost() ? [...world.bots.values()].map((b) => b.color) : shared("bots", []).map((b) => b.c))]);
+
+// ── DRAW ────────────────────────────────────────────────────────────────────────────
+const cv = document.getElementById("game"), ctx = cv.getContext("2d");
+let SW = 0, SH = 0, DPR = 1;
+function fit() { DPR = Math.min(2, devicePixelRatio || 1); SW = innerWidth; SH = innerHeight; cv.width = SW * DPR; cv.height = SH * DPR; }
+addEventListener("resize", fit); addEventListener("orientationchange", fit); fit();
+const cam = { x: W / 2, y: W / 2, z: 1 };
+let shake = 0;
+const fx = { parts: [], texts: [], rings: [] };
+function burst(x, y, color, n) { for (let i = 0; i < n; i++) { const a = rnd(0, 6.28), s = rnd(60, 300); fx.parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: rnd(0.35, 0.75), color, r: rnd(2.5, 6) }); } }
+const popText = (text, x, y) => fx.texts.push({ text, x, y, life: 1 });
+const ring = (x, y, r) => fx.rings.push({ x, y, r, life: 1 });
+const chomp = (x, y) => fx.rings.push({ x, y, r: 10, life: 0.4, chomp: true });
+
+function draw(dt, t) {
+  const focus = me.alive ? me : cam, r = R(me.t);
+  const zoom = Math.sqrt(SW * SH) / (ATTRACT ? 560 : 580 + r * 9); // by screen area, so a tall phone sees as much as a laptop, roughly
+  cam.z += (zoom - cam.z) * Math.min(1, dt * 2);
+  const hw = SW / 2 / cam.z - 40, hh = SH / 2 / cam.z - 40; // follow me, but don't drift far past the edge of the meadow
+  const tx = hw * 2 < W ? Math.max(hw, Math.min(W - hw, focus.x)) : W / 2, ty = hh * 2 < W ? Math.max(hh, Math.min(W - hh, focus.y)) : W / 2;
+  cam.x += (tx - cam.x) * Math.min(1, dt * 6); cam.y += (ty - cam.y) * Math.min(1, dt * 6);
+  shake = Math.max(0, shake - dt * 40);
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  ctx.fillStyle = "#4f7f3a"; ctx.fillRect(0, 0, SW, SH);  // the forest beyond the fence
+  ctx.setTransform(DPR * cam.z, 0, 0, DPR * cam.z, DPR * (SW / 2 - cam.x * cam.z + rnd(-1, 1) * shake), DPR * (SH / 2 - cam.y * cam.z + rnd(-1, 1) * shake));
+  drawMeadow(t);
+  for (let k = 0; k < FOOD_FIELDS; k++) for (const p of isHost() ? world.food[k] || [] : shared("food" + k, {}).b || []) { // berries
+    if (me.berried.has(p[0] + "," + p[1])) continue;
+    const bob = Math.sin(t * 3 + p[0]) * 0.8;
+    ctx.fillStyle = "#3f8f2f"; ctx.beginPath(); ctx.ellipse(p[0] + 3, p[1] - 6, 4, 2, -0.6, 0, 6.28); ctx.fill();
+    ctx.fillStyle = "#c81d4e"; ctx.beginPath(); ctx.arc(p[0] - 2.5, p[1] + bob, 4.5, 0, 6.28); ctx.arc(p[0] + 3, p[1] + 1 + bob, 4.5, 0, 6.28); ctx.fill();
+    ctx.fillStyle = "#ff8fb0"; ctx.beginPath(); ctx.arc(p[0] - 3.5, p[1] - 1.5 + bob, 1.4, 0, 6.28); ctx.fill();
+  }
+  const list = frameAll.filter((a) => a.mine || !a.h || dist(a, me) < 80).sort((a, b) => a.t - b.t); // hidden in a bush: only seen from close by
+  for (const a of list) if (a.t === 5) continue; else drawAnimal(a, t);
+  drawBushes(t);
+  for (const a of list) if (a.t === 5) drawAnimal(a, t); // dragons fly above the bushes
+  for (const a of list) if (a.mine && a.h) { ctx.globalAlpha = 0.55; drawAnimal(a, t); ctx.globalAlpha = 1; } // me through the leaves
+  for (const a of list) drawLabel(a, t);
+  for (let i = fx.parts.length - 1; i >= 0; i--) {
+    const p = fx.parts[i]; p.life -= dt; if (p.life <= 0) { fx.parts.splice(i, 1); continue; }
+    p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 0.93; p.vy *= 0.93;
+    ctx.globalAlpha = Math.min(1, p.life * 2); ctx.fillStyle = p.color; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 6.28); ctx.fill();
+  }
+  for (let i = fx.rings.length - 1; i >= 0; i--) {
+    const f = fx.rings[i]; f.life -= dt * (f.chomp ? 1 : 1.4); if (f.life <= 0) { fx.rings.splice(i, 1); continue; }
+    ctx.globalAlpha = Math.min(1, f.life * 2); ctx.strokeStyle = f.chomp ? "#fff" : "#ffd166"; ctx.lineWidth = f.chomp ? 4 : 6;
+    ctx.beginPath(); ctx.arc(f.x, f.y, f.r + (1 - f.life) * (f.chomp ? 30 : 90), 0, 6.28); ctx.stroke();
+  }
+  ctx.globalAlpha = 1; ctx.textAlign = "center"; ctx.font = "900 24px system-ui, sans-serif"; ctx.lineWidth = 5; ctx.strokeStyle = "#24331c";
+  for (let i = fx.texts.length - 1; i >= 0; i--) {
+    const f = fx.texts[i]; f.life -= dt; if (f.life <= 0) { fx.texts.splice(i, 1); continue; }
+    f.y -= 40 * dt; ctx.globalAlpha = Math.min(1, f.life * 2); ctx.strokeText(f.text, f.x, f.y); ctx.fillStyle = "#ffd166"; ctx.fillText(f.text, f.x, f.y); ctx.globalAlpha = 1;
+  }
+}
+
+/** Grass, mud, ponds and the fence (the same on every screen). */
+function drawMeadow(t) {
+  ctx.fillStyle = "#86c160"; ctx.fillRect(0, 0, W, W);
+  const rr = mulberry32(7);
+  ctx.fillStyle = "#8fc968"; for (let i = 0; i < W / 40; i++) { ctx.beginPath(); ctx.arc(rr() * W, rr() * W, 60 + rr() * 110, 0, 6.28); ctx.fill(); } // lighter patches
+  ctx.fillStyle = "#6f9e4c"; for (let i = 0; i < W / 9; i++) { const x = rr() * W, y = rr() * W; ctx.fillRect(x, y, 2, 7); ctx.fillRect(x + 4, y + 2, 2, 5); } // grass tufts
+  ctx.fillStyle = "#f6f0d0"; for (let i = 0; i < W / 30; i++) { const x = rr() * W, y = rr() * W; ctx.beginPath(); ctx.arc(x, y, 3, 0, 6.28); ctx.fill(); } // daisies
+  for (const m of MAP.mud) { ctx.fillStyle = "#8a6440"; ctx.beginPath(); ctx.arc(m.x, m.y, m.r + 6, 0, 6.28); ctx.fill(); }
+  for (const m of MAP.mud) { ctx.fillStyle = "#6e4e30"; ctx.beginPath(); ctx.arc(m.x, m.y, m.r, 0, 6.28); ctx.fill(); }
+  ctx.fillStyle = "#5a3e25"; for (const m of MAP.mud) for (let i = 0; i < 5; i++) { ctx.beginPath(); ctx.ellipse(m.x + Math.cos(i * 2.4 + m.g) * m.r * 0.55, m.y + Math.sin(i * 2.4 + m.g) * m.r * 0.5, 9, 5, i, 0, 6.28); ctx.fill(); }
+  for (const p of MAP.ponds) { ctx.fillStyle = "#d9c98f"; ctx.beginPath(); ctx.arc(p.x, p.y, p.r + 10, 0, 6.28); ctx.fill(); }
+  for (const p of MAP.ponds) { ctx.fillStyle = "#3d93c9"; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 6.28); ctx.fill(); }
+  for (const p of MAP.ponds) { ctx.fillStyle = "#5bb3e0"; ctx.beginPath(); ctx.arc(p.x - p.r * 0.1, p.y - p.r * 0.1, p.r * 0.72, 0, 6.28); ctx.fill(); }
+  ctx.strokeStyle = "#ffffff55"; ctx.lineWidth = 3;
+  for (const p of MAP.ponds) { const w = (t * 0.6 + p.g * 0.3) % 1; ctx.beginPath(); ctx.arc(p.x + p.r * 0.2, p.y, p.r * 0.2 + w * p.r * 0.4, 0, 6.28); ctx.globalAlpha = 1 - w; ctx.stroke(); ctx.globalAlpha = 1; }
+  ctx.strokeStyle = "#8a5a32"; ctx.lineWidth = 10; ctx.strokeRect(-5, -5, W + 10, W + 10); // the fence
+  ctx.fillStyle = "#a8743f"; for (let g = 0; g <= W; g += 80) { ctx.fillRect(g - 6, -14, 12, 18); ctx.fillRect(g - 6, W - 4, 12, 18); ctx.fillRect(-14, g - 6, 18, 12); ctx.fillRect(W - 4, g - 6, 18, 12); }
+}
+function drawBushes(t) {
+  const meIn = me.alive && me.hidden && inAny(MAP.bushes, me.x, me.y, -R(me.t) * 0.4);
+  const rustle = new Set(frameAll.filter((a) => a.h && !a.mine).map((a) => inAny(MAP.bushes, a.x, a.y)));
+  for (const b of MAP.bushes) {
+    const wob = rustle.has(b) ? Math.sin(t * 22 + b.x) * 2.5 : 0;
+    ctx.globalAlpha = b === meIn ? 0.55 : 1;
+    ctx.fillStyle = "#2f6b2a"; ctx.beginPath(); ctx.arc(b.x + wob, b.y + 4, b.r, 0, 6.28); ctx.fill();
+    for (let i = 0; i < 6; i++) { const a = i * 1.047 + b.x; ctx.fillStyle = i % 2 ? "#3f8a35" : "#4c9c3f"; ctx.beginPath(); ctx.arc(b.x + Math.cos(a) * b.r * 0.5 + wob, b.y + Math.sin(a) * b.r * 0.5, b.r * 0.55, 0, 6.28); ctx.fill(); }
+    ctx.fillStyle = "#68b852"; ctx.beginPath(); ctx.arc(b.x - b.r * 0.25 + wob, b.y - b.r * 0.3, b.r * 0.35, 0, 6.28); ctx.fill();
+    ctx.globalAlpha = 1;
+  }
+}
+
+/** One animal, seen from above, facing a.f. Drawn from simple shapes; every tier looks different. */
+function drawAnimal(a, t) {
+  const r = R(a.t), moving = Math.hypot(a.vx || 0, a.vy || 0) > 30, step = moving ? Math.sin(t * 16 + a.x * 0.05) : 0;
+  if (a.s && Math.floor(t * 10) % 2) ctx.globalAlpha *= 0.45; // just spawned: blinking, can't be eaten
+  const flying = a.t === 5;
+  ctx.fillStyle = "#00000030"; ctx.beginPath(); ctx.ellipse(a.x + (flying ? 14 : 2), a.y + (flying ? 18 : 4), r * 1.2, r * 0.85, 0, 0, 6.28); ctx.fill();
+  if (!a.mine && me.alive) { // how this one relates to me: red ring = it can eat you, green = you can eat it
+    const danger = a.t > me.t && !(me.hidden && a.t > HIDE_MAX), food = canEat(me, a);
+    if (danger || food) { ctx.strokeStyle = danger ? `rgba(230,40,30,${0.55 + Math.sin(t * 8) * 0.3})` : "rgba(80,220,60,.85)"; ctx.lineWidth = danger ? 4 : 3; ctx.beginPath(); ctx.arc(a.x, a.y, r * 1.45 + 6, 0, 6.28); ctx.stroke(); }
+  }
+  ctx.fillStyle = a.color; ctx.globalAlpha *= 0.5; ctx.beginPath(); ctx.arc(a.x, a.y, r * 1.25, 0, 6.28); ctx.fill(); ctx.globalAlpha /= 0.5; // who it is: a disc in its player color
+  if (a.d) { ctx.fillStyle = "#ffffff55"; for (let i = 1; i <= 3; i++) { ctx.beginPath(); ctx.arc(a.x - Math.cos(a.f) * r * i * 0.7, a.y - Math.sin(a.f) * r * i * 0.7, r * (1 - i * 0.22), 0, 6.28); ctx.fill(); } }
+  ctx.save(); ctx.translate(a.x, a.y); ctx.rotate(a.f);
+  const el = (x, y, rx, ry, rot, c) => { ctx.fillStyle = c; ctx.beginPath(); ctx.ellipse(x, y, rx, ry, rot || 0, 0, 6.28); ctx.fill(); };
+  const eyes = (x, s, gap) => { el(x, -gap, s, s, 0, "#1b1b1b"); el(x, gap, s, s, 0, "#1b1b1b"); el(x + s * 0.3, -gap - s * 0.3, s * 0.35, s * 0.35, 0, "#fff"); el(x + s * 0.3, gap - s * 0.3, s * 0.35, s * 0.35, 0, "#fff"); };
+  const legs = (c, fx, bx, w) => { for (const [x, s] of [[fx, 1], [bx, -1]]) { el(x + step * 3 * s, -w, r * 0.22, r * 0.16, 0, c); el(x - step * 3 * s, w, r * 0.22, r * 0.16, 0, c); } };
+  if (a.t === 0) { // mouse: grey, big pink ears, a long tail
+    ctx.strokeStyle = "#e8a0a8"; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-r, 0); ctx.quadraticCurveTo(-r * 1.8, Math.sin(t * 6 + a.x) * r * 0.8, -r * 2.6, Math.sin(t * 6 + 1 + a.x) * r * 0.4); ctx.stroke();
+    legs("#e8a0a8", r * 0.5, -r * 0.5, r * 0.6);
+    el(0, 0, r * 1.1, r * 0.75, 0, "#9a9aa6"); el(r * 0.95, 0, r * 0.55, r * 0.5, 0, "#a9a9b4");
+    el(r * 0.55, -r * 0.6, r * 0.42, r * 0.42, 0, "#9a9aa6"); el(r * 0.55, r * 0.6, r * 0.42, r * 0.42, 0, "#9a9aa6");
+    el(r * 0.58, -r * 0.6, r * 0.28, r * 0.28, 0, "#f2b8c0"); el(r * 0.58, r * 0.6, r * 0.28, r * 0.28, 0, "#f2b8c0");
+    eyes(r * 1.15, r * 0.12, r * 0.24); el(r * 1.5, 0, r * 0.12, r * 0.12, 0, "#e8738a");
+  } else if (a.t === 1) { // rabbit: cream, long ears laid back, a puff tail
+    legs("#e9dcc0", r * 0.55, -r * 0.6, r * 0.62);
+    el(-r * 1.05, 0, r * 0.38, r * 0.38, 0, "#fff");
+    el(0, 0, r * 1.1, r * 0.8, 0, "#d9c7a2"); el(r * 0.95, 0, r * 0.55, r * 0.5, 0, "#e3d3b2");
+    el(r * 0.15, -r * 0.32, r * 0.8, r * 0.2, -0.25 + step * 0.05, "#d9c7a2"); el(r * 0.15, r * 0.32, r * 0.8, r * 0.2, 0.25 - step * 0.05, "#d9c7a2");
+    el(r * 0.15, -r * 0.32, r * 0.6, r * 0.1, -0.25, "#f2c4c4"); el(r * 0.15, r * 0.32, r * 0.6, r * 0.1, 0.25, "#f2c4c4");
+    eyes(r * 1.1, r * 0.12, r * 0.25); el(r * 1.48, 0, r * 0.1, r * 0.1, 0, "#d9727f");
+  } else if (a.t === 2 || a.t === 3) { // fox (orange, white-tipped tail) and wolf (blue-grey, bigger)
+    const fox = a.t === 2, fur = fox ? "#e8742c" : "#7f8aa0", dark = fox ? "#3a2416" : "#3c4356", light = fox ? "#fff3e6" : "#d8dde6";
+    const sw = Math.sin(t * 5 + a.y) * 0.3;
+    ctx.save(); ctx.translate(-r * 0.9, 0); ctx.rotate(sw); el(-r * 0.75, 0, r * 0.9, r * (fox ? 0.38 : 0.28), 0, fur); el(-r * 1.45, 0, r * 0.3, r * (fox ? 0.26 : 0.2), 0, fox ? "#fff" : dark); ctx.restore();
+    legs(dark, r * 0.55, -r * 0.55, r * 0.55);
+    el(0, 0, r * 1.05, r * 0.62, 0, fur); el(r * 0.25, 0, r * 0.55, r * 0.35, 0, light);
+    el(r * 0.95, 0, r * 0.5, r * 0.46, 0, fur); el(r * 1.35, 0, r * 0.32, r * 0.2, 0, light);
+    for (const s of [-1, 1]) { ctx.fillStyle = dark; ctx.beginPath(); ctx.moveTo(r * 0.75, s * r * 0.2); ctx.lineTo(r * 0.55, s * r * 0.75); ctx.lineTo(r * 1.05, s * r * 0.35); ctx.fill(); }
+    eyes(r * 1.1, r * 0.1, r * 0.22); el(r * 1.62, 0, r * 0.1, r * 0.1, 0, "#1b1b1b");
+  } else if (a.t === 4) { // bear: brown, round, small ears, a light snout
+    legs("#4a2d1a", r * 0.55, -r * 0.6, r * 0.7);
+    el(0, 0, r * 1.05, r * 0.88, 0, "#7a4a2b"); el(-r * 0.1, 0, r * 0.7, r * 0.55, 0, "#8a5833");
+    el(r * 0.9, 0, r * 0.55, r * 0.55, 0, "#7a4a2b"); el(r * 0.68, -r * 0.48, r * 0.2, r * 0.2, 0, "#5c3620"); el(r * 0.68, r * 0.48, r * 0.2, r * 0.2, 0, "#5c3620");
+    el(r * 1.28, 0, r * 0.25, r * 0.22, 0, "#c9a07a"); el(r * 1.45, 0, r * 0.1, r * 0.09, 0, "#1b1b1b");
+    eyes(r * 1.02, r * 0.08, r * 0.22);
+  } else { // dragon: green, flapping wings, a spiky tail, horns
+    const flap = Math.sin(t * 9 + a.x * 0.01);
+    ctx.strokeStyle = "#2e7d4f"; ctx.lineWidth = r * 0.22; ctx.lineCap = "round"; ctx.beginPath(); ctx.moveTo(-r * 0.6, 0); ctx.quadraticCurveTo(-r * 1.4, Math.sin(t * 4) * r * 0.6, -r * 2.1, Math.sin(t * 4 + 1) * r * 0.3); ctx.stroke();
+    ctx.fillStyle = "#d94a2b"; ctx.beginPath(); ctx.moveTo(-r * 2.1, Math.sin(t * 4 + 1) * r * 0.3 - r * 0.25); ctx.lineTo(-r * 2.55, Math.sin(t * 4 + 1) * r * 0.3); ctx.lineTo(-r * 2.1, Math.sin(t * 4 + 1) * r * 0.3 + r * 0.25); ctx.fill();
+    for (const s of [-1, 1]) {
+      ctx.fillStyle = "#3fa86a"; ctx.beginPath(); ctx.moveTo(r * 0.3, s * r * 0.3); ctx.lineTo(-r * 0.2, s * r * (1.5 + flap * 0.45)); ctx.lineTo(-r * 0.8, s * r * (1.15 + flap * 0.35)); ctx.lineTo(-r * 0.6, s * r * 0.3); ctx.fill();
+      ctx.strokeStyle = "#2e7d4f"; ctx.lineWidth = 2; ctx.stroke();
+    }
+    el(0, 0, r * 0.95, r * 0.55, 0, "#3a9d63"); el(0, 0, r * 0.6, r * 0.25, 0, "#f2a541");
+    el(r * 0.9, 0, r * 0.45, r * 0.38, 0, "#3a9d63"); el(r * 1.25, 0, r * 0.28, r * 0.22, 0, "#48b373");
+    for (const s of [-1, 1]) { ctx.fillStyle = "#f2e6c4"; ctx.beginPath(); ctx.moveTo(r * 0.75, s * r * 0.2); ctx.lineTo(r * 0.35, s * r * 0.55); ctx.lineTo(r * 0.85, s * r * 0.32); ctx.fill(); }
+    ctx.fillStyle = "#e85a2e"; for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.moveTo(r * (0.5 - i * 0.35), -r * 0.08); ctx.lineTo(r * (0.32 - i * 0.35), 0); ctx.lineTo(r * (0.5 - i * 0.35), r * 0.08); ctx.fill(); } // back spikes
+    eyes(r * 1.05, r * 0.09, r * 0.18);
+    if (a.d) { el(r * 1.9, 0, r * 0.45, r * 0.22, 0, "#ffb43c"); el(r * 1.75, 0, r * 0.25, r * 0.12, 0, "#fff3b0"); } // dashing dragons breathe a little fire
+  }
+  ctx.restore(); ctx.globalAlpha = 1;
+}
+function drawLabel(a, t) {
+  if (ATTRACT && !a.mine) return;
+  const r = R(a.t), label = a.mine ? (ATTRACT ? a.name : "You") : a.name;
+  ctx.font = `800 ${Math.max(12, r * 0.55)}px system-ui, sans-serif`; ctx.textAlign = "center"; ctx.lineJoin = "round"; ctx.lineWidth = 4; ctx.strokeStyle = "#24331cbb";
+  ctx.strokeText(label, a.x, a.y - r * 1.4 - 6); ctx.fillStyle = a.mine ? "#ffd166" : "#fff"; ctx.fillText(label, a.x, a.y - r * 1.4 - 6);
+}
+
+// Sound: tiny blips, started by the first tap or key.
+let audio = null;
+function unlockAudio() { if (!audio && !ATTRACT) { try { audio = new AudioContext(); } catch { audio = null; } } }
+function sfx(kind) {
+  if (!audio) return;
+  const notes = { berry: [[880, 0, 0.06, 0.05]], chomp: [[220, 0, 0.12, 0.14], [160, 0.06, 0.12, 0.12]], ouch: [[300, 0, 0.3, 0.12]], dash: [[500, 0, 0.1, 0.05]],
+    evolve: [[523, 0, 0.18, 0.1], [659, 0.1, 0.18, 0.1], [784, 0.2, 0.3, 0.1]] }[kind] || [];
+  for (const [f, at, dur, vol] of notes) {
+    const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + at;
+    o.type = kind === "ouch" ? "sawtooth" : "triangle"; o.frequency.setValueAtTime(f, t); if (kind === "ouch") o.frequency.exponentialRampToValueAtTime(80, t + dur);
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g).connect(audio.destination); o.start(t); o.stop(t + dur + 0.02);
+  }
+}
+
+// ── HUD & OVER ──────────────────────────────────────────────────────────────────────
+const $ = (id) => document.getElementById(id);
+let board = null, netDown = false, startedAt = 0, toastUntil = 0;
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+function toast(text) { if (ATTRACT) return; $("toast").textContent = text; $("toast").style.opacity = 1; toastUntil = performance.now() + 1800; }
+function hud(now) {
+  if (ATTRACT) { for (const id of ["tier", "top", "net", "hint", "toast", "chain"]) $(id).textContent = ""; return; }
+  const T = TIERS[me.t];
+  $("tier").innerHTML = me.alive ? `<b>${T.name}</b><small>${me.t === 5 ? `Fire ${Math.ceil(me.xp)} · eat to keep burning` : `${Math.floor(me.xp)} / ${T.need} xp → ${TIERS[me.t + 1].name}${CONFIG.hunger[me.t] ? " · hungry" : ""}`} · ${me.pts} pts${me.hidden ? " · hidden" : ""}</small>` +
+    `<div class="bar"><i style="width:${Math.min(100, me.t === 5 ? (me.xp / CONFIG.startXp[5]) * 100 : (me.xp / T.need) * 100)}%"></i></div>` : "";
+  const rows = frameAll.map((a) => ({ name: a.mine ? "You" : a.name, p: a.p || 0, t: a.t, mine: a.mine })).sort((a, b) => b.p - a.p).slice(0, 5);
+  $("top").innerHTML = rows.map((r) => `<div class="${r.mine ? "me" : ""}"><span>${esc(r.name)} <small>${TIERS[r.t].name}</small></span><span>${r.p}</span></div>`).join("");
+  $("chain").innerHTML = me.alive ? TIERS.map((x, i) => `<span class="${i === me.t ? "you" : i < me.t ? "eat" : "run"}">${x.name}</span>`).join("") : "";
+  if (now > toastUntil) $("toast").style.opacity = 0;
+  $("hint").style.opacity = now - startedAt < 9000 && me.alive ? 1 : 0;
+  $("hint").textContent = (touchUI ? "Drag to move · DASH to sprint" : "Arrows/WASD or the mouse to move · Space to dash") + " · eat green-ringed animals, flee the red · hide in bushes";
+  const n = livePlayers().length;
+  $("net").textContent = netDown ? "Reconnecting…" : net.offline ? "Offline: playing with bots" : `Online · ${n} player${n === 1 ? "" : "s"}${isHost() ? " · you run the bots" : ""}`;
+  $("dash").classList.toggle("wait", now < me.dashReady);
+}
+function showOver() {
+  $("over").hidden = false;
+  $("overTitle").textContent = `Eaten by ${me.killer}`;
+  $("overScore").textContent = `${me.pts} point${me.pts === 1 ? "" : "s"} · got as far as ${TIERS[me.best || 0].name}`;
+  const list = $("board");
+  if (!board) { list.innerHTML = "<li class='note'>Leaderboards need a connection.</li>"; return; }
+  list.innerHTML = "<li class='note'>Loading the leaderboard…</li>";
+  board.submit(me.pts).catch(() => null).then(() => board.top(10)).then(({ entries }) => {
+    list.innerHTML = entries.length ? entries.map((e) => `<li>${esc(e.username || "Player")}<span>${e.score}</span></li>`).join("") : "<li class='note'>No scores yet. You're first.</li>";
+  }).catch(() => { list.innerHTML = "<li class='note'>Couldn't load the leaderboard.</li>"; });
+}
+$("again").onclick = startRun;
+
+// ── INPUT ───────────────────────────────────────────────────────────────────────────
+const touchUI = matchMedia("(pointer: coarse)").matches && !ATTRACT;
+document.body.classList.toggle("touch", touchUI);
+const setAim = (e) => { if (e.movementX || e.movementY || e.type === "pointerdown") K.used = false; aim.sx = e.clientX - SW / 2; aim.sy = e.clientY - SH / 2; aim.stop = false; };
+cv.addEventListener("pointermove", (e) => { if (e.pointerType === "touch" && !e.isPrimary) return; setAim(e); });
+cv.addEventListener("pointerdown", (e) => { e.preventDefault(); unlockAudio(); if (e.isPrimary) setAim(e); else dash(); }); // a second finger dashes too
+cv.addEventListener("contextmenu", (e) => e.preventDefault()); // the mouse steers: right-click must not open the browser menu
+for (const ev of ["pointerup", "pointercancel"]) cv.addEventListener(ev, (e) => { if (e.pointerType === "touch" && e.isPrimary) aim.stop = true; }); // finger lifted: stop (so you can sit in a bush)
+const dashBtn = $("dash");
+dashBtn.hidden = !touchUI;
+dashBtn.addEventListener("pointerdown", (e) => { e.preventDefault(); unlockAudio(); dashBtn.classList.add("on"); dash(); });
+for (const ev of ["pointerup", "pointercancel", "pointerleave"]) dashBtn.addEventListener(ev, () => dashBtn.classList.remove("on"));
+addEventListener("keydown", (e) => { unlockAudio(); if ((e.key === " " || e.key === "Shift") && !e.repeat) { e.preventDefault(); dash(); } });
+document.addEventListener("touchmove", (e) => e.preventDefault(), { passive: false });
+
+// ── MAIN LOOP ───────────────────────────────────────────────────────────────────────
+let last = performance.now(), lastHb = 0, lastHud = 0;
+function frame(now) {
+  requestAnimationFrame(frame);
+  if (performance.now() - lastTick > 1000) { hostHold = performance.now() + 700; world.wasHost = false; } // the tab was frozen or in the background: someone else may have hosted meanwhile, so let its state arrive, then adopt it
+  lastTick = performance.now(); // not the rAF time: after a long freeze Chrome can stamp the first frame from before it ended
+  const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now; // never negative: the first frame can be stamped before `last`
+  if (now - lastHb > 1000) { lastHb = now; net.me.set("hb", Date.now()); fixColor(); }
+  frameAll = gatherAnimals(dt);
+  if (isHost()) hostTick(dt, now); else world.wasHost = false;
+  myTick(dt, now);
+  draw(dt, now / 1000);
+  if (now - lastHud > 150) { lastHud = now; hud(now); }
+  for (const [key, at] of me.berried) if (now - at > 3000) me.berried.delete(key); // by now the host has moved it
+}
+/** If someone with a lower id (or a bot) wears my color (the room can look empty at the moment I join), take a free one. */
+function fixColor() {
+  const others = Object.entries(S.entities.players || {}).filter(([id]) => id !== net.sessionId);
+  const botColors = isHost() ? [...world.bots.values()].map((b) => b.color) : shared("bots", []).map((b) => b.c);
+  if (!others.some(([id, p]) => p.c === me.color && id < net.sessionId) && !botColors.includes(me.color)) return;
+  const taken = takenColors(), free = COLORS.find((c) => !taken.has(c));
+  if (free) { me.color = free; net.me.set("c", free); }
+}
+/** For tests and the preview tools: a small snapshot of the game. */
+function game() { return { tier: me.t, xp: Math.round(me.xp), pts: me.pts, alive: me.alive, bots: frameAll.filter((a) => a.bot).map((a) => a.t).join("") }; }
+
+(async function start() {
+  net = await connect();
+  net.onState((st) => { S = st; });
+  net.on("berry", (msg, from) => { if (isHost() && msg) applyBerry(from, msg); });
+  net.on("bite", (msg, from) => { if (isHost() && msg) applyBite(from, msg.to, msg.l); });
+  net.on("eaten", (msg, from) => { if (!isHost() && from === livePlayers().filter((id) => id !== net.sessionId)[0]) onEaten(msg); }); // only the host calls bites: ignore anyone else's
+  net.onDisconnect(() => { netDown = true; $("net").textContent = "Reconnecting…"; });
+  net.onReconnect(() => { netDown = false; });
+  if (!net.offline && typeof MP !== "undefined") board = MP.auth({ key: MP_CONNECT.key, apiUrl: MP_CONNECT.apiUrl }).leaderboard(CONFIG.board);
+  me.id = net.sessionId;
+  const taken = takenColors();
+  me.color = COLORS.find((c) => !taken.has(c)) || COLORS[Math.floor(Math.random() * COLORS.length)];
+  net.me.set({ n: myName, c: me.color, hb: Date.now() });
+  startedAt = performance.now();
+  startRun();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
