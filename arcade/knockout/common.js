@@ -59,8 +59,18 @@ var SKILLS={
   sys:{ name:'Systems', pool:[['sys','sysPoint',2],['sys','sysGraph',1],['sys','sysEq',1],['sys','sysStd',2],['sys','sysWrite',2]] },
   fb:{ name:'Find b', pool:[['fb','fbPoint',2],['fb','fbTable',1],['fb','fbPar',1],['fb','fbPerp',2]] },
   mix:{ name:'Everything mixed', pool:[['dr','drEnds',2],['dr','drStop',2],['sys','sysPoint',1],['sys','sysStd',1],['sys','sysWrite',1],['fb','fbPoint',1],['fb','fbPar',1],['fb','fbPerp',1],['evalf','efLin',1]] } };
+/* every Arcade question set (2026-12-03, Kody): the board's "More sets" menu. Key 'x_<set>' plays all of that set's topics. */
+var MORE=[['mult','Multiplication facts'],['int','Integers'],['sq','Squares & roots'],['solve','Solving equations'],['evalf','Evaluating functions'],['func','Functions'],
+  ['fslope','Finding slope'],['slope','Slope-intercept form'],['point','Point-slope form'],['hoy','HOY & VUX'],['stdform','Standard form'],['plot0','Graphing y = mx'],
+  ['plot','Graphing y = mx + b'],['slide','Slide and Slice'],['shift','Linear transformations'],['fam','Function families'],['perp','Parallel & perpendicular'],
+  ['rate','Rate of change'],['icpt','Intercepts'],['dr','Domain & range (all topics)'],['sys','Systems (all topics)']];
+MORE.forEach(function(m){ SKILLS['x_'+m[0]]={ name:m[1], set:m[0], more:true }; });
+function poolOf(k){ var S=SKILLS[k]||SKILLS.mix; if(S.pool) return S.pool;
+  var set=window.SpitzQ&&window.SpitzQ.sets[S.set]; if(!set) return SKILLS.mix.pool;
+  /* each topic weighs the same (its own weight if it has one), split over its question types */
+  S.pool=[]; set.topics.forEach(function(t){ var w=(t[3]||1)*6/t[2].length; t[2].forEach(function(ty){ S.pool.push([S.set,ty,w]); }); }); return S.pool; }
 var makers={}, recent=[];
-function question(skill){ var pool=(SKILLS[skill]||SKILLS.mix).pool, bag=[]; pool.forEach(function(p){ for(var i=0;i<p[2];i++) bag.push(p); });
+function question(skill){ var pool=poolOf(skill), bag=[]; pool.forEach(function(p){ for(var i=0;i<Math.max(1,Math.round(p[2]));i++) bag.push(p); });
   for(var n=0;n<12;n++){ var p=bag[Math.floor(Math.random()*bag.length)];
     var M=makers[p[0]]||(makers[p[0]]=window.SpitzQ.sets[p[0]].make('sp'));
     var q=window.SpitzQ.party.dedupe(M.build(p[1])); var sig=q.prompt+'|'+q.choices.map(function(c){ return c.html; }).join('/');

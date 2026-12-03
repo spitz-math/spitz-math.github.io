@@ -17,7 +17,7 @@ body{ font-size:20px; }
 #main{ padding:18px 26px 70px; display:grid; gap:18px; }
 .row{ display:flex; gap:12px; flex-wrap:wrap; align-items:center; }
 .btn{ font:800 22px var(--body); border:4px solid #000; border-radius:14px; padding:12px 20px; min-height:72px; cursor:pointer; box-shadow:5px 5px 0 #000; background:var(--bg2); color:#fff; }
-.btn.on{ background:var(--gold); color:#1c1209; } .btn.go{ background:var(--pink); font-family:var(--display); font-weight:400; font-size:30px; } .btn.small{ min-height:54px; font-size:18px; padding:8px 14px; }
+.btn.on{ background:var(--gold); color:#1c1209; } .btn.go{ background:var(--pink); font-family:var(--display); font-weight:400; font-size:30px; } .btn.small{ min-height:54px; font-size:18px; padding:8px 14px; } select.more{ max-width:320px; cursor:pointer; } select.more option{ background:#1c1530; color:#fff; }
 .btn:disabled{ opacity:.45; }
 .label{ font-weight:800; color:var(--muted); font-size:18px; letter-spacing:.06em; }
 .kids{ display:flex; flex-wrap:wrap; gap:8px; } .kid{ background:var(--bg2); border:2px solid #4b3680; border-radius:999px; padding:6px 14px; font-weight:700; font-size:22px; } .kid.gone{ opacity:.4; }
@@ -59,15 +59,18 @@ body{ font-size:20px; }
    The board decides who qualifies from what each student's page reports; students' pages only follow. Keep this tab open during the show. */
 var $=function(id){ return document.getElementById(id); }, esc=SK.esc;
 var CODE='', mode='3d', skill='dr', kids={}, reps={}, crowd={}, shows={}, fx=[], pts={}, crowdSeen={};
-try{ CODE=sessionStorage.getItem('sk_board')||''; skill=localStorage.getItem('sk_skill')||'dr'; mode=localStorage.getItem('sk_mode')||'blob'; if(!SK.MODES[mode]) mode='blob'; }catch(e){}
+try{ CODE=sessionStorage.getItem('sk_board')||''; skill=localStorage.getItem('sk_skill')||'dr'; if(!SK.SKILLS[skill]) skill='dr'; mode=localStorage.getItem('sk_mode')||'blob'; if(!SK.MODES[mode]) mode='blob'; }catch(e){}
 function open(code){ CODE=code; try{ sessionStorage.setItem('sk_board',code); }catch(e){} $('code').textContent=code;
   var b=SK.ref(code,'board'); b.set({ on:true, t:firebase.database.ServerValue.TIMESTAMP }); b.onDisconnect().update({ away:true });
   ['kids','rep','crowd','shows','pts'].forEach(function(k){ SK.ref(code,k).on('value',function(s){ var v=s.val()||{}; if(k==='kids') kids=v; else if(k==='rep') reps=v; else if(k==='crowd') crowd=v; else if(k==='shows') shows=v; else pts=v; draw(); }); });
   SK.ref(code,'fx').limitToLast(40).on('child_added',function(s){ fx.push(s.val()); if(fx.length>40) fx.shift(); draw(); }); }
 open(CODE||SK.makeCode());
 
-$('skills').innerHTML=Object.keys(SK.SKILLS).map(function(k){ return '<button class="btn small" data-k="'+k+'">'+esc(SK.SKILLS[k].name)+'</button>'; }).join('');
-[].forEach.call($('skills').children,function(b){ b.onclick=function(){ skill=b.dataset.k; try{ localStorage.setItem('sk_skill',skill); }catch(e){} draw(); }; });
+$('skills').innerHTML=Object.keys(SK.SKILLS).filter(function(k){ return !SK.SKILLS[k].more; }).map(function(k){ return '<button class="btn small" data-k="'+k+'">'+esc(SK.SKILLS[k].name)+'</button>'; }).join('')+
+  '<select id="more" class="btn small more"><option value="">More sets…</option>'+Object.keys(SK.SKILLS).filter(function(k){ return SK.SKILLS[k].more; }).map(function(k){ return '<option value="'+k+'">'+esc(SK.SKILLS[k].name)+'</option>'; }).join('')+'</select>';
+function pickSkill(k){ if(!SK.SKILLS[k]) return; skill=k; try{ localStorage.setItem('sk_skill',skill); }catch(e){} draw(); }
+[].forEach.call($('skills').querySelectorAll('button'),function(b){ b.onclick=function(){ pickSkill(b.dataset.k); }; });
+$('more').onchange=function(){ pickSkill($('more').value); };
 $('modes').innerHTML=Object.keys(SK.MODES).map(function(k){ return '<button class="btn small" data-k="'+k+'">'+esc(SK.MODES[k])+'</button>'; }).join('');
 [].forEach.call($('modes').children,function(b){ b.onclick=function(){ mode=b.dataset.k; try{ localStorage.setItem('sk_mode',mode); }catch(e){} draw(); }; });
 $('newcode').onclick=function(){ if(running()&&!confirmTwice('newcode')) return; SK.ref(CODE).remove(); kids={}; reps={}; shows={}; fx=[]; pts={}; open(SK.makeCode()); };
@@ -134,7 +137,8 @@ function addPts(id,n){ var p=pts[id]||{ n:(kids[id]||{}).n||'?', pts:0 }; p.pts+
 var NEXT=function(s){ return function(){ var sh=shows[s]; if(!sh) return; var t=SK.now();
   if(sh.phase==='lobby') write(s,{ endsAt:t }); else if(sh.phase==='card') write(s,{ endsAt:t }); else if(sh.phase==='play') finishRound(s,sh); else if(sh.phase==='result') write(s,{ endsAt:t }); }; };
 function draw(){ var t=SK.now(), ids=Object.keys(kids), on=here();
-  [].forEach.call($('skills').children,function(b){ b.classList.toggle('on',b.dataset.k===skill); });
+  [].forEach.call($('skills').querySelectorAll('button'),function(b){ b.classList.toggle('on',b.dataset.k===skill); });
+  var mo=$('more'); if(mo){ mo.value=SK.SKILLS[skill].more?skill:''; mo.classList.toggle('on',!!SK.SKILLS[skill].more); }
   [].forEach.call($('modes').children,function(b){ b.classList.toggle('on',b.dataset.k===mode); });
   $('start').disabled=running()||!on.length; $('start').textContent=Object.keys(shows).length?'Start the next show':'Start the show';
   var n=Math.ceil(on.length/SK.groupSize(mode)); $('plan').textContent=on.length? on.length+' in the room → '+(n||1)+' show'+(n>1?'s':'')+' · '+SK.SKILLS[skill].name : 'Students join with the code above';
