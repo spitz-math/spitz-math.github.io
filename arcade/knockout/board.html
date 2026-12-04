@@ -17,7 +17,7 @@ body{ font-size:20px; }
 #main{ padding:18px 26px 70px; display:grid; gap:18px; }
 .row{ display:flex; gap:12px; flex-wrap:wrap; align-items:center; }
 .btn{ font:800 22px var(--body); border:4px solid #000; border-radius:14px; padding:12px 20px; min-height:72px; cursor:pointer; box-shadow:5px 5px 0 #000; background:var(--bg2); color:#fff; }
-.btn.on{ background:var(--gold); color:#1c1209; } .btn.go{ background:var(--pink); font-family:var(--display); font-weight:400; font-size:30px; } .btn.small{ min-height:54px; font-size:18px; padding:8px 14px; } select.more{ max-width:320px; cursor:pointer; } select.more option{ background:#1c1530; color:#fff; }
+.btn.on{ background:var(--gold); color:#1c1209; } .btn.go{ background:var(--pink); font-family:var(--display); font-weight:400; font-size:30px; } .btn.small{ min-height:54px; font-size:18px; padding:8px 14px; } select.more{ max-width:380px; min-width:300px; cursor:pointer; background:var(--gold); color:#1c1209; } select.more option{ background:#1c1530; color:#fff; }
 .btn:disabled{ opacity:.45; }
 .label{ font-weight:800; color:var(--muted); font-size:18px; letter-spacing:.06em; }
 .kids{ display:flex; flex-wrap:wrap; gap:8px; } .kid{ background:var(--bg2); border:2px solid #4b3680; border-radius:999px; padding:6px 14px; font-weight:700; font-size:22px; } .kid.gone{ opacity:.4; }
@@ -41,9 +41,8 @@ body{ font-size:20px; }
 <body>
 <div id="top"><div class="logo">SPITZ <span>KNOCKOUT</span></div><div class="join"><small>Join at spitzmath.com/arcade/knockout</small><div class="code" id="code">····</div></div></div>
 <div id="main">
-  <div class="row"><span class="label">QUESTIONS</span><span id="skills" class="row"></span></div>
   <div class="row"><span class="label">GAME</span><span id="modes" class="row"></span></div>
-  <div class="row"><span class="label">TESTING</span><span id="tmodes" class="row"></span><span class="label" style="opacity:.7">new games we’re trying out</span></div>
+  <div class="row"><span class="label">QUESTIONS</span><span id="skills" class="row"></span></div>
   <div class="row"><button class="btn go" id="start">Start the show</button><span class="label" id="plan"></span><span style="flex:1"></span><button class="btn small" id="newcode">New code</button><button class="btn small" id="end">End session</button></div>
   <div><div class="label" id="kidsl">IN THE ROOM</div><div class="kids" id="kids"></div></div>
   <div class="shows" id="shows"></div>
@@ -67,14 +66,13 @@ function open(code){ CODE=code; try{ sessionStorage.setItem('sk_board',code); }c
   SK.ref(code,'fx').limitToLast(40).on('child_added',function(s){ fx.push(s.val()); if(fx.length>40) fx.shift(); draw(); }); }
 open(CODE||SK.makeCode());
 
-$('skills').innerHTML=Object.keys(SK.SKILLS).filter(function(k){ return !SK.SKILLS[k].more; }).map(function(k){ return '<button class="btn small" data-k="'+k+'">'+esc(SK.SKILLS[k].name)+'</button>'; }).join('')+
-  '<select id="more" class="btn small more"><option value="">More sets…</option>'+Object.keys(SK.SKILLS).filter(function(k){ return SK.SKILLS[k].more; }).map(function(k){ return '<option value="'+k+'">'+esc(SK.SKILLS[k].name)+'</option>'; }).join('')+'</select>';
+/* one question menu (Kody 2026-12-04): Saturday's picks first, then every Arcade set */
+var skOpt=function(k){ return '<option value="'+k+'">'+esc(SK.SKILLS[k].name)+'</option>'; }, skKeys=Object.keys(SK.SKILLS);
+$('skills').innerHTML='<select id="more" class="btn small more"><optgroup label="Saturday School">'+skKeys.filter(function(k){ return !SK.SKILLS[k].more; }).map(skOpt).join('')+'</optgroup><optgroup label="All Arcade sets">'+skKeys.filter(function(k){ return SK.SKILLS[k].more; }).map(skOpt).join('')+'</optgroup></select>';
 function pickSkill(k){ if(!SK.SKILLS[k]) return; skill=k; try{ localStorage.setItem('sk_skill',skill); }catch(e){} draw(); }
-[].forEach.call($('skills').querySelectorAll('button'),function(b){ b.onclick=function(){ pickSkill(b.dataset.k); }; });
 $('more').onchange=function(){ pickSkill($('more').value); };
-$('tmodes').innerHTML=SK.TEST_ORDER.map(function(k){ return '<button class="btn small" data-k="'+k+'">'+esc(SK.MODES[k])+'</button>'; }).join('');
-[].forEach.call($('tmodes').children,function(b){ b.onclick=function(){ mode=b.dataset.k; try{ localStorage.setItem('sk_mode',mode); }catch(e){} draw(); }; });
-$('modes').innerHTML=Object.keys(SK.MODES).filter(function(k){ return SK.TEST_ORDER.indexOf(k)<0; }).map(function(k){ return '<button class="btn small" data-k="'+k+'">'+esc(SK.MODES[k])+'</button>'; }).join('');
+var modeKeys=Object.keys(SK.MODES).filter(function(k){ return k!=='3d'&&k!=='2d'; }).concat(['3d','2d']);
+$('modes').innerHTML=modeKeys.map(function(k){ return '<button class="btn small" data-k="'+k+'">'+esc(SK.MODES[k])+'</button>'; }).join('');
 [].forEach.call($('modes').children,function(b){ b.onclick=function(){ mode=b.dataset.k; try{ localStorage.setItem('sk_mode',mode); }catch(e){} draw(); }; });
 $('newcode').onclick=function(){ if(running()&&!confirmTwice('newcode')) return; SK.ref(CODE).remove(); kids={}; reps={}; shows={}; fx=[]; pts={}; open(SK.makeCode()); };
 $('end').onclick=function(){ if(!confirmTwice('end')) return; SK.ref(CODE).remove(); try{ sessionStorage.removeItem('sk_board'); }catch(e){} location.reload(); };
@@ -140,10 +138,8 @@ function addPts(id,n){ var p=pts[id]||{ n:(kids[id]||{}).n||'?', pts:0 }; p.pts+
 var NEXT=function(s){ return function(){ var sh=shows[s]; if(!sh) return; var t=SK.now();
   if(sh.phase==='lobby') write(s,{ endsAt:t }); else if(sh.phase==='card') write(s,{ endsAt:t }); else if(sh.phase==='play') finishRound(s,sh); else if(sh.phase==='result') write(s,{ endsAt:t }); }; };
 function draw(){ var t=SK.now(), ids=Object.keys(kids), on=here();
-  [].forEach.call($('skills').querySelectorAll('button'),function(b){ b.classList.toggle('on',b.dataset.k===skill); });
-  var mo=$('more'); if(mo){ mo.value=SK.SKILLS[skill].more?skill:''; mo.classList.toggle('on',!!SK.SKILLS[skill].more); }
+  var mo=$('more'); if(mo&&mo.value!==skill) mo.value=skill;
   [].forEach.call($('modes').children,function(b){ b.classList.toggle('on',b.dataset.k===mode); });
-  [].forEach.call($('tmodes').children,function(b){ b.classList.toggle('on',b.dataset.k===mode); });
   $('start').disabled=running()||!on.length; $('start').textContent=Object.keys(shows).length?'Start the next show':'Start the show';
   var n=Math.ceil(on.length/SK.groupSize(mode)); $('plan').textContent=on.length? on.length+' in the room → '+(n||1)+' show'+(n>1?'s':'')+' · '+SK.SKILLS[skill].name : 'Students join with the code above';
   if(running()){ var live=Object.keys(shows).map(function(k){ return shows[k]; }).filter(function(sh){ return sh&&sh.phase!=='crowned'; })[0];
