@@ -323,7 +323,7 @@ s = rep(s, '''  me.life++; me.killer = msg.en || "something"; shake = 16; sfx("o
   if (!ATTRACT && me.t === 0) { respawn(me); toast(`Eaten by ${me.killer}! Back as a mouse. Your points stay.`); publish(true); return; } // Spitz Knockout: never out
   if (me.t > 0) {''')
 s = rep(s, 'const me = Object.assign(newAnimal(', '''Party.state = () => { if (!me.id || !me.alive && !me.pts) return { ready: !!me.id, over: false, done: false, out: false, score: 0, note: "Get ready…" };
-  return { ready: true, over: false, done: false, out: false, score: me.pts, note: me.pts + " pts · " + TIERS[me.t].name }; };
+  return { ready: true, over: false, done: false, out: false, score: me.pts, note: me.pts + (me.pts === 1 ? " pt · " : " pts · ") + TIERS[me.t].name }; };
 const me = Object.assign(newAnimal(''')
 s = rep(s, '</style>', '  #over, #again { display: none !important; } /* Spitz Knockout: no game-over card or public leaderboard */\n</style>')
 s = rep(s, '"Move with the mouse · Space to dash"', '"Arrows/WASD to move · Space to dash"')
@@ -348,12 +348,14 @@ function myTick(dt, now, G, w) {''')
 s = rep(s, '</style>', '  #again, #next, #board, #over h3:nth-of-type(2) { display: none !important; } /* Spitz Knockout: one round per page, no public leaderboard */\n</style>')
 s = s.replace('"WASD or hold the mouse to run', '"Arrows/WASD to run')
 s = rep(s, 'if (e.pointerType === "mouse") { if (e.button === 2) tryShove(); else mouse.down = true; mouse.x = e.clientX; mouse.y = e.clientY; return; }', 'if (e.pointerType === "mouse") return; // Spitz: keys only, no mouse (Kody 2026-12-03)')
+s = rep(s, '  inWorld();\n  ctx.drawImage(mapCanvas, 0, 0, WW, WH);\n', '  inWorld();\n  { const x0 = Math.max(0, Math.floor(-ox / z) - 2), y0 = Math.max(0, Math.floor(-oy / z) - 2), x1 = Math.min(WW, Math.ceil((VW - ox) / z) + 2), y1 = Math.min(WH, Math.ceil((VH - oy) / z) + 2); // Spitz: copy only the part of town on screen (the whole map every frame was slow on Chromebooks)\n    if (x1 > x0 && y1 > y0) ctx.drawImage(mapCanvas, x0 * MS, y0 * MS, (x1 - x0) * MS, (y1 - y0) * MS, x0, y0, x1 - x0, y1 - y0); }\n')
 (out/'outbreak.html').write_text(s)
 
 # ---- Taxi Town (series: everyone plays every round; one shift per page). Score = cash this shift. Boost = a faster top speed.
 s = common((src/'taxi-town.html').read_text(), 'taxi-town')
 s = rep(s, '  grid: 5, ', '  grid: ((window.Party && Party.seats) || 6) > 12 ? 6 : 5, ')
 s = rep(s, '  shiftMs: 150000, ', '  shiftMs: 125000, ')
+s = rep(s, '  waiting: [4, 9], ', '  waiting: [4, ((window.Party && Party.seats) || 6) > 12 ? 15 : 9], ')  # Spitz: a full class (20 taxis) gets more riders waiting
 s = rep(s, '  resultsMs: 10000, ', '  resultsMs: 600000,')   # Spitz Knockout: one shift per page
 s = rep(s, '  seats: 6, ', '  seats: (window.Party && Party.seats) || 6, ')
 s = rep(s, 'want = Math.max(0, CONFIG.seats - humans - (ATTRACT ? 1 : 0));', 'want = Math.max(0, CONFIG.seats - Math.max(humans, Party.humans || 0) - (ATTRACT ? 1 : 0)); // classmates still loading get their seats')
