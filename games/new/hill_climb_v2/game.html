@@ -46,6 +46,7 @@ html:root .rk-unlock{ color:#FFE2A0; }
 #hc-start .hc-panel{ width:1320px; box-sizing:border-box; background:rgba(26,8,30,.62); border-radius:24px; padding:22px 36px 14px; margin-top:4px; }
 #hc-start .rk-sub{ max-width:1100px; margin-left:auto; margin-right:auto; }
 #hc-start .hc-panel .sz-ctl{ flex-wrap:nowrap; }
+#hc-start .hc-logo{ display:block; width:760px; height:auto; margin:-10px auto -6px; filter:drop-shadow(0 8px 0 rgba(26,10,20,.45)); }
 #hc-end{ background:linear-gradient(rgba(26,8,30,.86),rgba(42,16,54,.66) 55%,rgba(42,16,54,.5) 74%,rgba(42,16,54,0) 86%); }
 #hc-end{ background:linear-gradient(rgba(26,8,30,.88),rgba(42,16,54,.74) 60%,rgba(42,16,54,.45) 85%,rgba(42,16,54,.2)); }
 </style>
@@ -294,7 +295,7 @@ function addPts(k,n){ S.bonus+=n; S.pts=S.pts||{}; S.pts[k]=(S.pts[k]||0)+n; }
 var KIT=SpitzKit.game({ ac:function(){ return RK?RK.ac():null; }, muted:function(){ return RK?RK.muted():true; }, voice:function(){}, confetti:'hc-confetti', toast:'hc-toast' });
 var RK=SpitzRemake.make({ pre:'hc', shake:false, S:function(){ return S; }, save:save, next:nextQuestion, hub:'../../../arcade/', suffix:QS?QS.suffix:'', music:KIT, toast:KIT.toast });
 var CONTROLS='→/D=Gas | ←/A=Brake | Space=Turbo | R=Back to checkpoint | 1234=Answer';
-var title=RK.title({ name:NAME, tagline:TAGLINE, controls:CONTROLS, onStart:function(name){ S=fresh(name); S.started=true; begin(); save(); play(true); openFlag(); } });
+var title=RK.title({ name:NAME, logo:(window.HC_ART&&HC_ART.logo)?'<img class="hc-logo" src="'+HC_ART.logo+'" alt="Monster Hill Climb">':null, tagline:TAGLINE, controls:CONTROLS, onStart:function(name){ S=fresh(name); S.started=true; begin(); save(); play(true); openFlag(); } });
 $('sz-mus').addEventListener('click',function(){ KIT.musicToggle(); }); KIT.musBtn();
 /* painted title scene behind the start box, with the box in a dark panel under the logo (like Rook & Ruin and Super Jump Man) */
 (function(){ var st=$('hc-start'), bx=st&&st.querySelector('.rk-box'); if(!bx) return; if(window.HC_ART&&HC_ART.title) st.style.backgroundImage='url('+HC_ART.title+')';
