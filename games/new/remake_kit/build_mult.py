@@ -50,7 +50,7 @@ def main():
     s = re.sub(r'<link[^>]+rel="stylesheet"[^>]*>|<link[^>]+href="[^"]+\.css"[^>]*>', link, s)
 
     assert seen_q[0], 'the page does not load questions.js'
-    left = re.findall(r'<script src=|<link[^>]+href="(?!https?:)[^"]+\.css"', s)
+    left = re.findall(r'<script src="[^"]+"[^>]*></script>|<link[^>]+href="(?!https?:)[^"]+\.css"', s)   # a full tag: scorecode.js mentions <script src= in a comment
     assert not left, 'something local is still linked: %r' % left
     os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
     open(a.out, 'w', encoding='utf8').write(s)
