@@ -7,6 +7,7 @@
 <title>Spitz Knockout</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>👑</text></svg>">
 <link rel="stylesheet" href="../../fonts/paytoneone-lexend-inter-15cb2e.css" onerror="this.onerror=null;this.href='https://fonts.googleapis.com/css2?family=Paytone+One&family=Lexend:wght@400;700;800&display=swap'">
+<link rel="stylesheet" href="../../fonts/bungee-pressstart2p-nunito-5675ec.css">
 <link rel="stylesheet" href="style.css">
 <style>
 #app{ min-height:100vh; display:flex; flex-direction:column; }
@@ -55,6 +56,30 @@
 .pl .b{ background:var(--mint); } .pl .s{ background:#ff6b6b; color:#fff; } .pl button:disabled{ opacity:.35; cursor:default; }
 .feed{ font-size:14px; color:var(--muted); margin-top:8px; } .feed div{ padding:2px 0; }
 @media (max-width:900px){ .crowd{ grid-template-columns:1fr; } }
+/* join screen in the Arcade hub look (Kody 2026-12-04): night sky + floor grid, burger logo, gradient Bungee title, arcade Join button */
+.login{ position:relative; background:linear-gradient(180deg,#0a0f33 0%,#06081a 40%,#02030c 100%); overflow:hidden; }
+.login::before{ content:""; position:absolute; inset:0; pointer-events:none; background:repeating-linear-gradient(180deg,rgba(255,255,255,.03) 0 1px,transparent 1px 4px),radial-gradient(ellipse at 50% 120%,rgba(33,230,255,.14),transparent 55%); }
+.login::after{ content:""; position:absolute; left:-20%; right:-20%; bottom:0; height:34%; opacity:.55; pointer-events:none;
+  background:repeating-linear-gradient(90deg,rgba(255,43,214,.28) 0 2px,transparent 2px 70px),repeating-linear-gradient(180deg,rgba(33,230,255,.28) 0 2px,transparent 2px 46px);
+  transform:perspective(500px) rotateX(62deg); transform-origin:50% 100%; -webkit-mask-image:linear-gradient(180deg,transparent,#000 60%); mask-image:linear-gradient(180deg,transparent,#000 60%); }
+.login>*{ position:relative; z-index:1; }
+.login .burger{ position:relative; width:120px; aspect-ratio:1312/1199; }
+.login .burger img{ position:absolute; inset:0; width:100%; height:100%; }
+.login .burger .burst{ animation:kburst 4.5s ease-in-out infinite; filter:drop-shadow(0 0 3px #fff7b0) drop-shadow(0 0 8px #ffe13a) drop-shadow(0 0 16px rgba(255,122,26,.7)); }
+.login .burger .patty{ animation:kbob 3.6s ease-in-out infinite; transform-origin:50% 60%; filter:drop-shadow(0 6px 6px rgba(0,0,0,.5)); }
+@keyframes kbob{0%,100%{transform:translateY(0) rotate(-2deg)}50%{transform:translateY(-5px) rotate(2deg)}}
+@keyframes kburst{0%,100%{transform:scale(.95) rotate(-4deg)}50%{transform:scale(1.05) rotate(4deg)}}
+@media (prefers-reduced-motion:reduce){ .login .burger img{ animation:none; } }
+.login h1{ font:400 clamp(40px,7vw,72px)/1 'Bungee',Impact,sans-serif; margin:10px 0 6px; letter-spacing:.05em; white-space:nowrap; padding:.04em .1em;
+  background:linear-gradient(180deg,#fff27a 0%,#ffe13a 22%,#ff9d14 50%,#ff7a1a 100%); -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent;
+  -webkit-text-stroke:.07em #140800; paint-order:stroke fill; filter:drop-shadow(.05em .06em 0 #140800) drop-shadow(0 0 3px #fff7b0) drop-shadow(0 0 12px #ffb21f) drop-shadow(0 0 26px rgba(255,122,26,.75)); }
+.login .tag{ font:400 12px/1.6 'Press Start 2P',monospace; letter-spacing:.1em; text-transform:uppercase; color:#ff2bd6; text-shadow:0 0 8px #ff2bd6; margin-bottom:28px; }
+.login .join{ background:rgba(8,11,36,.86); border:2px solid #262d66; border-radius:14px; font-family:'Nunito',system-ui,sans-serif; }
+.login .join label{ color:rgba(234,246,255,.62); font-size:16px; }
+.login .join input{ font-family:'Nunito',system-ui,sans-serif; font-weight:800; border:2px solid #262d66; border-radius:6px; background:#0b0e2c; }
+.login .join input:focus{ outline:none; border-color:#21e6ff; }
+.login .go{ font:400 18px/1 'Press Start 2P',monospace; letter-spacing:.06em; text-transform:uppercase; color:#06081a; background:#ffe13a; border:0; border-radius:6px; padding:18px; box-shadow:0 5px 0 #b38a00; transition:transform .1s ease-out,box-shadow .1s ease-out; }
+.login .go:active{ transform:translateY(5px); box-shadow:none; }
 </style>
 </head>
 <body>
@@ -76,7 +101,7 @@ var RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
 function joinScreen(err){
   var saved={}; try{ saved=JSON.parse(localStorage.getItem('sk_me')||'{}'); }catch(e){}
   $('credit').hidden=false;
-  app.innerHTML='<div class="screen"><div class="eyebrow">— SPITZ ARCADE —</div><div class="logo">SPITZ <span>KNOCKOUT</span></div><div class="tag">Four rounds. One crown. Math gets you boosts.</div>'+
+  app.innerHTML='<div class="screen login"><div class="burger" aria-hidden="true"><img class="burst" src="/launchpad_burst.webp" alt="" width="1312" height="1199"><img class="patty" src="/launchpad_patty.webp" alt="" width="1312" height="1199"></div><h1>Spitz Knockout</h1><div class="tag">Math gets you boosts</div>'+
     '<form class="join" id="jf"><div><label for="code">Code on the board</label><input id="code" maxlength="4" autocomplete="off" value="'+esc(saved.code||'')+'"></div>'+
     '<div><label for="nm">First name and last initial</label><input id="nm" maxlength="16" autocomplete="off" placeholder="Maya R" value="'+esc(saved.name||'')+'"></div>'+
     '<div class="err" id="err">'+esc(err||'')+'</div><button class="go" id="go">Join the show</button></form></div>';
