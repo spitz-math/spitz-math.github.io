@@ -68,7 +68,7 @@ select.more option,select.more optgroup{ background:#0b0e2c; color:var(--fg); }
 .cols{ display:grid; grid-template-columns:1.3fr 1fr; gap:16px; }
 .lst div{ display:flex; gap:8px; align-items:center; padding:5px 0; border-top:1px solid var(--line); font-size:21px; break-inside:avoid; }
 .lst .nm{ font-weight:800; flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .lst .nt{ color:var(--dim); font-size:18px; white-space:nowrap; }
-.lst .ok{ color:var(--mint); } .lst .no{ color:#ff8fa3; }
+.lst .pts{ color:var(--yellow); font-weight:900; white-space:nowrap; } .lst .ok{ color:var(--mint); } .lst .no{ color:#ff8fa3; }
 .lst .label{ display:block; margin-bottom:4px; }
 .lst .feed{ display:block; border:0; margin-top:10px; font-size:18px; color:var(--dim); min-height:80px; } .lst .feed div{ display:block; border:0; padding:2px 0; font-size:18px; }
 .crown{ text-align:center; padding:10px 0; } .crown .c{ font-size:72px; } .crown .n{ font:400 52px var(--display); color:var(--yellow); text-shadow:0 0 18px rgba(255,225,58,.5); }
@@ -142,7 +142,7 @@ function key(sh){ return sh.run+'-'+sh.round; }
 function repOf(sh,id){ var r=reps[id]; return r&&r.key===key(sh)? r : null; }
 setInterval(function(){ var t=SK.now();
   Object.keys(shows).forEach(function(s){ var sh=shows[s]; if(!sh||sh.phase==='crowned') return; var R=SK.rounds(sh.mode), RD=R[sh.round], al=sh.alive||[];
-    if(sh.phase==='lobby'&&t>=sh.endsAt) return write(s,{ phase:'card', endsAt:t+45000 });
+    if(sh.phase==='lobby'&&t>=sh.endsAt) return write(s,{ phase:'card', endsAt:t+30000 });   /* math card: 30 s (Kody 2026-12-04) */
     var on=here(), act=al.filter(function(id){ return on.indexOf(id)>=0; });   /* a kid who closed the tab (no heartbeat for 25 s) doesn't hold the show up */
     if(!act.length) act=al;   /* nobody looks connected (the board itself lost Wi-Fi): wait for the clock, never rush the show */
     if(sh.phase==='card'){ var doneAll=act.every(function(id){ var r=repOf(sh,id); return r&&r.card&&!r.card.partial; });
@@ -155,7 +155,7 @@ setInterval(function(){ var t=SK.now();
     if(sh.phase==='result'&&t>=sh.endsAt){ var last=sh.round>=R.length-1||al.length<=1;
       if(last) return crownShow(s,sh);
       /* switching on the board takes effect at the next round: the questions always, the game when both are everyone-plays games */
-      var sw={ round:sh.round+1, phase:'card', endsAt:t+45000, skill:skill }; if(SK.series(sh.mode)&&SK.series(mode)) sw.mode=mode;
+      var sw={ round:sh.round+1, phase:'card', endsAt:t+30000, skill:skill }; if(SK.series(sh.mode)&&SK.series(mode)) sw.mode=mode;
       if(SK.series(sh.mode)){ var seated={}; Object.keys(shows).forEach(function(k){ ((shows[k]||{}).players||[]).forEach(function(id){ seated[id]=1; }); });
         var present=(sh.players||[]).filter(function(id){ return on.indexOf(id)>=0; }).length;   /* a kid who left frees their spot (they keep their points if they come back) */
         var add=on.filter(function(id){ return !seated[id]; }).slice(0,Math.max(0,SK.groupSize(sh.mode)-present));   /* late joiners jump in at the next round */
@@ -205,7 +205,7 @@ function draw(){ var t=SK.now(), ids=Object.keys(kids), on=here();
     var ph=sh.phase==='lobby'?'Get ready…':sh.phase==='card'?'Math card for '+RD.name:sh.phase==='play'?RD.name+' is on!':sh.phase==='result'?'Results: '+RD.name:'Show over';
     var left=Math.max(0,Math.ceil((sh.endsAt-t)/1000));
     if(sh.phase==='crowned') return '<div class="show"><h2>'+(SK.series(sh.mode)? 'Final scores' : 'Show '+s)+'<small>'+esc(SK.SKILLS[sh.skill].name)+'</small></h2><div class="crown"><div class="c">👑</div><div class="n">'+esc(names[sh.crown]||'')+'</div></div><div class="lst">'+
-      Object.keys(sh.place||{}).sort(function(a,b){ return sh.place[a]-sh.place[b]; }).slice(0,5).map(function(id){ return '<div><span class="nt">'+sh.place[id]+'</span><span class="nm">'+esc(names[id])+'</span></div>'; }).join('')+'</div></div>';
+      Object.keys(sh.place||{}).sort(function(a,b){ return sh.place[a]-sh.place[b]; }).slice(0,5).map(function(id){ return '<div><span class="nt">'+sh.place[id]+'</span><span class="nm">'+esc(names[id])+'</span>'+(SK.series(sh.mode)? '<span class="pts">'+((sh.sp||{})[id]||0)+' pts</span>' : '')+'</div>'; }).join('')+'</div></div>';
     var al=(sh.alive||[]).slice(), ser=SK.series(sh.mode), sp=sh.sp||{}, gain=sh.gain||{}; if(ser) al.sort(function(a,b){ return (sp[b]||0)-(sp[a]||0); }); var outIds=(sh.players||[]).filter(function(id){ return al.indexOf(id)<0; });
     var alH=al.map(function(id){ var r=repOf(sh,id), note=sh.phase==='card'? (r&&r.card? (r.card.partial?'answering… ':'')+'⚡'.repeat(r.card.boost||0)+(r.card.partial?'':' ready') : 'answering…') : sh.phase==='play'? (r&&r.note!=null? r.note+(r.out?' ✗':'') : 'loading…') : '';
       if(ser&&sh.phase==='result') note=(gain[id]?'+'+gain[id]+' · ':'')+(sp[id]||0)+' pts'; if(ser&&sh.phase==='card') note=(sp[id]||0)+' pts · '+note;
