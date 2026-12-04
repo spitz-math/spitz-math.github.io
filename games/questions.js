@@ -2153,6 +2153,44 @@ function makeProp(PFX){
       delete q.keepOrder; q.visual=q.visual||''; delete q.check; return q; } throw new Error('generator failed: '+type); }
   return { build:build }; }
 
+function makeDiv(PFX){
+  /* ================= QUESTION GENERATOR: division facts (2026-12-04, Kody: "a general division topic, similar to multiplication") =================
+     The multiplication facts run backwards: a ÷ b with b 1–12 and the answer 0–12, so every answer is a whole number. Grouped by the number
+     you divide by, so the end screen shows which tables need work. Wrong answers: the next or last fact (one group too many or too few),
+     subtracting instead of dividing, and near misses. Choices are sorted smallest to largest, like multiplication, with the right answer's
+     spot spread out (spread()). */
+  function ri(a,b){ return a+Math.floor(Math.random()*(b-a+1)); }
+  function C(html,val,why){ return {html:html,val:val,why:why||'',key:html}; }
+  function eq(h){ return '<span class="'+PFX+'-eq">'+h+'</span>'; }
+  var GROUPS={ 'Divide by 1–3':[1,3], 'Divide by 4–6':[4,6], 'Divide by 7–9':[7,9], 'Divide by 10–12':[10,12] };
+  function spread(ans,cand){ var lo=[], hi=[], seen={}; seen[ans]=1;
+    cand.forEach(function(c){ if(c[0]<0||seen[c[0]]) return; seen[c[0]]=1; (c[0]<ans?lo:hi).push(c); });
+    var k=Math.floor(Math.random()*4), out=lo.slice(0,k); out=out.concat(hi.slice(0,3-out.length)); return out.concat(lo.slice(k,k+3-out.length)); }
+  function divQ(topic){ var g=GROUPS[topic], b=ri(g[0],g[1]), q=ri(0,12), a=b*q;
+    var cand=[[q+1,'Check: '+b+' × '+(q+1)+' = '+(b*(q+1))+', not '+a+'.'],[q-1,'Check: '+b+' × '+(q-1)+' = '+(b*(q-1))+', not '+a+'.']];
+    cand.sort(function(){ return Math.random()-0.5; });
+    if(a-b>=0&&a-b<=30&&b>1) cand.push([a-b,'You subtracted. '+a+' ÷ '+b+' asks how many groups of '+b+' make '+a+'.']);
+    if(b===1) cand.unshift([1,'Dividing by 1 leaves the number the same.']);
+    if(q===0) cand.unshift([b,'0 split into groups is 0 in each group.']);
+    var think='Think: '+b+' × ? = '+a+'.';
+    if(b!==q&&b>1) cand.push([b,'That is the number you divide by. '+think]);
+    cand=cand.concat([[q+2,think],[q-2,think],[q-3,think],[q+3,think],[q-4,think],[q+10,think]]);
+    var ch=[C(''+q,q)].concat(spread(q,cand).map(function(c){ return C(''+c[0],c[0],c[1]); }));
+    return { topic:topic, prompt:eq(a+' ÷ '+b+' = ?'), data:{a:b,b:q,n:a}, choices:ch,
+      explain:eq(a+' ÷ '+b+' = <span class="c-ans">'+q+'</span>')+' because '+b+' × '+q+' = '+a+'.',
+      check:function(v){ var t=a, n=0; while(t>=b){ t-=b; n++; } return t===0&&v===n; } }; }   /* repeated subtraction, separate from a/b */
+  var GEN={}; Object.keys(GROUPS).forEach(function(t){ GEN[t]=function(){ return divQ(t); }; });
+  function build(type){ for(var tries=0;tries<400;tries++){ var q=GEN[type](); if(!q||q.choices.length!==4) continue;
+      if(!q.check(q.choices[0].val)) continue;                                                  // the answer must pass the independent check
+      if(q.choices.slice(1).some(function(c){ return q.check(c.val); })) continue;              // and no distractor may pass it
+      if(q.choices.slice(1).some(function(c){ return !c.why; })) continue;
+      q.type=type; q.choices.forEach(function(c,i){ c.ok=i===0; });
+      /* an answer of 0 is always the smallest, so those get a random order (as multiplication does) */
+      if(q.data.b===0) for(var j=3;j>0;j--){ var x=Math.floor(Math.random()*(j+1)), c=q.choices[j]; q.choices[j]=q.choices[x]; q.choices[x]=c; }
+      else q.choices.sort(function(x,y){ return x.val-y.val; });
+      q.visual=''; delete q.check; return q; } throw new Error('generator failed: '+type); }
+  return { build:build }; }
+
 var SETS={
   /* whole: one mixed set of facts 0–12; links can't pick single fact groups (Kody, 2026-10-30). The groups stay so the end screen shows which tables need work */
   mult:{ name:'Multiplication facts', make:makeMult, big:true, whole:true, topics:[['f03','Facts 0–3',['Facts 0–3'],1],['f46','Facts 4–6',['Facts 4–6'],2],['f79','Facts 7–9',['Facts 7–9'],3],['f1012','Facts 10–12',['Facts 10–12'],2]] },
@@ -2182,7 +2220,9 @@ var SETS={
   /* added 2026-12-04 (Kody): Grade 8 skills practice. Transformations on the coordinate plane, with the (x, y) → rules as their own topic */
   xform:{ name:'Transformations', make:makeXform, topics:[['trans','Translations',['xfTrans']],['refl','Reflections',['xfRefl']],['rot','Rotations',['xfRot']],['dil','Dilations',['xfDil']],['rule','Transformation rules',['xfRule','xfName','xfPic'],2]] },
   /* proportional (y = kx) or not, from tables, graphs, equations and word problems */
-  prop:{ name:'Proportional or not', make:makeProp, topics:[['table','From a table',['prTable']],['graph','From a graph',['prLine','prPick']],['eq','From an equation',['prEq']],['story','Word problems',['prStory']]] }
+  prop:{ name:'Proportional or not', make:makeProp, topics:[['table','From a table',['prTable']],['graph','From a graph',['prLine','prPick']],['eq','From an equation',['prEq']],['story','Word problems',['prStory']]] },
+  /* added 2026-12-04 (Kody): division facts, one mixed set like multiplication; the groups (by the number you divide by) feed the end-screen table */
+  div:{ name:'Division facts', make:makeDiv, big:true, whole:true, topics:[['d13','Divide by 1–3',['Divide by 1–3'],1],['d46','Divide by 4–6',['Divide by 4–6'],2],['d79','Divide by 7–9',['Divide by 7–9'],3],['d1012','Divide by 10–12',['Divide by 10–12'],2]] }
 };
 
 /* Teacher settings: Mr. Spitz changes these on topics.html (the teacher control panel), which saves data/topics.json in the repo.
@@ -2273,10 +2313,10 @@ function forGame(PFX){
   function sig(q){ return q.prompt+'|'+(q.visual||'')+'|'+q.choices.map(function(c){ return c.key||c.html; }).sort().join('/'); }
   function fresh(){ var q; for(var n=0;n<20;n++){ if(!topicBag.length) topicBag=bag.slice().sort(function(){ return Math.random()-0.5; });
       var t=topicBag.pop(), list=t[2], type; do{ type=list[Math.floor(Math.random()*list.length)]; }while(type===lastType&&list.length>1);
-      if(type===lastType&&kinds>1&&id!=='mult'&&n<10){ topicBag.unshift(t); continue; }   /* put it back for later, so topic weights stay the same */
+      if(type===lastType&&kinds>1&&!set.whole&&n<10){ topicBag.unshift(t); continue; }   /* put it back for later, so topic weights stay the same */
       q=dedupe(Q.build(type)); q.topic=t[1];
       var s=sig(q); if(recent.indexOf(s)>=0&&n<19){ topicBag.unshift(t); continue; }
-      if(id==='mult'){ var k=Math.min(q.data.a,q.data.b)+'x'+Math.max(q.data.a,q.data.b); if(k===lastFact&&n<19) continue; lastFact=k; }
+      if(set.whole){ var k=Math.min(q.data.a,q.data.b)+'x'+Math.max(q.data.a,q.data.b); if(k===lastFact&&n<19) continue; lastFact=k; }
       lastType=type; recent.push(s); if(recent.length>8) recent.shift();   /* only a question that is handed out counts as asked */
       return q; }
     return q; }
