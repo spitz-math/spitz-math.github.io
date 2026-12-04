@@ -143,10 +143,12 @@ function repOf(sh,id){ var r=reps[id]; return r&&r.key===key(sh)? r : null; }
 setInterval(function(){ var t=SK.now();
   Object.keys(shows).forEach(function(s){ var sh=shows[s]; if(!sh||sh.phase==='crowned') return; var R=SK.rounds(sh.mode), RD=R[sh.round], al=sh.alive||[];
     if(sh.phase==='lobby'&&t>=sh.endsAt) return write(s,{ phase:'card', endsAt:t+45000 });
-    if(sh.phase==='card'){ var doneAll=al.every(function(id){ var r=repOf(sh,id); return r&&r.card&&!r.card.partial; });
+    var on=here(), act=al.filter(function(id){ return on.indexOf(id)>=0; });   /* a kid who closed the tab (no heartbeat for 25 s) doesn't hold the show up */
+    if(!act.length) act=al;   /* nobody looks connected (the board itself lost Wi-Fi): wait for the clock, never rush the show */
+    if(sh.phase==='card'){ var doneAll=act.every(function(id){ var r=repOf(sh,id); return r&&r.card&&!r.card.partial; });
       if(doneAll||t>=sh.endsAt) return write(s,{ phase:'play', endsAt:t+RD.cap*1000+(RD.id==='final'?9000:0) }); return; }
     if(sh.phase==='play'){ var reps_=al.map(function(id){ return repOf(sh,id); }), keep=SK.keepCount(RD,al.length);
-      var allOver=reps_.every(function(r){ return r&&r.over; }), stillIn=reps_.filter(function(r){ return !(r&&r.out); }).length;
+      var allOver=act.every(function(id){ var r=repOf(sh,id); return r&&r.over; }), stillIn=reps_.filter(function(r){ return !(r&&r.out); }).length;
       var started=t>sh.endsAt-RD.cap*1000+15000;
       var end=allOver||t>=sh.endsAt||((RD.kind==='elim'||RD.kind==='final')&&started&&stillIn<=keep&&(keep<al.length||RD.kind==='final')&&reps_.every(function(r){ return r; }));
       if(end) finishRound(s,sh); return; }
@@ -154,6 +156,10 @@ setInterval(function(){ var t=SK.now();
       if(last) return crownShow(s,sh);
       /* switching on the board takes effect at the next round: the questions always, the game when both are everyone-plays games */
       var sw={ round:sh.round+1, phase:'card', endsAt:t+45000, skill:skill }; if(SK.series(sh.mode)&&SK.series(mode)) sw.mode=mode;
+      if(SK.series(sh.mode)){ var seated={}; Object.keys(shows).forEach(function(k){ ((shows[k]||{}).players||[]).forEach(function(id){ seated[id]=1; }); });
+        var present=(sh.players||[]).filter(function(id){ return on.indexOf(id)>=0; }).length;   /* a kid who left frees their spot (they keep their points if they come back) */
+        var add=on.filter(function(id){ return !seated[id]; }).slice(0,Math.max(0,SK.groupSize(sh.mode)-present));   /* late joiners jump in at the next round */
+        if(add.length){ sw.players=(sh.players||[]).concat(add); sw.alive=al.concat(add); sw.names=Object.assign({},sh.names); add.forEach(function(id){ sw.names[id]=(kids[id]||{}).n||'?'; }); } }
       return write(s,sw); }
   }); },500);
 function scoreOf(sh,id){ var r=repOf(sh,id); return r? (r.score||0)-(r.out?1e7:0) : -1e9; }
