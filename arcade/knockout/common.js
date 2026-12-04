@@ -29,7 +29,7 @@ var GAMES={
   claim:{ name:'Paint Claim', file:'paint_claim.html', how:'Arrows/WASD to turn. Leave your land, loop back, and the inside is yours. Don’t let anyone cross your trail!', boost:'a faster brush and a shield (a crash or a cut sends you home instead of out)' } };
 /* TESTING row (Kody 2026-12-03: the room is the testing ground for new multiplayer games). Proven games stay in the main row. */
 GAMES.snake={ name:'Snake Arena', file:'snake_arena.html', test:true, how:'← → or A/D to turn. Hold Space or ↑ to speed up (it costs length). Eat dots to grow; make others crash into you.', boost:'a longer start, a faster slither and a shield (crash and come back half as long)' };
-GAMES.circle={ name:'Last Circle', file:'last_circle.html', test:true, cap:140, how:'Arrows/WASD to move. Space shoots (it aims at the closest enemy). Grab loot, stay inside the circle, be the last one standing.', boost:'faster legs, an armor vest and a shield (one knockout hit leaves you standing)' };
+GAMES.circle={ name:'Last Circle', file:'last_circle.html', test:true, cap:140, how:'Paint battle! Arrows/WASD to move. Space fires paint (it aims at the closest player). Grab blasters, stay inside the circle, be the last one standing.', boost:'faster legs, a splash guard and a shield (one splat that would knock you out leaves you standing)' };
 var GAME_ORDER=['blob','outbreak','taxi','food','claim'], TEST_ORDER=['snake','circle'];
 function seriesOf(id){ var g=GAMES[id], a=[]; for(var i=0;i<5;i++) a.push({ id:id, name:g.name, file:g.file, cap:g.cap||150, keep:{ all:1 }, kind:'series', how:g.how, boost:g.boost }); return a; }
 var SETS={

@@ -77,7 +77,7 @@
 <div id="over" hidden><div class="card">
   <h2 id="overTitle"></h2><div id="overSub"></div>
   <h3>This match</h3><ul id="standings"></ul>
-  <h3>Most kills in one match</h3><ol id="board"><li class="note">Loading…</li></ol>
+  <ol id="board" hidden></ol>
   <div class="row"><button class="go" id="again">Play again</button><button class="soft" id="watchBtn">Watch</button></div><p id="next"></p>
 </div></div>
 <script>
@@ -167,16 +167,16 @@ const CONFIG = {
 // Per weapon: damage per bullet, seconds between shots, bullet speed (px/s), range (px), spread (radians),
 // bullets per shot, magazine, reload seconds; len/wid = how the barrel is drawn.
 const GUNS = {
-  f: { name: "Fists", dmg: 24, every: 0.45, speed: 1000, range: 50, spread: 0, pellets: 1, mag: 0, reload: 0, len: 0, wid: 0, color: "#ffffff" },
-  p: { name: "Pistol", dmg: 15, every: 0.24, speed: 1150, range: 640, spread: 0.04, pellets: 1, mag: 12, reload: 1.1, len: 24, wid: 8, color: "#ffd166" },
-  s: { name: "Shotgun", dmg: 11, every: 0.85, speed: 1000, range: 330, spread: 0.24, pellets: 7, mag: 5, reload: 1.8, len: 38, wid: 11, color: "#ff8a5b" },
-  r: { name: "Rifle", dmg: 13, every: 0.11, speed: 1500, range: 900, spread: 0.07, pellets: 1, mag: 30, reload: 2.0, len: 50, wid: 8, color: "#7bdcff" },
+  f: { name: "Bonk", dmg: 24, every: 0.45, speed: 1000, range: 50, spread: 0, pellets: 1, mag: 0, reload: 0, len: 0, wid: 0, color: "#ffffff" },
+  p: { name: "Splat Pistol", dmg: 15, every: 0.24, speed: 1150, range: 640, spread: 0.04, pellets: 1, mag: 12, reload: 1.1, len: 24, wid: 8, color: "#ff4fa3" },
+  s: { name: "Paint Shotgun", dmg: 11, every: 0.85, speed: 1000, range: 330, spread: 0.24, pellets: 7, mag: 5, reload: 1.8, len: 38, wid: 11, color: "#ffb21e" },
+  r: { name: "Paint Rifle", dmg: 13, every: 0.11, speed: 1500, range: 900, spread: 0.07, pellets: 1, mag: 30, reload: 2.0, len: 50, wid: 8, color: "#7bdcff" },
 };
 const SLOTS = ["f", "p", "s", "r"];       // keys 1–4
 const RANK = { f: 0, p: 1, s: 2, r: 3 };  // a gun you pick up goes in your hands if it ranks higher
 // Loot kinds: the three guns, a = ammo box, v = armor vest, m = medkit.
-const LOOT = { p: { name: "Pistol", color: "#ffd166" }, s: { name: "Shotgun", color: "#ff8a5b" }, r: { name: "Rifle", color: "#7bdcff" },
-  a: { name: "Ammo", color: "#f2c94c" }, v: { name: "Armor", color: "#5ab8ff" }, m: { name: "Medkit", color: "#ff6b6b" } };
+const LOOT = { p: { name: "Splat Pistol", color: "#ff4fa3" }, s: { name: "Paint Shotgun", color: "#ffb21e" }, r: { name: "Paint Rifle", color: "#7bdcff" },
+  a: { name: "Paint", color: "#f2c94c" }, v: { name: "Splash Guard", color: "#5ab8ff" }, m: { name: "Towel", color: "#7be0a0" } };
 // What turns up where: [kind, weight]. Every house has one gun plus two more things.
 const HOUSE_GUN = [["p", 5], ["s", 3], ["r", 2]];
 const HOUSE_LOOT = [["a", 4], ["v", 2], ["m", 3], ["p", 1], ["s", 1], ["r", 1]];
@@ -868,7 +868,7 @@ function onDown(msg) {
   feed.length = Math.min(feed.length, 5);
   const x = typeof msg.x === "number" ? msg.x : v && v.x, y = typeof msg.y === "number" ? msg.y : v && v.y;
   if (typeof x === "number") { explode(x, y, v ? v.color : "#fff"); fx.marks.push({ x, y }); }
-  if (msg.by === me.id && msg.v !== me.id) { sfx("kill"); toast(`You took out ${nameOf(msg.v)}`); }
+  if (msg.by === me.id && msg.v !== me.id) { sfx("kill"); toast(`You splatted ${nameOf(msg.v)}!`); }
   if (me.watch === msg.v && k && !k.dead) me.watch = msg.by; // follow whoever got the one you were watching
   if (host.acting) recordDeath(msg.v, msg.by, nameOf(msg.v), { x, y, guns: msg.g });
 }
@@ -977,7 +977,7 @@ Party.state = () => { const m = match(); if (!m || me.matchId !== m.id) return {
   if (!me.inMatch) return { ready: true, over, done: over, out: false, score: 0, note: "Landing next match" };
   const won = over && m.winner === me.id;
   return { ready: true, over, done: over, out: false, score: won ? 1e6 + k : !me.dead ? 5e5 + k * 1000 + t : t * 10 + k * 300,
-    note: won ? "WON! " + k + " KO" : (me.dead ? "Out after " + t + " s" : "Still in") + " · " + k + " KO" + (k === 1 ? "" : "s") }; };
+    note: won ? "WON! " + k + " splat" + (k === 1 ? "" : "s") : (me.dead ? "Out after " + t + " s" : "Still in") + " · " + k + " splat" + (k === 1 ? "" : "s") }; };
 const fighterById = (id) => FIGHTERS.find((f) => f.id === id) || null;
 function nameOf(id) {
   if (id === "zone") return "the circle";
@@ -1222,7 +1222,7 @@ const slotBtns = SLOTS.map((k, i) => {
   return b;
 });
 const medBtn = document.createElement("button");
-medBtn.className = "med"; medBtn.innerHTML = `<kbd>H</kbd><b>Medkit</b><span></span>`;
+medBtn.className = "med"; medBtn.innerHTML = `<kbd>H</kbd><b>Towel</b><span></span>`;
 medBtn.addEventListener("pointerdown", (e) => { e.preventDefault(); e.stopPropagation(); startHeal(me, Date.now()); });
 $("slots").appendChild(medBtn);
 
@@ -1256,19 +1256,19 @@ function hud(now) {
   let zl = "";
   if (m.phase === "play") zl = zn.next ? (zn.shrinking ? `<span class="warn">The circle is closing · ${fmt(zn.until - t)}</span>` : `The circle closes in ${fmt(zn.until - t)}`) : `<span class="warn">Final circle</span>`;
   if (m.phase === "play" && me.inMatch && !me.dead && outside(zn, me)) zl = `<span class="warn">Outside the circle! Get back in</span>`;
-  $("left").innerHTML = `${left} left${me.inMatch ? ` · ${mine} kill${mine === 1 ? "" : "s"}` : ""}<small>${zl}</small>`;
+  $("left").innerHTML = `${left} left${me.inMatch ? ` · ${mine} splat${mine === 1 ? "" : "s"}` : ""}<small>${zl}</small>`;
   $("feed").innerHTML = feedHtml(now);
   if (now > toastUntil) $("toast").style.opacity = 0;
   const playing = me.inMatch && !me.dead && m.phase === "play";
   $("hint").style.opacity = playing && now - me.landedAt < 30000 ? 1 : 0;
-  $("hint").innerHTML = `<span>${touchUI ? "Left thumb moves · right thumb aims and shoots · walk over loot to grab it" : "Arrows/WASD move · Space shoots the closest enemy · 1–4 weapons · R reload · H medkit"}<br>Stay inside the circle. Last one standing wins.</span>`;
+  $("hint").innerHTML = `<span>${touchUI ? "Left thumb moves · right thumb aims and shoots · walk over loot to grab it" : "Arrows/WASD move · Space fires paint at the closest player · 1–4 blasters · R refill · H towel"}<br>Stay inside the circle. Last one standing wins.</span>`;
   // health, armor, ammo, weapon slots
   $("bars").hidden = $("slots").hidden = !playing;
   if (playing) {
     $("hp").querySelector("i").style.width = `${Math.max(0, me.hp)}%`; $("hp").classList.toggle("low", me.hp < 35);
     $("ar").querySelector("i").style.width = `${me.ar}%`; $("ar").style.visibility = me.ar > 0 ? "visible" : "hidden";
     const g = GUNS[me.w];
-    $("gun").textContent = me.healUntil ? "Using a medkit…" : me.reloadUntil ? "Reloading…" : g.mag ? `${g.name} ${me.mag[me.w]} / ${me.ammo}` : `Fists · ammo ${me.ammo}`;
+    $("gun").textContent = me.healUntil ? "Toweling off…" : me.reloadUntil ? "Refilling…" : g.mag ? `${g.name} ${me.mag[me.w]} / ${me.ammo} paint` : `Bonk · paint ${me.ammo}`;
     slotBtns.forEach((b, i) => { const k = SLOTS[i]; b.className = (me.w === k ? "on" : "") + (owns(me, k) ? "" : " no"); b.lastChild.textContent = GUNS[k].mag ? (owns(me, k) ? me.mag[k] : "–") : ""; });
     medBtn.lastChild.textContent = `×${me.med}`; medBtn.classList.toggle("no", !me.med);
   }
@@ -1289,9 +1289,9 @@ function hud(now) {
   const tl = tally(), mineOut = tl && tl.e[me.id], place = m.winner === me.id ? 1 : mineOut ? mineOut[0] : left + 1;
   const total = (tl ? Object.keys(tl.e).length : 0) + left;
   $("overTitle").textContent = over ? (m.winner === me.id ? "Last one standing!" : m.winner ? `${m.wname || nameOf(m.winner)} is the last one standing` : "Nobody made it") : `You placed #${place}`;
-  $("overSub").textContent = !me.inMatch ? "You watched this one." : `#${place} of ${total} · ${mine} kill${mine === 1 ? "" : "s"}` +
-    (me.dead ? (me.by === "zone" ? " · caught outside the circle" : ` · taken out by ${nameOf(me.by)}`) : "");
-  $("standings").innerHTML = standings(m, 8).map((r) => `<li class="${r.id === me.id ? "me" : ""}"><em>${r.place ? "#" + r.place : "in"}</em>${esc(r.id === me.id ? myName : r.name)}<span>${r.k} kill${r.k === 1 ? "" : "s"}</span></li>`).join("");
+  $("overSub").textContent = !me.inMatch ? "You watched this one." : `#${place} of ${total} · ${mine} splat${mine === 1 ? "" : "s"}` +
+    (me.dead ? (me.by === "zone" ? " · caught outside the circle" : ` · splatted by ${nameOf(me.by)}`) : "");
+  $("standings").innerHTML = standings(m, 8).map((r) => `<li class="${r.id === me.id ? "me" : ""}"><em>${r.place ? "#" + r.place : "in"}</em>${esc(r.id === me.id ? myName : r.name)}<span>${r.k} splat${r.k === 1 ? "" : "s"}</span></li>`).join("");
   $("watchBtn").hidden = over;
   $("next").textContent = over ? `Next match in ${Math.max(0, Math.ceil((m.endsAt - t) / 1000))}s` : again.ok ? "" : "The next match starts when the last people still in are out.";
   if (lastMatchShown !== m.id && (out || over)) { lastMatchShown = m.id; showBoard(out && me.submittedFor !== m.id ? mine : null); if (out) me.submittedFor = m.id; }
