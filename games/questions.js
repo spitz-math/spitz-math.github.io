@@ -1801,6 +1801,358 @@ function makeSys(PFX){
       shuffle(q.choices); q.visual=q.visual||''; delete q.check; return q; } throw new Error('generator failed: '+type); }
   return { build:build }; }
 
+function makeXform(PFX){
+  /* ================= QUESTION GENERATOR: transformations (Grade 8, 2026-12-04, Kody) =================
+     Easy skills practice on the coordinate plane: where a point lands after a translation, a reflection across an axis, a rotation of
+     90° or 180° about the origin, or a dilation centered at the origin; and the algebraic rule (x, y) → (…) for a transformation, from
+     words, from the rule itself, or from a picture of a shape and its image. Wrong choices are the usual slips: the wrong direction,
+     x and y mixed up, the other axis, the other turn, adding the scale factor instead of multiplying.
+     Every answer is checked against the transformation itself (sin/cos for turns), not against the rule text. */
+  var MINUS='−';
+  function ri(a,b){ return a+Math.floor(Math.random()*(b-a+1)); }
+  function nz(a,b){ var v; do{ v=ri(a,b); }while(v===0); return v; }
+  function pick(a){ return a[Math.floor(Math.random()*a.length)]; }
+  function shuffle(a){ for(var i=a.length-1;i>0;i--){ var j=Math.floor(Math.random()*(i+1)), t=a[i]; a[i]=a[j]; a[j]=t; } return a; }
+  function num(n){ return n<0? MINUS+(-n) : ''+n; }
+  function frac(n,d){ return '<span class="'+PFX+'-fr"><span>'+n+'</span><span>'+d+'</span></span>'; }
+  function kH(k){ return k===0.5? frac(1,2) : k===0.25? frac(1,4) : ''+k; }          /* scale factors: 2, 3, 4, ½, ¼ */
+  function pt(x,y){ return '('+num(x)+', '+num(y)+')'; }
+  function eq(h){ return '<span class="'+PFX+'-eq">'+h+'</span>'; }
+  function P(x,y,why){ var h=pt(x,y); return {html:h,val:{x:x,y:y},why:why||'',key:h}; }
+  function T(h,val,why){ return {html:h,val:val,why:why||'',key:h}; }
+  function fill(out,cand){ var seen={}; out.forEach(function(c){ seen[c.key]=1; });
+    shuffle(cand).forEach(function(c){ if(c&&out.length<4&&!seen[c.key]){ seen[c.key]=1; out.push(c); } }); return out; }
+  function units(n){ return n===1? '1 unit' : n+' units'; }
+  function moveW(a,b){ var w=[]; if(a) w.push(units(Math.abs(a))+(a>0?' right':' left')); if(b) w.push(units(Math.abs(b))+(b>0?' up':' down')); return w.join(' and '); }
+  function moveS(a,b){ var w=[]; if(a) w.push(Math.abs(a)+(a>0?' right':' left')); if(b) w.push(Math.abs(b)+(b>0?' up':' down')); return w.join(', '); }
+
+  /* A rule is (x, y) → (p·x + q·y + e, r·x + s·y + f). */
+  function Rl(p,q,r,s,e,f){ return {p:p,q:q,r:r,s:s,e:e||0,f:f||0}; }
+  function ap(R,x,y){ return [R.p*x+R.q*y+R.e, R.r*x+R.s*y+R.f]; }
+  function sameR(a,b){ return a.p===b.p&&a.q===b.q&&a.r===b.r&&a.s===b.s&&a.e===b.e&&a.f===b.f; }
+  function part(c,v,first){ if(!c) return ''; var neg=c<0, a=Math.abs(c), t=(a===1?'':kH(a))+v;
+    return first? (neg?MINUS:'')+t : (neg?' '+MINUS+' ':' + ')+t; }
+  function comp(cx,cy,k){ var s=part(cx,'x',true); s+=part(cy,'y',!s); if(k) s+=s? (k<0?' '+MINUS+' ':' + ')+Math.abs(k) : num(k); return s||'0'; }
+  function rs(R){ return '('+comp(R.p,R.q,R.e)+', '+comp(R.r,R.s,R.f)+')'; }
+  var ARROW='(x, y) → ';
+  var RULE={ rx:Rl(1,0,0,-1), ry:Rl(-1,0,0,1), cw:Rl(0,1,-1,0), ccw:Rl(0,-1,1,0), r180:Rl(-1,0,0,-1), swap:Rl(0,1,1,0) };
+  function TR(a,b){ return Rl(1,0,0,1,a,b); }
+  function DIL(k){ return Rl(k,0,0,k); }
+
+  /* The transformation itself, worked out geometrically (the check uses these, never the rule table above) */
+  function turn(deg,x,y){ var t=deg*Math.PI/180, c=Math.round(Math.cos(t)), s=Math.round(Math.sin(t)); return [x*c-y*s, x*s+y*c]; }   /* counterclockwise */
+  var DO={ tr:function(o,x,y){ return [x+o.a,y+o.b]; },
+    rx:function(o,x,y){ return [x,-y]; },                                            /* mirror over the x-axis: same distance on the other side */
+    ry:function(o,x,y){ return [-x,y]; },
+    cw:function(o,x,y){ return turn(-90,x,y); }, ccw:function(o,x,y){ return turn(90,x,y); }, r180:function(o,x,y){ return turn(180,x,y); },
+    dil:function(o,x,y){ return [o.k*x,o.k*y]; } };
+  function act(o,x,y){ return DO[o.t](o,x,y); }
+  /* a rule matches a transformation when it sends three points that aren't on one line to the same places */
+  function ruleIs(R,o){ return [[0,0],[1,0],[0,1],[3,-2]].every(function(p){ var a=ap(R,p[0],p[1]), b=act(o,p[0],p[1]); return a[0]===b[0]&&a[1]===b[1]; }); }
+
+  var NAME={ rx:'a reflection across the x-axis', ry:'a reflection across the y-axis', cw:'a rotation of 90° clockwise about the origin',
+    ccw:'a rotation of 90° counterclockwise about the origin', r180:'a rotation of 180° about the origin' };
+  var HOWR={ rx:'Across the x-axis, x stays the same and y changes sign: (x, y) → (x, '+MINUS+'y).',
+    ry:'Across the y-axis, y stays the same and x changes sign: (x, y) → ('+MINUS+'x, y).',
+    cw:'A 90° clockwise turn swaps x and y, then makes the new y the opposite: (x, y) → (y, '+MINUS+'x).',
+    ccw:'A 90° counterclockwise turn swaps x and y, then makes the new x the opposite: (x, y) → ('+MINUS+'y, x).',
+    r180:'A 180° turn keeps the order and changes both signs: (x, y) → ('+MINUS+'x, '+MINUS+'y).' };
+  /* why a student might pick the rule for kind k when the question is about something else */
+  var WHYR={ rx:'That flips across the x-axis (y changes sign).', ry:'That flips across the y-axis (x changes sign).',
+    cw:'That is a 90° clockwise turn.', ccw:'That is a 90° counterclockwise turn.',
+    r180:'Changing both signs is a 180° turn.', swap:'Swapping x and y alone isn’t one of these moves. A 90° turn also changes one sign.' };
+  function letter(){ return pick(['A','B','C','D','J','K','M','P','R','T']); }
+  /* a point with no zero and |x| ≠ |y|, so every slip gives a different answer */
+  function point(lo,hi){ var x,y; do{ x=nz(lo,hi); y=nz(lo,hi); }while(Math.abs(x)===Math.abs(y)); return [x,y]; }
+
+  /* ---------- picture: a triangle (blue) and its image (red) on a −6..6 grid, drawn on a white card ---------- */
+  var FONT=' font-family="Inter,sans-serif" font-weight="800"';
+  function picSVG(A,B){ var S=380, u=S/12, X=function(x){ return ((x+6)*u).toFixed(1); }, Y=function(y){ return ((6-y)*u).toFixed(1); }, h='<rect x="0" y="0" width="'+S+'" height="'+S+'" rx="14" fill="#FFFFFF"/>';
+    for(var i=-6;i<=6;i++){ h+='<line x1="'+X(i)+'" y1="0" x2="'+X(i)+'" y2="'+S+'" stroke="#D3D9E3" stroke-width="2"/><line x1="0" y1="'+Y(i)+'" x2="'+S+'" y2="'+Y(i)+'" stroke="#D3D9E3" stroke-width="2"/>'; }
+    h+='<line x1="0" y1="'+Y(0)+'" x2="'+S+'" y2="'+Y(0)+'" stroke="#3B4252" stroke-width="3"/><line x1="'+X(0)+'" y1="0" x2="'+X(0)+'" y2="'+S+'" stroke="#3B4252" stroke-width="3"/>';
+    [-4,-2,2,4].forEach(function(n){ h+='<text x="'+X(n)+'" y="'+(+Y(0)+24)+'" text-anchor="middle" font-size="20" fill="#3B4252" stroke="#FFFFFF" stroke-width="5" paint-order="stroke"'+FONT+'>'+num(n)+'</text>'+
+      '<text x="'+(+X(0)-8)+'" y="'+(+Y(n)+7)+'" text-anchor="end" font-size="20" fill="#3B4252" stroke="#FFFFFF" stroke-width="5" paint-order="stroke"'+FONT+'>'+num(n)+'</text>'; });
+    function tri(T,fill,col){ return '<polygon points="'+T.map(function(p){ return X(p[0])+','+Y(p[1]); }).join(' ')+'" fill="'+fill+'" stroke="'+col+'" stroke-width="5" stroke-linejoin="round"/>'+
+      T.map(function(p){ return '<circle cx="'+X(p[0])+'" cy="'+Y(p[1])+'" r="6" fill="'+col+'"/>'; }).join(''); }
+    h+=tri(A,'rgba(28,100,217,0.22)','#1C64D9')+tri(B,'rgba(224,38,43,0.22)','#E0262B');
+    return '<svg class="'+PFX+'-graph" width="'+S+'" height="'+S+'" viewBox="0 0 '+S+' '+S+'" data-light="1" role="img" aria-label="Graph of a blue triangle and a red triangle, its image">'+h+'</svg>'; }
+  function setKey(T){ return T.map(function(p){ return p[0]+','+p[1]; }).sort().join(' '); }
+  /* a lopsided triangle: no two sides the same length, so no flip or turn of it lands on itself; chunky (no slivers) so its shape reads */
+  function triangle(lo,hi){ for(var t=0;t<100;t++){ var T=[[ri(lo,hi),ri(lo,hi)],[ri(lo,hi),ri(lo,hi)],[ri(lo,hi),ri(lo,hi)]];
+      var d=[0,1,2].map(function(i){ var a=T[i], b=T[(i+1)%3]; return (a[0]-b[0])*(a[0]-b[0])+(a[1]-b[1])*(a[1]-b[1]); });
+      var area=Math.abs((T[1][0]-T[0][0])*(T[2][1]-T[0][1])-(T[2][0]-T[0][0])*(T[1][1]-T[0][1]));
+      var lo2=Math.min.apply(null,d), hi2=Math.max.apply(null,d);
+      if(area>=6&&area<=16&&lo2>=5&&hi2<=29&&area/Math.sqrt(hi2)>=1.6&&d[0]!==d[1]&&d[1]!==d[2]&&d[0]!==d[2]) return T; } return null; }
+
+  /* translation wrong choices: each direction slip, and x/y mixed up */
+  function trCands(a,b,mk){ return [mk(-a,b,'Right and left change x: right adds, left subtracts.'), mk(a,-b,'Up and down change y: up adds, down subtracts.'),
+    mk(b,a,'Right/left moves change x, and up/down moves change y.'), mk(-a,-b,'Both moves went the wrong way.')]; }
+
+  var GEN={
+  xfTrans:function(){ var p=point(-6,6), x=p[0], y=p[1], a=nz(-6,6), b=nz(-6,6); if(Math.abs(a)===Math.abs(b)) return null;
+    if(Math.abs(x+a)>9||Math.abs(y+b)>9) return null;
+    var L=letter(), o={t:'tr',a:a,b:b}, useRule=Math.random()<0.3;
+    var prompt= useRule? 'Use the rule '+eq(ARROW+rs(TR(a,b)))+' on '+L+pt(x,y)+'. Where is '+L+'′?'
+      : L+pt(x,y)+' is translated '+moveW(a,b)+'. Where is '+L+'′?';
+    return { topic:'Translations', prompt:prompt, data:{x:x,y:y,a:a,b:b},
+      check:function(v){ var r=act(o,x,y); return !!v&&v.x===r[0]&&v.y===r[1]; },
+      choices:fill([P(x+a,y+b)],trCands(a,b,function(da,db,why){ return P(x+da,y+db,why); })),
+      explain:moveW(a,b).replace(/^./,function(c){ return c.toUpperCase(); })+' means (x, y) → '+rs(TR(a,b))+': '+pt(x,y)+' → <span class="c-ans">'+pt(x+a,y+b)+'</span>.' }; },
+  xfRefl:function(){ var p=point(-7,7), x=p[0], y=p[1], k=pick(['rx','ry']), L=letter(), o={t:k}, r=act(o,x,y);
+    var other=k==='rx'? 'ry':'rx', ro=act({t:other},x,y);
+    var cand=[P(ro[0],ro[1],k==='rx'? 'That reflects across the y-axis. Across the x-axis, x stays the same and y changes sign.' : 'That reflects across the x-axis. Across the y-axis, y stays the same and x changes sign.'),
+      P(-x,-y,'A reflection changes only one sign. Changing both is a 180° turn.'),
+      P(y,x,'Don’t swap x and y. A reflection across an axis keeps the order.'), P(x,y,'The point moves to the other side of the axis.')];
+    return { topic:'Reflections', prompt:L+pt(x,y)+' is reflected across the '+(k==='rx'?'x':'y')+'-axis. Where is '+L+'′?', data:{x:x,y:y,k:k},
+      check:function(v){ return !!v&&v.x===r[0]&&v.y===r[1]; },
+      choices:fill([P(r[0],r[1])],cand), explain:HOWR[k]+' So '+pt(x,y)+' → <span class="c-ans">'+pt(r[0],r[1])+'</span>.' }; },
+  xfRot:function(){ var p=point(-7,7), x=p[0], y=p[1], k=pick(['cw','ccw','r180']), L=letter(), o={t:k}, r=act(o,x,y);
+    var cand=['cw','ccw','r180','swap','rx'].filter(function(j){ return j!==k; }).map(function(j){ var q=ap(RULE[j],x,y);
+      var why= j==='swap'? WHYR.swap : j==='rx'? 'That is a flip across the x-axis, not a turn.' : WHYR[j]+(k==='r180'? ' A 180° turn keeps the order and changes both signs.' : '');
+      return P(q[0],q[1],why); });
+    var turnW= k==='r180'? 'rotated 180°' : 'rotated 90° '+(k==='cw'?'clockwise':'counterclockwise');
+    return { topic:'Rotations', prompt:L+pt(x,y)+' is '+turnW+' about the origin. Where is '+L+'′?', data:{x:x,y:y,k:k},
+      check:function(v){ return !!v&&v.x===r[0]&&v.y===r[1]; },
+      choices:fill([P(r[0],r[1])],cand), explain:HOWR[k]+' So '+pt(x,y)+' → <span class="c-ans">'+pt(r[0],r[1])+'</span>.' }; },
+  xfDil:function(){ var k=pick([2,2,3,3,4,0.5,0.5]), L=letter(), x, y;
+    if(k<1){ x=2*nz(-5,5); y=2*nz(-5,5); } else { x=nz(-5,5); y=nz(-5,5); if(Math.abs(k*x)>15||Math.abs(k*y)>15) return null; }
+    if(Math.abs(x)===Math.abs(y)) return null;
+    var o={t:'dil',k:k}, r=act(o,x,y), cand=[P(k*x,y,'Multiply both x and y by the scale factor.'), P(x,k*y,'Multiply both x and y by the scale factor.')];
+    if(k>1) cand.push(P(x+k,y+k,'A dilation multiplies by the scale factor. It doesn’t add.'));
+    else cand.push(P(2*x,2*y,'A scale factor of ½ makes it smaller: multiply by ½ (that’s dividing by 2).'));
+    if(k>1&&x%k===0&&y%k===0) cand.push(P(x/k,y/k,'A scale factor of '+k+' makes it bigger: multiply by '+k+', don’t divide.'));
+    return { topic:'Dilations', prompt:L+pt(x,y)+' is dilated by a scale factor of '+kH(k)+', centered at the origin. Where is '+L+'′?', data:{x:x,y:y,k:k},
+      check:function(v){ return !!v&&v.x===r[0]&&v.y===r[1]; },
+      choices:fill([P(r[0],r[1])],cand), explain:'Multiply both coordinates by '+kH(k)+': '+pt(x,y)+' → <span class="c-ans">'+pt(r[0],r[1])+'</span>.' }; },
+
+  /* words → rule */
+  xfRule:function(){ var kind=pick(['tr','tr','rx','ry','cw','ccw','r180','dil']), o, right, cand, words, how;
+    function C(R,why){ return T(rs(R),R,why); }
+    if(kind==='tr'){ var a=nz(-7,7), b=nz(-7,7); if(Math.abs(a)===Math.abs(b)) return null; o={t:'tr',a:a,b:b}; right=TR(a,b);
+      cand=trCands(a,b,function(da,db,why){ return C(TR(da,db),why); }); words='translates a shape '+moveW(a,b);
+      how='Right/left changes x and up/down changes y, so the rule is '; }
+    else if(kind==='dil'){ var k=pick([2,3,4,0.5]); o={t:'dil',k:k}; right=DIL(k);
+      cand=[C(TR(k===0.5?2:k,k===0.5?2:k),'A dilation multiplies by the scale factor. It doesn’t add.'), C(Rl(k,0,0,1),'Multiply both x and y by the scale factor.'),
+        C(DIL(k===0.5?2:k===4?0.25:0.5),k===0.5?'A scale factor of ½ shrinks: multiply by ½.':'A scale factor of '+k+' grows: multiply by '+k+'.')];
+      words='dilates a shape by a scale factor of '+kH(k)+', centered at the origin'; how='Multiply both x and y by '+kH(k)+': '; }
+    else { o={t:kind}; right=RULE[kind]; cand=['rx','ry','cw','ccw','r180','swap'].filter(function(j){ return j!==kind; }).map(function(j){ return C(RULE[j],WHYR[j]); });
+      words='is '+NAME[kind]; how=HOWR[kind].replace(/:.*$/,'')+', so the rule is '; }
+    return { topic:'Transformation rules', prompt:'Which rule '+(kind==='tr'||kind==='dil'? words : 'is '+NAME[kind].replace(/^a /,'for a '))+'? '+eq(ARROW+'?'), data:{kind:kind},
+      check:function(v){ return !!v&&ruleIs(v,o); },
+      choices:fill([C(right)],cand), explain:how+'<span class="c-ans">'+ARROW+rs(right)+'</span>.' }; },
+  /* rule → what it does */
+  xfName:function(){ var kind=pick(['tr','rx','ry','cw','ccw','r180','dil']), o, R, rightW, cand=[];
+    function N(h,obj,why){ return T(h,obj,why); }
+    function cap(s){ return s.charAt(0).toUpperCase()+s.slice(1); }
+    var LONG={ rx:'Reflection across the x-axis', ry:'Reflection across the y-axis', cw:'Rotation 90° clockwise', ccw:'Rotation 90° counterclockwise', r180:'Rotation 180°' };
+    if(kind==='tr'){ var a=nz(-6,6), b=nz(-6,6); if(Math.abs(a)===Math.abs(b)) return null; o={t:'tr',a:a,b:b}; R=TR(a,b);
+      rightW=N('Translation '+moveS(a,b),o);
+      cand=trCands(a,b,function(da,db,why){ return N('Translation '+moveS(da,db),{t:'tr',a:da,b:db},why); }); }
+    else if(kind==='dil'){ var k=pick([2,3,4]); o={t:'dil',k:k}; R=DIL(k); rightW=N('Dilation, scale factor '+k,o);
+      cand=[N('Translation '+moveS(k,k),{t:'tr',a:k,b:k},'A translation adds. Multiplying x and y by '+k+' is a dilation.'),
+        N('Dilation, scale factor '+frac(1,k),{t:'dil',k:1/k},'Multiplying by '+k+' makes it bigger, so the scale factor is '+k+'.'),
+        N('Rotation 180°',{t:'r180'},'A turn doesn’t change the size. Multiplying by '+k+' does.')]; }
+    else { o={t:kind}; R=RULE[kind]; rightW=N(LONG[kind],o);
+      cand=['rx','ry','cw','ccw','r180'].filter(function(j){ return j!==kind; }).map(function(j){ return N(LONG[j],{t:j},'That one is '+ARROW+rs(RULE[j])+'.'); }); }
+    return { topic:'Transformation rules', prompt:'What does the rule '+eq(ARROW+rs(R))+' do?', data:{kind:kind},
+      check:function(v){ return !!v&&ruleIs(R,v); },
+      choices:fill([rightW],cand),
+      explain:(kind==='tr'? 'Adding to x moves right, subtracting moves left; adding to y moves up, subtracting moves down. ' : kind==='dil'? 'Multiplying both x and y by the same number is a dilation. ' : HOWR[kind]+' ')+'It’s a <span class="c-ans">'+rightW.html.charAt(0).toLowerCase()+rightW.html.slice(1)+'</span>.' }; },
+  /* picture → rule */
+  xfPic:function(){ var kind=pick(['tr','tr','tr','tr','rx','rx','ry','ry','r180']), A=triangle(kind==='tr'?-5:-5,kind==='tr'?5:5), o, right, cand;
+    function C(R,why){ return T(rs(R),R,why); }
+    if(!A) return null;
+    if(kind==='tr'){ var a=nz(-6,6), b=nz(-6,6); if(Math.abs(a)===Math.abs(b)) return null; o={t:'tr',a:a,b:b}; right=TR(a,b);
+      cand=trCands(a,b,function(da,db,why){ return C(TR(da,db),why); }); }
+    else { o={t:kind}; right=RULE[kind]; cand=['rx','ry','r180','swap'].filter(function(j){ return j!==kind; }).map(function(j){ return C(RULE[j],WHYR[j]); }); }
+    var B=A.map(function(p){ return act(o,p[0],p[1]); });
+    if(B.some(function(p){ return Math.abs(p[0])>6||Math.abs(p[1])>6; })) return null;
+    /* the two triangles' boxes must not touch, or the picture is hard to read */
+    function box(T,i){ var v=T.map(function(p){ return p[i]; }); return [Math.min.apply(null,v),Math.max.apply(null,v)]; }
+    var ax=box(A,0), bx=box(B,0), ay=box(A,1), by=box(B,1);
+    if(!(ax[1]<bx[0]||bx[1]<ax[0]||ay[1]<by[0]||by[1]<ay[0])) return null;
+    var want=setKey(B);
+    return { topic:'Transformation rules', prompt:'Which rule maps blue onto red?', visual:picSVG(A,B), data:{kind:kind},
+      /* the check: the rule sends the blue corners exactly onto the red corners */
+      check:function(v){ return !!v&&setKey(A.map(function(p){ return ap(v,p[0],p[1]); }))===want; },
+      choices:fill([C(right)],cand),
+      explain:(kind==='tr'? 'Each corner moves '+moveW(o.a,o.b)+', so the rule is ' : HOWR[kind].replace(/:.*$/,'')+', so the rule is ')+'<span class="c-ans">'+ARROW+rs(right)+'</span>.' }; }
+  };
+  function build(type){ for(var tries=0;tries<400;tries++){ var q=GEN[type](); if(!q||q.choices.length!==4) continue;
+      if(new Set(q.choices.map(function(c){ return c.key; })).size!==4) continue;
+      if(!q.check(q.choices[0].val)) continue;                                                  // the answer must pass the independent check
+      if(q.choices.slice(1).some(function(c){ return q.check(c.val); })) continue;              // and no distractor may pass it
+      if(q.choices.slice(1).some(function(c){ return !c.why; })) continue;
+      q.type=type; q.choices.forEach(function(c,i){ c.ok=i===0; });
+      shuffle(q.choices); q.visual=q.visual||''; delete q.check; return q; } throw new Error('generator failed: '+type); }
+  return { build:build }; }
+
+function makeProp(PFX){
+  /* ================= QUESTION GENERATOR: proportional or not (Grade 8, 2026-12-04, Kody) =================
+     Proportional means y = kx: y ÷ x is the same every time and the line goes through (0, 0). Non-proportional is y = mx + b with b ≠ 0.
+     From a table, a graph (one line, or pick the proportional line out of four), an equation, and a word problem.
+     The yes/no questions also name k ("Yes: y = 3x"), so a right "yes" means the student found the constant too.
+     Wrong choices: k flipped (x ÷ y), the step in y used as k, one row's ratio used for a table that isn't proportional,
+     a start fee counted as the rate, adding instead of multiplying. Picture questions keep every choice at 12 characters or fewer. */
+  var MINUS='−';
+  function gcd(a,b){ a=Math.abs(a); b=Math.abs(b); while(b){ var t=a%b; a=b; b=t; } return a; }
+  function R(n,d){ if(d<0){ n=-n; d=-d; } var g=gcd(n,d)||1; return {n:n/g,d:d/g}; }
+  function rEq(a,b){ return a.n*b.d===b.n*a.d; }
+  function ri(a,b){ return a+Math.floor(Math.random()*(b-a+1)); }
+  function nz(a,b){ var v; do{ v=ri(a,b); }while(v===0); return v; }
+  function pick(a){ return a[Math.floor(Math.random()*a.length)]; }
+  function shuffle(a){ for(var i=a.length-1;i>0;i--){ var j=Math.floor(Math.random()*(i+1)), t=a[i]; a[i]=a[j]; a[j]=t; } return a; }
+  function num(n){ return n<0? MINUS+(-n) : ''+n; }
+  function frac(n,d){ return '<span class="'+PFX+'-fr"><span>'+n+'</span><span>'+d+'</span></span>'; }
+  function fmtR(r){ return r.d===1? num(r.n) : (r.n<0?MINUS:'')+frac(Math.abs(r.n),r.d); }
+  function coef(r){ if(r.d===1&&r.n===1) return 'x'; if(r.d===1&&r.n===-1) return MINUS+'x'; return fmtR(r)+'x'; }
+  function sgn(v){ return v>0? ' + '+v : v<0? ' '+MINUS+' '+(-v) : ''; }
+  function eq(h){ return '<span class="'+PFX+'-eq">'+h+'</span>'; }
+  function T(h,val,why){ return {html:h,val:val,why:why||'',key:h}; }
+  function fill(out,cand){ var seen={}; out.forEach(function(c){ seen[c.key]=1; });
+    shuffle(cand).forEach(function(c){ if(c&&out.length<4&&!seen[c.key]){ seen[c.key]=1; out.push(c); } }); return out; }
+  /* the yes/no answers: "Yes: y = 3x" carries k; "No" is not proportional */
+  function YES(k,why){ return T('Yes: y = '+coef(k),{prop:true,k:k},why); }
+  function NO(why){ return T('No',{prop:false},why); }
+  function okAns(v,prop,k){ return !!v&&v.prop===prop&&(!prop||rEq(v.k,k)); }
+  function money(n){ return '$'+n; }
+  var FONT=' font-family="Inter,sans-serif" font-weight="800"';
+
+  /* table on a white card */
+  function tableSVG(rows){ var n=rows.length, h=380/(n+1), s='<rect x="0" y="0" width="380" height="380" rx="14" fill="#FFFFFF"/><rect x="0" y="0" width="380" height="'+h+'" rx="14" fill="#E9EDF3"/><rect x="0" y="'+(h/2)+'" width="380" height="'+(h/2)+'" fill="#E9EDF3"/>';
+    s+='<text x="95" y="'+(h/2+12)+'" text-anchor="middle" font-size="34" fill="#3B4252"'+FONT+'>x</text><text x="285" y="'+(h/2+12)+'" text-anchor="middle" font-size="34" fill="#3B4252"'+FONT+'>y</text>';
+    rows.forEach(function(p,i){ var yy=(i+1)*h+h/2+11;
+      s+='<text x="95" y="'+yy+'" text-anchor="middle" font-size="32" fill="#1C2130"'+FONT+'>'+num(p[0])+'</text><text x="285" y="'+yy+'" text-anchor="middle" font-size="32" fill="#1C2130"'+FONT+'>'+num(p[1])+'</text>'; });
+    for(var i=1;i<=n;i++) s+='<line x1="0" y1="'+(i*h)+'" x2="380" y2="'+(i*h)+'" stroke="#B9C1CE" stroke-width="2"/>';
+    s+='<line x1="190" y1="0" x2="190" y2="380" stroke="#B9C1CE" stroke-width="3"/>';
+    return '<svg class="'+PFX+'-graph" width="380" height="380" viewBox="0 0 380 380" data-light="1" role="img" aria-label="Table of x and y values">'+s+'</svg>'; }
+  /* grid −6..6 on a white card; lines {m (R), b, col, label} */
+  var COLS=['#E0262B','#1C64D9','#0E9F8C','#C2187A'];
+  function dist(L,p){ var k=L.m.n/L.m.d; return Math.abs(k*p[0]-p[1]+L.b)/Math.sqrt(k*k+1); }
+  function place(lines){ var spots=[];
+    lines.forEach(function(L){ var k=L.m.n/L.m.d, best=null, bs=-1;
+      for(var x=-4.6;x<=4.61;x+=0.1){ var p=[x,k*x+L.b]; if(Math.abs(p[1])>4.6) continue;
+        var sc=Math.min.apply(null,lines.filter(function(o){ return o!==L; }).map(function(o){ return dist(o,p); }).concat(spots.map(function(q){ return Math.hypot(q[0]-p[0],q[1]-p[1])/1.6; })).concat([9]));
+        if(sc>bs){ bs=sc; best=p; } }
+      spots.push(best); L.at=best; L.room=bs; }); }
+  function gSVG(lines){ var S=380, u=S/12, X=function(x){ return ((x+6)*u).toFixed(1); }, Y=function(y){ return ((6-y)*u).toFixed(1); }, h='<rect x="0" y="0" width="'+S+'" height="'+S+'" rx="14" fill="#FFFFFF"/>';
+    for(var i=-6;i<=6;i++){ h+='<line x1="'+X(i)+'" y1="0" x2="'+X(i)+'" y2="'+S+'" stroke="#D3D9E3" stroke-width="2"/><line x1="0" y1="'+Y(i)+'" x2="'+S+'" y2="'+Y(i)+'" stroke="#D3D9E3" stroke-width="2"/>'; }
+    h+='<line x1="0" y1="'+Y(0)+'" x2="'+S+'" y2="'+Y(0)+'" stroke="#3B4252" stroke-width="3"/><line x1="'+X(0)+'" y1="0" x2="'+X(0)+'" y2="'+S+'" stroke="#3B4252" stroke-width="3"/>';
+    [-4,-2,2,4].forEach(function(n){ h+='<text x="'+X(n)+'" y="'+(+Y(0)+24)+'" text-anchor="middle" font-size="20" fill="#3B4252" stroke="#FFFFFF" stroke-width="5" paint-order="stroke"'+FONT+'>'+num(n)+'</text>'+
+      '<text x="'+(+X(0)-8)+'" y="'+(+Y(n)+7)+'" text-anchor="end" font-size="20" fill="#3B4252" stroke="#FFFFFF" stroke-width="5" paint-order="stroke"'+FONT+'>'+num(n)+'</text>'; });
+    lines.forEach(function(L){ var k=L.m.n/L.m.d;
+      h+='<line x1="'+X(-7)+'" y1="'+Y(-7*k+L.b)+'" x2="'+X(7)+'" y2="'+Y(7*k+L.b)+'" stroke="'+L.col+'" stroke-width="6" stroke-linecap="round"/>'; });
+    lines.forEach(function(L){ if(!L.label) return; var p=L.at;
+      h+='<circle cx="'+X(p[0])+'" cy="'+Y(p[1])+'" r="17" fill="#FFFFFF" stroke="'+L.col+'" stroke-width="4"/><text x="'+X(p[0])+'" y="'+(+Y(p[1])+8)+'" text-anchor="middle" font-size="22" fill="'+L.col+'"'+FONT+'>'+L.label+'</text>'; });
+    return '<svg class="'+PFX+'-graph" width="'+S+'" height="'+S+'" viewBox="0 0 '+S+' '+S+'" data-light="1" role="img" aria-label="'+(lines.length>1?'Graph of four lines labeled A to D':'Graph of a line')+'">'+h+'</svg>'; }
+  function roomy(lines){ place(lines); return lines.every(function(L){ return L.at&&L.room>=0.8; }); }
+  /* a line stays readable when it crosses at least 6 units of x inside the window */
+  function inView(m,b){ var n=0; for(var x=-6;x<=6;x++){ var y=m.n*x/m.d+b; if(y>=-6&&y<=6) n++; } return n>=6; }
+  var GK=[[1,1],[2,1],[3,1],[1,2],[3,2],[2,3],[1,3]].map(function(a){ return R(a[0],a[1]); });   /* graph slopes: positive, grid friendly */
+
+  var GEN={
+  prTable:function(){ var prop=Math.random()<0.5, x0=ri(1,3), dx=pick([1,1,2]), rows=[], k, m, b=0;
+    if(prop){ k=pick([R(2,1),R(3,1),R(4,1),R(5,1),R(6,1),R(1,2),R(3,2),R(5,2)]); m=k; if(k.d===2){ x0=2*ri(1,2); dx=2; } }
+    else { m=R(ri(2,5),1); b=pick([-1,1,2,3,4,5]); }
+    var withZero=Math.random()<0.25; if(withZero) x0=0;
+    for(var i=0;i<4;i++){ var x=x0+i*dx; rows.push([x, m.n*x/m.d+b]); }
+    if(rows.some(function(r){ return r[1]<0||r[1]>60||r[1]!==Math.round(r[1]); })) return null;
+    var cand=[];
+    if(prop){ var step=R(m.n*dx,m.d);
+      cand.push(NO('y ÷ x is '+fmtR(k)+' in every row, so it is proportional.'));
+      if(!rEq(R(k.d,k.n),k)) cand.push(YES(R(k.d,k.n),'Divide y by x to find k, not x by y.'));
+      if(!rEq(step,k)) cand.push(YES(step,'That’s how much y grows each row. k is y ÷ x.'));
+      cand.push(YES(R(k.n+k.d,k.d),'Check: y ÷ x = '+fmtR(k)+' in every row.')); }
+    else { var nz0=rows.filter(function(r){ return r[0]!==0; }), f=nz0[0], l=nz0[nz0.length-1];
+      cand.push(YES(m,'y goes up by the same amount each row, but y ÷ x changes from row to row.'));
+      /* one row's y ÷ x, when it is a friendly number (no 16/7) */
+      [f,l].forEach(function(r){ var q=R(r[1],r[0]); if(q.d<=3) cand.push(YES(q,'That works for the row x = '+r[0]+' only. Check y ÷ x in every row.')); });
+      cand.push(YES(R(m.n+1,1),'y ÷ x isn’t the same in every row, so there is no k.')); cand.push(YES(R(b>0?b:m.n+2,1),'y ÷ x isn’t the same in every row, so there is no k.')); }
+    return { topic:'From a table', prompt:'Is this table proportional?', visual:tableSVG(rows), data:{rows:rows},
+      /* the check: y ÷ x is the same in every row (and x = 0 gives y = 0) */
+      check:function(v){ var ok=rows.every(function(r){ return r[0]===0? r[1]===0 : r[1]*rows[rows.length-1][0]===rows[rows.length-1][1]*r[0]; }), kk=R(rows[3][1],rows[3][0]);
+        return okAns(v,ok,kk); },
+      choices:fill([prop?YES(k):NO()],cand),
+      explain: prop? 'Divide y by x in each row: it is always '+fmtR(k)+'. That makes it proportional: <span class="c-ans">y = '+coef(k)+'</span>.'
+        : 'Divide y by x: the answers aren’t the same in every row'+(withZero?' (and x = 0 gives y = '+b+', not 0)':'')+', so it is <span class="c-ans">not proportional</span>.' }; },
+  prLine:function(){ var prop=Math.random()<0.5, m=pick(GK), b=prop?0:nz(-3,3); if(!inView(m,b)) return null;
+    var L={m:m,b:b,col:'#E0262B'}, cand=[];
+    if(prop){ cand.push(NO('It’s a straight line through (0, 0), so it is proportional.'));
+      if(!rEq(R(m.d,m.n),m)) cand.push(YES(R(m.d,m.n),'Rise over run: up '+m.n+' for every '+m.d+' right.'));
+      cand.push(YES(R(-m.n,m.d),'The line goes up from left to right, so k is positive.'));
+      cand.push(YES(R(m.n+m.d,m.d),'Rise over run: up '+m.n+' for every '+m.d+' right.')); }
+    else { cand.push(YES(m,'Right steepness, but the line misses (0, 0). It crosses the y-axis at '+num(b)+'.'));
+      if(b>0&&!rEq(R(b,1),m)) cand.push(YES(R(b,1),'That’s where the line crosses the y-axis. Proportional lines go through (0, 0).'));
+      if(!rEq(R(m.d,m.n),m)) cand.push(YES(R(m.d,m.n),'A proportional line must go through (0, 0). This one doesn’t.'));
+      cand.push(YES(R(m.n+m.d,m.d),'A proportional line must go through (0, 0). This one doesn’t.')); }
+    return { topic:'From a graph', prompt:'Is this graph proportional?', visual:gSVG([L]), data:{m:m,b:b},
+      check:function(v){ return okAns(v,b===0,m); },
+      choices:fill([prop?YES(m):NO()],cand),
+      explain: prop? 'It’s a straight line through (0, 0), going up '+m.n+' for every '+m.d+' right: <span class="c-ans">y = '+coef(m)+'</span>.'
+        : 'The line doesn’t go through (0, 0). It crosses the y-axis at '+num(b)+', so it is <span class="c-ans">not proportional</span>.' }; },
+  prPick:function(){ var m=pick(GK), set=[{m:m,b:0}], tries=0;
+    /* the others miss (0, 0): one parallel to the answer, the rest with other slopes */
+    set.push({m:m,b:nz(-3,3)});
+    while(set.length<4&&tries++<50){ var mm=pick(GK), bb=nz(-3,3);
+      if(set.some(function(s){ return rEq(s.m,mm)&&s.b===bb; })) continue; set.push({m:mm,b:bb}); }
+    if(set.length<4||!set.every(function(s){ return inView(s.m,s.b); })) return null;
+    var order=shuffle([0,1,2,3]), Lt='ABCD', lines=[], idx=[];
+    order.forEach(function(k,pos){ lines.push({m:set[k].m,b:set[k].b,col:COLS[pos],label:Lt[pos]}); idx[k]=pos; });
+    if(!roomy(lines)) return null;
+    return { topic:'From a graph', prompt:'Which line is proportional?', visual:gSVG(lines), data:{m:m}, keepOrder:true,
+      check:function(v){ return !!v&&lines[v.i].b===0; },           /* the line goes through (0, 0) */
+      choices:[0,1,2,3].map(function(k){ var s=set[k]; return T('Line '+Lt[idx[k]],{i:idx[k]},k?'Line '+Lt[idx[k]]+' crosses the y-axis at '+num(s.b)+', not at (0, 0).':''); }),
+      explain:'A proportional line is straight and goes through (0, 0). That’s <span class="c-ans">Line '+Lt[idx[0]]+'</span>.' }; },
+  prEq:function(){ var not=Math.random()<0.3, kk=pick([R(2,1),R(3,1),R(4,1),R(5,1),R(6,1),R(7,1),R(8,1),R(9,1),R(1,2),R(1,3),R(3,4),R(2,5)]), b=nz(1,9);
+    function E(m,bv,why,rev){ var h=rev? 'y = '+num(bv)+(m.n>0?' + ':' '+MINUS+' ')+coef(R(Math.abs(m.n),m.d)) : m.n===0? 'y = '+num(bv) : 'y = '+coef(m)+sgn(bv); return T(h,{m:m,b:bv},why); }
+    var isP=function(v){ return v.b===0&&v.m.n!==0; };
+    if(!not){ var cand=[E(kk,b,'Adding '+b+' moves the line off (0, 0). Proportional is just y = kx.'),
+        E(kk,-b,'Subtracting '+b+' moves the line off (0, 0). Proportional is just y = kx.'),
+        E(R(1,1),kk.d===1?kk.n:b,'Adding is not multiplying. When x = 0, y isn’t 0.'),
+        E(R(0,1),b,'y is '+b+' for every x, so it doesn’t go through (0, 0).'),
+        E(kk,b,'Adding '+b+' moves the line off (0, 0). Proportional is just y = kx.',true)];
+      return { topic:'From an equation', prompt:'Which equation shows a proportional relationship?', data:{k:kk},
+        check:function(v){ return !!v&&isP(v); }, choices:fill([E(kk,0)],cand),
+        explain:'Proportional equations look like y = kx, with nothing added or subtracted: <span class="c-ans">y = '+coef(kk)+'</span>.' }; }
+    var ks=shuffle([R(2,1),R(3,1),R(4,1),R(5,1),R(1,2),R(1,3),R(7,1)]).filter(function(k){ return !rEq(k,kk); }), wrong=E(kk,pick([b,-b]),'',Math.random()<0.3);
+    return { topic:'From an equation', prompt:'Which equation is NOT proportional?', data:{k:kk},
+      check:function(v){ return !!v&&!isP(v); },
+      choices:fill([wrong],ks.slice(0,3).map(function(k){ return E(k,0,'y = '+coef(k)+' is y = kx with k = '+fmtR(k)+', so it is proportional.'); })),
+      explain:'<span class="c-ans">'+wrong.html+'</span> adds or subtracts a number, so it doesn’t go through (0, 0). The others are all y = kx.' }; },
+  prStory:function(){ var prop=Math.random()<0.5, k=ri(2,9), b=ri(2,15); if(b===k) return null;
+    var P1=[ function(){ return 'Movie tickets cost '+money(k)+' each. y is the cost of x tickets.'; },
+      function(){ return 'Each box holds '+k+' cupcakes. y is the number of cupcakes in x boxes.'; },
+      function(){ return 'A printer prints '+k+' pages a minute. y is the pages printed in x minutes.'; },
+      function(){ return 'You earn '+money(k)+' an hour. y is what you earn in x hours.'; },
+      function(){ return 'A cyclist rides '+k+' miles an hour. y is the miles ridden in x hours.'; } ];
+    var cash=true;
+    var P0=[ function(){ return 'A taxi charges '+money(b)+' to start plus '+money(k)+' a mile. y is the cost of x miles.'; },
+      function(){ cash=false; return 'A plant is '+b+' inches tall and grows '+k+' inches a week. y is its height after x weeks.'; },
+      function(){ return 'You have '+money(b)+' saved and add '+money(k)+' each week. y is the total after x weeks.'; },
+      function(){ return 'Bowling costs '+money(b)+' for shoes plus '+money(k)+' a game. y is the cost of x games.'; },
+      function(){ return 'A gym costs '+money(b)+' to join plus '+money(k)+' a visit. y is the cost of x visits.'; } ];
+    var K=R(k,1), cand=[], text=pick(prop?P1:P0)(), B=cash? money(b) : b+' inches';
+    if(prop){ cand.push(NO('When x = 0, y = 0, and each one adds '+k+'. That’s y = '+k+'x, proportional.'));
+      cand.push(YES(R(k+1,1),'Each one adds '+k+', so k = '+k+'.')); cand.push(YES(R(2*k,1),'Each one adds '+k+', so k = '+k+'.')); }
+    else { cand.push(YES(K,'The '+B+' at the start means y isn’t 0 when x is 0.'));
+      cand.push(YES(R(b,1),B+' is the start amount, not the rate. And the start amount means it isn’t proportional.'));
+      cand.push(YES(R(k+b,1),'The start amount counts once, not every time. It means y isn’t 0 when x is 0.')); }
+    return { topic:'Word problems', prompt:text+' Is it proportional?', data:{k:k,b:prop?0:b},
+      check:function(v){ return okAns(v,prop,K); },
+      choices:fill([prop?YES(K):NO()],cand),
+      explain: prop? 'When x = 0, y = 0, and each one adds '+k+': <span class="c-ans">y = '+k+'x</span>. That’s proportional.'
+        : 'It starts at '+B+', so y = '+k+'x + '+b+'. When x = 0, y isn’t 0, so it is <span class="c-ans">not proportional</span>.' }; }
+  };
+  function build(type){ for(var tries=0;tries<400;tries++){ var q=GEN[type](); if(!q||q.choices.length!==4) continue;
+      if(new Set(q.choices.map(function(c){ return c.key; })).size!==4) continue;
+      if(!q.check(q.choices[0].val)) continue;                                                  // the answer must pass the independent check
+      if(q.choices.slice(1).some(function(c){ return q.check(c.val); })) continue;              // and no distractor may pass it
+      if(q.choices.slice(1).some(function(c){ return !c.why; })) continue;
+      q.type=type; q.choices.forEach(function(c,i){ c.ok=i===0; });
+      shuffle(q.choices); if(q.keepOrder) q.choices.sort(function(a,b){ return a.val.i-b.val.i; });   // Line A, B, C, D
+      delete q.keepOrder; q.visual=q.visual||''; delete q.check; return q; } throw new Error('generator failed: '+type); }
+  return { build:build }; }
+
 var SETS={
   /* whole: one mixed set of facts 0–12; links can't pick single fact groups (Kody, 2026-10-30). The groups stay so the end screen shows which tables need work */
   mult:{ name:'Multiplication facts', make:makeMult, big:true, whole:true, topics:[['f03','Facts 0–3',['Facts 0–3'],1],['f46','Facts 4–6',['Facts 4–6'],2],['f79','Facts 7–9',['Facts 7–9'],3],['f1012','Facts 10–12',['Facts 10–12'],2]] },
@@ -1826,7 +2178,11 @@ var SETS={
   rate:{ name:'Rate of change', make:makeRoc, topics:[['table','From a table',['rcTable']],['graph','From a graph',['rcGraph']],['story','Word problems',['rcStory']],['compare','Compare rates',['rcCompare']]] },
   icpt:{ name:'Intercepts', make:makeIcpt, topics:[['graph','From a graph',['icGraph']],['table','From a table',['icTable']],['eq','From y = mx + b',['icEq']],['mean','What it means',['icMean']]] },
   /* added 2026-11-30 (Kody): read the point where two lines cross, and how many solutions from a graph or from two y = mx + b equations */
-  sys:{ name:'Systems of equations', make:makeSys, topics:[['point','Point of intersection',['sysPoint'],2],['graph','Solutions from a graph',['sysGraph']],['eq','Solutions from equations',['sysEq']]] }
+  sys:{ name:'Systems of equations', make:makeSys, topics:[['point','Point of intersection',['sysPoint'],2],['graph','Solutions from a graph',['sysGraph']],['eq','Solutions from equations',['sysEq']]] },
+  /* added 2026-12-04 (Kody): Grade 8 skills practice. Transformations on the coordinate plane, with the (x, y) → rules as their own topic */
+  xform:{ name:'Transformations', make:makeXform, topics:[['trans','Translations',['xfTrans']],['refl','Reflections',['xfRefl']],['rot','Rotations',['xfRot']],['dil','Dilations',['xfDil']],['rule','Transformation rules',['xfRule','xfName','xfPic'],2]] },
+  /* proportional (y = kx) or not, from tables, graphs, equations and word problems */
+  prop:{ name:'Proportional or not', make:makeProp, topics:[['table','From a table',['prTable']],['graph','From a graph',['prLine','prPick']],['eq','From an equation',['prEq']],['story','Word problems',['prStory']]] }
 };
 
 /* Teacher settings: Mr. Spitz changes these on topics.html (the teacher control panel), which saves data/topics.json in the repo.
