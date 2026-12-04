@@ -212,9 +212,16 @@ function engine(on){ if(SIM) return; var a=ENG||on?RK.ac():null; if(!a) return;
    are on you the game crossfades from the race song into the chase cue, and back when you lose them. It plays only during a run,
    backs off while a question is up, N turns it off. */
 var MUS_LVL=0.15, /* = the old Redline code song (RMS 0.012) +1.6 dB; the chase cue sits about 1 dB above the race song */ MUSX={buf:null,ing:false,src:null};
+/* On the site the two songs are their own files (SRM.url, games/audio/shift_racer/), fetched after the page has loaded so the page
+   itself opens fast on a Chromebook; test copies still carry them inline (SRM.race / SRM.chase). No Wi-Fi: no music, the race still runs. */
+var MUSF=null;
+function musFetch(){ if(MUSF||typeof SRM==='undefined'||!SRM.url) return; MUSF={};
+  ['race','chase'].forEach(function(k){ MUSF[k]=fetch(SRM.url[k]).then(function(r){ if(!r.ok) throw new Error(r.status); return r.arrayBuffer(); }); }); }
+if(typeof SRM!=='undefined'&&SRM.url){ if(document.readyState==='complete') setTimeout(musFetch,0); else addEventListener('load',function(){ setTimeout(musFetch,0); }); }
 function musBufs(a){ if(MUSX.buf||MUSX.ing||typeof SRM==='undefined') return; MUSX.ing=true; var got={}, left=2;
-  ['race','chase'].forEach(function(k){ var t=atob(SRM[k]), u=new Uint8Array(t.length); for(var q=0;q<t.length;q++) u[q]=t.charCodeAt(q);
-    a.decodeAudioData(u.buffer,function(b){ got[k]=b; if(--left===0) MUSX.buf=got; },function(){}); }); }
+  var dec=function(k,ab){ a.decodeAudioData(ab,function(b){ got[k]=b; if(--left===0) MUSX.buf=got; },function(){}); };
+  if(SRM.url){ musFetch(); ['race','chase'].forEach(function(k){ MUSF[k].then(function(ab){ dec(k,ab); },function(){ setTimeout(function(){ MUSF=null; MUSX.ing=false; },15000); }); }); return; }   // a failed fetch tries again in 15 s
+  ['race','chase'].forEach(function(k){ var t=atob(SRM[k]), u=new Uint8Array(t.length); for(var q=0;q<t.length;q++) u[q]=t.charCodeAt(q); dec(k,u.buffer); }); }
 function musStop(a){ var m=MUSX.src; if(!m) return; MUSX.src=null; m.g.gain.setTargetAtTime(0,a.currentTime,0.2); setTimeout(function(){ try{ m.r.stop(); m.c.stop(); m.g.disconnect(); }catch(e){} },1400); }
 setInterval(function(){ var a=RK&&RK.ac(); if(!a||SIM) return; var want=!!S&&S.started&&!S.over&&!RK.muted()&&!KIT.musicOff()&&RK.vol('music')>0;
   if(!want){ musStop(a); return; }
