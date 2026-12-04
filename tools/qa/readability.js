@@ -49,6 +49,9 @@ function collect() {
     if (!rects.length) continue;
     /* text hidden under something else (a start screen over the game's top bar) isn't seen, so it isn't judged */
     const vis = rects.filter(([x, y, w, h]) => { const cx = x - scrollX + w / 2, cy = y - scrollY + h / 2;
+      /* text scrolled out of a scrolling box (the leaderboard's game list) isn't on screen, so it isn't judged */
+      for (let e = el.parentElement; e && e !== document.body; e = e.parentElement) { const o = getComputedStyle(e);
+        if (/auto|scroll|hidden|clip/.test(o.overflowX + o.overflowY)) { const q = e.getBoundingClientRect(); if (cx < q.left || cx > q.right || cy < q.top || cy > q.bottom) return false; } }
       if (cx < 0 || cy < 0 || cx >= innerWidth || cy >= innerHeight) return true;
       const hit = document.elementFromPoint(cx, cy); return !hit || hit === el || el.contains(hit) || hit.contains(el); });
     if (!vis.length) continue;
