@@ -9,7 +9,7 @@ const URL = 'games/new/hill_climb_v2/game.html';
 
 const snap = pg => pg.evaluate(() => { const S = __G.state(), T = S.T || {};
   return { started: !!S.started, over: !!S.over, won: !!S.won, phase: S.phase, leg: S.leg, score: Math.round((S.dist || 0) + (S.bonus || 0)), gas: Math.round(S.gas), cans: S.cans,
-    answered: S.answered, correct: S.correct, crashes: S.crashes, streak: S.streak, x: Math.round((T.x || 0)), cpM: S.cpM, turbo: S.turbo,
+    answered: S.answered, correct: S.correct, crashes: S.crashes, streak: S.streak, x: Math.round((T.x || 0)), cpM: S.cpM, turbo: S.turbo, legK: S.legK,
     qOpen: !!(S.q && !S.qDone && __G.card.isOpen()), cardOpen: __G.card.isOpen(), pickOpen: __G.pick.isOpen() }; });
 const waitFor = async (pg, ok, ms = 8000) => { const t0 = Date.now(); let s = await snap(pg); while (!ok(s) && Date.now() - t0 < ms) { await sleep(80); s = await snap(pg); } return s; };
 async function answer(pg, right) { await waitFor(pg, s => s.qOpen, 4000); await sleep(330);
@@ -56,11 +56,13 @@ const A = {
       const a = await waitFor(pg, s => s.cardOpen); const b = await flagCard(pg, 'RR');
       r.check('RR: 2 turbo canisters', 2, b.cans);
       r.check('RR: gas is not changed by answers', a.gas, b.gas);
+      r.check('RR: points x2 on this leg', 2, b.legK);
       const want = { RWR: 2, WRW: 1, WW: 0 };
       for (const p of Object.keys(want)) {
         await pg.evaluate(() => { const S = __G.state(); S.cans = 0; __G.open('flag'); });
         const c = await flagCard(pg, p);
         r.check(`${p}: ${want[p]} canister(s)`, want[p], c.cans);
+        r.check(`${p}: points multiplier for the leg`, [1, 1.5, 2][want[p]], c.legK);
         if (p === 'WW') { const d = await snap(pg); await holdGas(pg, 2500); const e = await snap(pg);
           r.check('WW: the truck still drives on gas', true, e.x > d.x + 200 && !e.over);
           await r.shot(pg, 'zero_right_still_drives'); }
