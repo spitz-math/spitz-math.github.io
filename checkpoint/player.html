@@ -1754,7 +1754,7 @@ function cgrid({xr,yr,ys=1,xs=1,lab=1,ylab=1,cell=24,x0=-xr,y0=-yr,snap=1,xsnap=
 }
 function cpos(svg,g,e){ const pt=svg.createSVGPoint(); pt.x=e.clientX; pt.y=e.clientY; const q=pt.matrixTransform(svg.getScreenCTM().inverse());
   const x0=g.x0??-g.xr, y0=g.y0??-g.yr, ys=g.snap||1, xs=g.xsnap||1, fx=(q.x-g.pad)/g.cx+x0, fy=g.yr-(q.y-g.pad)/g.cy;
-  return {fx,fy,gx:Math.max(x0,Math.min(g.xr,Math.round(fx/xs)*xs)),gy:Math.max(y0,Math.min(g.yr,Math.round(fy/ys)*ys)),inside:fx>=x0-.2*xs&&fx<=g.xr+.2*xs&&fy>=y0-.2*ys&&fy<=g.yr+.2*ys}; }
+  return {fx,fy,gx:Math.max(x0,Math.min(g.xr,x0+Math.round((fx-x0)/xs)*xs)),gy:Math.max(y0,Math.min(g.yr,y0+Math.round((fy-y0)/ys)*ys)),inside:fx>=x0-.2*xs&&fx<=g.xr+.2*xs&&fy>=y0-.2*ys&&fy<=g.yr+.2*ys}; }
 function clipLine(g,a,b){ const dx=b[0]-a[0], dy=b[1]-a[1]; let t0=-1e9,t1=1e9;
   [[-dx,a[0]-(g.x0??-g.xr)],[dx,g.xr-a[0]],[-dy,a[1]-(g.y0??-g.yr)],[dy,g.yr-a[1]]].forEach(([p,q])=>{ if(p===0) return; const t=q/p; if(p<0) t0=Math.max(t0,t); else t1=Math.min(t1,t); });
   return [[a[0]+t0*dx,a[1]+t0*dy],[a[0]+t1*dx,a[1]+t1*dy]]; }
@@ -1816,6 +1816,8 @@ function buildCLine(it,root){
   const q=it.q1, id=it.n, g=q?cgrid({xr:q.x,yr:q.y,ys:q.ys||1,ylab:q.ys||1,xs:q.xs||1,lab:q.xs||1,x0:0,y0:0,snap:q.ys||1,xsnap:q.xs||1}):cgrid({xr:it.R,yr:it.R}), w=document.createElement('div'); w.className='cgwrap cgline';
   w.innerHTML=q?`<div class="cgplot">${q.title?`<div class="cgttl">${q.title}</div>`:''}<div class="cgq1">${q.ylab?`<div class="cgyl"><span>${q.ylab}</span></div>`:''}<div>${g.html}${q.xlab?`<div class="cgxl">${q.xlab}</div>`:''}</div></div></div>`:`<div class="cgplot">${g.html}</div>`;
   const svg=w.querySelector('svg'), marks=svg.querySelector('.marks'), pts=svg.querySelector('.pts');
+  if(q){ const tx=h=>{ const d=document.createElement('div'); d.innerHTML=h||''; return d.textContent.trim(); }, t=tx(q.title), xl=tx(q.xlab), yl=tx(q.ylab);   /* screen readers: the grid's title and axis names */
+    svg.setAttribute('aria-label',[t||'Coordinate grid',xl&&'x-axis: '+xl,yl&&'y-axis: '+yl].filter(Boolean).join('. ')); }
   const A=()=>S.answers[id]||(S.answers[id]={pts:[]});
   /* it.seg = the two endpoints of a line segment (plot two exact points; the points are joined by a segment, not a full line) */
   const lineOf=a=>{ marks.innerHTML=''; if(a&&a.pts.length===2){ const [e0,e1]=it.seg?a.pts:clipLine(g,a.pts[0],a.pts[1]); marks.appendChild(mk('line',{x1:g.X(e0[0]),y1:g.Y(e0[1]),x2:g.X(e1[0]),y2:g.Y(e1[1]),class:'cline'})); } };
@@ -2374,7 +2376,7 @@ const lattice=(R,f)=>{ const P=[]; for(let x=-R;x<=R&&P.length<2;x++){ const y=f
       if(!region) throw new Error('the two inequalities have no region in common on the grid'); return {g,region}; }
     case 'cline': { if(it.seg){ const ok=Array.isArray(it.seg)&&it.seg.length===2&&it.seg.every(P=>Array.isArray(P)&&P.length===2&&P.every(v=>Number.isInteger(v)&&Math.abs(v)<R))&&(it.seg[0][0]!==it.seg[1][0]||it.seg[0][1]!==it.seg[1][1]);
       if(!ok) throw new Error('seg must be two different whole-number grid points inside the grid (|x|, |y| < R)'); return {pts:it.seg.map(P=>P.slice())}; } const q=it.q1, P=q?[]:lattice(R,x=>it.eq[1]?(it.eq[2]-it.eq[0]*x)/it.eq[1]:null);
-      if(q) for(let x=0;x<=q.x&&P.length<2;x+=q.xs||1){ const y=it.eq[1]?(it.eq[2]-it.eq[0]*x)/it.eq[1]:null; if(y!=null&&y>=0&&y<=q.y&&Math.abs(y/(q.ys||1)-Math.round(y/(q.ys||1)))<1e-9) P.push([x,y]); }
+      if(q) for(let k=0,st=q.xs||1,x=0;x<=q.x+1e-9&&P.length<2&&k<10000;x=++k*st){ const y=it.eq[1]?(it.eq[2]-it.eq[0]*x)/it.eq[1]:null; if(y!=null&&y>=0&&y<=q.y&&Math.abs(y/(q.ys||1)-Math.round(y/(q.ys||1)))<1e-9) P.push([x,y]); }
       if(P.length<2) throw new Error('the correct line does not go through two grid points'); return {pts:P}; }
     case 'graphexp': return {a:it.a,b:it.b,pts:[[0,it.a],[1,it.a*it.b]]};
     case 'numline': return it.mode==='ineq'?Object.assign({},it.answer):it.answer.slice();
@@ -2619,7 +2621,7 @@ function actAnswerCheck(it){ const s=JSON.stringify(S.answers[it.n]??null); if(s
   if(was!=='null') rec.changes++; if(rec.firstAnswerAt==null&&s!=='null') rec.firstAnswerAt=now(); rec.lastAnswerAt=now();
   logEv(s==='null'?'clear':'answer'); }
 function actPause(on){ if(on){ clockStop(); ACT.paused=true; logEv('pause'); } else { ACT.paused=false; logEv('resume'); clockStart(); } }
-document.addEventListener('visibilitychange',()=>{ if(!S.started||S.submitted) return;
+document.addEventListener('visibilitychange',()=>{ if(document.hidden&&window.dzFlush) dzFlush(); if(!S.started||S.submitted) return;
   if(document.hidden){ clockStop(); ACT.away++; ACT.awaySince=Date.now(); logEv('away'); }
   else { if(ACT.awaySince){ ACT.awayMs+=Date.now()-ACT.awaySince; ACT.awaySince=null; } logEv('back'); clockStart(); } });
 function fmtMs(ms){ const s=Math.round(ms/1000); if(s<60) return s+'s'; const m=Math.floor(s/60); return m+'m '+String(s%60).padStart(2,'0')+'s'; }
@@ -2917,6 +2919,7 @@ function dzSnap(){ clearTimeout(DZ.t); DZ.t=null; const n=DZ.n; if(n==null||!des
   CW.dz[n]=v; if(DZ.vp) CW.dv[n]=DZ.vp; CW.rev++; if(window.__spitzChanged) window.__spitzChanged(); }
 function dzBase(n){ DZ.n=n; DZ.prev=(CW.dz[n]||[]).map(x=>x[0]==='~'?x.slice(1):x); DZ.last=JSON.stringify(CW.dz[n]||null); }
 function dzWatch(){ dzBase(ACT.cur); try{ desmosCalc.observeEvent('change',()=>{ if(DZ.n!==ACT.cur) return; clearTimeout(DZ.t); DZ.t=setTimeout(dzSnap,1200); }); }catch(e){} }
+window.dzFlush=()=>{ if(DZ.t) dzSnap(); };   // leaving the tab, closing it or submitting: keep a Desmos change made in the last 1.2 s
 window.dzLeave=n=>{ if(n===ACT.cur||n===DZ.n||!desmosCalc) return;   // n===DZ.n: back on the same question (from the end screen), keep watching it
   if(DZ.t) dzSnap(); DZ.n=null; };   // keep the question being left; calcFresh() then blanks it and dzBase(n) starts the new one
 function desmosResize(){ if(desmosCalc&&desmosCalc.resize) try{ desmosCalc.resize(); }catch(e){} }
@@ -3246,7 +3249,7 @@ function openEnd(){
 }
 $('#endBack').onclick=()=>{ $('#endScreen').hidden=true; go(ITEMS.length-1); };
 $('#submitBtn').onclick=()=>dialog({title:'Attention',msg:'Ready to turn in your test? After you submit, you cannot look at or change your answers.',buttons:[{label:'Yes',pri:true,fn:showResults},{label:'No'}]});
-function showResults(restored){
+function showResults(restored){ if(restored!==true&&window.dzFlush) dzFlush();
   if(restored!==true){ actLeaveAll(); S.submitted=true; S.submittedAt=new Date().toISOString(); logEv('submit'); }
   const E=typeof earn==='function'?earn:(it=>{const r=score(it); return r===null?null:(r?1:0);});
   const rows=ITEMS.map(it=>({it,r:score(it),e:E(it),mx:it.max||1})), pts=rows.reduce((s,r)=>s+(r.e||0),0), tot=rows.reduce((s,r)=>s+r.mx,0), wait=KEYLESS&&!OWNPTS;
@@ -3644,7 +3647,7 @@ function startSaving(){
   const watch=el=>new MutationObserver(()=>{ saveLocal(); now_(); }).observe(el,{attributes:true,attributeFilter:['hidden']});
   watch($('#pauseScreen')); watch($('#endScreen'));
   document.addEventListener('visibilitychange',()=>{ saveLocal(); now_(); });
-  addEventListener('pagehide',saveLocal);
+  addEventListener('pagehide',()=>{ if(window.dzFlush) dzFlush(); saveLocal(); });
   saveLocal();
   if(CTX.sessionId){ if(window.SpitzSession.submitted) saveNote(true); else if(CTX.control) window.SpitzSession.teacherHold(CTX.control); saveServer();
     // heartbeat for the dashboard (who is idle or away); skipped when a save just went out and nothing changed
