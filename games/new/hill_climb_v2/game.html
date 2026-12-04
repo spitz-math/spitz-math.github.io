@@ -42,15 +42,23 @@ html:root .rk-win .c-ans{ font-weight:900; }
 html:root .rk-unlock{ color:#FFE2A0; }
 /* the title and end screens show the live hill scene behind them */
 #hc-start{ background:#2A1036 center/cover no-repeat; }
-#hc-start .rk-box{ width:820px; }
-/* the card fits the open middle of the painting (25-75% across), between the checkpoint post and the truck */
-#hc-start .hc-panel{ width:800px; box-sizing:border-box; background:rgba(26,8,30,.66); border-radius:24px; padding:16px 22px 10px; margin-top:0; }
-#hc-start .rk-sub{ max-width:740px; margin:2px auto 14px; font-size:26px; }
-#hc-start .rk-row{ margin-bottom:16px; }
-#hc-start .rk-go{ height:78px; margin-bottom:22px; }
-#hc-start .rk-unlock{ margin:-16px 0 14px; }
-#hc-start .hc-panel .sz-ctl{ gap:8px 22px; }
-#hc-start .hc-logo{ display:block; width:620px; height:auto; margin:-24px auto -14px; filter:drop-shadow(0 8px 0 rgba(26,10,20,.45)); }
+#hc-start .rk-box{ width:960px; }
+/* the card, laid out like Rook & Ruin and Super Jump Man: set name, three how-to tiles, Your name, a wide Start bar, keys.
+   It fits the open middle of the painting, between the checkpoint post and the truck */
+#hc-start .hc-panel{ width:880px; box-sizing:border-box; background:rgba(28,10,24,.86); border:4px solid #FFB21E; box-shadow:0 0 0 4px #1A0A14, 0 10px 0 4px rgba(26,10,20,.5); border-radius:18px; padding:14px 22px 10px; margin-top:2px; }
+#hc-start .rk-sub{ margin:0 auto 10px; font:800 26px/1.2 Inter,sans-serif; color:#FFF6EA; }
+#hc-start .hc-tiles{ display:flex; gap:12px; margin:0 0 14px; text-align:left; }
+#hc-start .hc-tile{ flex:1; background:rgba(255,246,234,.08); border-radius:10px; padding:10px 14px; font:600 19px/1.3 Inter,sans-serif; color:#F2DCC0; }
+#hc-start .hc-tile b{ display:block; font:400 24px/1.1 var(--rk-word); margin-bottom:4px; }
+#hc-start .hc-name{ font:800 20px/1 Inter,sans-serif; color:#FFF6EA; margin:0 0 8px; }
+#hc-start .rk-input{ height:70px; font-size:30px; width:480px; }
+#hc-start .sz-mus{ height:70px !important; }
+#hc-start .rk-row{ margin-bottom:12px; }
+#hc-start .rk-go{ width:600px; height:72px; margin-bottom:22px; }
+#hc-start .rk-go:disabled{ background:#3A2234; color:#B89AA8; box-shadow:0 0 0 4px #1A0A14; }
+#hc-start .rk-unlock{ margin:-14px 0 10px; font-size:20px; }
+#hc-start .hc-panel .sz-ctl{ gap:6px 26px; margin-bottom:8px; }
+#hc-start .hc-logo{ display:block; width:600px; height:auto; margin:-30px auto -18px; filter:drop-shadow(0 8px 0 rgba(26,10,20,.45)); }
 #hc-end{ background:linear-gradient(rgba(26,8,30,.86),rgba(42,16,54,.66) 55%,rgba(42,16,54,.5) 74%,rgba(42,16,54,0) 86%); }
 #hc-end{ background:linear-gradient(rgba(26,8,30,.88),rgba(42,16,54,.74) 60%,rgba(42,16,54,.45) 85%,rgba(42,16,54,.2)); }
 </style>
@@ -77,7 +85,7 @@ html:root .rk-unlock{ color:#FFE2A0; }
 'use strict';
 function $(id){ return document.getElementById(id); }
 var prm={}; location.search.replace(/^\?/,'').split('&').forEach(function(kv){ var a=kv.split('='); if(a[0]) prm[a[0]]=decodeURIComponent(a[1]||''); });
-var NAME='Monster Hill <b>Climb</b>', TAGLINE='Eleven legs to the Mega Ramp on the Moon. Answer well for turbo and double points.';
+var NAME='Monster Hill <b>Climb</b>', TAGLINE='';
 
 /* questions: the set the link picked, or plain multiplication when the page is opened bare */
 var QS=window.SpitzQ?SpitzQ.forGame('hc'):null, KEY='hill_climb_v2'+(QS?QS.suffix:'');
@@ -303,7 +311,13 @@ var title=RK.title({ name:NAME, logo:(window.HC_ART&&HC_ART.logo)?'<img class="h
 $('sz-mus').addEventListener('click',function(){ KIT.musicToggle(); }); KIT.musBtn();
 /* painted title scene behind the start box, with the box in a dark panel under the logo (like Rook & Ruin and Super Jump Man) */
 (function(){ var st=$('hc-start'), bx=st&&st.querySelector('.rk-box'); if(!bx) return; if(window.HC_ART&&HC_ART.title) st.style.backgroundImage='url('+HC_ART.title+')';
-  var pn=document.createElement('div'); pn.className='hc-panel'; var lg=bx.querySelector('.rk-logo'); Array.prototype.slice.call(bx.children).forEach(function(c){ if(c!==lg&&!c.classList.contains('sz-eyebrow')) pn.appendChild(c); }); bx.appendChild(pn); })();
+  var pn=document.createElement('div'); pn.className='hc-panel'; var lg=bx.querySelector('.rk-logo'); Array.prototype.slice.call(bx.children).forEach(function(c){ if(c!==lg&&!c.classList.contains('sz-eyebrow')) pn.appendChild(c); }); bx.appendChild(pn); 
+  var sub=pn.querySelector('.rk-sub'), tl=document.createElement('div'); tl.className='hc-tiles';
+  tl.innerHTML='<div class="hc-tile" style="--c:#FFB21E"><b style="color:#FFB21E">Drive</b>Hold gas up hills. Let go in the air to land.</div>'+
+    '<div class="hc-tile"><b style="color:#5BE38A">Answer</b>Right answers at flags = turbo and double points.</div>'+
+    '<div class="hc-tile"><b style="color:#FF7A5A">Fly</b>Reach the Moon and jump the Mega Ramp!</div>';
+  sub.parentNode.insertBefore(tl,sub.nextSibling);
+  var nm=document.createElement('div'); nm.className='hc-name'; nm.textContent='Your name'; tl.parentNode.insertBefore(nm,tl.nextSibling); })();
 
 /* the flag card: two questions plus a spare. 0 right still drives on (gas never comes from answers) */
 var card=RK.card({ fast:!!(QS&&QS.set==='mult')||!QS, kinds:{
