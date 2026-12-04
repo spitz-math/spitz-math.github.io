@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>Spitz Arcade - Hill Climb</title>
+<title>Spitz Arcade - Monster Hill Climb</title>
 <!-- Hill Climb remake v1 (rough), Dec 2026. Spec: https://claude.ai/artifact/5c9ZGC3aYnsH9vp9W27yoe
      Built on the remake kit (games/new/remake_kit). Truck physics from the live games/hill_climb.html (Oct 2026), air spin raised for flips.
      TEST COPY ONLY: devkit.js is in (T = tune, G = flag a moment). Not on the hub. -->
@@ -41,7 +41,12 @@ html:root .rk-win{ --c-ans:#17803A; --c-m:#A8500A; --c-pt:#8A5A00; --c-b:#B0207A
 html:root .rk-win .c-ans{ font-weight:900; }
 html:root .rk-unlock{ color:#FFE2A0; }
 /* the title and end screens show the live hill scene behind them */
-#hc-start, #hc-end{ background:linear-gradient(rgba(26,8,30,.86),rgba(42,16,54,.66) 55%,rgba(42,16,54,.5) 74%,rgba(42,16,54,0) 86%); }
+#hc-start{ background:#2A1036 center/cover no-repeat; }
+#hc-start .rk-box{ width:1400px; }
+#hc-start .hc-panel{ width:1320px; box-sizing:border-box; background:rgba(26,8,30,.62); border-radius:24px; padding:22px 36px 14px; margin-top:4px; }
+#hc-start .rk-sub{ max-width:1100px; margin-left:auto; margin-right:auto; }
+#hc-start .hc-panel .sz-ctl{ flex-wrap:nowrap; }
+#hc-end{ background:linear-gradient(rgba(26,8,30,.86),rgba(42,16,54,.66) 55%,rgba(42,16,54,.5) 74%,rgba(42,16,54,0) 86%); }
 #hc-end{ background:linear-gradient(rgba(26,8,30,.88),rgba(42,16,54,.74) 60%,rgba(42,16,54,.45) 85%,rgba(42,16,54,.2)); }
 </style>
 <script src="../../kit.js"></script>
@@ -49,6 +54,7 @@ html:root .rk-unlock{ color:#FFE2A0; }
 <script src="../../scorecode.js" data-save="hill_climb_v2"></script>
 <script src="../remake_kit/remake_kit.js"></script>
 <script src="../remake_kit/devkit.js"></script>
+<script src="art/hc_art.js"></script>
 </head>
 <body>
 <div id="stage">
@@ -66,7 +72,7 @@ html:root .rk-unlock{ color:#FFE2A0; }
 'use strict';
 function $(id){ return document.getElementById(id); }
 var prm={}; location.search.replace(/^\?/,'').split('&').forEach(function(kv){ var a=kv.split('='); if(a[0]) prm[a[0]]=decodeURIComponent(a[1]||''); });
-var NAME='Hill <b>Climb</b>', TAGLINE='Eleven legs of hills to the Mega Ramp on the Moon. Answer well at each flag for turbo and double points.';
+var NAME='Monster Hill <b>Climb</b>', TAGLINE='Eleven legs of hills to the Mega Ramp on the Moon. Answer well at each flag for turbo and double points.';
 
 /* questions: the set the link picked, or plain multiplication when the page is opened bare */
 var QS=window.SpitzQ?SpitzQ.forGame('hc'):null, KEY='hill_climb_v2'+(QS?QS.suffix:'');
@@ -290,6 +296,9 @@ var RK=SpitzRemake.make({ pre:'hc', shake:false, S:function(){ return S; }, save
 var CONTROLS='→/D=Gas | ←/A=Brake | Space=Turbo | R=Back to checkpoint | 1234=Answer';
 var title=RK.title({ name:NAME, tagline:TAGLINE, controls:CONTROLS, onStart:function(name){ S=fresh(name); S.started=true; begin(); save(); play(true); openFlag(); } });
 $('sz-mus').addEventListener('click',function(){ KIT.musicToggle(); }); KIT.musBtn();
+/* painted title scene behind the start box, with the box in a dark panel under the logo (like Rook & Ruin and Super Jump Man) */
+(function(){ var st=$('hc-start'), bx=st&&st.querySelector('.rk-box'); if(!bx) return; if(window.HC_ART&&HC_ART.title) st.style.backgroundImage='url('+HC_ART.title+')';
+  var pn=document.createElement('div'); pn.className='hc-panel'; var lg=bx.querySelector('.rk-logo'); Array.prototype.slice.call(bx.children).forEach(function(c){ if(c!==lg&&!c.classList.contains('sz-eyebrow')) pn.appendChild(c); }); bx.appendChild(pn); })();
 
 /* the flag card: two questions plus a spare. 0 right still drives on (gas never comes from answers) */
 var card=RK.card({ fast:!!(QS&&QS.set==='mult')||!QS, kinds:{
@@ -311,7 +320,7 @@ RK.ask({ when:function(){ return S&&S.started&&!S.over; }, onYes:function(){ S=f
 RK.pause({ when:function(){ return S&&S.started&&!S.over; }, controls:CONTROLS, stats:function(){ return [['Score',score().toLocaleString()],['Leg',S.leg+' of '+ROAD.legs.length],['Best streak',S.best]]; }, onPause:function(){ keys={}; } });
 RK.idle({ after:6, text:'Hold → (or D) to drive!', when:function(){ return S&&S.started&&!S.over&&S.phase==='drive'&&S.T&&truckSpeed(S.T)<40; } });
 
-function begin(){ DEMO=null; roadReset(S.seed,S.plan); if(!S.T) S.T=truckAt(0); tune(); bestAtStart=RK.best.get(); RK.fx.reset(); fx=[]; if(J){ J.rings=[]; J.sq=null; J.sx=J.sy=1; J.lastGas=S.gas; J.lastCans=S.cans; J.gasPop=-9; } cam.x=S.T.x; cam.y=S.T.y; if(Dev) Dev.reset(); }
+function begin(){ roadReset(S.seed,S.plan); if(!S.T) S.T=truckAt(0); tune(); bestAtStart=RK.best.get(); RK.fx.reset(); fx=[]; if(J){ J.rings=[]; J.sq=null; J.sx=J.sy=1; J.lastGas=S.gas; J.lastCans=S.cans; J.gasPop=-9; } cam.x=S.T.x; cam.y=S.T.y; if(Dev) Dev.reset(); }
 function toTitle(){ $('hc-pedals').hidden=true; card.close(); pick.close(); RK.fx.clear(); title.show(); }
 var touched=false;   /* art audit 12-04: the on-screen pedals wait for the first touch, so laptops see the road ahead */
 document.addEventListener('pointerdown',function(e){ if(e.pointerType==='touch'&&!touched){ touched=true; if(S&&S.started&&!S.over) $('hc-pedals').hidden=false; } },true);
@@ -608,15 +617,7 @@ function hud(){ var L=leg(), T=S.T;
   outlined(S.cans?'SPACE = TURBO':'Right answers = turbo',300,H-22,22,'#FFF6EA','left',ifont(800,22));
   if(low&&S.phase==='drive') outlined(S.gas<=0?'Out of gas!':'Low gas! Grab a can or reach the flag',W/2,H-150,30,'#FF8A6A','center');
   if(S.phase==='crash'&&S.crashT>0.35) outlined('Back to the checkpoint…',W/2,H*0.42,44,'#FFE2A0','center'); }
-var DEMO=null;   /* art audit 12-04: the start screen shows a truck driving a fixed Desert road (seed 777) */
-function drawDemo(){ g=view.begin(); var now=performance.now(), rdt=J.last?Math.min(0.05,(now-J.last)/1000):1/60; J.last=now; gt+=rdt;
-  if(!DEMO){ roadReset(777,[{land:'dune',feat:'ramps'},{land:'dune',feat:'big'},{land:'dune',feat:''}]); tune(); TUNE.nitro=false; DEMO={ T:truckAt(1400), acc:0, still:0 }; cam.x=DEMO.T.x; cam.y=DEMO.T.y; }
-  var T=DEMO.T, n=0; DEMO.acc+=rdt; while(DEMO.acc>=1/60&&n<4){ DEMO.acc-=1/60; n++; var onG=T.wh[0].gt>0||T.wh[1].gt>0, tip=upright(T)-Math.atan(groundSlope(T.x));
-    for(var c=0;c<4;c++){ var ev=physStep(T,{thr:onG?(tip<-0.35?0:1):0},STEP); if(ev&&ev.crash) DEMO.still=9; } }
-  if(Math.abs(upright(T))>1.6||truckSpeed(T)<20) DEMO.still+=rdt; else DEMO.still=0; if(DEMO.still>2||T.x>820*PPM){ DEMO=null; return; }
-  var tx=T.x+180, ty=T.y-330, kk=Math.min(1,rdt*3); cam.x+=(tx-cam.x)*kk; cam.y+=(ty-cam.y)*kk;
-  scenery('dune'); road(LOOKS.dune); drawTruck(T,0,false); }
-function draw(){ if(!S||!S.started||!S.T){ if(!S||!S.started) drawDemo(); else { g=view.begin(); g.fillStyle='#2A1036'; g.fillRect(0,0,W,H); } return; }
+function draw(){ if(!S||!S.started||!S.T){ g=view.begin(); g.fillStyle='#2A1036'; g.fillRect(0,0,W,H); return; }
   g=view.begin(); var T=S.T, L=leg(), id=legAtM(cam.x/PPM).land, Lk=LOOKS[id];
   var now=performance.now(), rdt=J.last?Math.min(0.05,(now-J.last)/1000):1/60; J.last=now; feelStep(rdt);
   var tx=T.x+Math.max(-120,Math.min(260,T.vx*0.35)), ty=T.y-40, kk=Math.min(1,(1/60)*4); cam.x+=(tx-cam.x)*kk; cam.y+=(ty-cam.y)*Math.min(1,kk*1.2);
