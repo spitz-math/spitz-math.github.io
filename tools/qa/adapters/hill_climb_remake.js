@@ -1,7 +1,7 @@
 /* Hill Climb remake adapter (tier 2). Plays games/new/hill_climb_v2/game.html, the Trial Bikes mix rebuilt on the remake kit
    (the kit's own adapter already proves the title, question card, pick, pause and end screen).
    This one checks Hill Climb's own rules: the flag card is 2 questions plus a spare, right answers give turbo canisters and never gas,
-   zero right still drives, a crash goes back to the last checkpoint, running out of gas ends the run, the Mega Ramp wins it, a reload resumes.
+   zero right still drives, a crash puts you back just behind it, running out of gas ends the run, the Mega Ramp wins it, a reload resumes.
    Real input for driving and answers (arrow keys, number keys); hooks only set the scene (__G.toLeg, __G.crash, gas).
    Whole-run math-rule bots live in the thread's balance runs: a full 9-leg run is about 5 minutes, too long for this runner's bots. */
 const { sleep } = require('../lib/harness');
@@ -56,25 +56,25 @@ const A = {
       const a = await waitFor(pg, s => s.cardOpen); const b = await flagCard(pg, 'RR');
       r.check('RR: 2 turbo canisters', 2, b.cans);
       r.check('RR: gas is not changed by answers', a.gas, b.gas);
-      r.check('RR: points x2 on this leg', 2, b.legK);
+      r.check('RR: points x3 on this leg', 3, b.legK);
       const want = { RWR: 2, WRW: 1, WW: 0 };
       for (const p of Object.keys(want)) {
         await pg.evaluate(() => { const S = __G.state(); S.cans = 0; __G.open('flag'); });
         const c = await flagCard(pg, p);
         r.check(`${p}: ${want[p]} canister(s)`, want[p], c.cans);
-        r.check(`${p}: points multiplier for the leg`, [1, 1.5, 2][want[p]], c.legK);
+        r.check(`${p}: points multiplier for the leg`, [1, 2, 3][want[p]], c.legK);
         if (p === 'WW') { const d = await snap(pg); await holdGas(pg, 2500); const e = await snap(pg);
           r.check('WW: the truck still drives on gas', true, e.x > d.x + 200 && !e.over);
           await r.shot(pg, 'zero_right_still_drives'); }
       }
       await pg.context().close();
     } },
-    { name: 'a crash goes back to the last checkpoint and costs no gas or score', async run(r) {
+    { name: 'a crash puts the truck back on the road just behind the crash and keeps the score', async run(r) {
       const pg = await r.page('chromebook'); await A.open(pg); await A.start(pg); await flagCard(pg, 'WW');
       await holdGas(pg, 4000); const a = await snap(pg);
       await pg.evaluate(() => __G.crash()); const b = await waitFor(pg, s => s.phase === 'drive' && s.crashes > a.crashes, 4000);
       r.check('the crash counts', a.crashes + 1, b.crashes);
-      r.check('the truck is back at the checkpoint (not ahead of where it crashed)', true, b.x <= a.x + 60 && b.x >= b.cpM * 0);
+      r.check('the truck is back on the road, not ahead of where it crashed', true, b.x <= a.x + 60 && b.x >= b.cpM * 0);
       r.check('the score is kept', true, b.score >= a.score);
       await pg.context().close();
     } },
