@@ -13,7 +13,7 @@ const http = require('http'), fs = require('fs'), path = require('path');
 const ROOT = path.resolve(__dirname, '..', '..'), PORT = 8198, BASE = 'http://localhost:' + PORT;
 const BASELINE = path.join(__dirname, 'readability-baseline.json');
 const MIN_PX = 11, AA = 4.5, AA_LARGE = 3, MAX_H = 16000;   // Chrome can photograph about 16,000px in one go
-const TRIES = 4;   // how many times a page is measured again when text moved between the measuring and the photo
+const TRIES = 4;   // how many times a page is measured in all when text moved between the measuring and the photo
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.webp': 'image/webp',
   '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.mp3': 'audio/mpeg', '.txt': 'text/plain' };
 
@@ -103,8 +103,9 @@ async function measure(p) {
      "Press F" chip in its new place on a 1-second timer. When that timer fell between the two steps, the black F was read
      against the dark page where its white key box had been: 1.07:1, a false alarm in about 1 run in 20.)
      So every text is measured again right after the photo, with the text still hidden. Only text that sat still is judged.
-     If something moved, the page gets a moment and the whole measurement is taken again, up to TRIES times. Text that never
-     sits still is not judged for contrast and is named in the report, so it can't hide: its size is still checked. */
+     If something moved, the page gets a moment and the whole measurement is taken again, up to TRIES times. Text that moved
+     on the last try as well is not judged for contrast and is named in the report, so it can't hide: its size is still checked.
+     (It may have sat still on an earlier try: only the last try's photo is kept.) */
   let items, judged, bgs, moved;
   for (let go = 1; ; go++) {
     items = await p.evaluate(collect);
@@ -136,7 +137,7 @@ async function measure(p) {
   });
   if (process.env.QA_DEBUG) console.error(p.url(), 'texts', items.length, 'judged', judged.length, 'worst', judged.map((it, i) => bgs[i] && ratio(it.fg, bgs[i])).filter(Boolean).sort((a, b) => a - b).slice(0, 3).map(x => x.toFixed(2)).join(' '));
   rows.unjudged = unjudged + items.length - judged.length - moved.length;   // text whose colour can't be compared (gradient-filled, see-through, off the photo)
-  rows.moved = [...new Set(moved.map(it => it.key))];   // text that moved in every try: contrast not judged
+  rows.moved = [...new Set(moved.map(it => it.key))];   // text that moved during the last try: contrast not judged
   rows.cut = full > MAX_H ? full : 0;
   return rows;
 }
@@ -188,7 +189,7 @@ async function settle() { await document.fonts.ready; await new Promise(r => req
   const unj = Object.entries(found).filter(([u, r]) => r.unjudged).map(([u, r]) => `${u} (${r.unjudged})`);
   if (unj.length) lines.push(`Contrast not judged (gradient-filled or see-through text, or nothing to compare): ${unj.join(', ')}. Size was still checked.`, '');
   const mov = Object.entries(found).filter(([u, r]) => r.moved && r.moved.length).map(([u, r]) => `${u} (${r.moved.map(k => '`' + k + '`').join(', ')})`);
-  if (mov.length) lines.push(`**Contrast not judged for text that kept moving** through ${TRIES} tries: ${mov.join('; ')}. Size was still checked.`, '');
+  if (mov.length) lines.push(`**Contrast not judged for text that moved while it was measured**, on the last of ${TRIES} tries: ${mov.join('; ')}. Size was still checked.`, '');
   const cut = Object.entries(found).filter(([u, r]) => r.cut).map(([u, r]) => `${u} (${r.cut}px)`);
   if (cut.length) lines.push(`**Only the top ${MAX_H}px was checked** on: ${cut.join(', ')}. Text below that is not tested.`, '');
   if (broke.length) lines.push('**Could not check:** ' + broke.join('; '), '');
