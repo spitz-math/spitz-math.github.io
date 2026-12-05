@@ -2895,7 +2895,7 @@ function makeExpFeat(PFX){
       check:function(v){ return v.d===(F.f(1)>F.f(0)?1:-1); },
       choices:out(right,[ C(up?'Decreasing':'Increasing',{d:up?-1:1}, S.graph? 'Read it left to right: the graph goes '+(up?'up':'down')+'.' : 'b = '+(F.bh)+' is '+(up?'more':'less')+' than 1, so y '+(up?'grows':'shrinks')+'.'),
         C('Increasing, then decreasing',{d:2},'An exponential graph never turns around. It goes '+(up?'up':'down')+' the whole way.'),
-        C('Neither: it stays the same',{d:0},'y = 1'+sup('x')+' would stay the same. Here b = '+F.bh+'.'),
+        C('Neither: it stays the same',{d:0},'It would stay the same only if b were 1. Here b = '+F.bh+'.'),
         C('Decreasing, then increasing',{d:-2},'An exponential graph never turns around. It goes '+(up?'up':'down')+' the whole way.') ]),
       explain:(S.graph? 'Left to right the graph goes '+(up?'up':'down')+'. ' : '')+'b = '+F.bh+' is '+(up?'more':'less')+' than 1, so it’s '+ans(up?'increasing':'decreasing')+'.' }; },
   efYint:function(){ var S=setup(); if(!S) return null; var F=S.F;
