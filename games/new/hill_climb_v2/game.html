@@ -410,7 +410,10 @@ function musFrame(){ var ac=RK.ac(); if(!ac||ac.state!=='running') return; musLo
   if(want&&!MUSB.src){ var s=ac.createBufferSource(), g=ac.createGain(); s.buffer=MUSB.buf; s.loop=true; g.gain.setValueAtTime(0.0001,t); s.connect(g); g.connect(ac.destination); s.start(t); MUSB.src=s; MUSB.g=g; }
   if(!want&&MUSB.src){ var s0=MUSB.src, g0=MUSB.g; MUSB.src=null; MUSB.g=null; g0.gain.setTargetAtTime(0.0001,t,0.25); try{ s0.stop(t+1.2); }catch(e){} }
   if(MUSB.g) MUSB.g.gain.setTargetAtTime(MUSB.LEVEL*RK.vol('music')*(RK.busy()?0.45:1),t,0.3); }
-function sndFrame(){ if(window.__SIM) return; musFrame(); if(!SND.on) return; SND.g.gain.value=RK.muted()?0:RK.vol('fx'); var T=S&&S.T, go=!!(S&&S.started&&!S.over&&T&&S.phase==='drive'&&!RK.busy());
+/* CC BY music credit: small line bottom-left on the start and end screens only, never during play */
+var credEl=null; function creditFrame(){ if(!window.HC_MUSIC_CREDIT) return; if(!credEl){ credEl=document.createElement('div'); credEl.id='hc-credit'; credEl.textContent=HC_MUSIC_CREDIT; credEl.style.cssText='position:fixed;left:14px;bottom:10px;z-index:60;font:600 13px/1.2 Inter,sans-serif;color:#F2DCC0;background:rgba(26,10,20,.78);padding:4px 9px;border-radius:8px;pointer-events:none'; document.body.appendChild(credEl); }
+  credEl.style.display=(!S||!S.started||S.over)?'block':'none'; }
+function sndFrame(){ creditFrame(); if(window.__SIM) return; musFrame(); if(!SND.on) return; SND.g.gain.value=RK.muted()?0:RK.vol('fx'); var T=S&&S.T, go=!!(S&&S.started&&!S.over&&T&&S.phase==='drive'&&!RK.busy());
   var om=go?Math.max(Math.abs(T.wh[0].om),Math.abs(T.wh[1].om))*TK.R:0; SND.eng.set({ on:go, rpm:Math.min(1,om/(TV.top*1.45)), throttle:SND.thr, speed:go?Math.min(1,truckSpeed(T)/900):0, nitro:go&&S.turbo>0, vol:0.26 }); }
 ['keydown','pointerdown'].forEach(function(ev){ addEventListener(ev,function(){ sndInit(); },{passive:true}); });
 function step(dt){ if(!S||!S.started||S.over) return; if(Dev&&Dev.busy()) return; if(!window.__SIM&&RK.fx.frozen()) return;
