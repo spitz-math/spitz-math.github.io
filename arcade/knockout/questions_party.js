@@ -2755,6 +2755,180 @@ function makeQuad(PFX){
       shuffle(q.choices); q.visual=q.visual||''; delete q.check; return q; } throw new Error('generator failed: '+type); }
   return { build:build }; }
 
+function makeExpGD(PFX){
+  /* ================= QUESTION GENERATOR: exponential growth and decay (2026-12-05, Kody; TEKS A.9B, A.9C) =================
+     y = a·bˣ: growth or decay and the percent from b, b from a word problem, writing the function from a story, and spotting the
+     multiplier in a table (with linear tables mixed in). Rates are whole percents, so b is a short decimal like 1.05 or 0.8.
+     Every answer is checked against the numbers (growth when b > 1, the percent is |b − 1|, the table's ratio), not against the text.
+     Wrong choices: growth and decay swapped, b read as the percent (0.85 → 85%), the rate used as b (1.3 for 3%), a and b swapped,
+     subtracting the rate from 1 for growth, adding instead of multiplying in a table. */
+  var MINUS='−';
+  function ri(a,b){ return a+Math.floor(Math.random()*(b-a+1)); }
+  function pick(a){ return a[Math.floor(Math.random()*a.length)]; }
+  function shuffle(a){ for(var i=a.length-1;i>0;i--){ var j=Math.floor(Math.random()*(i+1)), t=a[i]; a[i]=a[j]; a[j]=t; } return a; }
+  function num(n){ return n<0? MINUS+(-n) : ''+n; }
+  function eq(h){ return '<span class="'+PFX+'-eq">'+h+'</span>'; }
+  function sup(h){ return '<sup>'+h+'</sup>'; }
+  function ans(h){ return '<span class="c-ans">'+h+'</span>'; }
+  function dec(v){ return String(Math.round(v*1000)/1000); }                       /* 1.05, 0.8, 1.5 */
+  function big(n){ return n>=10000? String(n).replace(/\B(?=(\d{3})+(?!\d))/g,',') : ''+n; }
+  function fx(a,b){ return 'y = '+big(a)+'('+dec(b)+')'+sup('x'); }
+  function C(html,val,why){ return {html:html,val:val,why:why||'',key:html.replace(/<[^>]+>/g,'')}; }
+  function out(right,cand){ var o=[right], seen={}; seen[right.key]=1; shuffle(cand).forEach(function(c){ if(c&&o.length<4&&!seen[c.key]){ seen[c.key]=1; o.push(c); } }); return o; }
+  var RATES=[2,3,4,5,6,8,10,12,15,20,25,30,40,50];
+  var STARTS=[20,50,80,100,200,250,300,400,500,800,1000,1200,1500,2000,5000];
+  var GROW=[['A town has {a} people. Its population grows {r}% each year.','the population'],['A savings account starts with ${a}. It earns {r}% interest each year.','the money'],
+    ['A video has {a} views. Its views grow {r}% each day.','the views'],['A colony has {a} bacteria. It grows {r}% each hour.','the bacteria'],['A rare card is worth ${a}. Its value goes up {r}% each year.','the value']];
+  var DECAY=[['A car is worth ${a}. It loses {r}% of its value each year.','the value'],['A pond has {a} fish. The number drops {r}% each year.','the fish'],
+    ['A phone battery is at {a} units of charge. It loses {r}% each hour.','the charge'],['A town has {a} people. Its population shrinks {r}% each year.','the population'],['A medicine dose is {a} mg. The amount drops {r}% each hour.','the medicine']];
+  function story(grow,a,r){ var s=pick(grow?GROW:DECAY); return s[0].replace('{a}',big(a)).replace('{r}',r); }
+  var GD={ g:'Growth', d:'Decay' };
+  function gd(kind,p){ return GD[kind]+', '+p+'%'; }
+  var GEN={
+  /* growth or decay, and by what percent, from y = a·bˣ */
+  egEq:function(){ var grow=Math.random()<0.5, r=pick(RATES), b=grow? 1+r/100 : 1-r/100, a=pick(STARTS), B=Math.round(b*100);
+    if(!grow&&r===50) return null;                                                     /* 0.5: 50% both ways, no distractor */
+    var right=C(gd(grow?'g':'d',r),{g:grow,p:r});
+    return { topic:'From the equation', prompt:'Growth or decay, and by what percent? '+eq(fx(a,b)), data:{},
+      check:function(v){ return v.g===(b>1)&&Math.abs(v.p-Math.abs(b-1)*100)<1e-9; },
+      choices:out(right,[ C(gd(grow?'d':'g',r),{g:!grow,p:r},'b = '+dec(b)+' is '+(grow?'more':'less')+' than 1, so it’s '+(grow?'growth':'decay')+'.'),
+        C(gd(grow?'g':'d',B),{g:grow,p:B},'The percent is how far b is from 1: '+dec(b)+(grow?' − 1':' is 1 − ')+(grow?' = ':'')+dec(Math.abs(b-1))+', so '+r+'%.'),
+        C(gd(grow?'d':'g',B),{g:!grow,p:B},'b = '+dec(b)+' is '+(grow?'more':'less')+' than 1, and the percent is how far b is from 1: '+r+'%.'),
+        C(gd(grow?'d':'g',100-r),{g:!grow,p:100-r},'b = '+dec(b)+(grow?' is more than 1: growth by '+r+'%.':' is less than 1: decay by '+r+'%.')) ]),
+      explain:'b = '+dec(b)+' is '+(grow?'more':'less')+' than 1, so it’s '+(grow?'growth':'decay')+'. It changes by '+dec(Math.abs(b-1))+' = '+r+'% each time. '+ans(right.html) }; },
+  /* the growth or decay factor b from a word problem */
+  egStory:function(){ var grow=Math.random()<0.5, r=pick(RATES), b=grow? 1+r/100 : 1-r/100, a=pick(STARTS);
+    if(!grow&&r===50) return null;
+    var right=C(dec(b),{b:b});
+    return { topic:'Word problems', prompt:story(grow,a,r)+' In y = a·b'+sup('x')+', what is b?', data:{},
+      check:function(v){ return Math.abs(v.b-b)<1e-9; },
+      choices:out(right,[ C(dec(grow?1-r/100:1+r/100),{b:grow?1-r/100:1+r/100},(grow?'Grows':'Drops')+' means b is '+(grow?'more':'less')+' than 1: 1 '+(grow?'+':'−')+' '+dec(r/100)+'.'),
+        C(dec(r/100),{b:r/100},'That’s only the rate. b = 1 '+(grow?'+':'−')+' '+dec(r/100)+'.'), C(''+r,{b:r},'Write the percent as a decimal and '+(grow?'add it to':'take it from')+' 1.'),
+        C(big(a),{b:a},big(a)+' is the starting amount, a. b is what it multiplies by each time.'), grow&&r<10? C(dec(1+r/10),{b:1+r/10},r+'% is 0.0'+r+' as a decimal, so b = 1.0'+r+'.') : null ]),
+      explain:(grow?'Grows':'Drops')+' '+r+'%: b = 1 '+(grow?'+':'−')+' '+dec(r/100)+' = '+ans(dec(b))+'.' }; },
+  /* write y = a·bˣ from a story */
+  egWrite:function(){ var grow=Math.random()<0.5, r=pick(RATES), b=grow? 1+r/100 : 1-r/100, a=pick(STARTS);
+    if(!grow&&r===50) return null;
+    function F(A,Bv,why){ return C(eq(fx(A,Bv)),{a:A,b:Bv},why); }
+    var right=F(a,b);
+    return { topic:'Write the function', prompt:story(grow,a,r)+' Which function models '+pick(['it','this'])+'?', data:{},
+      check:function(v){ return v.a===a&&Math.abs(v.b-b)<1e-9; },
+      choices:out(right,[ F(a,grow?1-r/100:1+r/100,(grow?'It grows':'It drops')+', so b is '+(grow?'more':'less')+' than 1: '+dec(b)+'.'),
+        F(a,r/100,'b is 1 '+(grow?'+':'−')+' the rate, not the rate alone: '+dec(b)+'.'),
+        grow? F(a,r,'Write '+r+'% as a decimal: 1 + '+dec(r/100)+' = '+dec(b)+'.') : F(a,r/100+1,'It drops, so take the rate away from 1: '+dec(b)+'.'),
+        grow&&r<10? F(a,1+r/10,r+'% is '+dec(r/100)+', so b = '+dec(b)+'.') : null,
+        C(eq('y = '+dec(b)+'('+big(a)+')'+sup('x')),{a:b,b:a},'a and b are swapped. The starting amount '+big(a)+' goes in front.') ]),
+      explain:'Start at a = '+big(a)+'. '+(grow?'Grows':'Drops')+' '+r+'%, so b = '+dec(b)+'. '+ans(eq(fx(a,b))) }; },
+  /* what y multiplies by each step in a table; linear tables mixed in */
+  egTable:function(){ var kind=pick(['g','g','d','d','lin']), a, k, ys=[];
+    if(kind==='g'){ a=pick([1,2,3,4,5]); k=pick([2,3,4]); for(var i=0;i<4;i++) ys.push(a*Math.pow(k,i)); }
+    else if(kind==='d'){ k=pick([2,3,4]); a=Math.pow(k,3)*pick([1,2,3]); if(a>200) return null; for(i=0;i<4;i++) ys.push(a/Math.pow(k,i)); }
+    else { a=ri(1,6); k=pick([2,3,4,5]); for(i=0;i<4;i++) ys.push(a+k*i); }
+    if(ys.some(function(y){ return y>999||y!==Math.round(y); })) return null;
+    var FONT=' font-family="Inter,sans-serif" font-weight="800"', tbl='<svg class="'+PFX+'-graph" width="380" height="200" viewBox="0 0 380 200" role="img" aria-label="Table of x and y values">';
+    tbl+='<rect x="0" y="0" width="70" height="200" fill="#232838"/><text x="35" y="64" text-anchor="middle" font-size="30" fill="#F2F4F8"'+FONT+'>x</text><text x="35" y="160" text-anchor="middle" font-size="30" fill="#F2F4F8"'+FONT+'>y</text>';
+    ys.forEach(function(y,i){ var cx=70+(i+0.5)*(310/4); tbl+='<text x="'+cx+'" y="64" text-anchor="middle" font-size="30" fill="#F2F4F8"'+FONT+'>'+i+'</text><text x="'+cx+'" y="160" text-anchor="middle" font-size="30" fill="#F2F4F8"'+FONT+'>'+y+'</text>'; });
+    tbl+='<line x1="0" y1="100" x2="380" y2="100" stroke="#343B4D" stroke-width="3"/><line x1="70" y1="0" x2="70" y2="200" stroke="#343B4D" stroke-width="3"/></svg>';
+    var ratio=ys[1]/ys[0], diff=ys[1]-ys[0];
+    function L(t,val,why){ return C(t,val,why); }
+    var right= kind==='g'? L('Growth: ×'+k+' each time',{t:'mul',v:k}) : kind==='d'? L('Decay: ×'+'<span class="'+PFX+'-fr"><span>1</span><span>'+k+'</span></span> each time',{t:'mul',v:1/k}) : L('Linear: +'+k+' each time',{t:'add',v:k});
+    var cand=[];
+    if(kind!=='lin'){ cand.push(L((diff>0?'Linear: +':'Linear: '+MINUS)+Math.abs(diff)+' each time',{t:'add',v:diff},'Check the next step: '+ys[1]+' to '+ys[2]+' isn’t '+(diff>0?'+':MINUS)+Math.abs(diff)+'. It multiplies by the same number each time.'));
+      cand.push(kind==='g'? L('Decay: ×<span class="'+PFX+'-fr"><span>1</span><span>'+k+'</span></span> each time',{t:'mul',v:1/k},'y gets bigger, so it’s growth.') : L('Growth: ×'+k+' each time',{t:'mul',v:k},'y gets smaller, so it’s decay: it divides by '+k+'.'));
+      cand.push(kind==='g'? L('Growth: ×'+(k+1)+' each time',{t:'mul',v:k+1},'Divide one y by the one before: '+ys[1]+' ÷ '+ys[0]+' = '+k+'.') : L('Decay: ×<span class="'+PFX+'-fr"><span>1</span><span>'+(k+1)+'</span></span> each time',{t:'mul',v:1/(k+1)},'Divide one y by the one before: '+ys[1]+' ÷ '+ys[0]+'.'));
+      cand.push(L('Growth: ×'+(kind==='g'?2*k:k*k)+' each time',{t:'mul',v:kind==='g'?2*k:k*k},'Look at one step at a time: x goes up by 1.')); }
+    else { cand.push(L('Growth: ×2 each time',{t:'mul',v:2},'Check the next step: it adds '+k+' each time, it doesn’t multiply.'));
+      cand.push(L('Growth: ×'+k+' each time',{t:'mul',v:k},'It adds '+k+' each time, it doesn’t multiply by '+k+'.'));
+      cand.push(L('Linear: +'+(k+1)+' each time',{t:'add',v:k+1},'Subtract: '+ys[1]+' − '+ys[0]+' = '+k+'.'));
+      cand.push(L('Decay: ×<span class="'+PFX+'-fr"><span>1</span><span>'+k+'</span></span> each time',{t:'mul',v:1/k},'y gets bigger, and it adds the same amount each time.')); }
+    return { topic:'From a table', prompt:'How does y change each time x goes up 1?', visual:tbl, data:{},
+      check:function(v){ for(var i=1;i<4;i++){ var want= v.t==='mul'? ys[i-1]*v.v : ys[i-1]+v.v; if(Math.abs(want-ys[i])>1e-9) return false; } return true; },
+      choices:out(right,cand),
+      explain: kind==='lin'? 'It adds the same amount each time: '+ans('linear, +'+k)+'.' : 'Divide each y by the one before: it '+(kind==='g'?'multiplies by '+k:'divides by '+k)+' each time, so it’s '+ans(kind==='g'?'growth':'decay')+'.' }; }
+  };
+  function build(type){ for(var tries=0;tries<400;tries++){ var q=GEN[type](); if(!q||q.choices.length!==4) continue;
+      if(new Set(q.choices.map(function(c){ return c.key; })).size!==4) continue;
+      if(!q.check(q.choices[0].val)) continue;
+      if(q.choices.slice(1).some(function(c){ return q.check(c.val); })) continue;
+      if(q.choices.slice(1).some(function(c){ return !c.why; })) continue;
+      q.type=type; q.choices.forEach(function(c,i){ c.ok=i===0; });
+      shuffle(q.choices); q.visual=q.visual||''; delete q.check; return q; } throw new Error('generator failed: '+type); }
+  return { build:build }; }
+
+function makeExpFeat(PFX){
+  /* ================= QUESTION GENERATOR: features of exponential graphs (2026-12-05, Kody; TEKS A.9D) =================
+     y = a·bˣ with a > 0: increasing or decreasing, the y-intercept (0, a), and the horizontal asymptote y = 0. Half from the equation,
+     half from a graph (a white grid like every other picture). Answers are checked on the function itself: f(1) vs f(0), f(0), and
+     where f heads far to the left or right. Wrong choices: b read the wrong way, (0, b) or (a, 0) for the intercept, x = 0 or y = a
+     for the asymptote. */
+  var MINUS='−';
+  function pick(a){ return a[Math.floor(Math.random()*a.length)]; }
+  function shuffle(a){ for(var i=a.length-1;i>0;i--){ var j=Math.floor(Math.random()*(i+1)), t=a[i]; a[i]=a[j]; a[j]=t; } return a; }
+  function num(n){ return n<0? MINUS+(-n) : ''+n; }
+  function eq(h){ return '<span class="'+PFX+'-eq">'+h+'</span>'; }
+  function sup(h){ return '<sup>'+h+'</sup>'; }
+  function ans(h){ return '<span class="c-ans">'+h+'</span>'; }
+  function frac(n,d){ return '<span class="'+PFX+'-fr"><span>'+n+'</span><span>'+d+'</span></span>'; }
+  function C(html,val,why){ return {html:html,val:val,why:why||'',key:html.replace(/<[^>]+>/g,'')}; }
+  function out(right,cand){ var o=[right], seen={}; seen[right.key]=1; shuffle(cand).forEach(function(c){ if(c&&o.length<4&&!seen[c.key]){ seen[c.key]=1; o.push(c); } }); return o; }
+  var FONT=' font-family="Inter,sans-serif" font-weight="800"';
+  /* bases: growth 2, 3, 1.5; decay ½, ⅓, 0.5, 0.8 shown as fractions or decimals */
+  var BASES=[{v:2,h:'2'},{v:3,h:'3'},{v:1.5,h:'1.5'},{v:4,h:'4'},{v:0.5,h:'0.5'},{v:1/2,h:frac(1,2)},{v:1/3,h:frac(1,3)},{v:0.25,h:'0.25'},{v:1/4,h:frac(1,4)}];
+  function fn(){ var B=pick(BASES), a=pick(B.v>1?[1,1,2,3,4,5]:[2,3,4,5,6,8]);
+    return { a:a, b:B.v, bh:B.h, f:function(x){ return a*Math.pow(B.v,x); }, html:'y = '+(a===1?'':a+'(')+B.h+(a===1?'':')')+sup('x') }; }
+  /* f must cross the grid near the middle so the y-intercept and the flat side both show */
+  function gSVG(F){ var S=380, u=S/12, X=function(x){ return ((x+6)*u).toFixed(1); }, Y=function(y){ return ((6-y)*u).toFixed(1); }, h='', pts=[];
+    for(var i=-6;i<=6;i++){ h+='<line x1="'+X(i)+'" y1="0" x2="'+X(i)+'" y2="'+S+'" stroke="#2A3142" stroke-width="2"/><line x1="0" y1="'+Y(i)+'" x2="'+S+'" y2="'+Y(i)+'" stroke="#2A3142" stroke-width="2"/>'; }
+    h+='<line x1="0" y1="'+Y(0)+'" x2="'+S+'" y2="'+Y(0)+'" stroke="#C9D1E0" stroke-width="3"/><line x1="'+X(0)+'" y1="0" x2="'+X(0)+'" y2="'+S+'" stroke="#C9D1E0" stroke-width="3"/>';
+    [-4,-2,2,4].forEach(function(n){ h+='<text x="'+X(n)+'" y="'+(+Y(0)+24)+'" text-anchor="middle" font-size="20" fill="#9BA5B8"'+FONT+'>'+num(n)+'</text>'+
+      '<text x="'+(+X(0)-8)+'" y="'+(+Y(n)+7)+'" text-anchor="end" font-size="20" fill="#9BA5B8"'+FONT+'>'+num(n)+'</text>'; });
+    for(var t=-600;t<=600;t+=5){ var x=t/100, y=F.f(x); if(y<=6.4) pts.push(X(x)+','+Y(y)); }
+    h+='<polyline points="'+pts.join(' ')+'" fill="none" stroke="#FF4B4B" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>';
+    h+='<circle cx="'+X(0)+'" cy="'+Y(F.a)+'" r="7" fill="#FF4B4B"/>';
+    return '<svg class="'+PFX+'-graph" width="'+S+'" height="'+S+'" viewBox="0 0 '+S+' '+S+'" role="img" aria-label="Graph of an exponential function">'+h+'</svg>'; }
+  function setup(){ var F=fn(), graph=Math.random()<0.5;
+    if(graph&&(F.a>5||F.b===4&&F.a>1)) return null;
+    return { F:F, graph:graph, about: graph? 'the graph' : eq(F.html), vis: graph? gSVG(F) : '' }; }
+  var GEN={
+  efInc:function(){ var S=setup(); if(!S) return null; var F=S.F, up=F.b>1;
+    var right=C(up?'Increasing':'Decreasing',{d:up?1:-1});
+    return { topic:'Increasing or decreasing', prompt:'Is '+S.about+' increasing or decreasing?', visual:S.vis, data:{},
+      check:function(v){ return v.d===(F.f(1)>F.f(0)?1:-1); },
+      choices:out(right,[ C(up?'Decreasing':'Increasing',{d:up?-1:1}, S.graph? 'Read it left to right: the graph goes '+(up?'up':'down')+'.' : 'b = '+(F.bh)+' is '+(up?'more':'less')+' than 1, so y '+(up?'grows':'shrinks')+'.'),
+        C('Increasing, then decreasing',{d:2},'An exponential graph never turns around. It goes '+(up?'up':'down')+' the whole way.'),
+        C('Neither: it stays the same',{d:0},'It would stay the same only if b were 1. Here b = '+F.bh+'.'),
+        C('Decreasing, then increasing',{d:-2},'An exponential graph never turns around. It goes '+(up?'up':'down')+' the whole way.') ]),
+      explain:(S.graph? 'Left to right the graph goes '+(up?'up':'down')+'. ' : '')+'b = '+F.bh+' is '+(up?'more':'less')+' than 1, so it’s '+ans(up?'increasing':'decreasing')+'.' }; },
+  efYint:function(){ var S=setup(); if(!S) return null; var F=S.F;
+    function P(x,y,h,why){ return C(h||'('+num(x)+', '+num(y)+')',{x:x,y:y},why); }
+    var bTxt=F.b===Math.round(F.b)||String(F.b).length<5? String(F.b) : null;
+    var right=P(0,F.a);
+    return { topic:'y-intercept', prompt:'What is the y-intercept of '+S.about+'?', visual:S.vis, data:{},
+      check:function(v){ return v.x===0&&Math.abs(v.y-F.f(0))<1e-9; },
+      choices:out(right,[ P(F.a,0,null,'That’s on the x-axis. The y-intercept has x = 0.'), F.a!==1? P(0,1,null,'b'+sup('0')+' = 1, so y = '+F.a+' × 1 = '+F.a+'.') : P(0,0,null,'An exponential graph never touches 0. At x = 0, y = 1.'),
+        bTxt? P(0,F.b,'(0, '+bTxt+')','At x = 0, b'+sup('0')+' = 1, so y = a = '+F.a+'.') : null, F.a*F.b===Math.round(F.a*F.b)&&F.a*F.b!==F.a? P(0,F.a*F.b,null,'That’s the point at x = 1. The y-intercept is at x = 0.') : null,
+        P(0,0,null,'An exponential graph never crosses y = 0. At x = 0, y = '+F.a+'.') ]),
+      explain:(S.graph? 'The graph crosses the y-axis at ' : 'At x = 0, b'+sup('0')+' = 1, so y = '+F.a+': ')+ans('(0, '+F.a+')')+'.' }; },
+  efAsym:function(){ var S=setup(); if(!S) return null; var F=S.F, up=F.b>1;
+    function A(h,val,why){ return C(h,val,why); }
+    var right=A('y = 0',{t:'y',v:0});
+    return { topic:'Asymptote', prompt:'What is the asymptote of '+S.about+'?', visual:S.vis, data:{},
+      check:function(v){ var far=F.f(up?-60:60); return v.t==='y'&&Math.abs(v.v-far)<1e-6; },
+      choices:out(right,[ A('x = 0',{t:'x',v:0},'The graph gets close to the x-axis, a flat line: y = 0, not x = 0.'),
+        F.a!==1? A('y = '+F.a,{t:'y',v:F.a},F.a+' is the y-intercept. The asymptote is the flat line the graph gets close to: y = 0.') : A('y = 1',{t:'y',v:1},'1 is the y-intercept. The asymptote is the flat line the graph gets close to: y = 0.'),
+        A('x = '+F.a,{t:'x',v:F.a},'An asymptote of y = a·b'+sup('x')+' is a flat line: y = 0.'),
+        A('There isn’t one',{t:'none'},'Far to the '+(up?'left':'right')+' the graph gets closer and closer to y = 0 without touching it.') ]),
+      explain:'Far to the '+(up?'left':'right')+', y gets closer and closer to 0 but never reaches it, so the asymptote is '+ans('y = 0')+'.' }; }
+  };
+  function build(type){ for(var tries=0;tries<400;tries++){ var q=GEN[type](); if(!q||q.choices.length!==4) continue;
+      if(new Set(q.choices.map(function(c){ return c.key; })).size!==4) continue;
+      if(!q.check(q.choices[0].val)) continue;
+      if(q.choices.slice(1).some(function(c){ return q.check(c.val); })) continue;
+      if(q.choices.slice(1).some(function(c){ return !c.why; })) continue;
+      q.type=type; q.choices.forEach(function(c,i){ c.ok=i===0; });
+      shuffle(q.choices); q.visual=q.visual||''; delete q.check; return q; } throw new Error('generator failed: '+type); }
+  return { build:build }; }
+
 var SETS={
   /* whole: one mixed set of facts 0–12; links can't pick single fact groups (Kody, 2026-10-30). The groups stay so the end screen shows which tables need work */
   mult:{ name:'Multiplication facts', make:makeMult, big:true, whole:true, topics:[['f03','Facts 0–3',['Facts 0–3'],1],['f46','Facts 4–6',['Facts 4–6'],2],['f79','Facts 7–9',['Facts 7–9'],3],['f1012','Facts 10–12',['Facts 10–12'],2]] },
@@ -2792,7 +2966,10 @@ var SETS={
   /* added 2026-12-05 (Kody's picks from the Algebra 1 TEKS): exponent rules (A.11B), factoring (A.10E/F), solving quadratics (A.8A) */
   expo:{ name:'Exponent rules', make:makeExpo, topics:[['prod','Multiplying powers',['exProd']],['quot','Dividing powers',['exQuot']],['pow','Power of a power',['exPow']],['zero','Zero & negative exponents',['exZero']]] },
   factor:{ name:'Factoring', make:makeFactor, topics:[['tri','x² + bx + c',['fcTri'],2],['gcf','Greatest common factor',['fcGcf']],['dos','Difference of squares',['fcDos']],['lead','ax² + bx + c',['fcLead']]] },
-  quad:{ name:'Solving quadratics', make:makeQuad, topics:[['zero','Zero product',['qdZero']],['root','Square roots',['qdRoot']],['fact','Factor and solve',['qdFact']],['graph','From a graph',['qdGraph']]] }
+  quad:{ name:'Solving quadratics', make:makeQuad, topics:[['zero','Zero product',['qdZero']],['root','Square roots',['qdRoot']],['fact','Factor and solve',['qdFact']],['graph','From a graph',['qdGraph']]] },
+  /* added 2026-12-05 (Kody): exponential growth and decay (A.9B, A.9C), then the features of exponential graphs (A.9D) */
+  expgd:{ name:'Exponential growth & decay', make:makeExpGD, topics:[['eq','From the equation',['egEq']],['story','Word problems',['egStory']],['write','Write the function',['egWrite']],['table','From a table',['egTable']]] },
+  expft:{ name:'Exponential features', make:makeExpFeat, topics:[['inc','Increasing or decreasing',['efInc']],['yint','y-intercept',['efYint']],['asym','Asymptote',['efAsym']]] }
 };
 
 /* Teacher settings: Mr. Spitz changes these on topics.html (the teacher control panel), which saves data/topics.json in the repo.

@@ -7,7 +7,7 @@ const { sleep } = require('../lib/harness');
 const { mathRule } = require('./_mathrule');
 
 const URL = 'games/new/remake_kit/demo.html';
-const SETS = ['mult', 'slope', 'point', 'hoy', 'shift', 'func', 'int', 'sq', 'plot0', 'plot', 'fam', 'fslope', 'stdform', 'slide', 'perp', 'solve', 'evalf', 'dr', 'rate', 'icpt', 'sys', 'xform', 'prop', 'div', 'fb', 'expo', 'factor', 'quad'];
+const SETS = ['mult', 'slope', 'point', 'hoy', 'shift', 'func', 'int', 'sq', 'plot0', 'plot', 'fam', 'fslope', 'stdform', 'slide', 'perp', 'solve', 'evalf', 'dr', 'rate', 'icpt', 'sys', 'xform', 'prop', 'div', 'fb', 'expo', 'factor', 'quad', 'expgd', 'expft'];
 
 const state = pg => pg.evaluate(() => { const S = __G.state(), c = S.card;
   return { answered: S.answered, correct: S.correct, n: c ? c.n : 0, got: c ? c.got : 0, miss: c ? c.miss : 0, open: __G.card.isOpen(), qDone: !!S.qDone,
