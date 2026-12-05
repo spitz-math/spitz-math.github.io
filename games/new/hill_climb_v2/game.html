@@ -48,7 +48,10 @@ html:root .rk-unlock{ color:#FFE2A0; }
 #hc-start .hc-panel{ width:880px; box-sizing:border-box; background:rgba(28,10,24,.86); border:4px solid #FFB21E; box-shadow:0 0 0 4px #1A0A14, 0 10px 0 4px rgba(26,10,20,.5); border-radius:18px; padding:14px 22px 10px; margin-top:2px; }
 #hc-start .rk-sub{ margin:0 auto 10px; font:800 26px/1.2 Inter,sans-serif; color:#FFF6EA; }
 #hc-start .hc-tiles{ display:flex; gap:12px; margin:0 0 14px; text-align:left; }
-#hc-start .hc-tile{ flex:1; background:rgba(255,246,234,.08); border-radius:10px; padding:10px 14px; font:600 19px/1.3 Inter,sans-serif; color:#F2DCC0; }
+#hc-start .hc-tile{ flex:1; background:rgba(255,246,234,.08); border-radius:10px; padding:10px 14px; font:600 20px/1.25 Inter,sans-serif; color:#F2DCC0; }   /* v15: 20px = 11.5 px on a 1366x620 Chromebook (19px was 10.9, under the 11 px floor) */
+/* v15: a wide picture keeps its own shape on the flag card. The newest table questions (Find b, Growth and decay) draw a 380x200 table;
+   the kit's square picture box left near-black bars above and below it. Square pictures are exactly as before. */
+html body .rk-q.vis .hc-graph{ height:auto; }
 #hc-start .hc-tile b{ display:block; font:400 24px/1.1 var(--rk-word); margin-bottom:4px; }
 #hc-start .hc-name{ font:800 20px/1 Inter,sans-serif; color:#FFF6EA; margin:0 0 8px; }
 #hc-start .rk-input{ height:70px; font-size:30px; width:480px; }
@@ -573,13 +576,24 @@ function stripFor(id,n){ return sprite('strip_'+id+n,function(c){ var sp=LOOKS[i
   var Ly=SCN[n]; if(Ly&&Ly.haze&&id!=='moon'&&id!=='mega'){ c.save(); c.globalCompositeOperation='source-atop'; var hz=c.createLinearGradient(0,60,0,300); hz.addColorStop(0,'rgba(0,0,0,0)'); hz.addColorStop(1,Ly.haze); c.fillStyle=hz; c.fillRect(0,60,w,500); c.restore(); } },2400,560); }
 var SCN=[ {k:0.06,y:330,ky:0.03,haze:''}, {k:0.14,y:420,ky:0.06,haze:'rgba(255,190,130,.16)'}, {k:0.3,y:520,ky:0.12,haze:'rgba(255,170,110,.10)'} ];
 var curLook='', skyCss='';
-function scenery(id){ if(curLook!==id){ /* keep only this land's pictures in memory */ Object.keys(SPR).forEach(function(k){ if((k.indexOf('sky_')===0||k.indexOf('strip_')===0)&&k.indexOf(id)<0) delete SPR[k]; }); curLook=id; skyCss=''; Object.keys(HSC).forEach(function(k){ if(k!==id) delete HSC[k]; }); }
+function scenery(id){ if(curLook!==id){ /* keep only this land's pictures in memory */ Object.keys(SPR).forEach(function(k){ if((k.indexOf('sky_')===0||k.indexOf('strip_')===0)&&k.indexOf(id)<0) delete SPR[k]; }); curLook=id; skyCss=''; Object.keys(HSC).forEach(function(k){ if(k!==id) delete HSC[k]; }); STRK={}; }
   /* the sky never moves, so it is the canvas's CSS background (one picture per land) and each frame only clears */
   if(!skyCss){ skyCss='url('+skyFor(id).toDataURL('image/jpeg',0.9)+')'; var cvs=document.getElementById('hc-canvas'); cvs.style.backgroundImage=skyCss; cvs.style.backgroundSize='100% 100%'; }
   g.clearRect(0,0,W,H); skyFx(id);
-  SCN.forEach(function(Ly,n){ var img=stripFor(id,n), off=Math.round(((cam.x*Ly.k)%2400+2400)%2400), y=Math.round(Ly.y-(cam.y+90)*Ly.ky);
-    g.drawImage(img,-off,y); if(2400-off<W) g.drawImage(img,2400-off,y);
-  }); }
+  var kv=view.k;
+  if(kv>=1){ SCN.forEach(function(Ly,n){ var img=stripFor(id,n), off=Math.round(((cam.x*Ly.k)%2400+2400)%2400), y=Math.round(Ly.y-(cam.y+90)*Ly.ky);
+    g.drawImage(img,-off,y); if(2400-off<W) g.drawImage(img,2400-off,y); }); return; }
+  /* v15: on a smaller screen the canvas is smaller than the 1920 stage (0.57 on a 1366x620 Chromebook), and the three 2400x560 hill strips
+     were squeezed to fit on every frame, 3 to 6 times a frame: about half of each frame at 6x slowdown in the test browser. Each strip is now
+     shrunk ONCE to the canvas's real size (stripK) and copied 1:1 at whole pixels. Same picture, same parallax. */
+  g.save(); g.setTransform(1,0,0,1,0,0); var cw=view.cv.width;
+  SCN.forEach(function(Ly,n){ var img=stripK(id,n,kv), P=img.width, off=Math.round((((cam.x*Ly.k)%2400+2400)%2400)*kv)%P, y=Math.round(Math.round(Ly.y-(cam.y+90)*Ly.ky)*kv);
+    g.drawImage(img,-off,y); if(P-off<cw) g.drawImage(img,P-off,y); });
+  g.restore(); }
+var STRK={};   /* land+layer -> { k, c }: the strip at the canvas's own scale; rebuilt when the canvas changes size, dropped with the land */
+function stripK(id,n,k){ var key=id+'_'+n, o=STRK[key]; if(o&&o.k===k) return o.c;
+  var img=stripFor(id,n), c0=document.createElement('canvas'); c0.width=Math.max(1,Math.round(2400*k)); c0.height=Math.max(1,Math.ceil(560*k));
+  var c=c0.getContext('2d'); c.imageSmoothingQuality='high'; c.drawImage(img,0,0,2400*k,560*k); STRK[key]={k:k,c:c0}; return c0; }
 /* painted in-play art (art/hc_play.js); the code drawings below stay as the fallback until a picture has loaded */
 var PIMG={}; function pimg(n){ if(!window.HC_PLAY||!HC_PLAY[n]) return null; var im=PIMG[n]; if(!im){ im=PIMG[n]=new Image(); im.src=HC_PLAY[n]; } return im.complete&&im.naturalWidth?im:null; }
 function truckSprite(){ return sprite('truck',function(c){ c.scale(2,2); c.translate(110,90); c.lineJoin='round';
@@ -723,8 +737,10 @@ function hud(){ var L=leg(), T=S.T;
   if(S.phase==='crash'&&S.crashT>0.35) outlined('Back to the checkpoint…',W/2,H*0.42,44,'#FFE2A0','center'); }
 function draw(){ sndFrame(); if(!S||!S.started||!S.T){ g=view.begin(); g.fillStyle='#2A1036'; g.fillRect(0,0,W,H); return; }
   g=view.begin(); var T=S.T, L=leg(), id=legAtM(cam.x/PPM).land, Lk=LOOKS[id];
-  var now=performance.now(), rdt=J.last?Math.min(0.05,(now-J.last)/1000):1/60; J.last=now; feelStep(rdt);
-  var tx=T.x+Math.max(-120,Math.min(260,T.vx*0.35)), ty=T.y-40, kk=Math.min(1,(1/60)*4); cam.x+=(tx-cam.x)*kk; cam.y+=(ty-cam.y)*Math.min(1,kk*1.2);
+  var now=performance.now(), rdt=J.last?Math.min(0.05,(now-J.last)/1000):1/60, cdt=J.last?Math.min(0.1,(now-J.last)/1000):1/60; J.last=now; feelStep(rdt);
+  /* v15: the camera closes the gap by real time, not by a fixed share each drawn frame. With the fixed share a slow Chromebook (15-20 fps)
+     let the truck run 200-500 px ahead of where a fast machine draws it, so the kids with the slowest machines saw the least road. At 60 fps this is the old feel (0.0645 a frame, was 0.0667). */
+  var tx=T.x+Math.max(-120,Math.min(260,T.vx*0.35)), ty=T.y-40, kk=1-Math.exp(-4*cdt); cam.x+=(tx-cam.x)*kk; cam.y+=(ty-cam.y)*(1-Math.exp(-4.8*cdt));
   if(Math.abs(cam.x-tx)>1500){ cam.x=tx; cam.y=ty; }
   scenery(id); var off=RK.fx.offset(); g.save(); g.translate(off[0],off[1]); var xr=road(Lk);
   ROAD.legs.forEach(function(L2){ if(L2.end*PPM<xr[0]||L2.at*PPM>xr[1]) return; if(L2.land==='moon'||L2.land==='mega') moonBits(L2,xr); if(L2.land==='mega') megaStage(L2,xr); });
@@ -759,7 +775,7 @@ loop.start();
 if(document.fonts&&document.fonts.ready) document.fonts.ready.then(function(){ SPR={}; });
 
 /* test hooks, the shape the Gameplay checks read. Hooks set the scene; real keys and clicks do the action. */
-window.__G={ state:function(){ return S; }, results:RES, card:card, pick:pick, rk:RK, tv:TV, open:function(k){ return card.open(k||'flag'); }, end:endRun, step:step,
+window.__G={ state:function(){ return S; }, cam:function(){ return {x:cam.x,y:cam.y,z:Z}; }, results:RES, card:card, pick:pick, rk:RK, tv:TV, open:function(k){ return card.open(k||'flag'); }, end:endRun, step:step,
   showQ:function(){ return card.open('flag'); }, draw:function(){ draw(); }, legs:function(){ return ROAD.legs; }, ground:groundY, slope:groundSlope, phys:physStep, truckAt:truckAt, upright:upright, par:par, mult:mult,
   simRun:function(seed){ loop.stop(); S=fresh('Bot'); if(seed){ S.seed=seed; S.plan=makePlan(seed); } S.started=true; title.hide(); begin(); openFlag(); return S; },
   /* jump to the start of leg n (testing only) */
