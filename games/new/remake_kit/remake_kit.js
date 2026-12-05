@@ -188,7 +188,7 @@ function dropLead(why,ex){ if(!why||!ex) return ex; var wy=plain(why).toLowerCas
   head.replace(/<\/?([a-z0-9]+)[^>]*>/gi,function(t,nm){ if(t[1]==='/'){ var q=open.lastIndexOf(nm.toLowerCase()); if(q>=0) open.splice(q,1); } else if(!/\/>$/.test(t)) open.push(nm.toLowerCase()); return t; });
   var reopen=''; head.replace(/<([a-z0-9]+)[^>]*>/gi,function(t,nm){ var q=open.indexOf(nm.toLowerCase()); if(q>=0&&t[1]!=='/'){ reopen+=t; open.splice(q,1); } return t; });
   rest=rest.replace(/^(\s|[,:;.\-–—])+/,'');
-  if(plain(rest).length<25) return ex;   /* what is left is too short to stand alone: keep the whole explanation */
+  if(plain(rest).length<25) return /^\s*:/.test(low.slice(k))?'So, '+reopen+rest:ex;   /* too short to stand alone: keep the whole explanation, unless the reason already said everything before a ':' ("...cross once: one solution" -> "So, one solution.", Splat Carnival balance 2026-12-05) */
   var m=/^((?:<[^>]*>)*)([a-z])(?=[a-z]*[\s,])/.exec(rest); if(m) rest=m[1]+m[2].toUpperCase()+rest.slice(m[0].length);   /* 'with ...' -> 'With ...'; maths like g(x) stays as is */
   return reopen+rest; }
 
@@ -317,7 +317,7 @@ function make(env){
       var long=q.choices.some(function(x){ return plain(x.html).length>14; }), ch=$('choices'); ch.classList.toggle('one',long);
       ch.innerHTML=q.choices.map(function(x,i){ return '<button class="rk-ch" type="button" data-i="'+i+'"><span class="rk-coin">'+(i+1)+'</span><span class="t">'+x.html+'</span><span class="m"></span></button>'; }).join('');
       var fb=$('fb'); fb.className='rk-fb'; fb.parentNode.classList.remove('hold'); fb.innerHTML=intro(c); $('next').disabled=true;
-      if(s.qDone) mark(s.picked,false);
+      if(s.qDone) mark(s.picked,true);   /* a reload after a miss still holds for the reading time */
       fitWin(); }
     function fitWin(){ win.style.zoom=''; var h=win.offsetHeight; if(h>1030) win.style.zoom=(1030/h).toFixed(3); }
     function mark(i,live){ var s=S(), q=s.q, c=st(), x=q.choices[i], btns=$('choices').querySelectorAll('.rk-ch'), fb=$('fb'), fin=finished(c), tail;
@@ -328,7 +328,7 @@ function make(env){
       else { if(btns[i]){ btns[i].classList.add('wrong'); btns[i].querySelector('.m').textContent='✗'; }
         tail=fin?(earned(c.got)||''):c.n>=need()?'You get a spare question.':'Keep going: one miss still leaves you a spare question.';
         fb.className='rk-fb bad'; fb.innerHTML='<span class="h">Not quite.</span>'+((x&&x.why)||'')+' '+explainOnce(x&&x.why,q.explain)+' <b>'+tail+'</b>';
-        $('next').disabled=!!live; if(live){ clearTimeout(lockT); lockT=setTimeout(function(){ $('next').disabled=false; },wrongRun>=2?2500:2000); } }   /* a miss holds for 2 s so the reason gets read */
+        $('next').disabled=!!live; if(live){ clearTimeout(lockT); lockT=setTimeout(function(){ $('next').disabled=false; },Math.max(wrongRun>=2?2500:2000,Math.min(4500,900+plain(fb.innerHTML).split(' ').length*100))); } }   /* a miss holds for 2 s so the reason gets read; a long reason (3-line systems) holds up to 4.5 s */
       fitWin(); }
     function newQ(){ var s=S(); s.q=env.next(); s.qDone=false; s.picked=-1; openAt=lastIn=Date.now(); save(); show(); }
     function open(k){ var s=S(); if(isOpen()) return false; kind=k; if(!kinds[k]) throw new Error('SpitzRemake card: unknown kind '+k);
@@ -415,7 +415,7 @@ function make(env){
     function shut(){ el.hidden=true; } function yes(){ shut(); o.onYes(); }
     $('askno').addEventListener('click',shut); $('askyes').addEventListener('click',yes);
     document.addEventListener('keydown',function(e){ var t=e.target&&e.target.tagName; if(t==='INPUT') return;
-      if(el.hidden){ if(e.shiftKey&&(e.key==='R'||e.key==='r')&&(!o.when||o.when())){ e.preventDefault(); e.stopImmediatePropagation(); el.hidden=false; } return; }
+      if(el.hidden){ if(e.shiftKey&&(e.key==='R'||e.key==='r')&&(!o.when||o.when())&&!idOpen('pause')){   /* never on top of the Pause box */ e.preventDefault(); e.stopImmediatePropagation(); el.hidden=false; } return; }
       e.stopImmediatePropagation(); if(e.key==='y'||e.key==='Y') yes(); else if(e.key==='n'||e.key==='N'||e.key==='Escape') shut(); },true);
     return { el:el, open:function(){ return !el.hidden; } };
   };
@@ -502,7 +502,7 @@ function make(env){
       '<h2 class="rk-qt" id="'+P+'-picktitle"></h2><p class="rk-picktip" id="'+P+'-picktip"></p><div class="rk-cards" id="'+P+'-cards"></div></div></div>');
     function isOpen(){ return !el.hidden; }
     function opts(){ return (o.options()||[]).slice(0,4); }
-    function show(){ var s=S(), list=opts(); $('picktitle').textContent=o.title||'Pick one'; $('picktip').textContent=s.pick.tip||(s.pick.left>1?'Pick '+s.pick.left+'.':'Pick one.');
+    function show(){ var s=S(), list=opts(); $('picktitle').textContent=o.title||'Pick one'; $('picktip').textContent=s.pick.tip||(s.pick.n>1?'Pick '+(s.pick.n-s.pick.left+1)+' of '+s.pick.n+'.':s.pick.left>1?'Pick '+s.pick.left+'.':'Pick one.');
       $('cards').style.setProperty('--n',list.length);
       $('cards').innerHTML=list.map(function(c,i){ return '<button class="rk-card'+(c.off?' off':'')+'" type="button" data-i="'+i+'"'+(c.off?' disabled':'')+'><span class="rk-key">'+(i+1)+'</span>'+(c.icon?'<span class="ic">'+c.icon+'</span>':'')+'<span class="n">'+esc(c.name)+'</span><span class="d">'+esc(c.desc||'')+'</span></button>'; }).join(''); }
     function choose(i){ var s=S(), list=opts(), c=list[i]; if(!isOpen()||!s.pick||!c||c.off||Date.now()-openAt<400) return false;   /* 0.4 s: the key that answered the question never also picks */
@@ -515,7 +515,7 @@ function make(env){
       else if(/^(Arrow|[wasdxkj ]$|Enter)/i.test(e.key)){ e.stopImmediatePropagation(); if(/^Arrow| /.test(e.key)) e.preventDefault(); } },true);
     return { isOpen:isOpen, choose:choose,
       open:function(n,tip){ var s=S(); if(isOpen()) return false; if(!opts().some(function(x){ return !x.off; })){ if(o.done) o.done(); return false; }
-        s.pick={ left:n||1, tip:tip||'' }; el.hidden=false; openAt=Date.now(); save(); show(); return true; },
+        s.pick={ left:n||1, n:n||1, tip:tip||'' }; el.hidden=false; openAt=Date.now(); save(); show(); return true; },
       resume:function(){ var s=S(); if(s&&s.pick&&!s.over){ el.hidden=false; openAt=Date.now(); show(); return true; } return false; },
       close:function(){ el.hidden=true; } };
   };
