@@ -1913,7 +1913,7 @@ function makeSys(PFX){
       var m2=nz(-3,3), b2=ri(-6,6); if(m2===m1&&b2===b1) return null;
       var e2=siW(m2,b2), right=siW(m1,b1), slipM=L.A/L.B, cand=[];
       if(slipM===Math.round(slipM)&&slipM!==m1) cand.push(T(sysPair(siW(slipM,b1),e2),{m:slipM,b:b1},'Slide the x-term to the other side first. Its sign flips: the slope is '+num(m1)+', not '+num(slipM)+'.'));
-      cand.push(T(sysPair(siW(m1,-b1),e2),{m:m1,b:-b1},'Only the x-term slides across. The number on the right keeps its sign after you slice.'));
+      cand.push(T(sysPair(siW(m1,-b1),e2),{m:m1,b:-b1},L.B>0? 'Only the x-term slides across. The number on the right keeps its sign after you slice.' : 'You slice by '+num(L.B)+'. Dividing by a negative changes the sign of every term, the number on the right too.'));   /* 2026-12-05: with −y the number does change sign, so the old hint argued for this wrong choice */
       if(Math.abs(L.B)!==1) cand.push(T(sysPair(siW(m1*L.B,b1*L.B),e2),{m:m1*L.B,b:b1*L.B},'Slice: divide every term by '+num(L.B)+', not just the y-term.'));
       else cand.push(T(sysPair(siW(-m1,-b1),e2),{m:-m1,b:-b1},'Check the signs: slide −'+(L.A===1?'':L.A)+'x across, then divide by '+num(L.B)+'.'));
       cand.push(T(sysPair(siW(slipM===Math.round(slipM)?slipM:-m1,-b1),e2),{m:slipM===Math.round(slipM)?slipM:-m1,b:-b1},'Both signs flipped. Slide the x-term across, then slice by the y-coefficient.'));
