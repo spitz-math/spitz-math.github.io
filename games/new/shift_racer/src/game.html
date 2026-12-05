@@ -765,7 +765,9 @@ function repaint(s,R,V){ var c=s.getContext('2d'), d, p, i, r, g, b, mx, mn, l, 
   c.putImageData(d,0,0); }
 var CARBODY={ sedan:[198,222,0.25,0.72,0.3,0.78], hatch:[338,12,0.45,1,0.12,0.8], pickup:[166,196,0.35,1,0.1,0.62], suv:[88,132,0.25,0.85,0.06,0.55], truck:[0,360,0,0.16,0.78,1], van:[0,360,0,0.16,0.78,1], muscle:[14,42,0.5,1,0.2,0.75], city:[186,214,0.4,1,0.3,0.8], bus:[345,12,0.45,1,0.12,0.8], haypickup:[166,196,0.35,1,0.1,0.62] },
     CARCOL=[ null, {h:2,s:1.15}, {h:26,s:1.2}, {h:46,s:1.25,l:1.08}, {h:128,s:0.9}, {h:215,s:0.1,l:1.5}, {h:232,s:0.25,l:0.5}, {h:328,s:1.1} ], BOXCOL=[ null, null, null, {h:46,s:6,l:0.9}, {h:190,s:6,l:0.9}, {h:330,s:6,l:0.92}, null, {h:130,s:5,l:0.9} ];
-function painted(name,vr){ var A=window.SRCARS, im, key=name+'#'+(vr||0); if(!A||!A[name]) return null; if(PCAN[key]) return PCAN[key]; im=PIMG[name]; if(!im){ im=PIMG[name]=new Image(); im.src=A[name]; } if(!im.complete||!im.naturalWidth) return null;
+function painted(name,vr){ var A=window.SRCARS, im, key, b0; if(!A||!A[name]) return null;
+  b0=name.replace('_f',''); if(!CARBODY[b0]||!(b0==='truck'||b0==='van'?BOXCOL:CARCOL)[vr||0]) vr=0;   /* v34: a car that is never repainted keeps ONE picture for all 8 colour numbers (it made 8 copies of the same picture, one stutter each) */
+  key=name+'#'+(vr||0); if(PCAN[key]) return PCAN[key]; im=PIMG[name]; if(!im){ im=PIMG[name]=new Image(); im.src=A[name]; } if(!im.complete||!im.naturalWidth) return null;
   var s=document.createElement('canvas'), c, t=document.createElement('canvas'), base=name.replace('_f',''), V=base==='truck'||base==='van'?BOXCOL[vr||0]:CARCOL[vr||0]; t.width=im.naturalWidth; t.height=im.naturalHeight; t.getContext('2d').drawImage(im,0,0); if(V&&CARBODY[base]) repaint(t,CARBODY[base],V);
   s.width=t.width+12; s.height=t.height+8; c=s.getContext('2d'); c.fillStyle='rgba(0,0,0,.35)'; c.beginPath(); c.ellipse(s.width/2,s.height-9,s.width/2-2,9,0,0,6.28); c.fill(); c.drawImage(t,6,0); s.dw=DW[base]||0; PCAN[key]=s; return s; }
 function rear(kind,col,o){ var pn=kind==='me'?(myCar.sp||'me_'+myCar.id):kind==='truck'?PBIG[o?o.pk%PBIG.length:0]:kind==='cop'?'cop':kind==='front'?PFRONT[o?o.pk%4:0]+'_f':PTYPE[o?o.pk%PTYPE.length:0], pi=painted(pn,o&&kind!=='me'&&kind!=='cop'?o.pc:0); if(pi) return pi;
@@ -1052,7 +1054,30 @@ var RS=1, RSK=[1,0.75,0.625], RSF={n:0,ms:0};
 function ST(a,b,c,d,e,f){ cx.setTransform(a*RS,b*RS,c*RS,d*RS,e*RS,f*RS); }
 function rsWatch(ms){ if(SIM||!S||S.phase!=='drive'||document.hidden||ms>250) return; RSF.n++; RSF.ms+=ms; if(RSF.n<90) return;
   var avg=RSF.ms/RSF.n; RSF.n=0; RSF.ms=0; var i=RSK.indexOf(RS); if(avg>34&&i<RSK.length-1){ RS=RSK[i+1]; cv.width=Math.round(960*RS); cv.height=Math.round(540*RS); } }
-function loop(ts){ var dt=last?Math.min(0.05,(ts-last)/1000):0; if(last) rsWatch(ts-last); last=ts; step(dt); draw(); stretchEnd(); hudSet(); engine(!!S&&S.started&&!S.over&&S.phase==='drive'&&!RK.busy()); requestAnimationFrame(loop); }
+/* v34 (overnight check 2026-12-05): a stretch's roadside pictures and the traffic cars used to be made the first time each one came into
+   view. At 6x slowdown that was about 110 stutters in 46 s of driving, the worst 0.2 s. Now they are made while the pit card is up (the drive
+   is paused then), a few milliseconds a frame, so driving does not stop to make one. A picture that isn't ready yet is still made on the
+   spot, exactly as before. The sound buffers are made here too, so the first light of the first race doesn't hang. Rules and pictures are unchanged. */
+var WARM={n:-1,scen:'',q:[],made:0};
+function warmList(){ var sc=S.r.scen, L=LAY[sc], q=[], seen={}, a, i, v, nv;
+  function P(nm,vr){ var k=nm+'#'+vr; if(nm&&!seen[k]){ seen[k]=1; q.push([0,nm,vr]); } }
+  function C(nm,vr){ var k='c'+nm+'#'+vr; if(!seen[k]){ seen[k]=1; q.push([1,nm,vr]); } }
+  if(L){ a=[].concat(L.nL,L.nR,L.fL,L.fR); for(i=0;i<a.length;i++){ if(!a[i]) continue; nv=(PVAR[a[i]]||[0]).length; for(v=0;v<nv;v++) P(a[i],v); } }
+  (SPAN[sc]||[]).forEach(function(nm){ P(nm,0); }); (FLYS[sc]||[]).forEach(function(nm){ P(nm,0); }); ['cone','barrier','barrels','arch','fireworks','copter'].forEach(function(nm){ P(nm,0); });   /* fireworks: the last 1000 of every stretch; copter: a chase can start in any stretch */
+  PTYPE.forEach(function(nm){ C(nm,0); }); PBIG.forEach(function(nm){ C(nm,0); }); C('cop',0); C('cop_side',0); if(S.r.onc) PFRONT.forEach(function(nm){ C(nm+'_f',0); });
+  for(a in CARBODY) for(v=1;v<8;v++) if(a==='truck'||a==='van'?BOXCOL[v]:CARCOL[v]) C(a,v);
+  if(S.r.onc) PFRONT.forEach(function(nm){ for(v=1;v<8;v++) C(nm+'_f',v); });
+  return q; }
+function warmStep(){ try{ var Wm=WARM, sc=S.r.scen, t0=performance.now(), n, it, got;
+    if(Wm.n!==S.r.n||Wm.scen!==sc){ Wm.n=S.r.n; Wm.scen=sc; Wm.q=warmList(); }
+    if(!SRS_B&&!RK.muted()&&RK.vol('fx')>0){ if(srsBuf()) return; }
+    n=Wm.q.length; while(n-->0){ it=Wm.q.shift();
+      if(it[0]?PCAN[it[1]+'#'+it[2]]:PROP[sc+it[1]+it[2]]) continue;                                          /* already made */
+      got=it[0]?painted(it[1],it[2]):prop(it[1],it[2]);
+      if(got){ Wm.made++; if(performance.now()-t0>6) return; continue; }                                      /* a few milliseconds a frame, then the card gets its turn */
+      if(it[0]?!(window.SRCARS&&SRCARS[it[1]]):!(window.SRPROPS&&SRPROPS[it[1]])) continue;                 /* no such picture */
+      Wm.q.push(it); } }catch(e){ WARM.q=[]; } }                                                               /* its image is still loading: back in line */
+function loop(ts){ var dt=last?Math.min(0.05,(ts-last)/1000):0; if(last) rsWatch(ts-last); last=ts; step(dt); draw(); stretchEnd(); hudSet(); if(!SIM&&S&&S.started&&!S.over&&S.r&&S.phase==='pit'&&RK.busy()) warmStep(); engine(!!S&&S.started&&!S.over&&S.phase==='drive'&&!RK.busy()); requestAnimationFrame(loop); }
 
 /* ---------------- input: two actions. Left/Right (or A/D) change lanes; Space (or Up/W) shifts, and fires nitro in top gear ---------------- */
 addEventListener('keydown',function(e){ if(e.target&&e.target.tagName==='INPUT') return; if(e.ctrlKey||e.metaKey||e.altKey) return; var k=e.key.toLowerCase(); if(/^arrow| $/.test(k)) e.preventDefault(); if(e.repeat||!S||!S.started||S.over||RK.busy()) return;
@@ -1098,7 +1123,7 @@ function sim(o){ o=o||{}; var B=BOT[o.drive||'pro'], acc=o.acc==null?1:o.acc, dt
   var out={ score:S.score, won:S.won, stretch:S.n+1, flags:S.flags, secs:Math.round(t), q:S.sq||0, right:S.correct, crashes:S.crashes, closes:S.closes, busts:S.busts, chases:S.chases||0, escapes:S.escapes||0, left:Math.round(S.left) };
   SIM=false; S=keep; traffic=keepT[0]; stars=keepT[1]; patches=keepT[2]; works=keepT[3]; STRIPK=''; return out; }
 
-window.__G={ state:function(){ return S; }, rs:function(){ return RS; }, results:RES, card:card, pick:pick, hud:hud, rk:RK, cfg:CFG, open:function(k){ return card.open(k||'pit'); }, end:function(w){ endRun(!!w); }, step:step, car:function(){ return car; }, traffic:function(){ return traffic; }, patches:function(){ return patches; },
+window.__G={ state:function(){ return S; }, rs:function(){ return RS; }, warm:function(){ return { left:WARM.q.length, made:WARM.made, cars:Object.keys(PCAN).length, props:Object.keys(PROP).length, sound:!!SRS_B }; }, results:RES, card:card, pick:pick, hud:hud, rk:RK, cfg:CFG, open:function(k){ return card.open(k||'pit'); }, end:function(w){ endRun(!!w); }, step:step, car:function(){ return car; }, traffic:function(){ return traffic; }, patches:function(){ return patches; },
   traffic:function(){ return traffic; }, hint:function(d){ return hint(BOT[d||'pro']); }, sim:sim, bot:BOT, showQ:function(){ return card.open('pit'); },
   jump:function(n,phase,scen,haz){ newStretch(n); if(scen){ S.r.scen=scen; S.r.haz=haz||[]; buildRoad(); } S.r.maxGear=5; if(phase==='drive') go('ok'); else if(phase==='end'){ go('ok'); S.r.pd=S.r.L-600; } save(); },
   set:function(k,v){ if(k in S) S[k]=v; else S.r[k]=v; }, addRamp:function(l,d){ patches.push({type:'ramp',l0:l,l1:l,d:d,len:70,hit:0}); }, zoom:function(){ return zoom; }, clockT:function(){ return gt; } };

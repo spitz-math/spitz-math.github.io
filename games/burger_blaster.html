@@ -328,6 +328,7 @@ button:disabled{ cursor:default; }
 #bl-end .spz-code{ justify-content:flex-start; gap:12px 22px; }
 #bl-end .spz-code .n{ flex:1 1 220px; flex-basis:auto; text-align:left; font-size:20px; }
 #bl-end .spz-code .b{ text-align:left; }
+.bb-tray.vis .body .vis svg{ height:auto !important; }   /* v39: wide tables keep their shape (no dark bars) */
 </style>
 <script src="kit.js"></script>
 </head>
@@ -1230,6 +1231,10 @@ function trayOpen(){ if(banner&&!banner.stars&&banner.t<110) banner.t=110; S.tra
 function bbPlaceTray(){ var el=$('bb-tray'); if(!el||el.hidden||!engine) return; el.style.removeProperty('left'); var par=el.offsetParent; if(!par) return; var k=par.clientWidth/W, fl=1e9;
   blocks.forEach(function(b){ fl=Math.min(fl,b.position.x-(b.w||40)/2); }); munchers.forEach(function(m){ if(m.state==='hungry') fl=Math.min(fl,m.position.x-(m.king?KING_R:MUNCH_R)-6); }); if(fl>=1e9) return;
   var half=el.offsetWidth*0.8/2+12, maxC=fl*k-24-half, minC=half+14; if(el.offsetLeft>maxC) el.style.setProperty('left',Math.round(Math.max(minC,maxC))+'px','important'); }
+function bbFitTray(el){ try{ el.style.removeProperty('transform'); el.style.removeProperty('top'); var par=el.offsetParent; if(!par) return;
+  var gap=24, top=el.offsetTop, h=el.offsetHeight, room=par.clientHeight-gap-top; if(h*0.8<=room) return;
+  var k=Math.max(0.69,room/h); if(h*k>room){ top=Math.max(20,par.clientHeight-gap-h*k); el.style.setProperty('top',Math.round(top)+'px','important'); room=par.clientHeight-gap-top; k=Math.max(0.6,Math.min(k,room/h)); }
+  el.style.setProperty('transform','translate(-50%,0) rotate(-1deg) scale('+k.toFixed(3)+')','important'); }catch(err){} }
 function trayTotal(){ return TRAY_N; }
 function traySpecials(){ return S.tray.res.filter(function(x){ return x==='ok'; }).length; }
 function trayRender(){ var t=S.tray, el=$('bb-tray'); if(!t||!t.q){ el.hidden=true; return; } var q=t.q, tot=Math.max(trayTotal(),t.res.length+(t.done?0:1));
@@ -1248,6 +1253,7 @@ function trayRender(){ var t=S.tray, el=$('bb-tray'); if(!t||!t.q){ el.hidden=tr
   el.hidden=false; bbPlaceTray(); var sn=0;
   /* v23: long answers get one row each; if one still does not fit, every answer shrinks a step (never under 30px) */
   try{ var cs=el.querySelectorAll('.c'), fz=0; for(var pass=0;pass<8;pass++){ var over=[].some.call(cs,function(b){ return b.scrollWidth>b.clientWidth+1; }); if(!over) break; fz=(fz||parseFloat(getComputedStyle(cs[0]).fontSize))-2; if(fz<30) break; [].forEach.call(cs,function(b){ b.style.setProperty('font-size',fz+'px','important'); }); } }catch(err){}
+  bbFitTray(el);
   Array.prototype.forEach.call(el.querySelectorAll('canvas'),function(cv2){ var g=cv2.getContext('2d'), s=cv2.dataset.s, keep=cx; cx=g; g.clearRect(0,0,84,84);
     if(s==='ok'){ drawAmmo(SPECS[(S.specN-traySpecials()+sn)%3],42,46,24,0,0); sn++; } else if(s==='no') drawBurger(42,46,24,0,0.6); else { g.globalAlpha=0.3; drawBurger(42,46,24,0); g.globalAlpha=1; } cx=keep; }); }
 var trayT=0, trayLock=0, trayReadyAt=0, trayShownAt=0, trayAnsAt=0;
