@@ -417,21 +417,24 @@ DEF.alley={ name:'Answer Alley', alley:true, rule:function(){ return 'SHOOT THE 
   init:function(){ G.aq=0; G.aqWait=0; aaNext(); },
   update:function(dt){ if(G.aqWait>0){ G.aqWait-=dt; if(G.aqWait<=0){ if(G.aq>=4){ G.t=stageSecs(); } else aaNext(); } return; }
     G.aqT=(G.aqT||0)+dt; G.T.forEach(function(t){ t.x+=t.vx*dt; if(t.x<260||t.x>W-260) t.vx=-t.vx; t.y=t.y0+Math.sin(G.time*1.4+t.ph)*30; });
-    if(G.aqT>11){ aaAnswer(-1); } },
+    if(G.aqT>aaSecs()){ aaAnswer(-1); } },
   hit:function(t){ if(G.aqWait>0) return {n:0,base:0}; return aaAnswer(t.ci); } };
 function aaNext(){ G.T=[]; var q=nextQuestion(); S.q=q; S.qDone=false; S.picked=-1; G.aqT=0; var xs=[380,800,1120,1540];
   var order=[0,1,2,3]; for(var i=3;i>0;i--){ var j=(rnd()*(i+1))|0, tt=order[i]; order[i]=order[j]; order[j]=tt; }
   var top=q.visual?670:640;   /* v11: a picture makes the strip taller, so the balloons ride 30 px lower and their labels stay clear of it */
   order.forEach(function(ci,k){ T({k:'balloon',big:1,ci:ci,x:xs[k],y0:top+(k%2)*130,y:top,vx:(k%2?-1:1)*rr(40,80)*TT.speed,ph:k,r:92,col:PAINT[k%4]}); });
   aaShow(); save(); }
-function aaAnswer(ci){ var q=S.q, ok=ci>=0&&q.choices[ci]&&q.choices[ci].ok; S.qDone=true; S.picked=ci; S.answered++;
+/* v12 (Kody 12-05): a question with a picture (graph, table) gets 16 s to read and aim, the rest 11 s */
+function aaSecs(){ return S.q&&S.q.visual?16:11; }
+function aaAnswer(ci){ if(ci<0&&S.q&&S.q.choices){ S.q.choices.push({html:'(no answer, time ran out)',ok:false}); ci=S.q.choices.length-1; }   /* v12: a timeout logs as a miss, not a blank */
+  var q=S.q, ok=ci>=0&&q.choices[ci]&&q.choices[ci].ok; S.qDone=true; S.picked=ci; S.answered++;
   var tp=S.topics&&S.topics[q.topic]; if(tp) tp[1]++;
   if(ok){ S.correct++; if(tp) tp[0]++; S.streak++; S.best=Math.max(S.best,S.streak); RK.snd('right'); } else { S.streak=0; RK.snd('wrong'); }
   G.aq++; G.got+=ok?1:0; G.aqWait=ok?1.1:Math.min(6.5,3.4+0.2*Math.max(0,plainWords(q.explain)-12)); aaMark(ci); if(!ok) aaWhy(q);   /* a long reason (systems) stays up longer */
   var pts=Math.round(TT.aaPts*streakMult());
   if(ok) S.score+=pts; save();   /* save after the points, so a reload keeps them */
   if(ok) return {n:0,base:0,flat:pts,say:'RIGHT!'};
-  return {n:0,base:0,breaks:false,say:ci<0?'Too slow!':'Watery!'}; }
+  return {n:0,base:0,breaks:false,say:q.choices[ci]&&/time ran out/.test(q.choices[ci].html)?'Too slow!':'Watery!'}; }
 function plainWords(h){ var t=String(h||'').replace(/<[^>]*>/g,' ').trim(); return t?t.split(/\s+/).length:0; }
 var aaEl=$('sr-aa');
 function aaShow(){ var q=S.q; aaEl.hidden=false; var h='<div class="sr-aaq">'+(q.visual||'')+'<div><small>Answer Alley · question '+(G.aq+1)+' of 4 · 3 right = an upgrade</small>'+q.prompt+'</div></div>';
