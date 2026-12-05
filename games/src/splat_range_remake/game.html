@@ -591,7 +591,7 @@ function step(dt){ if(!S||!S.started||S.over||RK.busy()) return; if(!G) return;
   if(G.phase==='intro'){ G.t+=dt; if(G.t===dt){ RK.snd('bell'); } if(G.t===dt) RK.fx.banner('Stage '+S.stage+' · '+DEF[G.id].name,DEF[G.id].rule()+(G.tw?' · '+TWN[G.tw]:''),{ms:G.tw?1900:1500});
     if(G.t>=CFG.intro){ G.phase='play'; G.t=0; if(G.id==='alley') aaShow(); } return; }
   if(G.phase==='outro'){ G.t+=dt; stepShots(dt); if(G.t>=CFG.outro){ if(G.last){ endRun(); return; } nextStage(); } return; }
-  var d=DEF[G.id]; G.t+=dt; d.update(G.tw==='fast'?dt*1.25:dt); holdFire(); stepShots(dt);
+  var d=DEF[G.id]; G.t+=dt; S.pt=(S.pt||0)+dt; d.update(G.tw==='fast'?dt*1.25:dt); holdFire(); stepShots(dt);
   if(!d.keep) G.T=G.T.filter(function(t){ return t.alive||t.away>0; });
   if(G.id==='alley') aaPlace();
   if(!G.cleared&&G.got>=G.need&&!d.alley&&!d.show&&!d.canvas){ G.cleared=1; J.quotaK=1; G.endAt=Math.min(stageSecs(),G.t+CFG.bonusSecs); RK.fx.banner('QUOTA MET!',Math.ceil(G.endAt-G.t)+' s bonus time',{kind:'good',ms:1100}); RK.snd('quota'); }
