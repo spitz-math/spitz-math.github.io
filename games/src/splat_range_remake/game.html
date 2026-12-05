@@ -75,6 +75,7 @@ html body .rk-card .ic img{ image-rendering:auto; }
 <script src="../../new/remake_kit/remake_kit.js"></script>
 <script src="../../new/remake_kit/devkit.js"></script>
 <script src="sc_sound.js"></script>
+<script src="sc_music.js"></script>
 </head>
 <body>
 <div id="stage">
@@ -159,6 +160,18 @@ var CONTROLS='Click=Shoot | Space=Paint bomb | 1234=Answer';
 
 var title=RK.title({ name:NAME, logo:LOGO, tagline:TAGLINE, controls:CONTROLS, onStart:function(name){ S=fresh(name); S.started=true; G={rng:S.seed}; S.order=makeOrder(); S.seed=G.rng; save(); play(true); nextStage(); } });
 $('sz-mus').addEventListener('click',function(){ KIT.musicToggle(); }); KIT.musBtn();
+/* music (Kody picked E 2026-12-04): one recorded circus loop. Plays during a run, backs off while a card, pick or pause is up,
+   fades out at the end screen. N turns it off (kit.js), M mutes all, the Pause box's Music slider sets it. */
+var SCM={ buf:null, src:null, dk:null, BASE:0.1, tried:false };
+function scmLoad(a){ if(SCM.tried||!window.fetch||typeof SC_MUSIC_OGG==='undefined') return; SCM.tried=true;
+  fetch(SC_MUSIC_OGG).then(function(r){ return r.arrayBuffer(); }).then(function(b){ return new Promise(function(res,rej){ a.decodeAudioData(b,res,rej); }); }).then(function(d){ SCM.buf=d; }).catch(function(){}); }
+function scmStop(a,fade){ if(!SCM.src) return; var s=SCM.src, g=SCM.dk; SCM.src=null; try{ g.gain.cancelScheduledValues(a.currentTime); g.gain.setTargetAtTime(0.0001,a.currentTime,fade/3); s.stop(a.currentTime+fade+0.05); }catch(e){} }
+setInterval(function(){ var a=(S&&S.started)?RK.ac():null; if(!a) return; scmLoad(a);
+  var want=!!SCM.buf&&S.started&&!S.over&&!RK.muted()&&!KIT.musicOff()&&!document.hidden&&RK.vol('music')>0&&a.state==='running';
+  if(want&&!SCM.src){ var s=a.createBufferSource(), g=a.createGain(); s.buffer=SCM.buf; s.loop=true; g.gain.setValueAtTime(0.0001,a.currentTime); s.connect(g); g.connect(a.destination); s.start(); SCM.src=s; SCM.dk=g; }
+  else if(!want&&SCM.src){ scmStop(a,S.over?1.2:0.3); }
+  if(SCM.src) SCM.dk.gain.setTargetAtTime(SCM.BASE*RK.vol('music')*(RK.busy()?0.45:1),a.currentTime,0.3); },250);
+window.__SCM=SCM;   /* test hook */
 /* the start box in one framed card under the logo, with three how-to tiles (like Rook & Ruin, Super Jump Man, Monster Hill Climb) */
 (function(){ var st=$('sr-start'), bx=st&&st.querySelector('.rk-box'); if(!bx) return;
   var pn=document.createElement('div'); pn.className='sr-panel'; var lg=bx.querySelector('.rk-logo'); Array.prototype.slice.call(bx.children).forEach(function(c){ if(c!==lg&&!c.classList.contains('sz-eyebrow')) pn.appendChild(c); }); bx.appendChild(pn);
