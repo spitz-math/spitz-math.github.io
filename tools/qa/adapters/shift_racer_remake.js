@@ -130,6 +130,24 @@ const A = {
       r.check('the clock did not go back up', true, b.left <= a.left + 2.2);
       await pg.context().close();
     } },
+    { name: 'pictures are made while the pit card is up, not while driving (v34: no stutter to repaint a car or a tree)', async run(r) {
+      const pg = await r.page('chromebook');
+      /* a repaint reads the picture's pixels back: count those, split by whether the car is driving */
+      await pg.addInitScript(() => { const M = window.__qaPix = { drive: 0, other: 0 }; const P = CanvasRenderingContext2D.prototype, g = P.getImageData;
+        P.getImageData = function () { let d = false; try { d = __G.state().phase === 'drive' && !__G.card.isOpen(); } catch (e) {} if (d) M.drive++; else M.other++; return g.apply(this, arguments); }; });
+      await A.open(pg); await A.start(pg); await waitFor(pg, s => s.cardOpen);
+      /* a student reads the card for a few seconds: the game uses that time */
+      const t0 = Date.now(); let w = await pg.evaluate(() => __G.warm()); while (w.left > 0 && Date.now() - t0 < 25000) { await sleep(200); w = await pg.evaluate(() => __G.warm()); }
+      r.note(`while the starting grid card was up: ${w.made} pictures made in ${((Date.now() - t0) / 1000).toFixed(1)} s (${w.cars} cars, ${w.props} roadside), sound effects ready: ${w.sound}`);
+      r.check('every picture for this stretch is ready while the card is still up', 0, w.left);
+      r.check('pictures were really made on the card (not a no-op)', true, w.made >= 20);
+      await pit(pg, 'RR'); await toDrive(pg); const before = await pg.evaluate(() => __qaPix.drive), d0 = await snap(pg);
+      for (let i = 0; i < 90; i++) await drive(pg);   /* about 8 s of real driving through traffic and scenery */
+      const s = await snap(pg), after = await pg.evaluate(() => __qaPix.drive);
+      r.check('the car really drove (it moved up the road)', true, s.pd > d0.pd + 400);
+      r.check('no picture was repainted while driving', 0, after - before);
+      await pg.context().close();
+    } },
     ...mathRule({
       open: pg => A.open(pg, 'mult', '&short=0.4'),   /* 0.22 -> 0.4 in v32: nitro and car stats made the fastest bot cross a 0.22-length stretch in 2.2 s (0.3 still flaky); full-length stretches take 20 s+ */
       start: pg => A.start(pg),

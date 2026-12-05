@@ -115,6 +115,33 @@ const A = {
       await pg.context().close();
     } },
 
+    /* v39: "write the system from a story" is the tallest card in the bank (a four-line story and four two-line answers). With the
+       reason shown after a miss it ran 82 px off the bottom of a Chromebook screen. Only those questions are asked here (topics=write);
+       the card now shrinks just enough to fit, and its smallest text stays at 11 px or more. */
+    { name: 'tall story questions: the whole card stays on the screen, before and after a miss', async run(r) {
+      const pg = await r.page('chromebook'); const bad = []; let seen = 0, small = 99;
+      await pg.goto(pg.qaUrl(FILE + '?set=sys&topics=write'), { waitUntil: 'load' }); await pg.evaluate(() => localStorage.clear()); await pg.reload({ waitUntil: 'load' });
+      await pg.waitForFunction(() => window.__G && window.__G2 && document.getElementById('bl-nameinput'), null, { timeout: 15000 });
+      await A.start(pg); await pg.evaluate(() => __G2.fast(true));
+      const look = () => pg.evaluate(() => { const el = document.getElementById('bb-tray'), T = __G.state().tray; if (!T || !T.q || el.hidden) return null;
+        const R = el.getBoundingClientRect(), st = document.getElementById('stage').getBoundingClientRect(), ft = el.querySelector('.foot'), nx = el.querySelector('.foot .nx'), m = /scale\(([\d.]+)\)/.exec(el.style.transform || '');
+        const low = Math.max(R.bottom, ft.getBoundingClientRect().bottom, nx ? nx.getBoundingClientRect().bottom : 0, Math.max.apply(null, [].map.call(el.querySelectorAll('.c'), c => c.getBoundingClientRect().bottom)));
+        return { type: T.q.type, wrong: T.q.choices.findIndex(c => !c.ok), over: Math.round(low - st.bottom), top: Math.round(R.top - st.top), px: +(parseFloat(getComputedStyle(ft).fontSize) * (st.width / 1920) * (m ? +m[1] : 0.8)).toFixed(1) }; });
+      for (let i = 0; i < 10; i++) {
+        const b = await look(); if (!b) break; if (b.type === 'sysWrite') seen++;
+        if (b.over > 0) bad.push(`before answering: ${b.over} px off the bottom`); if (b.top < 0) bad.push('before answering: top off the screen');
+        await pg.keyboard.press('Digit' + (b.wrong + 1)); await sleep(120);
+        const a = await look(); if (!a) break; small = Math.min(small, a.px, b.px);
+        if (a.over > 0) bad.push(`after a miss: ${a.over} px off the bottom`); if (a.top < 0) bad.push('after a miss: top off the screen');
+        if (i === 0) await r.shot(pg, 'story_card_after_miss');
+        await pg.evaluate(() => { __G.state().tray.res = []; __G2.trayNext(); }); await sleep(60);
+      }
+      r.check('story questions were seen', true, seen >= 5);
+      r.check('the card, its answers and the reason all stay on the screen', '', [...new Set(bad)].join('; '));
+      r.check('the smallest text on a shrunk card is 11 px or more', true, small >= 11);
+      await pg.context().close();
+    } },
+
     { name: 'firing: aim first, a wrong-answer run still plays, Space after a set-off does not fling', async run(r) {
       const pg = await r.page('chromebook'); await A.open(pg); await A.start(pg);
       for (let i = 0; i < 8; i++) { const t = await tray(pg); if (!t) break; if (t.done) await pg.keyboard.press('Space'); else await pg.keyboard.press('Digit' + ((t.r + 1) % t.n + 1)); await sleep(1400); }
