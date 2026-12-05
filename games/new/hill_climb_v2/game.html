@@ -70,6 +70,7 @@ html:root .rk-unlock{ color:#FFE2A0; }
 <script src="art/hc_art.js"></script>
 <script src="art/hc_play.js"></script>
 <script src="hc_sound.js"></script>
+<script src="audio/hc_music.js"></script>
 </head>
 <body>
 <div id="stage">
@@ -401,7 +402,15 @@ function bump(t0,amt){ var k=(J.rt-t0)/0.3; if(k<0||k>=1) return 1; return 1+amt
 var SND={on:false,g:null,eng:null,last:{},thr:0};
 function sndInit(){ if(SND.on||typeof srInit!=='function') return; var ac=RK.ac(); if(!ac) return; SND.g=ac.createGain(); SND.g.connect(ac.destination); srInit(ac,SND.g); SND.eng=srEngineMake(ac,SND.g); SND.on=true; }
 function sfx(n,v){ if(window.__SIM) return; sndInit(); if(!SND.on) return; var t=performance.now(); if(SND.last[n]&&t-SND.last[n]<120) return; SND.last[n]=t; srSfx(n,v); }
-function sndFrame(){ if(!SND.on) return; SND.g.gain.value=RK.muted()?0:RK.vol('fx'); var T=S&&S.T, go=!!(S&&S.started&&!S.over&&T&&S.phase==='drive'&&!RK.busy());
+/* MUSIC: one seamless OGG loop (audio/hc_music.js) during a run only; N turns it off, M mutes; it backs off while a card or pause is open */
+var MUSB={ buf:null, src:null, g:null, tried:false, LEVEL:0.34 }; window.__HCM=MUSB;   /* test hook */
+function musLoad(ac){ if(MUSB.tried||!window.HC_MUSIC) return; MUSB.tried=true; try{ var bin=atob(HC_MUSIC.split(',')[1]), u=new Uint8Array(bin.length); for(var i=0;i<bin.length;i++) u[i]=bin.charCodeAt(i); ac.decodeAudioData(u.buffer,function(d){ MUSB.buf=d; },function(){}); }catch(e){} }
+function musFrame(){ var ac=RK.ac(); if(!ac||ac.state!=='running') return; musLoad(ac); if(!MUSB.buf) return; var t=ac.currentTime;
+  var want=!!(S&&S.started&&!S.over)&&!RK.muted()&&!KIT.musicOff();
+  if(want&&!MUSB.src){ var s=ac.createBufferSource(), g=ac.createGain(); s.buffer=MUSB.buf; s.loop=true; g.gain.setValueAtTime(0.0001,t); s.connect(g); g.connect(ac.destination); s.start(t); MUSB.src=s; MUSB.g=g; }
+  if(!want&&MUSB.src){ var s0=MUSB.src, g0=MUSB.g; MUSB.src=null; MUSB.g=null; g0.gain.setTargetAtTime(0.0001,t,0.25); try{ s0.stop(t+1.2); }catch(e){} }
+  if(MUSB.g) MUSB.g.gain.setTargetAtTime(MUSB.LEVEL*RK.vol('music')*(RK.busy()?0.45:1),t,0.3); }
+function sndFrame(){ if(window.__SIM) return; musFrame(); if(!SND.on) return; SND.g.gain.value=RK.muted()?0:RK.vol('fx'); var T=S&&S.T, go=!!(S&&S.started&&!S.over&&T&&S.phase==='drive'&&!RK.busy());
   var om=go?Math.max(Math.abs(T.wh[0].om),Math.abs(T.wh[1].om))*TK.R:0; SND.eng.set({ on:go, rpm:Math.min(1,om/(TV.top*1.45)), throttle:SND.thr, speed:go?Math.min(1,truckSpeed(T)/900):0, nitro:go&&S.turbo>0, vol:0.26 }); }
 ['keydown','pointerdown'].forEach(function(ev){ addEventListener(ev,function(){ sndInit(); },{passive:true}); });
 function step(dt){ if(!S||!S.started||S.over) return; if(Dev&&Dev.busy()) return; if(!window.__SIM&&RK.fx.frozen()) return;
