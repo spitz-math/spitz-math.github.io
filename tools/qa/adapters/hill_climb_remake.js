@@ -9,7 +9,7 @@ const URL = 'games/new/hill_climb_v2/game.html';
 
 const snap = pg => pg.evaluate(() => { const S = __G.state(), T = S.T || {};
   return { started: !!S.started, over: !!S.over, won: !!S.won, phase: S.phase, leg: S.leg, score: Math.round((S.dist || 0) + (S.bonus || 0)), gas: Math.round(S.gas), cans: S.cans,
-    answered: S.answered, correct: S.correct, crashes: S.crashes, streak: S.streak, x: Math.round((T.x || 0)), cpM: S.cpM, turbo: S.turbo, legK: S.legK,
+    answered: S.answered, bonus: S.bonus, correct: S.correct, crashes: S.crashes, streak: S.streak, x: Math.round((T.x || 0)), cpM: S.cpM, turbo: S.turbo, legK: S.legK,
     qOpen: !!(S.q && !S.qDone && __G.card.isOpen()), cardOpen: __G.card.isOpen(), pickOpen: __G.pick.isOpen() }; });
 const waitFor = async (pg, ok, ms = 8000) => { const t0 = Date.now(); let s = await snap(pg); while (!ok(s) && Date.now() - t0 < ms) { await sleep(80); s = await snap(pg); } return s; };
 async function answer(pg, right) { await waitFor(pg, s => s.qOpen, 4000); await sleep(330);
@@ -25,14 +25,17 @@ const holdGas = async (pg, ms) => { await pg.keyboard.down('ArrowRight'); await 
 
 const A = {
   intents: { right: 'ArrowRight' },
-  resetKeys: ['score', 'answered', 'correct', 'crashes', 'leg', 'cans', 'over'],
+  resetKeys: ['bonus', 'answered', 'correct', 'crashes', 'leg', 'cans', 'over'],
   async open(pg, set = 'mult') {
     await pg.goto(pg.qaUrl(`${URL}?set=${set}`), { waitUntil: 'load' });
     await pg.evaluate(() => localStorage.clear()); await pg.reload({ waitUntil: 'load' });
     await pg.waitForFunction(() => window.__G && document.getElementById('hc-nameinput'), null, { timeout: 15000 });
   },
   async start(pg) { await pg.fill('#hc-nameinput', 'Test H'); await pg.click('#hc-go');
-    await pg.waitForFunction(() => __G.state().started, null, { timeout: 8000 }).catch(() => {}); await sleep(300); },
+    await pg.waitForFunction(() => __G.state().started, null, { timeout: 8000 }).catch(() => {}); await sleep(300);
+    /* v18: the run starts driving; the first card waits at flag 1. Hop to just before it and drive in with real gas. */
+    await pg.evaluate(() => __G.toFlag()); await pg.keyboard.down('ArrowRight');
+    await pg.waitForFunction(() => __G.card.isOpen(), null, { timeout: 10000 }).catch(() => {}); await pg.keyboard.up('ArrowRight'); await sleep(300); },
   snapshot: snap,
   playable: s => s.started && !s.over,
   moved: (a, b) => b.x > a.x + 5,
@@ -82,7 +85,7 @@ const A = {
       const pg = await r.page('chromebook'); await A.open(pg); await A.start(pg); await flagCard(pg, 'WW');
       await pg.evaluate(() => { __G.state().gas = 0; }); const e = await waitFor(pg, s => s.over, 8000);
       r.check('the run ends, not won', true, e.over && !e.won && await A.endShown(pg));
-      r.check('the headline names the leg', true, /leg 1/.test(await pg.evaluate(() => document.getElementById('hc-end').textContent)));
+      r.check('the headline names the leg', true, /leg 2/.test(await pg.evaluate(() => document.getElementById('hc-end').textContent)));
       await pg.context().close();
     } },
     { name: 'a reload mid-leg comes back on the same leg with the same canisters', async run(r) {

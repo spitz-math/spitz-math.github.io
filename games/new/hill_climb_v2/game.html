@@ -318,7 +318,7 @@ function addPts(k,n){ S.bonus+=n; S.pts=S.pts||{}; S.pts[k]=(S.pts[k]||0)+n; }
 var KIT=SpitzKit.game({ ac:function(){ return RK?RK.ac():null; }, muted:function(){ return RK?RK.muted():true; }, voice:function(){}, confetti:'hc-confetti', toast:'hc-toast' });
 var RK=SpitzRemake.make({ pre:'hc', shake:false, S:function(){ return S; }, save:save, next:nextQuestion, hub:'../../../arcade/', suffix:QS?QS.suffix:'', music:KIT, toast:KIT.toast });
 var CONTROLS='→/D=Gas | ←/A=Brake | Space=Turbo | R=Reset | 1234=Answer';
-var title=RK.title({ name:NAME, logo:(window.HC_ART&&HC_ART.logo)?'<img class="hc-logo" src="'+HC_ART.logo+'" alt="Monster Hill Climb">':null, tagline:TAGLINE, controls:CONTROLS, onStart:function(name){ S=fresh(name); S.started=true; begin(); save(); play(true); openFlag(); } });
+var title=RK.title({ name:NAME, logo:(window.HC_ART&&HC_ART.logo)?'<img class="hc-logo" src="'+HC_ART.logo+'" alt="Monster Hill Climb">':null, tagline:TAGLINE, controls:CONTROLS, onStart:function(name){ S=fresh(name); S.started=true; begin(); save(); play(true); if(!window.__SIM) RK.fx.banner('GO! Hold → to drive','first questions at the flag',{kind:'good'}); } });   /* watched play 12-06: drive first, the first card waits for flag 1 */
 $('sz-mus').addEventListener('click',function(){ KIT.musicToggle(); }); KIT.musBtn();
 /* painted title scene behind the start box, with the box in a dark panel under the logo (like Rook & Ruin and Super Jump Man) */
 (function(){ var st=$('hc-start'), bx=st&&st.querySelector('.rk-box'); if(!bx) return; if(window.HC_ART&&HC_ART.title) st.style.backgroundImage='url('+HC_ART.title+')';
@@ -372,7 +372,14 @@ function endRun(won){ if(S.over) return; S.over=true; S.won=!!won; if(!won) setT
   if(won) KIT.confetti(960,300,90,2.6); }
 
 /* ---------- input: 4 bits (1 gas, 2 brake, 4 turbo, 8 back to checkpoint) so the devkit can replay a moment exactly ---------- */
-var tapTurbo=false, busyAt=-1e9;   /* busyAt: when a card/pick/pause was last up; Space that closed a card never fires turbo */   /* a quick Space tap between two frames still fires turbo */
+var tapTurbo=false, busyAt=-1e9;
+/* watched play 12-06: after a miss a kid holding gas sat on the card. Once the card can move on, gas (→ or D) moves it on too (window capture runs before the kit's card keys) */
+addEventListener('keydown',function(e){ var k=e.key; if(!(k==='ArrowRight'||k==='d'||k==='D')||!card.isOpen()) return; var nb=document.getElementById('hc-next'); if(nb&&!nb.disabled){ e.preventDefault(); e.stopImmediatePropagation(); card.proceed(); } },true);
+document.querySelectorAll('.hc-pedal[data-k=gas]').forEach(function(b){ b.addEventListener('pointerdown',function(){ var nb=document.getElementById('hc-next'); if(card.isOpen()&&nb&&!nb.disabled) card.proceed(); }); });
+(function(){ var nb=document.getElementById('hc-next'); if(nb) nb.textContent='Space, Enter or → ›'; })();
+/* gas already held down when the card can move on (a held key or the on-screen pedal): move on after 1 more second to read */
+(function(){ var since=0; setInterval(function(){ var nb=document.getElementById('hc-next'), held=keys.arrowright||keys.d||pad.gas; if(card.isOpen()&&nb&&!nb.disabled&&held){ since+=100; if(since>=1000){ since=0; card.proceed(); } } else since=0; },100); })();
+/* busyAt: when a card/pick/pause was last up; Space that closed a card never fires turbo. tapTurbo: a quick Space tap between two frames still fires turbo */
 addEventListener('keydown',function(e){ if(e.target&&e.target.tagName==='INPUT') return; if(Dev&&Dev.busy()) return; var k=e.key.toLowerCase(); keys[k]=true; if(k===' '&&!e.repeat&&!RK.busy()) tapTurbo=true; if(/^arrow| $/.test(k)) e.preventDefault(); });
 addEventListener('keyup',function(e){ keys[e.key.toLowerCase()]=false; });
 addEventListener('blur',function(){ keys={}; pad={gas:0,brake:0,turbo:0}; });
@@ -792,7 +799,8 @@ if(document.fonts&&document.fonts.ready) document.fonts.ready.then(function(){ S
 /* test hooks, the shape the Gameplay checks read. Hooks set the scene; real keys and clicks do the action. */
 window.__G={ state:function(){ return S; }, cam:function(){ return {x:cam.x,y:cam.y,z:Z}; }, results:RES, card:card, pick:pick, rk:RK, tv:TV, open:function(k){ return card.open(k||'flag'); }, end:endRun, step:step,
   showQ:function(){ return card.open('flag'); }, draw:function(){ draw(); }, legs:function(){ return ROAD.legs; }, ground:groundY, slope:groundSlope, phys:physStep, truckAt:truckAt, upright:upright, par:par, mult:mult,
-  simRun:function(seed){ loop.stop(); S=fresh('Bot'); if(seed){ S.seed=seed; S.plan=makePlan(seed); } S.started=true; title.hide(); begin(); openFlag(); return S; },
+  simRun:function(seed){ loop.stop(); S=fresh('Bot'); if(seed){ S.seed=seed; S.plan=makePlan(seed); } S.started=true; title.hide(); begin(); return S; },
+  toFlag:function(){ var L=leg(); S.T=truckAt((L.end-12)*PPM); S.maxX=Math.max(S.maxX,S.T.x); S.legT=par(L); },   /* test hook: no par bonus, so scores don't depend on timing */
   /* jump to the start of leg n (testing only) */
   crash:function(){ crash(); }, toLeg:function(n){ var L=ROAD.legs[n-1]; S.leg=n; S.legT=0; S.cpM=L.at; S.T=truckAt(L.at*PPM+60); S.gas=tank(); S.phase='drive'; save(); } };
 })();
