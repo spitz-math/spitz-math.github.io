@@ -12,7 +12,7 @@ function make(URL) {
 const snap = pg => pg.evaluate(() => { const S = __G.state(), G = __G.stage();
   return { started: !!S.started, over: !!S.over, won: !!S.won, score: S.score, tickets: S.tickets, stage: S.stage, id: G && G.id, phase: G && G.phase,
     got: G ? G.got : 0, need: G ? G.need : 0, answered: S.answered, correct: S.correct, bombs: S.bombs, up: JSON.stringify(S.up || {}),
-    hits: S.hits, shots: S.shots, ups: Object.values(S.up || {}).reduce((a, b) => a + b, 0), aq: G ? G.aq : 0, canvasPct: S.canvasPct,
+    hits: S.hits, shots: S.shots, ups: Object.values(S.up || {}).reduce((a, b) => a + b, 0), aq: G ? G.aq : 0, canvasPct: S.canvasPct, starPts: S.starPts || 0,
     qOpen: !!(S.q && !S.qDone && __G.card.isOpen()), cardOpen: __G.card.isOpen(), pickOpen: !!S.pick, tip: (document.getElementById('sr-picktip') || {}).textContent }; });
 const waitFor = async (pg, ok, ms = 8000) => { const t0 = Date.now(); let s = await snap(pg); while (!ok(s) && Date.now() - t0 < ms) { await sleep(80); s = await snap(pg); } return s; };
 /* stage point (1920x1080) -> page point */
@@ -104,15 +104,18 @@ const A = {
       r.check('3 of 4 right opens an upgrade pick', true, e.pickOpen);
       await pg.context().close();
     } },
-    { name: 'a missed quota costs a ticket, and the last ticket ends the run on the end screen', async run(r) {
+    { name: 'stage 1 is practice; after that a missed quota costs a ticket, and the last ticket ends the run on the end screen', async run(r) {
       const pg = await r.page('chromebook'); await A.open(pg, 'mult', { stageSecs: 15 }); await A.start(pg); await waitFor(pg, x => x.phase === 'play');
-      await pg.evaluate(() => { __G.state().tickets = 2; __G.stage().t = __G.tune.stageSecs - 1; }); const a = await waitFor(pg, x => x.phase === 'outro', 4000);
-      r.check('time up under the quota: one ticket lost', 1, a.tickets);
+      const miss = async () => { await waitFor(pg, x => x.phase === 'play', 8000); await pg.evaluate(() => { __G.stage().got = 0; __G.stage().t = __G.tune.stageSecs - 1; }); };
+      await pg.evaluate(() => { __G.state().tickets = 2; __G.stage().got = 0; __G.stage().t = __G.tune.stageSecs - 1; }); const p = await waitFor(pg, x => x.phase === 'outro', 4000);
+      r.check('stage 1 under the quota: practice, ticket kept', 2, p.tickets);
       await waitFor(pg, x => x.phase === 'play' && x.stage === 2 || x.cardOpen, 6000); if ((await snap(pg)).cardOpen) await playCard(pg, 'WW');
-      await waitFor(pg, x => x.phase === 'play', 6000); await pg.evaluate(() => { __G.stage().t = __G.tune.stageSecs - 1; });
+      await miss(); const a = await waitFor(pg, x => x.phase === 'outro', 4000);
+      r.check('time up well under the quota: one ticket lost', 1, a.tickets);
+      await waitFor(pg, x => x.phase === 'play' && x.stage === 3, 6000); await miss();
       const e = await waitFor(pg, x => x.over, 6000);
       r.check('out of tickets ends the run', true, e.over && !e.won && await A.endShown(pg));
-      r.check('the headline says where the run ended', true, /Out of tickets at stage 2/.test(await pg.evaluate(() => document.getElementById('sr-end').textContent)));
+      r.check('the headline says where the run ended', true, /made it to stage 3/.test(await pg.evaluate(() => document.getElementById('sr-end').textContent)));
       await r.shot(pg, 'out_of_tickets');
       await pg.context().close();
     } },
@@ -128,7 +131,7 @@ const A = {
       const e = await waitFor(pg, x => x.over, 8000);
       const want = await pg.evaluate(([pct, tk]) => Math.round(pct * __G.tune.canvasPts * [1, 1.15, 1.3, 1.5][(__G.state().up || {}).gold || 0]) + 100 * tk, [e.canvasPct, tk]);
       r.check('the run is won and the % painted is kept', true, e.over && e.won && e.canvasPct >= b.got && e.canvasPct === e.got);
-      r.check('the score grew by % x 100 (x Canvas gold) + 100 a ticket', a.score + want, e.score);
+      r.check('the score grew by % x 100 (x Canvas gold) + 100 a ticket (+ any gold stars hit)', a.score + want + (e.starPts - a.starPts), e.score);
       r.check('the headline names the % painted', true, new RegExp('painted ' + e.canvasPct + '%').test(await pg.evaluate(() => document.getElementById('sr-end').textContent)));
       await pg.context().close();
     } },

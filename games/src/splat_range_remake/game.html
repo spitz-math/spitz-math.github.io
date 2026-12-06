@@ -243,9 +243,9 @@ function cardDone(r){ RES.push(r);
   else RK.fx.banner('Plain cannon','no upgrade this time',{ms:1100}); }
 
 var end=RK.end({ name:NAME, logo:LOGO, gameId:'splat_range', onAgain:function(){ S=fresh(S.name); save(); toTitle(); } });
-RK.ask({ when:function(){ return S&&S.started&&!S.over; }, onYes:function(){ S=fresh(S.name); save(); toTitle(); } });
+RK.ask({ keys:false, when:function(){ return S&&S.started&&!S.over; }, onYes:function(){ S=fresh(S.name); save(); toTitle(); } });
 RK.pause({ when:function(){ return S&&S.started&&!S.over; }, controls:CONTROLS, stats:function(){ return [['Score',S.score],['Stage',S.stage+' of 13'],['Tickets',S.tickets]]; } });
-RK.idle({ after:6, text:'Click a target!', when:function(){ return S&&S.started&&!S.over&&G&&G.phase==='play'; } });
+RK.idle({ after:6, text:'Click a target!', when:function(){ return S&&S.started&&!S.over&&G&&G.phase==='play'&&G.id!=='alley'; } });   /* v13: never on top of an Alley question */
 
 function toTitle(){ card.close(); pick.close(); RK.fx.clear(); aaHide(); title.show(); setTimeout(function(){ var i=$('sr-nameinput'); if(i&&!$('sr-start').hidden){ if(S&&S.name&&!i.value) i.value=S.name; i.dispatchEvent(new Event('input')); i.focus(); } },60); }   /* v6: Enter starts the next run (balance check #6) */
 function play(fromStart){ title.hide(); end.hide(); if(!fromStart){ if(!card.resume()){ pick.resume(); } } }
@@ -256,7 +256,7 @@ function spd(){ return TT.speed*(0.8+0.5*lvl()); }
 function Q(n){ return Math.max(1,Math.round(n*TT.quota)); }
 var DEF={};
 /* balance 12-05 (stages felt samey from stage 6): stages 6, 8 and 12 get a twist, shown on the banner and under the rule */
-var TW_AT={6:1,8:1,12:1}, TWN={gold:'GOLD RUSH · more gold targets',fast:'FAST LANE · faster, points ×1.5'};
+var TW_AT={4:1,6:1,8:1,12:1}, TWN={gold:'GOLD RUSH · more gold targets',fast:'FAST LANE · faster, points ×1.5'};
 function T(o){ if(G.tw==='gold'&&o.gold===false&&!o.bud) o.gold=rnd()<0.6; o.id=G.nid=(G.nid||0)+1; o.alive=true; o.age=0; G.T.push(o); return o; }
 
 /* Can Alley: hit a can and it pops up; hit it again in the air to juggle (3 in the air = +300) */
@@ -336,7 +336,7 @@ DEF.wheel={ name:'Big Wheel', rule:function(){ return 'HIT THE LIT WEDGE '+G.nee
   update:function(dt){ G.ang+=(0.9+0.9*lvl())*TT.speed*dt; G.litT+=dt; if(G.litT>3){ G.litT=0; G.lit=(G.lit+3)%8; } },
   hit:function(t,s){ var a=Math.atan2(s.y-t.y,s.x-t.x)-G.ang, w=((Math.floor(((a%6.2832)+6.2832)%6.2832/(6.2832/8)))%8), d=Math.hypot(s.x-t.x,s.y-t.y);
     if(d<70) return {n:0,base:0,breaks:true,say:'The hub!'};
-    if(w===G.lit){ G.lit=(G.lit+3+((rnd()*3)|0))%8; G.litT=0; return {n:1,base:150}; } return {n:0,base:20,breaks:true}; },
+    if(w===G.lit){ G.lit=(G.lit+3+((rnd()*3)|0))%8; G.litT=0; return {n:1,base:150}; } return {n:0,base:20,breaks:true,say:'Not the lit wedge'}; },
   aim:function(t){ var a=G.ang+(G.lit+0.5)*(6.2832/8); return {x:t.x+Math.cos(a)*200,y:t.y+Math.sin(a)*200,va:G.ang}; }, keep:true };
 
 /* Night Range: lights off; a spotlight sweeps. Only what it shows can be hit. */
@@ -391,7 +391,7 @@ DEF.wash={ name:'Power Wash', rule:function(){ return 'PAINT THE PICTURE '+G.nee
     T({k:'pic',x:W/2,y:G.pic.y0+3.5*cs,r:9999}); },
   update:function(){}, keep:true,
   hit:function(t,s){ var rad=s.pr*1.3, c=0; G.cells.forEach(function(cl){ if(!cl.on&&Math.hypot(cl.x-s.x,cl.y-s.y)<rad){ cl.on=1; c++; } });
-    if(!c){ var inside=G.cells.some(function(cl){ return Math.abs(cl.x-s.x)<G.pic.cs/2&&Math.abs(cl.y-s.y)<G.pic.cs/2; }); return inside?{neutral:true}:{n:0,base:0,breaks:true}; }
+    if(!c){ var inside=G.cells.some(function(cl){ return Math.abs(cl.x-s.x)<G.pic.cs/2&&Math.abs(cl.y-s.y)<G.pic.cs/2; }); return inside?{neutral:true}:{n:0,base:0,breaks:true,say:'Paint the picture!'}; }
     var before=G.got; G.got=Math.floor(100*G.cells.filter(function(cl){ return cl.on; }).length/G.cellN); return {n:0,set:true,base:40*c}; },
   aim:function(){ var c=G.cells.filter(function(cl){ return !cl.on; }); return c.length?c[0]:null; } };
 
@@ -419,7 +419,10 @@ DEF.alley={ name:'Answer Alley', alley:true, rule:function(){ return 'SHOOT THE 
     G.aqT=(G.aqT||0)+dt; G.T.forEach(function(t){ t.x+=t.vx*dt; if(t.x<260||t.x>W-260) t.vx=-t.vx; t.y=t.y0+Math.sin(G.time*1.4+t.ph)*30; });
     if(G.aqT>aaSecs()){ aaAnswer(-1); } },
   hit:function(t){ if(G.aqWait>0) return {n:0,base:0}; return aaAnswer(t.ci); } };
-function aaNext(){ G.T=[]; var q=nextQuestion(); S.q=q; S.qDone=false; S.picked=-1; G.aqT=0; var xs=[380,800,1120,1540];
+function aaKey(q){ return q?String(q.prompt)+'|'+String(q.visual||''):''; }
+function aaNext(){ G.T=[]; G.aqSeen=G.aqSeen||[]; var q=nextQuestion();
+  for(var tries=0;tries<5&&G.aqSeen.indexOf(aaKey(q))>=0;tries++){ var back=q; q=nextQuestion(); if(window.SpitzQ&&SpitzQ.missed) SpitzQ.missed(back); }   /* v13: a question already asked in this Alley waits for later */
+  G.aqSeen.push(aaKey(q)); S.q=q; S.qDone=false; S.picked=-1; G.aqT=0; var xs=[380,800,1120,1540];
   var order=[0,1,2,3]; for(var i=3;i>0;i--){ var j=(rnd()*(i+1))|0, tt=order[i]; order[i]=order[j]; order[j]=tt; }
   var top=q.visual?670:640;   /* v11: a picture makes the strip taller, so the balloons ride 30 px lower and their labels stay clear of it */
   order.forEach(function(ci,k){ T({k:'balloon',big:1,ci:ci,x:xs[k],y0:top+(k%2)*130,y:top,vx:(k%2?-1:1)*rr(40,80)*TT.speed,ph:k,r:92,col:PAINT[k%4]}); });
@@ -459,9 +462,14 @@ DEF.show={ name:'The Showdown', show:true, rule:function(){ return 'SOAK THE RIV
 /* The Giant Canvas (Kody 12-04): the last stage is one huge blank canvas. Every blob paints it; every upgrade you earned adds up here.
    Score = % painted x canvasPts (x gold paint). Paint it all before the clock and every second left pays a bonus. No ticket can be lost here. */
 var CV={x:110,y:240,w:1700,h:660,cs:20};
-DEF.canvas={ name:'The Giant Canvas', canvas:true, pct:true, rule:function(){ return 'PAINT THE WHOLE CANVAS'; }, need:function(){ return 100; }, secs:function(){ return TT.canvasSecs; },
-  init:function(){ var nx=CV.w/CV.cs, ny=CV.h/CV.cs, g=''; for(var i=0;i<nx*ny;i++) g+='0'; G.grid=g; G.cvOn=0; G.blobs=[]; },
-  update:function(){}, keep:true, hit:function(){ return {n:0}; } };
+DEF.canvas={ name:'The Giant Canvas', canvas:true, pct:true, rule:function(){ return 'PAINT IT ALL · HIT THE STARS'; }, need:function(){ return 100; }, secs:function(){ return TT.canvasSecs; },
+  init:function(){ var nx=CV.w/CV.cs, ny=CV.h/CV.cs, g=''; for(var i=0;i<nx*ny;i++) g+='0'; G.grid=g; G.cvOn=0; G.blobs=[]; G.stars=[]; G.starT=1.2; G.starN=0; },
+  update:function(dt){ G.starT-=dt; if(G.starT<=0&&G.stars.length<2){ G.starT=2.6; var a=rnd()*6.28, sp=230+rnd()*90; G.stars.push({x:CV.x+120+rnd()*(CV.w-240),y:CV.y+90+rnd()*(CV.h-180),vx:Math.cos(a)*sp,vy:Math.sin(a)*sp*0.7,life:4.5,t:0}); }
+    G.stars.forEach(function(st){ st.t+=dt; st.x+=st.vx*dt; st.y+=st.vy*dt; if(st.x<CV.x+50||st.x>CV.x+CV.w-50) st.vx=-st.vx; if(st.y<CV.y+50||st.y>CV.y+CV.h-50) st.vy=-st.vy; }); G.stars=G.stars.filter(function(st){ return st.t<st.life; }); },
+  keep:true, hit:function(){ return {n:0}; } };
+/* v13 gold stars on the Canvas: a moving target that rewards aim (a fixed sweep paints, but it rarely catches a star) */
+function cvStar(x,y,r){ if(!G.stars) return false; for(var i=0;i<G.stars.length;i++){ var st=G.stars[i]; if(Math.hypot(st.x-x,st.y-y)<50+r*0.4){ G.stars.splice(i,1); var pts=Math.round(600*goldCv()); S.score+=pts; S.starPts=(S.starPts||0)+pts; G.starN=(G.starN||0)+1;
+    cvPaint(st.x,st.y,r*1.7,GOLD,true); burst(st.x,st.y,GOLD,30); feedback('medium',st.x,st.y,GOLD); RK.fx.pop(st.x,st.y-80,'STAR! +'+pts,'gold'); RK.snd('gold'); return true; } } return false; }
 function cvPaint(x,y,r,col,quiet){ var nx=CV.w/CV.cs, ny=CV.h/CV.cs, a=G.grid.split(''), add=0;
   var i0=Math.max(0,Math.floor((x-r-CV.x)/CV.cs)), i1=Math.min(nx-1,Math.floor((x+r-CV.x)/CV.cs)), j0=Math.max(0,Math.floor((y-r-CV.y)/CV.cs)), j1=Math.min(ny-1,Math.floor((y+r-CV.y)/CV.cs));
   for(var j=j0;j<=j1;j++) for(var i=i0;i<=i1;i++){ var cx=CV.x+(i+0.5)*CV.cs, cy=CV.y+(j+0.5)*CV.cs; if(a[j*nx+i]==='0'&&Math.hypot(cx-x,cy-y)<r){ a[j*nx+i]='1'; add++; } }
@@ -474,6 +482,7 @@ function cvBlank(x,y,reach,skip){ var nx=CV.w/CV.cs, ny=CV.h/CV.cs, best=null, b
   return best; }
 function cvLand(s){ var r=CFG.paint*TT.canvasSplat*TT.hitPad*(1+0.15*upL('big'))*(s.side?0.6:1), x=s.x, y=s.y;
   if(x<CV.x-r||x>CV.x+CV.w+r||y<CV.y-r||y>CV.y+CV.h+r){ splatWall(x,y,26,s.col); return; }
+  cvStar(x,y,r);
   if(upL('homing')){ var hb=cvBlank(x,y,[0,70,120,175][upL('homing')]); if(hb&&!cvBlank(x,y,r*0.5)){ x=hb.x; y=hb.y; } }
   var add=cvPaint(x,y,r,s.col); burst(x,y,s.col,add?14:6);
   for(var k=0;k<upL('chain');k++){ var cb=cvBlank(x,y,320,r*0.9); if(cb){ J.links=J.links||[]; J.links.push({x0:x,y0:y,x1:cb.x,y1:cb.y,t:0,col:s.col}); cvPaint(cb.x,cb.y,r*0.6,s.col,true); } } }
@@ -486,7 +495,9 @@ function blobOn(c,x,y,r,col){ var h=((x*7+y*13)|0)%97; c.fillStyle=col; c.beginP
   for(var i=0;i<6;i++){ var a=(h*0.37+i*1.05)%6.28, d=r*(0.75+((h+i*17)%10)/30), rr2=r*(0.18+((h+i*7)%5)/40); c.beginPath(); c.arc(x+Math.cos(a)*d,y+Math.sin(a)*d,rr2,0,6.28); c.fill(); }
   c.fillRect(x-r*0.08,y,r*0.16,r*(1.1+(h%5)/10)); c.beginPath(); c.arc(x,y+r*(1.1+(h%5)/10),r*0.1,0,6.28); c.fill(); }
 function cvDraw(c){ c.save(); c.fillStyle='#5b3a22'; c.strokeStyle=INK; c.lineWidth=10; c.beginPath(); c.roundRect(CV.x-26,CV.y-26,CV.w+52,CV.h+52,16); c.fill(); c.stroke();
-  c.drawImage(cvLayer(),CV.x,CV.y); c.lineWidth=6; c.strokeRect(CV.x,CV.y,CV.w,CV.h); c.restore(); }
+  c.drawImage(cvLayer(),CV.x,CV.y); c.lineWidth=6; c.strokeRect(CV.x,CV.y,CV.w,CV.h);
+  (G.stars||[]).forEach(function(st){ var k=Math.min(1,st.t/0.25,(st.life-st.t)/0.6); c.save(); c.globalAlpha=Math.max(0,k); c.translate(st.x,st.y); c.rotate(st.t*1.5); c.beginPath(); for(var i=0;i<10;i++){ var rr3=i%2?22:50, a=i*0.6283-1.5708; c.lineTo(Math.cos(a)*rr3,Math.sin(a)*rr3); } c.closePath(); c.fillStyle=GOLD; c.fill(); c.lineWidth=6; c.strokeStyle=INK; c.stroke(); c.restore(); });
+  c.restore(); }
 
 /* ======================= FLOW ======================= */
 function stageSecs(){ var d=DEF[S.order[S.stage]]; return d.secs?d.secs():TT.stageSecs; }
@@ -501,12 +512,13 @@ function stageEnd(){ var d=DEF[G.id], ok=G.got>=G.need, tPlay=G.t; G.phase='outr
     else RK.fx.banner('The Rival got away','',{kind:'bad',ms:1800}); G.last=true; save(); return; }
   if(d.alley){ RK.fx.banner(G.got+' of 4 right',G.got>=3?'upgrade the cannon!':'3 right earns an upgrade',{kind:G.got?'good':'',ms:1200}); save(); if(G.got>=3){ S.offer=null; pick.open(1,'Answer Alley: pick one.'); } return; }
   if(ok){ S.cleared++; RK.fx.banner('CLEAR!',d.name,{kind:'good',ms:1200}); }
+  else if(S.stage===1||G.got>=Math.ceil(G.need*0.85)){ RK.snd('miss'); RK.fx.banner(S.stage===1?'Practice stage':'So close!','ticket kept · '+G.got+(d.pct?'%':'')+' of '+G.need+(d.pct?'%':''),{ms:1500}); }   /* v13: stage 1 is practice, and 85% of the quota keeps the ticket */
   else { RK.spend(function(s){ s.tickets--; }); J.fly.push({i:S.tickets,t:0}); RK.snd('ticket'); RK.fx.banner('Quota missed',S.tickets>0?'−1 ticket · '+S.tickets+' left':'out of tickets',{kind:'bad',ms:1500}); if(S.tickets<=0) G.last=true; }
   save(); }
 function endRun(){ if(S.over) return; S.over=true; S.card=null; S.pick=null; S.g=null; save(); card.close(); aaHide(); RK.fx.clear();
   if(!S.won) RK.snd('over');
   var was=RK.best.keep(S.score), st=Math.min(S.stage,13);
-  end.show({ score:S.score, headline:S.won?(S.canvasPct!=null?'You painted '+S.canvasPct+'% of the Giant Canvas!':'You won the Showdown!'):(S.tickets<=0?'Out of tickets at stage '+st+'.':'Run over before the Giant Canvas.'), goal:RK.goal({ score:S.score, was:was, streak:S.best }),
+  end.show({ score:S.score, headline:S.won?(S.canvasPct!=null?'You painted '+S.canvasPct+'% of the Giant Canvas!':'You won the Showdown!'):(S.tickets<=0?'You made it to stage '+st+'! Right answers upgrade your cannon.':'Run over before the Giant Canvas.'), goal:RK.goal({ score:S.score, was:was, streak:S.best }),
     stats:[ ['Correct',S.correct+' / '+S.answered], ['Stages cleared',S.cleared], ['Best combo',S.bestCombo] ], topics:S.topics });
   if(S.won) KIT.confetti(960,300,90,2.6); }
 
@@ -566,7 +578,7 @@ function land(s){ if(G.id==='canvas'){ cvLand(s); return; } var d=DEF[G.id], pr=
   if(!d.alley&&upL('homing')) homeIn(s,d);
   G.T.forEach(function(t){ if(!t.alive||(d.live&&!d.live(t))) return; if(t.k==='wheel'||t.k==='pic'){ if(Math.hypot(s.x-t.x,s.y-t.y)<t.r&&!best){ best=t; bd=0; } return; }
     var ty=d.hitY?d.hitY(t):t.y, dd=Math.hypot(s.x-t.x,s.y-ty); if(dd<t.r+pr*0.5&&dd<bd){ best=t; bd=dd; } });
-  if(G.id==='night'&&best&&!DEF.night.inLight(best.x)) best=null;
+  if(G.id==='night'&&best&&!DEF.night.inLight(best.x)){ best=null; RK.fx.pop(s.x,s.y-120,'Too dark! Shoot in the light','bad'); }
   if(s.side&&best&&best.bud) best=null;
   if(!best){ if(s.side){ splatWall(s.x,s.y,22,s.col); return; } miss(s); return; }
   if(best.bud){ best.alive=false; shatter(best,s.x,s.y,s.col); feedback('small',s.x,s.y); S.combo=0; S.score=Math.max(0,S.score-CFG.budCost); RK.fx.pop(s.x,s.y-60,'Not a Bud! −'+CFG.budCost,'bad'); splatWall(s.x,s.y,40,s.col); RK.snd('bud'); return; }
@@ -773,7 +785,9 @@ function draw(){ var c=view.begin(); c.clearRect(0,0,W,H); var h=hview.begin(); 
   for(var i=0,tn=Math.max(TT.tickets,S.tickets);i<tn;i++) ticket(h,78+i*98,128,i<S.tickets);   /* v11: an Extra Ticket (up to 5) gets its own slot; the row used to stop at 3 */
   var left=G.phase==='play'?(G.endAt?Math.min(1-G.t/stageSecs(),(G.endAt-G.t)/stageSecs()):1-G.t/stageSecs()):(G.phase==='intro'||G.phase==='card'?1:0); tube(h,Math.max(0,left),isGold());
   otext(h,d.rule(),W/2,126,52,'#FBF7F2',SPRAY,'center',12);
-  otext(h,'Stage '+S.stage+' of 13 · '+d.name+(G.tw?'  ·  '+TWN[G.tw]:''),W/2,166,26,G.tw?GOLD:'#C9BEB3',DISP,'center',7);
+  otext(h,'Stage '+S.stage+' of 13 · '+d.name,W/2,166,26,'#C9BEB3',DISP,'center',7);
+  if(G.tw){ var tw=TWN[G.tw].split(' · '), tp=1+0.06*Math.sin(G.time*5); h.save(); h.translate(40,214); h.scale(tp,tp); h.fillStyle='rgba(20,14,10,0.78)'; h.strokeStyle=GOLD; h.lineWidth=5; h.beginPath(); h.roundRect(-8,-44,372,94,18); h.fill(); h.stroke();
+    otext(h,tw[0],10,2,46,GOLD,SPRAY,'left',10); otext(h,tw[1],12,36,24,'#FBF7F2',DISP,'left',6); h.restore(); }   /* v13: the twist gets its own big gold tag under the tickets */
   if(!d.alley){ if(d.pct||G.need>16){ var bw=520, bx=W/2-bw/2, f=Math.min(1,G.got/G.need); h.lineWidth=6; h.strokeStyle=INK; h.fillStyle='rgba(255,255,255,0.14)'; h.beginPath(); h.roundRect(bx,190,bw,30,15); h.fill(); h.stroke();
       h.fillStyle=G.got>=G.need?'#B6FF3D':(isGold()?GOLD:'#FF3DB4'); h.beginPath(); h.roundRect(bx+4,194,(bw-8)*f,22,11); h.fill(); otext(h,(d.canvas?G.got+'% = '+cvPts(G.got).toLocaleString('en-US')+' pts':d.pct?G.got+'%':G.got+' / '+G.need),W/2,215,24,'#FBF7F2',DISP,'center',6); }
     else { var gap=46, sx=W/2-(G.need-1)*gap/2; for(var k=0;k<G.need;k++){ var got=k<G.got; h.lineWidth=5; h.strokeStyle=INK; h.fillStyle=got?(G.got>=G.need?'#B6FF3D':(isGold()?GOLD:'#FF3DB4')):'rgba(255,255,255,0.14)'; var pr=16*(1+0.35*J.quotaK*Math.abs(Math.sin((k*0.5+J.quotaK*6)))); h.beginPath(); h.arc(sx+k*gap,206,pr,0,6.28); h.fill(); h.stroke(); } } }
@@ -794,8 +808,9 @@ var loop=RK.loop({ update:function(dt){ var bits=SpitzDev.step(0); step(dt); }, 
 
 /* a reload mid-run lands back in the run: same stage, same time, same count (targets are dealt fresh) */
 bakeWall();
-var saved=load(); if(saved){ S=saved; G=S.g; if(G){ G.shots=[]; popMend(); play(false); if(G.phase==='card'&&!card.resume()) card.open(CARD_AT[S.stage]); if(G.id==='alley'&&G.phase==='play') aaShow(); } else { S=fresh(''); } } else S=fresh('');
+var saved=load(); if(saved){ S=saved; G=S.g; if(G){ G.shots=[]; popMend(); play(false); if(G.phase==='card'&&!card.resume()) card.open(CARD_AT[S.stage]); if(G.id==='alley'&&G.phase==='play'){ aaShow(); if(S.qDone&&S.q){ aaMark(S.picked); if(!(S.q.choices[S.picked]&&S.q.choices[S.picked].ok)) aaWhy(S.q); } } } else { S=fresh(''); } } else S=fresh('');
 loop.start();
+addEventListener('pagehide',function(){ if(S&&S.started&&!S.over) save(); });   /* v13: a reload keeps the clock where it was */
 SpitzDev.init({ game:'splat_range', canvas:cv, hz:60, seconds:15, getState:function(){ return { S:S, G:G }; }, setState:function(o){ S=o.S; G=o.G; }, pause:function(){}, info:function(){ return { when:S&&G?'stage '+S.stage+' ('+G.id+'), '+Math.round(G.t)+' s':'' }; } });
 
 /* test hooks: the Gameplay checks and the balance bots read these. Hooks set the scene; real clicks do the action in the checks. */
@@ -808,7 +823,7 @@ window.__G={ state:function(){ return S; }, stage:function(){ return G; }, resul
   botPick:function(){ var pref=['triple','big','pump','homing','chain','bomb','ticket','gold']; while(S.pick&&S.pick.left>0){ if(!S.offer) makeOffer(); if(!S.offer.length) break; var id=pref.filter(function(x){ return S.offer.indexOf(x)>=0; })[0]||S.offer[0];
     if(id==='bomb') S.bombs=Math.min(CFG.maxBombs,S.bombs+1); else if(id==='ticket') S.tickets=Math.min(5,S.tickets+1); else S.up[id]=upL(id)+1; S.offer=null; S.pick.left--; } S.pick=null; pick.close(); },
   targets:function(){ var d=DEF[G.id]; if(!G||G.phase!=='play') return [];
-    if(G.id==='canvas'){ var b=cvBlank(CV.x+Math.random()*CV.w,CV.y+Math.random()*CV.h,4000); return b?[{id:'cv'+G.blobs.length,x:b.x,y:b.y,vx:0,vy:0,r:40}]:[]; } if(d.aim){ var p=G.T.length?d.aim(G.T[0]):null; return p?[{x:p.x,y:p.y,vx:0,vy:0,good:1}]:[]; }
+    if(G.id==='canvas'){ if(G.stars&&G.stars.length){ var st0=G.stars[0]; return [{id:'star',x:st0.x,y:st0.y,vx:st0.vx,vy:st0.vy,r:50}]; } var b=cvBlank(CV.x+Math.random()*CV.w,CV.y+Math.random()*CV.h,4000); return b?[{id:'cv'+G.blobs.length,x:b.x,y:b.y,vx:0,vy:0,r:40}]:[]; } if(d.aim){ var p=G.T.length?d.aim(G.T[0]):null; return p?[{x:p.x,y:p.y,vx:0,vy:0,good:1}]:[]; }
     return G.T.filter(function(t){ return t.alive&&!(t.away>0)&&(!d.live||d.live(t))&&(G.id!=='night'||DEF.night.inLight(t.x))&&!(G.id==='goldonly'&&!t.gold); })
       .map(function(t){ return { id:t.id, x:t.x, y:d.hitY?d.hitY(t):t.y, vx:t.vx||0, vy:t.vy||0, ay:(t.k==='can'&&t.air||t.k==='disc')?(t.k==='disc'?900*spd():1500):0, bud:!!t.bud, ci:t.ci, gold:!!t.gold, r:t.r }; }); },
   wind:function(){ var d=DEF[G.id]; return d&&d.windX?d.windX():0; },

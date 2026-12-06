@@ -140,6 +140,7 @@ p+'table{ border-collapse:collapse; font:800 34px/1 var(--rk-body); align-self:f
 'html body .rk-over .sz-mus{ height:84px; border-radius:var(--rk-radius); background:var(--rk-win); border:3px solid var(--rk-accent); color:var(--rk-text); font:800 28px/1 var(--rk-body); padding:0 24px; cursor:pointer; }',
 '.rk-go{ height:96px; padding:0 70px; border:0; border-radius:var(--rk-radius); background:var(--rk-go); color:var(--rk-go-text); font:400 calc(40px*var(--rk-word-scale))/1 var(--rk-word); box-shadow:0 0 0 4px var(--rk-ink), 0 8px 0 4px var(--rk-ink); cursor:pointer; margin-bottom:34px; } .rk-go:disabled{ background:var(--rk-tile); color:var(--rk-muted); cursor:default; }',
 '.rk-keys{ display:flex; flex-direction:column; align-items:center; }',
+'.rk-lastcode{ margin:6px 0 14px; font:700 24px/1.3 var(--rk-body); color:var(--rk-text); } .rk-lastcode[hidden]{ display:none; } .rk-lastcode .rk-lc{ color:var(--rk-accent); letter-spacing:1px; user-select:all; }',
 '.rk-unlock{ margin:-22px 0 22px; font:700 22px/1.2 var(--rk-body); color:var(--rk-accent); } .rk-unlock[hidden]{ display:none; }',
 'html body .rk-over .sz-credit{ position:absolute; right:36px; bottom:28px; font-size:22px !important; }',
 'html body .rk-over .spz-hub{ left:24px; right:auto; top:24px; }',   /* Back to Arcade: top left on every game */
@@ -218,7 +219,7 @@ function make(env){
       '<p class="rk-sub"><span class="sz-setname"></span> '+(o.tagline||'')+'</p>'+
       '<div class="rk-row"><input class="rk-input" id="'+P+'-nameinput" maxlength="24" placeholder="First name or nickname" autocomplete="off" aria-label="Your name">'+
       '<button class="sz-mus" id="sz-mus" type="button" aria-label="Music on or off, key N">♪ Music on</button></div>'+
-      '<button class="rk-go" id="'+P+'-go" type="button" disabled>Start</button><p class="rk-unlock" id="'+P+'-unlock">Type your name to unlock Start.</p>'+
+      '<button class="rk-go" id="'+P+'-go" type="button" disabled>Start</button><p class="rk-unlock" id="'+P+'-unlock">Type your name to unlock Start.</p><p class="rk-lastcode" id="'+P+'-lastcode" hidden></p>'+
       '<div class="rk-keys"><div class="sz-ctl" data-ctl="'+esc(o.controls||'1234=Answer')+'"></div></div>'+
       '</div>'+CREDIT+'</div>');
     var inp=$('nameinput'), go=$('go');
@@ -229,7 +230,12 @@ function make(env){
     inp.addEventListener('keydown',function(e){ e.stopPropagation(); if(e.key==='Enter') start(); });   /* typing a name never drives the game (W A S D, M, N, F) */
     function late(){ setTimeout(function(){ pixelArrows(el); backLink(el); upd(); },0); }
     if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',late); else late();
-    return { el:el, show:function(){ el.hidden=false; upd(); }, hide:function(){ el.hidden=true; }, open:function(){ return !el.hidden; } };
+    /* balance check 2026-12-05 (Splat Carnival): Enter or a reload on the end screen lost the score code for good. The last run's code
+       now also shows here for 20 minutes, so a student who skipped past it can still copy it. */
+    function last(){ var b=$('lastcode'), v=null; try{ v=JSON.parse(localStorage.getItem('rk_lastcode_'+P)||'null'); }catch(e){}
+      if(v&&v.code&&Date.now()-v.t<20*60000){ b.innerHTML='Last run: <b>'+esc((v.score||0).toLocaleString('en-US'))+'</b> · score code <b class="rk-lc">'+esc(v.code)+'</b>'; b.hidden=false; } else b.hidden=true; }
+    last();
+    return { el:el, show:function(){ el.hidden=false; upd(); last(); }, hide:function(){ el.hidden=true; }, open:function(){ return !el.hidden; } };
   };
   /* scorecode.js adds Back to Arcade to the start and end screens. A page without it (a look test) still gets the link. */
   function backLink(ov){ if(ov.querySelector('.spz-hub')) return; var a=document.createElement('a'); a.className='spz-hub'; a.href=location.protocol==='file:'?'https://spitzmath.com/arcade/':(env.hub||'../arcade/');
@@ -383,7 +389,7 @@ function make(env){
       '<p class="rk-note" id="'+P+'-endnote">Tap the button, then paste the code into the form with your name.</p>'+
       '<button class="rk-again" id="'+P+'-again" type="button"><span class="rk-key sm">Enter</span>Play again</button>'+
       '</div>'+CREDIT+'</div>');
-    function again(){ if(el.hidden||Date.now()-shownAt<1200) return; el.hidden=true; o.onAgain(); }
+    function again(){ if(el.hidden||Date.now()-shownAt<2500) return;   /* 2.5 s (was 1.2): a mashed Enter at game over skipped the score code */ el.hidden=true; o.onAgain(); }
     $('again').addEventListener('click',again);
     document.addEventListener('keydown',function(e){ if(el.hidden) return; var c=document.getElementById(P+'-confirm'); if(c&&!c.hidden) return; if(e.key==='Enter'&&!e.repeat){ e.preventDefault(); again(); } });
     function late(){ setTimeout(function(){ backLink(el); },0); }
@@ -395,7 +401,9 @@ function make(env){
         $('endtopics').innerHTML='<span>Right by topic:</span>'+tk.slice(0,5).map(function(k){ return '<span><b>'+tp[k][0]+' / '+tp[k][1]+'</b> '+esc(k)+'</span>'; }).join('');
         var code=''; if(o.gameId&&window.SpitzCode) try{ code=window.SpitzCode.show(P,o.gameId,s)||''; }catch(e){}
         if(!code){ $('endcode').textContent=d.code||''; el.querySelector('.rk-code').hidden=!d.code; $('endnote').hidden=!d.code; }
-        var b=$('again'); b.disabled=true; setTimeout(function(){ b.disabled=false; },1200);
+        var b=$('again'); b.disabled=true; setTimeout(function(){ b.disabled=false; },2500);
+        setTimeout(function(){ var m=/[A-Z0-9]{4}(-[A-Z0-9]{4}){3}/.exec(el.textContent||''), t=m?m[0]:'';
+          if(t) try{ localStorage.setItem('rk_lastcode_'+P,JSON.stringify({code:t,score:d.score||0,t:Date.now()})); }catch(e){} },300);
         shownAt=Date.now(); el.hidden=false; } };
     /* under 30% right, big "0 / 8", "0%" and "0" tiles read as a scolding (Burger Blaster, Jump Man 2026-11-29): drop the zero tiles and,
        unless the game wrote its own line, say what helps next run. d.keepZero:true keeps them. */
@@ -411,12 +419,12 @@ function make(env){
   RK.ask=function(o){
     var el=add('<div class="rk-over" id="'+P+'-confirm" hidden style="z-index:40"><div class="rk-win rk-ask" role="dialog" aria-modal="true" aria-labelledby="'+P+'-asktitle">'+
       '<h2 id="'+P+'-asktitle">Start a new game?</h2><p>'+esc(o.text||'This erases the current run.')+'</p>'+
-      '<div class="rk-row"><button class="rk-again" id="'+P+'-askno" type="button">No, keep playing (N)</button><button class="rk-go" id="'+P+'-askyes" type="button">Yes, new game (Y)</button></div></div></div>');
+      '<div class="rk-row"><button class="rk-again" id="'+P+'-askno" type="button">No, keep playing (N)</button><button class="rk-go" id="'+P+'-askyes" type="button">Yes, new game'+(o.keys===false?'':' (Y)')+'</button></div></div></div>');
     function shut(){ el.hidden=true; } function yes(){ shut(); o.onYes(); }
     $('askno').addEventListener('click',shut); $('askyes').addEventListener('click',yes);
     document.addEventListener('keydown',function(e){ var t=e.target&&e.target.tagName; if(t==='INPUT') return;
       if(el.hidden){ if(e.shiftKey&&(e.key==='R'||e.key==='r')&&(!o.when||o.when())&&!idOpen('pause')){   /* never on top of the Pause box */ e.preventDefault(); e.stopImmediatePropagation(); el.hidden=false; } return; }
-      e.stopImmediatePropagation(); if(e.key==='y'||e.key==='Y') yes(); else if(e.key==='n'||e.key==='N'||e.key==='Escape') shut(); },true);
+      e.stopImmediatePropagation(); if((e.key==='y'||e.key==='Y')&&o.keys!==false) yes(); else if(e.key==='n'||e.key==='N'||e.key==='Escape') shut(); },true);
     return { el:el, open:function(){ return !el.hidden; } };
   };
 
