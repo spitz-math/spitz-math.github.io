@@ -52,6 +52,8 @@ Missing coverage never counts as passing: the headline says "Nothing failed, but
 
 Screenshots: start, question, end screen, after restart.
 
+**Self-tests (2026-12-06).** Before steps 3 and 4 trust "it moved" or "it worked", the runner does the same thing with a key no game uses (F9) from the same moment. That must *not* count as moving or acting. If it does, the check can't tell real input from drift (coasting, auto-shifting, a bump), so it proves nothing and fails with "self-test: ...". The idea comes from Mixel's playtest skill ("run a known-broken control and require the check to turn red"). The first run caught Shift Racer (the car also shifts by itself) and Rocket Buds (a Rival's ram also throws the car up). Adapter options for it: `actScene(pg)` sets up the same moment before both the self-test and the real action, `actWithinMs` gives a short window when the action can also happen by itself, and `selfTestMs` shortens the self-test for games with very short timed plays (BLITZ).
+
 ## Adding a game: write one adapter
 
 Copy `adapters/burger_blaster.js` (a tier 1 game that only has `__G.state()`) and add the game to `apps.json` with the paths that belong to it. An adapter provides:
@@ -66,6 +68,7 @@ Copy `adapters/burger_blaster.js` (a tier 1 game that only has `__G.state()`) an
 | `answer(pg, q)` | Optional: answer the open question your own way (a click, a different key). Default: the real number key for the right choice |
 | `intents` + `moved(a, b)` | Keys for left/right/up/down/action and how to tell the player moved (omit for games without movement) |
 | `act(pg)`, `actName`, `acted(a, b)` | Real input for the main action when it isn't a key (a drag, a click) and how to tell it happened |
+| `actScene(pg)`, `actWithinMs`, `selfTestMs` | Optional, for the dead-key self-test (see above) |
 | `dirty(pg)`, `forceEnd(pg)`, `endShown(pg)`, `restart(pg)` | Set up a scene, end the run, wait for the end screen, press Play again the way a student does |
 | `resetKeys` | Which `snapshot` values must be back to their first-start value after Play again |
 | `unsupported` | `{ movement: 'why' }` for things the game doesn't have. Anything else missing is reported as not tested yet |

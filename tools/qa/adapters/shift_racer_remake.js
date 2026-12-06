@@ -47,7 +47,11 @@ const A = {
     const right = await pg.evaluate(() => { const S = __G.state(); return S.q ? S.q.choices.findIndex(c => c.ok) : -1; });
     return { open: before.qOpen, right, before }; },
   async continueQuestion(pg) { await goOn(pg); if ((await snap(pg)).cardOpen) await pit(pg, 'RR'); await toDrive(pg); await pg.evaluate(() => { __G.traffic().length = 0; __G.state().r.lane = 1; }); await sleep(300); },
-  async act(pg) { await pg.waitForFunction(() => { const r = __G.state().r; return r.rpm > 0.5 && r.gear < r.maxGear; }, null, { timeout: 5000 }).catch(() => {}); await pg.keyboard.press('Space'); },
+  /* The car shifts up by itself after a second on the limiter, so "Space shifted" only counts inside a short window that starts
+     mid-rev (rpm 0.5-0.85), where no auto-shift can land. The dead-key self-test in lib/tier1.js uses the same scene and window. */
+  async actScene(pg) { await pg.waitForFunction(() => { const r = __G.state().r; return r.rpm > 0.5 && r.rpm < 0.85 && r.gear < r.maxGear; }, null, { timeout: 5000, polling: 16 }).catch(() => {}); },
+  actWithinMs: 250,
+  async act(pg) { await pg.keyboard.press('Space'); },
   actName: 'Space shifts up a gear',
   acted: (a, b) => b.gear > a.gear,
   async dirty(pg) { await pg.evaluate(() => { const S = __G.state(); S.score += 1234; S.crashes += 3; S.flags += 1; }); },
