@@ -500,6 +500,15 @@ t = swap(t, "/* ================= START / END", parts['V42'] + "\n/* ===========
 t = swap(t, "/* ================= START / END", parts['V45'] + "\n/* ================= START / END")
 # ---- v46: thorn look pass (zone thorns, warning notch, hit chips + flash): see the V46 part of remaster.js
 t = swap(t, "/* ================= START / END", parts['V46'] + "\n/* ================= START / END")
+# ---- v48: speed pass, no change to the look or the rules (side panel text slots, thorn pictures, covered sky strip): see the V48 part of remaster.js
+t = swap(t, "/* ================= START / END", parts['V48'] + "\n/* ================= START / END")
+t = swap(t, "  cx.drawImage(skyStrip(sk),0,0,W,H);", "  if(!skyFull48(m)) cx.drawImage(skyStrip(sk),0,0,W,H);")
+t = swap(t, "var a=S.score.toLocaleString(), e=$('jm-score');", "var a=fmt48(S.score), e=$('jm-score');")
+# v48: the Waystone card's picture was 270 px on the 1920 stage = 158 px on a 1366x620 Chromebook, with 9.8 px axis numbers (every other
+# game shows 218-239 px). 380 px = 222 px on that screen, axis numbers 13.9 px. The answers column is still 534 px wide.
+# height:auto = a wide picture keeps its own shape (the two 380x200 table questions sat in a square box with dark bars above and below).
+t = swap(t, '</head>', '<style>#jm-visual .jm-graph, html.sz-alg #jm-visual .jm-graph{ width:380px; height:auto; }</style>\n</head>')
+t = swap(t, "otext(c,CB.floors===1?'floor':'floors',R+12+c.measureText(''+CB.floors).width,958,", "otext(c,CB.floors===1?'floor':'floors',Math.round(R+12+c.measureText(''+CB.floors).width),958,")
 t = swap(t, "if(S.way||S.offer){ cam+=(P.h-cam)*Math.min(1,dt*6); return; }", "if(S.way||S.offer){ cam+=(P.h+wayCamT()-cam)*Math.min(1,dt*6); return; }")
 HOOKS = r"""<script>
 /* v35: the full test hooks stay only where tests run: a test copy opened from disk (name ends _mult, _test or _candidate, or

@@ -20,7 +20,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
  await p.keyboard.press('Escape'); await sleep(300); await p.keyboard.press('ArrowLeft'); await sleep(300);
  await p.keyboard.down('Shift'); await p.keyboard.press('R'); await p.keyboard.up('Shift'); await sleep(1300);
  await p.keyboard.press('y'); await sleep(400); ok(await p.evaluate(()=>__G.state().started&&!document.getElementById('sz-ask').hidden),'Y does nothing in the restart box');
- await p.click('#sz-askyes'); await sleep(200); const a1=await p.evaluate(()=>({started:__G.state().started,ask:__G42ask()}));
+ await p.click('#sz-askyes'); await sleep(700); const a1=await p.evaluate(()=>({started:__G.state().started,ask:__G42ask()}));   /* 0.7 s: the shared kit ignores a second press under 0.6 s (mash rule, 2026-11-30) */
  ok(a1.started&&a1.ask.armed===1&&/Tap again/.test(a1.ask.label),'one tap on Yes only arms it',a1);
  await p.click('#sz-askyes'); await sleep(1500); ok(await p.evaluate(()=>!__G.state().started),'a second tap starts a new game');
  ok(errs.length===0,'no page errors',errs.slice(0,3)); console.log(fails?fails+' FAILED':'ALL PASS'); await b.close(); process.exit(fails?1:0); })();

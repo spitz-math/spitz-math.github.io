@@ -423,7 +423,7 @@ function hostTick(dt, now) {
 const myName = (() => { try { return localStorage.getItem("mpa-name") || ""; } catch { return ""; } })() ||
   ["Swift", "Sly", "Fuzzy", "Brave", "Lucky", "Sneaky"][Math.floor(Math.random() * 6)] + " " + ["Whisker", "Paw", "Tail", "Fang", "Snout", "Ears"][Math.floor(Math.random() * 6)];
 Party.state = () => { if (!me.id || !me.alive && !me.pts) return { ready: !!me.id, over: false, done: false, out: false, score: 0, note: "Get ready…" };
-  return { ready: true, over: false, done: false, out: false, score: me.pts, note: me.pts + " pts · " + TIERS[me.t].name }; };
+  return { ready: true, over: false, done: false, out: false, score: me.pts, note: me.pts + (me.pts === 1 ? " pt · " : " pts · ") + TIERS[me.t].name }; };
 const me = Object.assign(newAnimal("", myName, COLORS[0], 0), { mine: true, lastSend: 0, berried: new Map(), bit: new Map(), lastSubmit: 0, submitted: 0, killer: "", best: 0 });
 const aim = { sx: 0, sy: 0, x: 0, y: 0, stop: true }; // the pointer on screen (from the center) and in the world; stop = stand still (no pointer yet, or the touch finger lifted)
 
