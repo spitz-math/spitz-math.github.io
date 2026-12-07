@@ -28,7 +28,7 @@ const ok=(c,m,v)=>{ if(!c) fails++; console.log(c?'  ok':'  FAIL',m,v===undefine
  ok(await p.evaluate(()=>__G.state().started&&__G.gt()>0)&&await p.$eval('#sz-ask',e=>!e.hidden),'click and Y at 0.1 s do not wipe the run');
  await p.waitForTimeout(1000); ok(await p.$eval('#sz-ask',e=>!e.classList.contains('jmr-wait')),'box is bright after 1 s'); await p.click('#sz-askno'); await p.waitForTimeout(300);
  ok(await p.$eval('#sz-ask',e=>e.hidden)&&await p.evaluate(()=>__G.state().started),'No closes the box after 1 s, run kept');
- await p.keyboard.press('Shift+R'); await p.waitForTimeout(1300); await p.click('#sz-askyes'); await p.waitForTimeout(200); await p.click('#sz-askyes'); await p.waitForTimeout(1200); await p.waitForFunction(()=>window.__G);
+ await p.keyboard.press('Shift+R'); await p.waitForTimeout(1300); await p.click('#sz-askyes'); await p.waitForTimeout(700); await p.click('#sz-askyes'); await p.waitForTimeout(1200);   /* 0.7 s apart: the shared kit ignores a second press under 0.6 s (mash rule, 2026-11-30) */ await p.waitForFunction(()=>window.__G);
  ok(await p.evaluate(()=>!__G.state().started),'Yes after 1 s (two taps since v42) starts a new game'); await p.close();
  // 3 no sentence twice after a miss (unit + HOY & VUX, the worst set)
  p=await start('?set=hoy'); const d=await p.evaluate(()=>__G33.dedupe('Right slope, wrong direction. VUX: x = a number is Vertical with Undefined slope.','VUX: x = a number is Vertical with Undefined slope.'));

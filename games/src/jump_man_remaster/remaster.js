@@ -275,8 +275,9 @@ function wallTile(zi){ if(WALLT[zi]) return WALLT[zi]; var c=PAL[zi];
 function drawWalls(){ var zi=zoneIx(cam/20), t=wallTile(zi), th=t.height, off=Math.round(((cam%th)+th)%th), L='#1B1328';
   for(var y=-th+off;y<H;y+=th){ cx.drawImage(t,0,y); cx.drawImage(t,W-t.width,y); }
   cx.fillStyle=L; cx.fillRect(t.width,0,3,H); cx.fillRect(W-t.width-3,0,3,H);
-  if(S.mv&&S.mv.wall){ cx.fillStyle='#7CF0FF'; for(var k=0;k<8;k++){ var yy=Math.round(((k*140+cam*1)%(H+140)+H+140)%(H+140))-70;      // up arrows on the walls once Wall Kick is learned
-      [3,W-15].forEach(function(x){ cx.fillRect(x+4,yy,4,4); cx.fillRect(x+2,yy+4,8,4); cx.fillRect(x,yy+8,12,4); }); } } }
+  if(S.mv&&S.mv.wall){ var ar=OLD48?null:wallArrow48(); cx.fillStyle='#7CF0FF'; for(var k=0;k<8;k++){ var yy=Math.round(((k*140+cam*1)%(H+140)+H+140)%(H+140))-70;      // up arrows on the walls once Wall Kick is learned
+      if(ar){ cx.drawImage(ar,3,yy); cx.drawImage(ar,W-15,yy); }                                      /* v48: one picture per arrow (was three boxes) */
+      else [3,W-15].forEach(function(x){ cx.fillRect(x+4,yy,4,4); cx.fillRect(x+2,yy+4,8,4); cx.fillRect(x,yy+8,12,4); }); } } }
 /* the first few times you touch a wall in the air after learning Wall Kick, a prompt says what to do */
 function drawKickHint(){ if(!S.started||S.over||!S.mv.wall||(S.kicks||0)>=3||P.on) return; if(!(gt-(P.wallT===undefined?-9:P.wallT)<0.45)) return;
   var x=Math.max(130,Math.min(W-130,P.x+(P.wallSide||1)*90)), y=sy(P.h)-110; panel(x-104,y-34,208,56); cx.textAlign='center'; cx.fillStyle='#7CF0FF'; cx.font='400 34px '+DF; cx.fillText('JUMP!',x,y+6); }
@@ -1268,3 +1269,77 @@ drawThorns=function(){ var tw=18, k=RM()?0:Math.sin(gt*5)*1.5, y, h, s;
 var thornHit46=thornHit; thornHit=function(side){ thornHit46(side); flash46={side:side,h:P.h,t0:now()}; if(RM()) return; var c=th46(P.h), x=side>0?24:W-24;
   for(var i=0;i<10;i++) chips46.push({x:x,h:P.h+20+Math.random()*40,vx:side*(120+Math.random()*260),vy:120+Math.random()*320,s:i%3?4:6,c:i%3===0?'#FF3B5C':i%2?c.a:c.b,t0:now()}); };
 window.__G46={chips:function(){ return chips46.length; }, flash:function(){ return flash46; }, theme:th46};
+//@@ V48
+/* ================= v48 speed pass (overnight check 2026-12-05). Nothing looks or plays differently. =================
+   Measured at 6x slowdown (standing still): 28 fps low in the tower, 11 to 18 fps beside a thorn wall. Where the time went:
+   1 SIDE PANELS. One changed number (the score, the height, the combo bar ticking 10 times a second) re-drew every outlined line of
+     text on that panel. Each line now lives in its own small picture, re-drawn only when its own words change. Outlined text was
+     the largest single cost in the frame.
+   2 THORN WALLS. A thorn stretch was up to 900 tiny boxes a frame (one per 2 px of wall, 22 per thorn). The wall band is now one
+     box per stretch and each thorn is one small picture, kept per zone colour, side and length. Same pixels, same sway.
+   3 The banded sky strip is skipped while a painted sky covers the whole tower (it was painted over every frame).
+   4 Wall Kick arrows are one picture each (were 3 boxes each); the reduce-motion and touch checks ask the browser once instead of
+     several times a frame; the score is only formatted when it changes. */
+var OLD48=false,   /* tests flip this to draw the old way and compare pixels (hook __G48.old; test hooks are stripped on the site) */
+    SLOT48={}, SLOTN48=0, otext48=otext, keyText48=keyText;
+function slot48(id){ var o=SLOT48[id]; if(!o){ if(SLOTN48>140){ SLOT48={}; SLOTN48=0; } o=SLOT48[id]={c:document.createElement('canvas'),sig:null,ax:0,ay:0}; o.c.width=8; o.c.height=8; o.g=o.c.getContext('2d'); SLOTN48++; } return o; }
+function fit48(o,w,h){ if(o.c.width<w||o.c.height<h){ o.c.width=Math.max(o.c.width,w); o.c.height=Math.max(o.c.height,h); } else o.g.clearRect(0,0,o.c.width,o.c.height); }
+/* a line on a side panel: one slot per place on the panel (x, y, alignment). Whole-pixel places only, so the picture lands on the
+   same pixels the text did; anything else is drawn the old way. */
+otext=function(c,txt,x,y,font,col,al,lw,mw){
+  if(OLD48||(c!==SL&&c!==SR)||x!==Math.round(x)||y!==Math.round(y)) return otext48(c,txt,x,y,font,col,al,lw,mw);
+  c.font=font;                                    /* callers measure with the panel's font straight after a line */
+  var a=al||'left', o=slot48((c===SL?'L':'R')+x+','+y+a), sig=txt+'\n'+font+'\n'+col+'\n'+(lw||9)+'\n'+(mw||0);
+  if(o.sig!==sig){ o.sig=sig; var g=o.g; g.font=font; var m=g.measureText(txt), w=Math.ceil(mw?Math.min(mw,m.width):m.width), px=parseFloat((/(\d+(?:\.\d+)?)px/.exec(font)||[0,24])[1]), pad=Math.ceil((lw||9)/2)+4,
+        up=Math.ceil(Math.max(px,m.actualBoundingBoxAscent||0)), dn=Math.ceil(Math.max(px*0.35,m.actualBoundingBoxDescent||0));
+    fit48(o,w+2*pad+2,up+dn+2*pad); o.ax=a==='center'?pad+Math.ceil(w/2)+1:a==='right'?pad+w+1:pad; o.ay=pad+up;
+    otext48(g,txt,o.ax,o.ay,font,col,al,lw,mw); }
+  c.drawImage(o.c,x-o.ax,y-o.ay); };
+/* a key hint in the Moves list (pixel arrows + words), right-aligned: one slot per row */
+keyText=function(c,txt,right,y,col){
+  if(OLD48||(c!==SL&&c!==SR)||right!==Math.round(right)||y!==Math.round(y)) return keyText48(c,txt,right,y,col);
+  var o=slot48((c===SL?'L':'R')+'k'+right+','+y), sig=txt+'\n'+col;
+  if(o.sig!==sig){ o.sig=sig; fit48(o,300,52); o.ax=290; o.ay=34; keyText48(o.g,txt,o.ax,o.ay,col); }
+  c.drawImage(o.c,right-o.ax,y-o.ay); };
+if(document.fonts&&document.fonts.addEventListener) document.fonts.addEventListener('loadingdone',function(){ SLOT48={}; SLOTN48=0; sideKey=['','','']; });   /* the real fonts arrived: draw every line again */
+
+/* the painted sky covers the tower canvas (it is opaque and at least as tall), so the strip under it never shows; a shake slides
+   the painting a few pixels, so the strip is still drawn then */
+var SKYOPQ48=[];
+function skyOpaque48(zi){ if(SKYOPQ48[zi]===undefined){ var ok=false; try{ var k=document.createElement('canvas'); k.width=k.height=24; var g=k.getContext('2d'); g.drawImage(SKYIM[zi],0,0,24,24); var d=g.getImageData(0,0,24,24).data; ok=true; for(var i=3;i<d.length;i+=4) if(d[i]<255){ ok=false; break; } }catch(e){ ok=false; } SKYOPQ48[zi]=ok; } return SKYOPQ48[zi]; }
+function skyFull48(m){ if(OLD48||shk>0.5) return false; var zi=zoneIx(m), im=SKYIM[zi]; return !!(skyHas(zi)&&Math.round(W*im.naturalHeight/im.naturalWidth)>=H&&skyOpaque48(zi)); }
+
+var RMQ48=null, TQ48=null; try{ if(window.matchMedia){ RMQ48=matchMedia('(prefers-reduced-motion: reduce)'); TQ48=[matchMedia('(pointer: coarse)'),matchMedia('(any-pointer: fine)')]; } }catch(e){}
+RM=function(){ return !!(RMQ48&&RMQ48.matches); };
+touchUI=function(){ return touchSeen||!!(TQ48&&TQ48[0].matches&&!TQ48[1].matches); };
+function fmt48(n){ if(n!==fmt48.n){ fmt48.n=n; fmt48.a=n.toLocaleString(); } return fmt48.a; }
+var WARW48=null;
+function wallArrow48(){ if(!WARW48){ WARW48=document.createElement('canvas'); WARW48.width=12; WARW48.height=12; var g=WARW48.getContext('2d'); g.fillStyle='#7CF0FF'; g.fillRect(4,0,4,4); g.fillRect(2,4,8,4); g.fillRect(0,8,12,4); } return WARW48; }
+
+/* thorn walls: the v46 drawing, box for box, with the wall band merged into one box per stretch and each thorn kept as a picture */
+var TS48={}, TSN48=0, drawThorns46=drawThorns;
+function thornSpr48(s2,c,tall,k){ var l1=Math.round(7*tall+k), l2=Math.round(14*tall+k), l3=Math.round(21*tall+k), l4=Math.round(28*tall+k), key=s2+'|'+c.a+'|'+l1+','+l2+','+l3+','+l4, o=TS48[key];
+  if(o) return o; if(TSN48>300){ TS48={}; TSN48=0; }
+  var L=[l1,l2,l3,l4,l4,l3,l2,l1], w=Math.max(l1,l2,l3,l4)+2, cv=document.createElement('canvas'), g, r, len, inl; cv.width=w; cv.height=18; g=cv.getContext('2d');
+  /* x runs from the wall edge: a left wall thorn grows right from 0, a right wall thorn grows left from w; row r sits at y = 2r */
+  for(r=0;r<8;r++){ len=L[r]; g.fillStyle='#1B1328'; g.fillRect(s2>0?0:w-len-2,r*2,len+2,4); }
+  for(r=0;r<8;r++){ len=L[r]-2; if(len<=0) continue; g.fillStyle='#FF3B5C'; g.fillRect(s2>0?0:w-len,r*2+1,len,2);
+    inl=len-4; if(inl>0&&r>0&&r<7){ g.fillStyle=r<3?c.a:c.b; g.fillRect(s2>0?0:w-inl,r*2+1,inl,2); } }
+  TSN48++; return TS48[key]={c:cv,w:w}; }
+function thornBand48(s,y,h){ var tw=18; cx.fillStyle='#5A1022'; cx.fillRect(s>0?0:W-tw-3,y,tw+3,h); cx.globalAlpha=0.14; cx.fillStyle='#FF4D6D'; cx.fillRect(s>0?tw+3:W-tw-3-34,y,34,h); cx.globalAlpha=1; }
+drawThorns=function(){ if(OLD48) return drawThorns46(); var tw=18, k=RM()?0:Math.sin(gt*5)*1.5, y, s, run=0, ry=0;
+  for(y=-12;y<H+12;y+=2){ s=thornSide(cam+640-y); if(s!==run){ if(run) thornBand48(run,ry,y-ry); run=s; ry=y; } } if(run) thornBand48(run,ry,y-ry);
+  if(flash46&&!RM()){ var fe=(now()-flash46.t0)/1000; if(fe<0.35){ cx.globalAlpha=0.55*(1-fe/0.35); cx.fillStyle='#FF3B5C'; var fy=Math.round(sy(flash46.h+140)); cx.fillRect(flash46.side>0?0:W-tw-3-30,fy,tw+33,280); cx.globalAlpha=1; } }
+  var y0=Math.floor((cam+640)/16)*16;
+  for(var hh=y0-H-32;hh<=y0+32;hh+=16){ var s2=thornSide(hh+8); if(!s2) continue; var ys=Math.round(sy(hh+16)), bx=s2>0?tw+3:W-tw-3, z=zoneIx(hh/20), c=th46(hh);
+    var tall=z>=3?((hh/16)%2?1.15:0.8):1;                 /* crystal and electric spikes alternate long and short */
+    var o=thornSpr48(s2,c,tall,k); cx.drawImage(o.c,s2>0?bx:bx-o.w,ys-1);
+    if(z>=4&&!RM()&&((Math.floor(gt*8)+hh/16)%7===0)){ cx.fillStyle='#FFFFFF'; var tx=s2>0?bx+20:bx-24; cx.fillRect(tx,ys+5,4,2); cx.fillRect(tx+(s2>0?4:-4),ys+3,4,2); cx.fillRect(tx+(s2>0?8:-8),ys+7,4,2); } }
+  var top=cam+640;                                           /* warning: thorns just above the screen */
+  for(var a=20;a<=300;a+=20){ var s3=thornSide(top+a); if(!s3) continue; if(thornSide(top-4)===s3) break;
+    if(RM()||Math.floor(gt*4)%2===0){ var nx=s3>0?tw+5:W-tw-5, d=s3>0?1:-1; cx.fillStyle='#1B1328'; cx.fillRect(s3>0?nx-2:nx-30,4,32,30); cx.fillStyle='#FF3B5C';
+      for(var q=0;q<6;q++){ var l=q<3?(q+1)*8:(6-q)*8; cx.fillRect(d>0?nx:nx-l,6+q*4,l,4); } cx.fillStyle='#FFFFFF'; cx.fillRect(d>0?nx+3:nx-7,14,4,6); cx.fillRect(d>0?nx+3:nx-7,22,4,3); }
+    break; }
+  if(chips46.length){ var tn=now(); chips46=chips46.filter(function(o){ return tn-o.t0<650; });
+    chips46.forEach(function(o){ var e=(tn-o.t0)/1000; cx.globalAlpha=Math.min(1,(0.65-e)/0.25); cx.fillStyle='#1B1328'; var X=Math.round(o.x+o.vx*e), Y=Math.round(sy(o.h+o.vy*e-900*e*e)); cx.fillRect(X-1,Y-1,o.s+2,o.s+2); cx.fillStyle=o.c; cx.fillRect(X,Y,o.s,o.s); }); cx.globalAlpha=1; } };
+window.__G48={slots:function(){ return SLOTN48; }, thorns:function(){ return TSN48; }, skyFull:skyFull48, old:function(v){ OLD48=!!v; sideKey=['','','']; sideT=0; }, redraw:function(){ sideKey=['','','']; sideT=0; }};

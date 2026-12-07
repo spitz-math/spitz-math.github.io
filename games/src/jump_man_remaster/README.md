@@ -156,3 +156,15 @@ Go-live steps: GO_LIVE.md. Gameplay check adapter draft: qa_adapter_jump_man.js.
   Zone box (Kody: "black box is extending outside of the box"): the v39 fill ran from x 30 to 322 over a gold frame whose inside is
   46-313; now fillRect(46,34,268,94). Tests: tests/v46.js (window.__G46). Note: the tower is W=1054 wide (tests at the right wall use x 1034).
 - v47 (Kody 2026-11-30 'height text getting covered by the thorns'): floor height labels move from x 22 to 60 when left thorns are at that floor.
+- v48 speed pass + bigger question pictures (overnight check 2026-12-05), V48 part. Nothing looks or plays differently except the picture size.
+  Speed, measured at 6x slowdown: (1) side panel text lives in one small kept picture per line (slot = panel + x + y + alignment),
+  re-drawn only when its own words change; before, one changed number (score, height, the combo bar ticking 10 times a second) re-drew
+  every outlined line on that panel; (2) a thorn stretch was up to ~900 small boxes a frame, now one box per stretch plus one kept picture
+  per thorn (key = side, zone colour, rounded lengths; at most 300 kept); (3) the banded sky strip is skipped while a painted sky covers
+  the tower (not during a shake); (4) Wall Kick arrows are pictures; reduce-motion and touch checks ask the browser once; the score is
+  only formatted when it changes. Standing still at 6x in the test browser: about 30 -> 37-43 fps low in the tower, 15 -> 24-29 fps at
+  Moon Base thorn walls; no gain in the 30 m before each new zone (two full-screen skies are blended there).
+  Old drawing kept behind a test switch (__G48.old, test copies and localhost only). tests/v48.js draws the same paused frame both ways:
+  tower canvas 0 pixels differ in 5 scenes; side panels differ by at most 1 step in 255 on about 300 edge pixels.
+  Question pictures: 270 -> 380 px on the 1920 stage (158 -> 222 px on a 1366x620 Chromebook; axis numbers 9.8 -> 13.9 px, the site's
+  bar is 11). Checked with all 30 sets (156 questions): no layout failures; the card is the same height as before.

@@ -325,4 +325,21 @@ rep("  var nm=d.munchers.filter(function(m){ return !m.k; }).length, king=d.munc
     "  if(slot>0&&!d.munchers.some(function(m){ return m.k; })){ var tw=(n===202||n===205)?2:1, ms=d.munchers.slice().sort(function(){ return r()-0.5; });\n"
     "    for(var ti=0;ti<ms.length&&tw>0;ti++){ var dxs=[-75,75,-110,110]; for(var di=0;di<dxs.length;di++){ var tx=ms[ti].x+dxs[di]; if(free(tx,GY-25,50,50)){ var o3={m:'tnt',x:tx,y:GY-25,w:50,h:50,a:0}; d.blocks.push(o3); placed.push(o3); tw--; break; } } } }\n"
     "  var nm=d.munchers.filter(function(m){ return !m.k; }).length, king=d.munchers.filter(function(m){ return m.k; })[0];")
+# ---- v39 (overnight check 2026-12-05): a wide picture keeps its own shape on the card. The two newest table questions (Find b
+# "fbTable", Growth and decay "egTable") draw a 380x200 table. The card forced every picture into a 480x480 box, so that table sat
+# between two near-black bars (the box's dark backing showing above and below it). Square pictures are exactly as before.
+rep("</style>", ".bb-tray.vis .body .vis svg{ height:auto !important; }   /* v39: wide tables keep their shape (no dark bars) */\n</style>", h.count("</style>"))
+# ---- v39: a very tall card stays on the screen. The newest Systems questions ("write the system from a story": a four-line
+# story with four two-line answers) plus the reason shown after a miss made the card taller than the screen, so the reason and
+# "Space or Enter" ran off the bottom. The card is drawn at 0.8 size from a fixed top; when it would pass the bottom it now
+# shrinks just enough to fit (never below 0.69, which keeps the smallest text at 11 px on a 1366x620 Chromebook), and only
+# then moves up toward the top of the screen. A card that already fits is not touched at all.
+rep("b.style.setProperty('font-size',fz+'px','important'); }); } }catch(err){}\n  Array.prototype.forEach.call(el.querySelectorAll('canvas'),function(cv2){",
+    "b.style.setProperty('font-size',fz+'px','important'); }); } }catch(err){}\n  bbFitTray(el);\n  Array.prototype.forEach.call(el.querySelectorAll('canvas'),function(cv2){")
+rep("function trayTotal(){ return TRAY_N; }",
+    "function bbFitTray(el){ try{ el.style.removeProperty('transform'); el.style.removeProperty('top'); var par=el.offsetParent; if(!par) return;\n"
+    "  var gap=24, top=el.offsetTop, h=el.offsetHeight, room=par.clientHeight-gap-top; if(h*0.8<=room) return;\n"
+    "  var k=Math.max(0.69,room/h); if(h*k>room){ top=Math.max(20,par.clientHeight-gap-h*k); el.style.setProperty('top',Math.round(top)+'px','important'); room=par.clientHeight-gap-top; k=Math.max(0.6,Math.min(k,room/h)); }\n"
+    "  el.style.setProperty('transform','translate(-50%,0) rotate(-1deg) scale('+k.toFixed(3)+')','important'); }catch(err){} }\n"
+    "function trayTotal(){ return TRAY_N; }")
 open(dst, 'w').write(h); print('polish_patch ok', len(h))

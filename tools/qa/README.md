@@ -52,6 +52,8 @@ Missing coverage never counts as passing: the headline says "Nothing failed, but
 
 Screenshots: start, question, end screen, after restart.
 
+**Self-tests (2026-12-06).** Before steps 3 and 4 trust "it moved" or "it worked", the runner does the same thing with a key no game uses (F9) from the same moment. That must *not* count as moving or acting. If it does, the check can't tell real input from drift (coasting, auto-shifting, a bump), so it proves nothing and fails with "self-test: ...". The idea comes from Mixel's playtest skill ("run a known-broken control and require the check to turn red"). The first run caught Shift Racer (the car also shifts by itself) and Rocket Buds (a Rival's ram also throws the car up). Adapter options for it: `actScene(pg)` sets up the same moment before both the self-test and the real action, `actWithinMs` gives a short window when the action can also happen by itself, and `selfTestMs` shortens the self-test for games with very short timed plays (BLITZ).
+
 ## Adding a game: write one adapter
 
 Copy `adapters/burger_blaster.js` (a tier 1 game that only has `__G.state()`) and add the game to `apps.json` with the paths that belong to it. An adapter provides:
@@ -66,6 +68,7 @@ Copy `adapters/burger_blaster.js` (a tier 1 game that only has `__G.state()`) an
 | `answer(pg, q)` | Optional: answer the open question your own way (a click, a different key). Default: the real number key for the right choice |
 | `intents` + `moved(a, b)` | Keys for left/right/up/down/action and how to tell the player moved (omit for games without movement) |
 | `act(pg)`, `actName`, `acted(a, b)` | Real input for the main action when it isn't a key (a drag, a click) and how to tell it happened |
+| `actScene(pg)`, `actWithinMs`, `selfTestMs` | Optional, for the dead-key self-test (see above) |
 | `dirty(pg)`, `forceEnd(pg)`, `endShown(pg)`, `restart(pg)` | Set up a scene, end the run, wait for the end screen, press Play again the way a student does |
 | `resetKeys` | Which `snapshot` values must be back to their first-start value after Play again |
 | `unsupported` | `{ movement: 'why' }` for things the game doesn't have. Anything else missing is reported as not tested yet |
@@ -105,5 +108,7 @@ Turn them on for a game in CI by adding one line to its adapter: `scenarios: [ .
 ## Readability (text size and contrast)
 
 `tools/qa/readability.js` runs inside the Safety check. It opens the site pages, the Checkpoint player and every game's start screen, hides all text, photographs the page, and compares each text colour with what was really behind it. It fails on text smaller than **11px** or below **4.5:1** contrast (**3:1** for large text, 24px+ or 18.7px+ bold). Text covered by something else (the HUD under a start screen) and text drawn on a game canvas are not checked.
+
+Each text is measured twice: before the photo and again right after it. Only text that sat still in between is judged, and when something moved the page is measured again (up to 4 tries). Text that moved on the last try as well is named in the report and is not judged for contrast; its size is still checked. Before this (December 2026) the kit's "Press F" chip, which is put in place on a 1-second timer, could move between the two steps on Rocket Buds, and its black F was then compared with the dark page: a false "1.07:1" alarm in about 1 run in 20.
 
 Problems that already existed are listed in `readability-baseline.json` and only reported; a new one turns the check red. After fixing a known one, run `node tools/qa/readability.js --update-baseline` and commit the shorter list. Never add a new problem to the list to get green without Kody's OK.

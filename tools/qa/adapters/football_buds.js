@@ -6,6 +6,7 @@ const { sleep } = require('../lib/harness');
 const A = {
   intents: { left: 'ArrowLeft', right: 'ArrowRight', up: 'ArrowUp', down: 'ArrowDown', action: ' ' },
   actName: '1 throws to receiver 1 from the pocket; Space spins or trucks once you run with it',
+  selfTestMs: 150,   /* a live play lasts only a few seconds, so the dead-key self-test (lib/tier1.js) must be quick or the real checks miss the play */
   resetKeys: ['score', 'pts', 'buds', 'rivals', 'answered', 'correct', 'qtr', 'clock', 'over'],
 
   async open(pg, set = 'mult') {

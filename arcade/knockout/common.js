@@ -27,7 +27,10 @@ var GAMES={
   taxi:{ name:'Taxi Town', file:'taxi_town.html', cap:140, how:'Arrows/WASD to drive, Space brakes. Stop by a waving rider, then drive them to the gold light. Most cash wins.', boost:'a faster top speed' },
   food:{ name:'Food Chain', file:'food_chain.html', how:'Arrows/WASD to move. Eat berries and smaller animals to evolve: mouse → rabbit → fox → wolf → bear → dragon. Space to dash.', boost:'a Rabbit start, a faster run and a shield (get eaten and keep your animal)' },
   claim:{ name:'Paint Claim', file:'paint_claim.html', how:'Arrows/WASD to turn. Leave your land, loop back, and the inside is yours. Don’t let anyone cross your trail!', boost:'a faster brush and a shield (a crash or a cut sends you home instead of out)' } };
-var GAME_ORDER=['blob','outbreak','taxi','food','claim'];
+/* newer games (Kody 2026-12-03/04: the whole room is a testing ground; one game row, no separate Testing row) */
+GAMES.snake={ name:'Snake Arena', file:'snake_arena.html', how:'← → or A/D to turn. Hold Space or ↑ to speed up (it costs length). Eat dots to grow; make others crash into you.', boost:'a longer start, a faster slither and a shield (crash and come back half as long)' };
+GAMES.circle={ name:'Last Circle', file:'last_circle.html', cap:140, how:'Paint battle! Arrows/WASD to move. Space fires paint (it aims at the closest player). Grab blasters, stay inside the circle, be the last one standing.', boost:'faster legs, a splash guard and a shield (one splat that would knock you out leaves you standing)' };
+var GAME_ORDER=['blob','outbreak','taxi','food','claim','snake','circle'], TEST_ORDER=[];
 function seriesOf(id){ var g=GAMES[id], a=[]; for(var i=0;i<5;i++) a.push({ id:id, name:g.name, file:g.file, cap:g.cap||150, keep:{ all:1 }, kind:'series', how:g.how, boost:g.boost }); return a; }
 var SETS={
   '3d':[
@@ -42,8 +45,8 @@ var SETS={
   { id:'chairs',name:'Musical Chairs', file:'musical_chairs.html', cap:210, keep:{ f:0.5, min:3 }, how:'Walk round. When the music stops, grab a chair! Arrows/WASD or click a chair.', kind:'elim', boost:'a faster dash to the chairs' },
   { id:'draw',  name:'Quick Draw',     file:'quick_draw.html',     cap:120, keep:{ top:3 }, how:'Wait for DRAW!, then tap Space first. Too soon is a foul.', kind:'points', boost:'a free false start' },
   FINAL ] };
-GAME_ORDER.forEach(function(id){ SETS[id]=seriesOf(id); });
-var MODES={}; GAME_ORDER.forEach(function(id){ MODES[id]=GAMES[id].name; }); MODES['3d']='Knockout 3D (Fall Guys style)'; MODES['2d']='Knockout 2D (lighter)';
+GAME_ORDER.concat(TEST_ORDER).forEach(function(id){ SETS[id]=seriesOf(id); });
+var MODES={}; GAME_ORDER.forEach(function(id){ MODES[id]=GAMES[id].name; }); MODES['3d']='Knockout 3D (Fall Guys style)'; MODES['2d']='Knockout 2D (lighter)'; TEST_ORDER.forEach(function(id){ MODES[id]=GAMES[id].name; });
 function rounds(mode){ return SETS[mode]||SETS['2d']; }   /* shows started before the switch have no mode: the 2D rounds */
 var ROUNDS=SETS['2d'];
 /* how many go on from a round, given how many played it */
@@ -101,5 +104,5 @@ var PLACE_PTS=[10,7,5,4,3,2];   /* series rounds: points by place, then 1 for ev
 function placePts(i){ return i<PLACE_PTS.length? PLACE_PTS[i] : 1; }
 function series(mode){ var r=rounds(mode); return !!(r[0]&&r[0].kind==='series'); }
 function groupSize(mode){ return series(mode)? 20 : 10; }
-return { GAMES:GAMES, placePts:placePts, series:series, groupSize:groupSize, init:init, now:now, ref:ref, makeCode:makeCode, esc:esc, ROUNDS:ROUNDS, rounds:rounds, MODES:MODES, keepCount:keepCount, SKILLS:SKILLS, question:question, card:card };
+return { TEST_ORDER:TEST_ORDER, GAMES:GAMES, placePts:placePts, series:series, groupSize:groupSize, init:init, now:now, ref:ref, makeCode:makeCode, esc:esc, ROUNDS:ROUNDS, rounds:rounds, MODES:MODES, keepCount:keepCount, SKILLS:SKILLS, question:question, card:card };
 })();

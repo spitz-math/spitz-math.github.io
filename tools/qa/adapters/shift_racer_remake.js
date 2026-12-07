@@ -47,7 +47,11 @@ const A = {
     const right = await pg.evaluate(() => { const S = __G.state(); return S.q ? S.q.choices.findIndex(c => c.ok) : -1; });
     return { open: before.qOpen, right, before }; },
   async continueQuestion(pg) { await goOn(pg); if ((await snap(pg)).cardOpen) await pit(pg, 'RR'); await toDrive(pg); await pg.evaluate(() => { __G.traffic().length = 0; __G.state().r.lane = 1; }); await sleep(300); },
-  async act(pg) { await pg.waitForFunction(() => { const r = __G.state().r; return r.rpm > 0.5 && r.gear < r.maxGear; }, null, { timeout: 5000 }).catch(() => {}); await pg.keyboard.press('Space'); },
+  /* The car shifts up by itself after a second on the limiter, so "Space shifted" only counts inside a short window that starts
+     mid-rev (rpm 0.5-0.85), where no auto-shift can land. The dead-key self-test in lib/tier1.js uses the same scene and window. */
+  async actScene(pg) { await pg.waitForFunction(() => { const r = __G.state().r; return r.rpm > 0.5 && r.rpm < 0.85 && r.gear < r.maxGear; }, null, { timeout: 5000, polling: 16 }).catch(() => {}); },
+  actWithinMs: 250,
+  async act(pg) { await pg.keyboard.press('Space'); },
   actName: 'Space shifts up a gear',
   acted: (a, b) => b.gear > a.gear,
   async dirty(pg) { await pg.evaluate(() => { const S = __G.state(); S.score += 1234; S.crashes += 3; S.flags += 1; }); },
@@ -128,6 +132,24 @@ const A = {
       r.check('still driving the same stretch', JSON.stringify(['drive', 0, 5]), JSON.stringify([b.phase, b.n, b.maxGear]));
       r.check('no farther back than the last save (2 s) and not ahead', true, b.pd <= a.pd + 200 && b.pd > a.pd - 1200);
       r.check('the clock did not go back up', true, b.left <= a.left + 2.2);
+      await pg.context().close();
+    } },
+    { name: 'pictures are made while the pit card is up, not while driving (v34: no stutter to repaint a car or a tree)', async run(r) {
+      const pg = await r.page('chromebook');
+      /* a repaint reads the picture's pixels back: count those, split by whether the car is driving */
+      await pg.addInitScript(() => { const M = window.__qaPix = { drive: 0, other: 0 }; const P = CanvasRenderingContext2D.prototype, g = P.getImageData;
+        P.getImageData = function () { let d = false; try { d = __G.state().phase === 'drive' && !__G.card.isOpen(); } catch (e) {} if (d) M.drive++; else M.other++; return g.apply(this, arguments); }; });
+      await A.open(pg); await A.start(pg); await waitFor(pg, s => s.cardOpen);
+      /* a student reads the card for a few seconds: the game uses that time */
+      const t0 = Date.now(); let w = await pg.evaluate(() => __G.warm()); while (w.left > 0 && Date.now() - t0 < 25000) { await sleep(200); w = await pg.evaluate(() => __G.warm()); }
+      r.note(`while the starting grid card was up: ${w.made} pictures made in ${((Date.now() - t0) / 1000).toFixed(1)} s (${w.cars} cars, ${w.props} roadside), sound effects ready: ${w.sound}`);
+      r.check('every picture for this stretch is ready while the card is still up', 0, w.left);
+      r.check('pictures were really made on the card (not a no-op)', true, w.made >= 20);
+      await pit(pg, 'RR'); await toDrive(pg); const before = await pg.evaluate(() => __qaPix.drive), d0 = await snap(pg);
+      for (let i = 0; i < 90; i++) await drive(pg);   /* about 8 s of real driving through traffic and scenery */
+      const s = await snap(pg), after = await pg.evaluate(() => __qaPix.drive);
+      r.check('the car really drove (it moved up the road)', true, s.pd > d0.pd + 400);
+      r.check('no picture was repainted while driving', 0, after - before);
       await pg.context().close();
     } },
     ...mathRule({

@@ -22,12 +22,14 @@ const A = {
   /* clock is rounded to whole minutes so the restart check compares "a fresh 4:00 match", not the exact tenth of a second */
   snapshot: pg => pg.evaluate(() => { const S = __G.state(), P = S.P || {};
     return { started: !!S.started, over: !!S.over, phase: S.phase, pitKind: S.pitKind, score: S.pts, buds: S.buds, rivals: S.rivals,
-      answered: S.answered, correct: S.correct, boost: Math.round(P.boost), x: Math.round(P.x), y: Math.round(P.y), ground: !!P.ground,
+      answered: S.answered, correct: S.correct, boost: Math.round(P.boost), x: Math.round(P.x), y: Math.round(P.y), ground: !!P.ground, jumps: P.jumps || 0,
       clock: Math.ceil(S.clock / 60), ot: !!S.ot, qOpen: !!(S.phase === 'pit' && S.q && !S.qDone), pitAns: (S.pitAns || []).length }; }),
   playable: s => s.started && !s.over,
   /* only while the match is live: a goal or kickoff also moves the car, and that must not count as the player moving it */
   moved: (a, b) => a.phase === 'live' && b.phase === 'live' && a.x !== b.x,
-  acted: (a, b) => a.phase === 'live' && b.phase === 'live' && (!b.ground || b.y < a.y - 4),
+  /* a real jump: it starts on the ground and the game sets P.jumps to 1. A Rival's boosted ram also throws the car up (jumps = 2), and a car
+     still flying from the drive check is off the ground too; neither may count (both caught by the dead-key self-test, 2026-12-06) */
+  acted: (a, b) => a.phase === 'live' && b.phase === 'live' && a.ground && a.jumps === 0 && b.jumps === 1,
   answeredRight: (before, after) => after.correct === before.correct + 1 && after.boost > before.boost,
 
   async openQuestion(pg) {
@@ -51,7 +53,8 @@ const A = {
 
   async hold(pg, intent, ms) { const k = A.intents[intent]; await pg.keyboard.down(k); await sleep(ms); await pg.keyboard.up(k); await sleep(60); },
   async press(pg, intent) { await pg.keyboard.press(A.intents[intent] === ' ' ? 'Space' : A.intents[intent]); },
-  async act(pg) { await sleep(400); await pg.keyboard.press('Space'); },   // land first, then one real jump
+  async actScene(pg) { await pg.waitForFunction(() => { const S = __G.state(), P = S.P || {}; return S.phase === 'live' && P.ground; }, null, { timeout: 3000, polling: 16 }).catch(() => {}); await sleep(150); },   // land first
+  async act(pg) { await pg.keyboard.press('Space'); },   // then one real jump
   async dirty(pg) { await pg.evaluate(() => { const S = __G.state(); S.pts += 1234; S.buds = 2; S.P.boost = 77; }); },
 
   /* The match is timed: move the clock to the end with the player ahead, so time-up ends it (a tie would go to overtime). */

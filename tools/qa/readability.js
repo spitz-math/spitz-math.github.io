@@ -13,6 +13,7 @@ const http = require('http'), fs = require('fs'), path = require('path');
 const ROOT = path.resolve(__dirname, '..', '..'), PORT = 8198, BASE = 'http://localhost:' + PORT;
 const BASELINE = path.join(__dirname, 'readability-baseline.json');
 const MIN_PX = 11, AA = 4.5, AA_LARGE = 3, MAX_H = 16000;   // Chrome can photograph about 16,000px in one go
+const TRIES = 4;   // how many times a page is measured in all when text moved between the measuring and the photo
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.webp': 'image/webp',
   '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.mp3': 'audio/mpeg', '.txt': 'text/plain' };
 
@@ -49,6 +50,9 @@ function collect() {
     if (!rects.length) continue;
     /* text hidden under something else (a start screen over the game's top bar) isn't seen, so it isn't judged */
     const vis = rects.filter(([x, y, w, h]) => { const cx = x - scrollX + w / 2, cy = y - scrollY + h / 2;
+      /* text scrolled out of a scrolling box (the leaderboard's game list) isn't on screen, so it isn't judged */
+      for (let e = el.parentElement; e && e !== document.body; e = e.parentElement) { const o = getComputedStyle(e);
+        if (/auto|scroll|hidden|clip/.test(o.overflowX + o.overflowY)) { const q = e.getBoundingClientRect(); if (cx < q.left || cx > q.right || cy < q.top || cy > q.bottom) return false; } }
       if (cx < 0 || cy < 0 || cx >= innerWidth || cy >= innerHeight) return true;
       const hit = document.elementFromPoint(cx, cy); return !hit || hit === el || el.contains(hit) || hit.contains(el); });
     if (!vis.length) continue;
@@ -82,6 +86,9 @@ async function behind(arg) {
 const lum = c => { const f = v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }; return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); };
 const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
 
+/* true when a text sits where it sat before the photo: the same boxes, each within 1px */
+const still = (a, b) => a.length === b.length && a.every((r, i) => r.every((v, j) => Math.abs(v - b[i][j]) <= 1));
+
 /* hides all text; :is(#a#a#a#a, *) matches everything but outranks any page rule, even one marked !important */
 const HIDE = [':is(#qa#qa#qa#qa,*)', ':is(#qa#qa#qa#qa,*)::before', ':is(#qa#qa#qa#qa,*)::after'].join(',') +
   '{color:transparent!important;-webkit-text-fill-color:transparent!important;text-shadow:none!important;-webkit-text-stroke:0!important;caret-color:transparent!important}';
@@ -90,16 +97,37 @@ async function measure(p) {
   /* make the window as tall as the page, so one screenshot holds everything and nothing moves between measuring and the photo */
   const full = await p.evaluate(() => Math.max(document.documentElement.scrollHeight, document.body.scrollHeight)), tall = Math.min(MAX_H, full);
   if (tall > 620) { await p.setViewportSize({ width: 1366, height: tall }); await p.waitForTimeout(300); await p.evaluate(settle); }   // games rescale on resize
-  const items = await p.evaluate(collect), rows = [], seen = new Set();
+  /* contrast: hide all text, photograph the page, read the colour that was behind each text.
+     A page can move text between the measuring and the photo, and the colour is then read from where the text no longer is.
+     (2026-12: Rocket Buds' page is taller than the window, so the window grows, the stage rescales, and the kit puts the
+     "Press F" chip in its new place on a 1-second timer. When that timer fell between the two steps, the black F was read
+     against the dark page where its white key box had been: 1.07:1, a false alarm in about 1 run in 20.)
+     So every text is measured again right after the photo, with the text still hidden. Only text that sat still is judged.
+     If something moved, the page gets a moment and the whole measurement is taken again, up to TRIES times. Text that moved
+     on the last try as well is not judged for contrast and is named in the report, so it can't hide: its size is still checked.
+     (It may have sat still on an earlier try: only the last try's photo is kept.) */
+  let items, judged, bgs, moved;
+  for (let go = 1; ; go++) {
+    items = await p.evaluate(collect);
+    judged = items.filter(it => it.fg && it.fg[3] > 0.05 && !it.clip);
+    const style = await p.addStyleTag({ content: HIDE });
+    await p.evaluate(settle);
+    const png = (await p.screenshot({ animations: 'disabled' })).toString('base64');
+    const after = new Map();   // where each text sits right after the photo, by its place in the page (a page may draw its text afresh, so not by element)
+    (await p.evaluate(collect)).forEach(it => { if (!after.has(it.key)) after.set(it.key, []); after.get(it.key).push(it.rects); });
+    await style.evaluate(s => s.remove());
+    moved = judged.filter(it => !(after.get(it.key) || []).some(r => still(it.rects, r)));
+    if (process.env.QA_DEBUG && moved.length) console.error(p.url(), 'try', go, 'moved while measured:', moved.map(it => it.key).join(', '));
+    if (!moved.length || go >= TRIES) {
+      judged = judged.filter(it => !moved.includes(it));
+      bgs = await p.evaluate(behind, { png, items: judged.map(it => ({ rects: it.rects })) });
+      break;
+    }
+    await p.waitForTimeout(250);
+  }
+  const rows = [], seen = new Set();
   const add = r => { const k = r.key; if (!seen.has(k)) { seen.add(k); rows.push(r); } };
   items.forEach(it => { if (it.px < MIN_PX - 0.01) add({ key: it.key + ' | size', rule: 'size', got: it.px.toFixed(1) + 'px', need: MIN_PX + 'px', text: it.text }); });
-  /* contrast: hide all text, photograph the page, read the colour that was behind each text */
-  const judged = items.filter(it => it.fg && it.fg[3] > 0.05 && !it.clip);
-  const style = await p.addStyleTag({ content: HIDE });
-  await p.evaluate(settle);
-  const png = (await p.screenshot({ animations: 'disabled' })).toString('base64');
-  await style.evaluate(s => s.remove());
-  const bgs = await p.evaluate(behind, { png, items: judged.map(it => ({ rects: it.rects })) });
   let unjudged = 0;
   judged.forEach((it, i) => {
     const bg = bgs[i]; if (!bg) { unjudged++; return; }
@@ -108,7 +136,8 @@ async function measure(p) {
     if (r < need - 0.005) add({ key: it.key + ' | contrast', rule: 'contrast', got: r.toFixed(2) + ':1', need: need + ':1', text: it.text });
   });
   if (process.env.QA_DEBUG) console.error(p.url(), 'texts', items.length, 'judged', judged.length, 'worst', judged.map((it, i) => bgs[i] && ratio(it.fg, bgs[i])).filter(Boolean).sort((a, b) => a - b).slice(0, 3).map(x => x.toFixed(2)).join(' '));
-  rows.unjudged = unjudged + items.length - judged.length;   // text whose colour can't be compared (gradient-filled, see-through, off the photo)
+  rows.unjudged = unjudged + items.length - judged.length - moved.length;   // text whose colour can't be compared (gradient-filled, see-through, off the photo)
+  rows.moved = [...new Set(moved.map(it => it.key))];   // text that moved during the last try: contrast not judged
   rows.cut = full > MAX_H ? full : 0;
   return rows;
 }
@@ -159,6 +188,8 @@ async function settle() { await document.fonts.ready; await new Promise(r => req
   if (fixed.length) lines.push(`${fixed.length} known problem(s) are fixed now; run with --update-baseline to drop them from the list.`, '');
   const unj = Object.entries(found).filter(([u, r]) => r.unjudged).map(([u, r]) => `${u} (${r.unjudged})`);
   if (unj.length) lines.push(`Contrast not judged (gradient-filled or see-through text, or nothing to compare): ${unj.join(', ')}. Size was still checked.`, '');
+  const mov = Object.entries(found).filter(([u, r]) => r.moved && r.moved.length).map(([u, r]) => `${u} (${r.moved.map(k => '`' + k + '`').join(', ')})`);
+  if (mov.length) lines.push(`**Contrast not judged for text that moved while it was measured**, on the last of ${TRIES} tries: ${mov.join('; ')}. Size was still checked.`, '');
   const cut = Object.entries(found).filter(([u, r]) => r.cut).map(([u, r]) => `${u} (${r.cut}px)`);
   if (cut.length) lines.push(`**Only the top ${MAX_H}px was checked** on: ${cut.join(', ')}. Text below that is not tested.`, '');
   if (broke.length) lines.push('**Could not check:** ' + broke.join('; '), '');
