@@ -21,6 +21,11 @@ function skip(r, A, cap, missing) {
   if (why) r.cover(cap, 'unsupported', why); else r.cover(cap, 'unimplemented', 'adapter has no ' + missing);
 }
 const press = (pg, A, intent) => A.press ? A.press(pg, intent) : pg.keyboard.press(A.intents[intent] === ' ' ? 'Space' : A.intents[intent]);
+/* A key no Spitz game listens to. Self-test (Mixel's "known-broken control" rule, 2026-12-06): before trusting
+   "real keys moved the player" or "the action worked", do the same thing with this dead key, or with no input, from the same moment.
+   If the check passes then too, it can't tell input from drift (coasting, auto-scroll, timers), so it proves nothing and is a fail. */
+const DEAD_KEY = 'F9';   // no game uses F9 (checked 2026-12-06)
+const holdDead = async (pg, ms) => { await pg.keyboard.down(DEAD_KEY); await sleep(ms); await pg.keyboard.up(DEAD_KEY); await sleep(60); };
 const hold = async (pg, A, intent, ms) => { if (A.hold) return A.hold(pg, intent, ms);
   const k = A.intents[intent]; await pg.keyboard.down(k); await sleep(ms); await pg.keyboard.up(k); await sleep(60); };
 
@@ -53,6 +58,9 @@ async function tier1(run, A, viewport = 'chromebook') {
     // movement with real keys (games where the player moves)
     if (A.intents && A.intents.right && A.moved) {
       r.cap('movement');
+      const c0 = await A.snapshot(pg);
+      await holdDead(pg, A.selfTestMs || 450);   // adapters with short timed plays (BLITZ) shorten it
+      r.check('self-test: holding a key that does nothing does not count as moving', false, !!A.moved(c0, await A.snapshot(pg)));
       const before = await A.snapshot(pg);
       await hold(pg, A, 'right', 450); if (A.intents.down) await hold(pg, A, 'down', 300);
       r.check('holding real arrow keys moves the player', true, !!A.moved(before, await A.snapshot(pg)));
@@ -61,9 +69,16 @@ async function tier1(run, A, viewport = 'chromebook') {
     // the main action with real input: a key by default, or the adapter's own (a mouse drag, a click)
     if ((A.act || (A.intents && A.intents.action)) && A.acted) {
       r.cap('action');
+      const within = A.actWithinMs || 3000;   // games where the action can also happen by itself (Shift Racer auto-shifts) give a short window
+      if (A.actScene) await A.actScene(pg);
+      const n0 = await A.snapshot(pg);
+      await pg.keyboard.press(DEAD_KEY);
+      const n1 = await settle(A, pg, s => A.acted(n0, s), Math.min(within, A.selfTestMs ? 2 * A.selfTestMs : 800));   // kept short so a timed play doesn't run out before the real check
+      r.check('self-test: pressing a key that does nothing does not count as the main action', false, !!A.acted(n0, n1));
+      if (A.actScene) await A.actScene(pg);
       const a0 = await A.snapshot(pg);
       if (A.act) await A.act(pg); else await press(pg, A, 'action');
-      const a1 = await settle(A, pg, s => A.acted(a0, s));
+      const a1 = await settle(A, pg, s => A.acted(a0, s), within);
       r.check('the main action works (' + (A.actName || (A.intents.action === ' ' ? 'Space' : A.intents.action)) + ')', true, !!A.acted(a0, a1));
     } else skip(r, A, 'action', 'act/intents.action/acted');
 
