@@ -278,10 +278,10 @@ DEF.bottle={ name:'Bottle Bar', rule:function(){ return 'BREAK '+G.need+' BOTTLE
 function fillShelf(si){ var sh=G.shelf[si]; for(var i=0;i<6;i++) T({k:'bottle',sh:si,x:180+i*(W/6)+(si?90:0),y:sh.y,r:46,col:PAINT[(i+si)%4],gold:rnd()<0.12}); }
 
 /* Trap Shoot: clay discs fly in arcs from the sides; two of a pair within 1 s = Double +300 */
-DEF.trap={ name:'Trap Shoot', rule:function(){ return 'HIT '+G.need+' CLAYS'; }, need:function(){ return Q(12+7*lvl()); },
+DEF.trap={ name:'Trap Shoot', rule:function(){ return 'HIT '+G.need+' CLAYS'; }, need:function(){ return Q(10+6*lvl()); },   /* overnight 12-06: kid-like bots hit 1-16 of 17-20 clays; quota and clay size eased */
   init:function(){ G.next=0.6; G.lastHitAt=-9; G.lastPair=0; },
   update:function(dt){ G.next-=dt; if(G.next<=0){ var pair=rnd()<0.25+0.3*lvl(), pid=pair?(G.nid+1):0; for(var i=0;i<(pair?2:1);i++){ var left=rnd()<0.5;
-        T({k:'disc',x:left?-40:W+40,y:rr(620,860),vx:(left?1:-1)*rr(420,560)*spd(),vy:-rr(820,980)*Math.sqrt(spd()),r:52,pair:pid,gold:rnd()<0.12}); }
+        T({k:'disc',x:left?-40:W+40,y:rr(620,860),vx:(left?1:-1)*rr(420,560)*spd(),vy:-rr(820,980)*Math.sqrt(spd()),r:60,pair:pid,gold:rnd()<0.12}); }
       G.next=rr(0.9,1.4)/Math.sqrt(spd()); }
     G.T.forEach(function(t){ t.vy+=900*spd()*dt; t.x+=t.vx*dt; t.y+=t.vy*dt; if(t.y>1150) t.alive=false; }); },
   hit:function(t){ t.alive=false; var r={n:1}; if(t.pair&&G.lastPair===t.pair&&G.time-G.lastHitAt<1){ r.bonus=300; r.say='DOUBLE!'; } G.lastPair=t.pair; G.lastHitAt=G.time; return r; } };
@@ -331,7 +331,7 @@ DEF.goldonly={ name:'Gold Only', rule:function(){ return 'HIT '+G.need+' GOLD ON
   hit:function(t){ t.alive=false; return t.gold?{n:1,base:150}:{n:0,base:0,breaks:true,say:'Gold only!'}; } };
 
 /* Big Wheel: hit the lit wedge of a spinning wheel */
-DEF.wheel={ name:'Big Wheel', rule:function(){ return 'HIT THE LIT WEDGE '+G.need+'x'; }, need:function(){ return Q(26+12*lvl()); },
+DEF.wheel={ name:'Big Wheel', rule:function(){ return 'HIT THE LIT WEDGE '+G.need+'x'; }, need:function(){ return Q(22+10*lvl()); },   /* overnight 12-06: kid-like bots hit 14-30 of 39-43 */
   init:function(){ G.ang=0; G.lit=0; G.litT=0; T({k:'wheel',x:W/2,y:600,r:300}); },
   update:function(dt){ G.ang+=(0.9+0.9*lvl())*TT.speed*dt; G.litT+=dt; if(G.litT>3){ G.litT=0; G.lit=(G.lit+3)%8; } },
   hit:function(t,s){ var a=Math.atan2(s.y-t.y,s.x-t.x)-G.ang, w=((Math.floor(((a%6.2832)+6.2832)%6.2832/(6.2832/8)))%8), d=Math.hypot(s.x-t.x,s.y-t.y);
