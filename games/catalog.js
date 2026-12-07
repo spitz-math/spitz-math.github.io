@@ -1,7 +1,7 @@
 /* Spitz Arcade game list: card art and colors for the hub (index.html) and the student leaderboard (leaderboard.html).
    Add a new game here once it is live, with its art as SVG inside viewBox 0 0 200 110. */
 window.SpitzGames=[
-  {id:'splat_range',name:'Splat Range',d:'Paint the targets',font:"'Lilita One'",paper:'#14110F',panel:'#211C19',acc:'#FF2E93',
+  {id:'splat_range',name:'Splat Carnival',d:'Paint the whole carnival',font:"'Lilita One'",paper:'#14110F',panel:'#211C19',acc:'#FF2E93',
    art:'<rect width="200" height="110" fill="#211C19"/><path d="M0 92h200v18H0z" fill="#2D2723"/>'+
    '<g transform="translate(118 50)"><circle r="34" fill="#FBF7F2"/><circle r="26" fill="#FF4B4B"/><circle r="18" fill="#FBF7F2"/><circle r="10" fill="#FF4B4B"/><circle r="4" fill="#FBF7F2"/></g>'+
    '<path d="M112 36c6-8 16-6 18 2 8-2 14 6 9 12 6 4 3 13-4 13-1 8-11 10-15 4-6 5-15 1-13-6-8-1-9-11-2-14-3-7 3-13 7-11z" fill="#B6FF3D"/>'+
@@ -162,7 +162,7 @@ window.SpitzGames=[
    so it has a spot once its NEW badge runs out. */
 (function(){
   var NEW_DAYS=7;
-  var ADDED={ shift_racer:'2026-11-30T16:00' /* Shift Racer Turbo replaced Shift Racer: Kody 2026-11-30 wants the NEW tag */, brick_breaker:'2026-10-10T20:16', mini_golf:'2026-10-10T20:30', burger_blaster:'2026-10-11T04:15', rocket_buds:'2026-10-11T04:25', paint_royale:'2026-10-11T04:30', snake_arena:'2026-10-11T19:20', brawl_buds:'2026-10-11T19:25', pinball:'2026-10-11T20:00', fit_check:'2026-10-24T14:30' };
+  var ADDED={ shift_racer:'2026-11-30T16:00' /* Shift Racer Turbo replaced Shift Racer: Kody 2026-11-30 wants the NEW tag */, splat_range:'2026-12-07T15:00' /* Splat Carnival replaced Splat Range (same id, save and leaderboard), NEW tag like Shift Racer Turbo; set to the go-live time */, brick_breaker:'2026-10-10T20:16', mini_golf:'2026-10-10T20:30', burger_blaster:'2026-10-11T04:15', rocket_buds:'2026-10-11T04:25', paint_royale:'2026-10-11T04:30', snake_arena:'2026-10-11T19:20', brawl_buds:'2026-10-11T19:25', pinball:'2026-10-11T20:00', fit_check:'2026-10-24T14:30' };
   var BEST=['hoop_buds','football_buds','rocket_buds','paint_royale','snake_arena','brawl_buds','pinball','hill_climb','rook_and_ruin','fit_check','burger_blaster','burger_shop','mini_golf','skate','dash','fishing','brick_breaker','star_swarm','splat_range','shift_racer','jump_man_multiplication'];
   /* Drip release (Kody, 2026-10-11): students start with 10 games and more unlock each week. A game listed in UNLOCK is hidden from the hub
      and leaderboard until its date (UTC); null = locked until Kody says so. To unlock, set the date: the game appears then with a NEW badge.
@@ -195,8 +195,8 @@ window.SpitzGames=[
 /* Real screenshots on the cards (2026-10-24): a game listed in SHOTS shows a picture from the game itself (games/cards/<id>.webp, 400x220)
    instead of its drawing. Take a game out of the list to bring its drawing back (kept in g.drawn). */
 (function(){
-  var SHOTS=['brawl_buds','brick_breaker','burger_blaster','fishing','football_buds','hill_climb','hoop_buds','pinball','rocket_buds','jump_man_multiplication','rook_and_ruin','shift_racer','skate','star_swarm'];
-  /* pictures also ready in games/cards/ (busier at card size, so they keep their drawings for now): burger_shop, fit_check, paint_royale, snake_arena, splat_range */
+  var SHOTS=['brawl_buds','brick_breaker','burger_blaster','fishing','football_buds','hill_climb','hoop_buds','pinball','rocket_buds','jump_man_multiplication','rook_and_ruin','shift_racer','skate','splat_range','star_swarm'];
+  /* pictures also ready in games/cards/ (busier at card size, so they keep their drawings for now): burger_shop, fit_check, paint_royale, snake_arena */
   var me=document.currentScript&&document.currentScript.src, base=me?me.replace(/catalog\.js(\?.*)?$/,''):'/games/';
   window.SpitzGames.forEach(function(g){ if(SHOTS.indexOf(g.id)<0) return; g.drawn=g.art;
     g.art='<rect width="200" height="110" fill="'+g.panel+'"/><image href="'+base+'cards/'+g.id+'.webp" width="200" height="110" preserveAspectRatio="xMidYMid slice"/>'; });
