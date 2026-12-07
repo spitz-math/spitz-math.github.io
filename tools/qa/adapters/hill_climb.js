@@ -1,10 +1,4 @@
-/* Hill Climb adapter (tier 1, built with _shared.js). Starts at the gas station: questions first, then the drive.
-   Number keys answer, two taps on Play again restart. Added 2026-11-23 in the Arcade-wide bug check. */
-const { sleep } = require('../lib/harness');
-const { make } = require('./_shared');
-
-module.exports = make({
-  id: 'hill_climb', pre: 'hc', endBy: 'clock',
-  go: 'hc-go-start',
-  extra: ['gas', 'crashes'],
-});
+/* Monster Hill Climb, the live page (games/hill_climb.html, built by games/new/hill_climb_v2/build_site.py).
+   It runs the same checks as the source page (adapters/hill_climb_remake.js): flag card, turbo, crash, out of gas, reload.
+   The old Hill Climb (gas station questions, Oct 2026) was replaced when Monster Hill Climb went live. */
+module.exports = require('./hill_climb_remake').make('games/hill_climb.html');

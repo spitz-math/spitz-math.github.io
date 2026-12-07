@@ -1,11 +1,10 @@
-/* Hill Climb remake adapter (tier 2). Plays games/new/hill_climb_v2/game.html, the Trial Bikes mix rebuilt on the remake kit
+/* Hill Climb remake adapter (tier 2). Plays games/new/hill_climb_v2/game.html (and, through make(), the live games/hill_climb.html), the Trial Bikes mix rebuilt on the remake kit
    (the kit's own adapter already proves the title, question card, pick, pause and end screen).
    This one checks Hill Climb's own rules: the flag card is 2 questions plus a spare, right answers give turbo canisters and never gas,
    zero right still drives, a crash puts you back just behind it, running out of gas ends the run, the Mega Ramp wins it, a reload resumes.
    Real input for driving and answers (arrow keys, number keys); hooks only set the scene (__G.toLeg, __G.crash, gas).
    Whole-run math-rule bots live in the thread's balance runs: a full 9-leg run is about 5 minutes, too long for this runner's bots. */
 const { sleep } = require('../lib/harness');
-const URL = 'games/new/hill_climb_v2/game.html';
 
 const snap = pg => pg.evaluate(() => { const S = __G.state(), T = S.T || {};
   return { started: !!S.started, over: !!S.over, won: !!S.won, phase: S.phase, leg: S.leg, score: Math.round((S.dist || 0) + (S.bonus || 0)), gas: Math.round(S.gas), cans: S.cans,
@@ -23,6 +22,7 @@ async function flagCard(pg, pattern) { await waitFor(pg, s => s.cardOpen);
   return waitFor(pg, s => !s.cardOpen && !s.pickOpen); }
 const holdGas = async (pg, ms) => { await pg.keyboard.down('ArrowRight'); await sleep(ms); await pg.keyboard.up('ArrowRight'); };
 
+function make(URL) {
 const A = {
   intents: { right: 'ArrowRight' },
   resetKeys: ['bonus', 'answered', 'correct', 'crashes', 'leg', 'cans', 'over'],
@@ -96,4 +96,7 @@ const A = {
     } },
   ],
 };
-module.exports = A;
+return A;
+}
+module.exports = make('games/new/hill_climb_v2/game.html');
+module.exports.make = make;
