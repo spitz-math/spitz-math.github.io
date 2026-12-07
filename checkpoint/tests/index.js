@@ -71,5 +71,6 @@ window.SPITZ_TESTS=[
   {id:"exit-ticket-11-3", title:"Exit Ticket 11/3", v:"2e834945e9"},
   {id:"exit-ticket-11-4", title:"Exit Ticket 11/4", v:"8880075f1e"},
   {id:"exit-ticket-11-11", title:"Exit Ticket 11/11", v:"7b8b04c14e"},
-  {id:"exit-ticket-12-1", title:"Exit Ticket 12/1", v:"8b9d79dd3e"}
+  {id:"exit-ticket-12-1", title:"Exit Ticket 12/1", v:"8b9d79dd3e"},
+  {id:"checkpoint-12-8", title:"Checkpoint 12/8", v:"f6eee2a615"}
 ];
