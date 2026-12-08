@@ -269,7 +269,9 @@ details.tcard[open]>summary{margin-bottom:10px}
 .chk .e::before{content:"\2715";color:var(--no)} .chk .w::before{content:"!";color:#b7791f;left:6px} .chk .k::before{content:"\2713";color:var(--ok)}
 .chk .e{color:#8f1f17}
 .badge{display:inline-block;border-radius:10px;padding:1px 8px;font-size:12px;font-weight:700;background:#dff3e6;color:#17663a;vertical-align:2px;margin-left:6px}
-.badge.rep{background:#fff1cc;color:#7a5600} .badge.hid{background:#eceff3;color:#4b5563}
+.badge.rep{background:#fff1cc;color:#7a5600} .badge.hid{background:#eceff3;color:#4b5563} .badge.arc{background:#e8e4f6;color:#4b3a8a}
+.arcbox{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px;margin:0 0 12px} .arcsub{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:8px;padding:7px 10px} .arcsub .an{flex:1;min-width:0} .arcsub .an small{display:block;color:var(--mut)}
+tr.arcrow td{opacity:.72}
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px}
 .stats{display:flex;gap:6px 18px;flex-wrap:wrap;font-size:13px;color:var(--mut);margin:4px 0 6px} .stats b{color:var(--ink)}
 .msg2{font-size:13px;color:var(--mut);margin-top:8px}
@@ -618,7 +620,7 @@ table.grid,.tiles,.t,.bar em,.prog em{font-variant-numeric:tabular-nums}
 [data-theme="dark"] .bkci .t3{color:#ffc061} [data-theme="dark"] .chk .e{color:#ffaaa3} [data-theme="dark"] .oech2 li.ok{color:#8fe0ad}
 [data-theme="dark"] .oewarn{background:#45370f;border-color:#7a5f1c;color:#ffd67a}
 [data-theme="dark"] .oetab td.right{background:#173a26} [data-theme="dark"] .oeft td.fb{background:#45370f}
-[data-theme="dark"] .badge{background:#173a26;color:#8fe0ad} [data-theme="dark"] .badge.rep{background:#45370f;color:#ffd67a} [data-theme="dark"] .badge.hid{background:#2e3035;color:#c3ccd8}
+[data-theme="dark"] .badge{background:#173a26;color:#8fe0ad} [data-theme="dark"] .badge.rep{background:#45370f;color:#ffd67a} [data-theme="dark"] .badge.hid{background:#2e3035;color:#c3ccd8} [data-theme="dark"] .badge.arc{background:#2f2a45;color:#cfc4ff}
 [data-theme="dark"] .tile.alert{background:#2a2310;border-color:#7a5f1c}
 [data-theme="dark"] :is(.bkover,.bkmain iframe){background:var(--bg)}
 [data-theme="dark"] .chx :is(td,th){border-color:var(--line)} [data-theme="dark"] .dist .db i{background:#45474d}
@@ -1664,8 +1666,8 @@ async function publishedTests(){ if(MP.tests) return MP.tests;
   const [L,M]=await Promise.all([campusTests(),myTests()]), admin=DATA&&DATA.me&&DATA.me.admin;
   const mine=M.tests.filter(t=>t.status==='live'||(admin&&t.status!=='draft')).sort((a,b)=>(a.shared?1:0)-(b.shared?1:0)||(b.created||0)-(a.created||0))
     .map(t=>({id:t.id,title:t.title+(t.shared?' · '+(t.name||t.by):'')+(t.status==='waiting'?' (waiting)':''),own:true}));
-  const C=M.courses||[]; let camp=L;   /* a teacher sees the campus tests of their own courses (the Subject column on Teachers); blank sees them all */
-  if(!admin&&C.length){ await Promise.all(L.map(t=>loadMeta(t.id).catch(()=>{}))); camp=L.filter(t=>{ const c=campusCourse(t.id); return !c||C.includes(c); }); }
+  const C=M.courses||[]; let camp=L.filter(t=>!t.archived);   /* archived tests (Tests page › Archive) stay off every list until brought back; a teacher sees the campus tests of their own courses (the Subject column on Teachers); blank sees them all */
+  if(!admin&&C.length){ await Promise.all(L.map(t=>loadMeta(t.id).catch(()=>{}))); camp=camp.filter(t=>{ const c=campusCourse(t.id); return !c||C.includes(c); }); }
   MP.tests=mine.concat(camp); return MP.tests; }
 function campusCourse(id){ const m=meta(id); let c=m&&m.course?oeCourseFor(m.course):''; if(c==='Other') c=''; return c||(/^alg1/.test(id)?'Algebra I':''); }
 async function openMySessions(){ openPage('#mpage'); MP.tests=null; myTests(true).then(renderMt); if(arc){ setArc(''); selSes=null; DATA=null; await loadSoon(); } renderMs(); $('#arcCard').hidden=!(DATA&&DATA.me&&DATA.me.admin);
@@ -3801,7 +3803,7 @@ document.addEventListener('scroll',()=>{ tip.hidden=true; },true);
 /* =================== Tests page: add, replace, hide and preview tests, then publish them to GitHub ===================
    The browser reads and checks everything; Apps Script holds the GitHub token and makes the commit (stcGh* in Code.gs).
    Every publish is one commit: the test folder, tests/index.js and the test's single/ file together. */
-const TP={gh:null, files:null, index:[], player:null, pkg:null, cache:{}, metas:{}, working:false, watch:null};
+const TP={gh:null, files:null, index:[], player:null, pkg:null, cache:{}, metas:{}, working:false, watch:null, showArc:false};
 const MIME={png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',gif:'image/gif',svg:'image/svg+xml',webp:'image/webp'};
 const TYPES=['mc','ms','num','word','inline','table','dnd','graph','graphline','cline','graphsys','boxes','hotspot','graphineq','graphexp','graphfunc','eq','text','numline','filltable','datadisp','shade','figure','blanks','label','order','hottext','twopart'];   // 'text': a written answer the teacher scores
 const ENC=new TextEncoder(), DEC=new TextDecoder();
@@ -3915,8 +3917,9 @@ async function versions(list,over){   // v = short hash of every file in the tes
 const testOrder=L=>{ const yr=t=>{ const m=/^alg1-(\d{4})$/.exec(t.id); return m?+m[1]:null; }; return L.map((t,i)=>({t,i})).sort((a,b)=>{ const A=yr(a.t), B=yr(b.t); if(A!=null&&B!=null) return B-A; if(A!=null) return -1; if(B!=null) return 1; return a.i-b.i; }).map(o=>o.t); }; // released tests newest year first, then the rest in list order
 function indexText(list){ list=testOrder(list); const js=v=>JSON.stringify(v).replace(/</g,'\\u003c');
   return '/* List of tests the player offers on the sign-in screen. The dashboard\'s Tests page keeps this file up to date.\n'
-    +'   hidden:true keeps a test off the list; a Session ID (or ?test=<id>) still opens it. */\nwindow.SPITZ_TESTS=[\n'
-    +list.map(t=>'  {'+Object.keys(t).filter(k=>t[k]!==undefined&&!(k==='hidden'&&!t[k])).map(k=>(/^[A-Za-z_$][\w$]*$/.test(k)?k:js(k))+':'+js(t[k])).join(', ')+'}').join(',\n')+'\n];\n'; }
+    +'   hidden:true keeps a test off the list; a Session ID (or ?test=<id>) still opens it.\n'
+    +'   archived:true also keeps it off the teachers\' test lists (it is hidden too); keepHidden:true = stay hidden when brought back. */\nwindow.SPITZ_TESTS=[\n'
+    +list.map(t=>'  {'+Object.keys(t).filter(k=>t[k]!==undefined&&!(/^(hidden|archived|keepHidden)$/.test(k)&&!t[k])).map(k=>(/^[A-Za-z_$][\w$]*$/.test(k)?k:js(k))+':'+js(t[k])).join(', ')+'}').join(',\n')+'\n];\n'; }
 
 /* ---------- writing to GitHub ---------- */
 function say(el,t,cls){ el.className='msg2'+(cls?' '+cls:''); el.innerHTML=t; }
@@ -3966,20 +3969,28 @@ async function metaOf(id){ let k, get;
   else { k=id+'@pages'; get=()=>siteGet('tests/'+encodeURIComponent(id)+'/test.js').then(r=>{ if(!r.ok) throw 0; return r.text(); }).then(t=>ownJs(id,t)); }
   if(!TP.metas[k]) TP.metas[k]=get().then(evalTest).then(r=>r.td).catch(()=>null); return TP.metas[k]; }
 function renderList(){ const box=$('#tlist'); const folders=testFolders(), ids=TP.index.map(t=>t.id);
-  const rows=TP.index.map(t=>({id:t.id,title:t.title,hidden:!!t.hidden,listed:true,folder:!TP.files||folders.includes(t.id)}))
+  const all=TP.index.map(t=>({id:t.id,title:t.title,hidden:!!t.hidden,archived:!!t.archived,listed:true,folder:!TP.files||folders.includes(t.id)}))
     .concat(folders.filter(f=>!ids.includes(f)).map(f=>({id:f,title:'',hidden:true,listed:false,folder:true})));
-  if(!rows.length){ box.innerHTML='<p class="hint">No tests yet.</p>'; return; }
-  const ses=DATA?DATA.sessions:[];
-  box.innerHTML=`<table class="t"><tr><th>Test</th><th>Questions</th><th>Points</th><th>Sessions</th><th>Practice list</th><th></th></tr>${rows.map(r=>{ const S=ses.filter(s=>s.test===r.id), open=S.filter(s=>s.open).length;
-    return `<tr data-id="${esc(r.id)}"><td><b class="ttl">${esc(r.title||r.id)}</b>${r.hidden?'<span class="badge hid">'+(r.listed?'Hidden':'Not on the list')+'</span>':''}<div class="rs">${esc(r.id)}${r.folder?'':' · <span style="color:var(--no)">folder missing on GitHub</span>'}</div></td>
+  if(!all.length){ box.innerHTML='<p class="hint">No tests yet.</p>'; return; }
+  const ses=DATA?DATA.sessions:[], nArc=all.filter(r=>r.archived).length, rows=all.filter(r=>TP.showArc||!r.archived), ok=TP.files&&!TP.working?'':'disabled';
+  const subs=ARC_SUBJ.map(([pre,name])=>{ const L=TP.index.filter(t=>arcSubj(t.id)===pre), a=L.filter(t=>t.archived).length; if(!L.length) return '';
+    return `<div class="arcsub"><div class="an"><b>${esc(name)}</b><small>${a===L.length?'All '+L.length+' archived':a?a+' of '+L.length+' archived':L.length+' on the lists'}</small></div>${a<L.length?`<button class="btn" data-arcsub="${pre}" data-on="1" ${ok}>Archive all</button>`:''}${a?`<button class="btn" data-arcsub="${pre}" data-on="0" ${ok}>Bring back all</button>`:''}</div>`; }).join('');
+  box.innerHTML=`${subs?`<p class="hint" style="margin:0 0 6px"><b>Archive</b> keeps released tests off the teachers' test lists (New session) and the practice list. Nothing is deleted: sessions already given still open and show their results, and the question bank keeps every question. Bring a subject back with one click, or one test at a time below.</p><div class="arcbox">${subs}</div>`:''}
+    <table class="t"><tr><th>Test</th><th>Questions</th><th>Points</th><th>Sessions</th><th>Practice list</th><th>Test lists</th><th></th></tr>${rows.map(r=>{ const S=ses.filter(s=>s.test===r.id), open=S.filter(s=>s.open).length;
+    return `<tr data-id="${esc(r.id)}"${r.archived?' class="arcrow"':''}><td><b class="ttl">${esc(r.title||r.id)}</b>${r.archived?'<span class="badge arc">Archived</span>':r.hidden?'<span class="badge hid">'+(r.listed?'Hidden':'Not on the list')+'</span>':''}<div class="rs">${esc(r.id)}${r.folder?'':' · <span style="color:var(--no)">folder missing on GitHub</span>'}</div></td>
       <td class="n nq">…</td><td class="n np">…</td><td class="rs">${S.length?S.length+(open?' ('+open+' open)':''):'none'}</td>
-      <td><button class="btn" data-hide="${esc(r.id)}" ${TP.files&&r.folder?'':'disabled'}>${r.hidden?'Show':'Hide'}</button></td>
+      <td>${r.archived?'<span class="rs">Archived</span>':`<button class="btn" data-hide="${esc(r.id)}" ${TP.files&&r.folder?'':'disabled'}>${r.hidden?'Show':'Hide'}</button>`}</td>
+      <td>${r.listed?`<button class="btn" data-arc="${esc(r.id)}" data-on="${r.archived?0:1}" ${ok}>${r.archived?'Bring back':'Archive'}</button>`:''}</td>
       <td><div class="acts" style="gap:6px"><button class="btn" data-pv="${esc(r.id)}" ${r.folder?'':'disabled'}>Preview</button><button class="btn" data-ns="${esc(r.id)}" ${r.folder?'':'disabled'}>New session</button><button class="btn del" data-del="${esc(r.id)}" ${TP.files?'':'disabled'} title="Remove this test from GitHub">Delete</button></div></td></tr>`; }).join('')}</table>
-    <p class="hint" style="margin-top:8px">The practice list is the test menu on the practice page (player.html without a Session ID). In class, the Session ID decides the test, so a hidden test still works there.</p>`;
+    ${nArc?`<div class="row" style="margin-top:8px"><button class="btn" id="arcToggle">${TP.showArc?'Hide the archived tests':'Show the '+nArc+' archived test'+(nArc===1?'':'s')}</button></div>`:''}
+    <p class="hint" style="margin-top:8px">The practice list is the test menu on the practice page (player.html without a Session ID). In class, the Session ID decides the test, so a hidden or archived test still works there.</p>`;
+  if($('#arcToggle')) $('#arcToggle').onclick=()=>{ TP.showArc=!TP.showArc; renderList(); };
   rows.forEach(async r=>{ const m=await metaOf(r.id), tr=box.querySelector(`tr[data-id="${CSS.escape(r.id)}"]`); if(!tr) return;
     tr.querySelector('.nq').textContent=m?m.items.length:'–'; tr.querySelector('.np').textContent=m?m.items.reduce((a,i)=>a+i.max,0):'–';
     if(m&&!r.title) tr.querySelector('.ttl').textContent=m.title; }); }
-document.addEventListener('click',e=>{ const t=e.target.closest('[data-hide],[data-pv],[data-ns],[data-del]'); if(!t||$('#tpage').hidden) return;
+document.addEventListener('click',e=>{ const t=e.target.closest('[data-hide],[data-pv],[data-ns],[data-del],[data-arc],[data-arcsub]'); if(!t||$('#tpage').hidden) return;
+  if(t.dataset.arc||t.dataset.arcsub){ const ids=t.dataset.arc?[t.dataset.arc]:TP.index.filter(x=>arcSubj(x.id)===t.dataset.arcsub).map(x=>x.id);
+    const nm=t.dataset.arcsub?(ARC_SUBJ.find(a=>a[0]===t.dataset.arcsub)||[])[1]:''; setArchived(ids,t.dataset.on==='1',t,nm); return; }
   if(t.dataset.del) askDelete(t.dataset.del); else if(t.dataset.hide) toggleHide(t.dataset.hide,t); else if(t.dataset.pv) previewRepo(t.dataset.pv); else newSession(t.dataset.ns); });
 async function toggleHide(id,btn){ if(TP.working) return; const m=await metaOf(id);
   let list=TP.index.map(t=>Object.assign({},t)); const e=list.find(t=>t.id===id);
@@ -3987,6 +3998,20 @@ async function toggleHide(id,btn){ if(TP.working) return; const m=await metaOf(i
   const show=e?!e.hidden:true; TP.working=true; btn.disabled=true; const old=btn.textContent; btn.textContent='Saving…';
   try{ await versions(list); const r=await publish([{path:'tests/index.js',bytes:ENC.encode(indexText(list))}],(show?'Show ':'Hide ')+id+' on the practice list',$('#tlMsg'));
     $('#tlMsg').textContent=''; TP.working=false; if(!r.nothing) await tpLoad(); }
+  catch(x){ TP.working=false; btn.disabled=false; btn.textContent=old; dlg('Could not save',errText(x)); } }
+/* ---------- archive: released tests stay in tests/ (sessions, results and the question bank keep working) but off the test lists (12/8) ---------- */
+const ARC_SUBJ=[['alg1','Algebra I'],['math6','Grade 6 Math'],['math7','Grade 7 Math'],['math8','Grade 8 Math'],['rla6','Grade 6 Reading'],['rla7','Grade 7 Reading'],['rla8','Grade 8 Reading'],['sci8','Grade 8 Science'],['ss8','Grade 8 Social Studies']];
+const arcSubj=id=>{ const m=/^([a-z]+\d*)-/.exec(String(id)); return m&&ARC_SUBJ.some(a=>a[0]===m[1])?m[1]:''; };
+function archiveSet(t,on){   // archived tests are hidden on the practice list too; keepHidden remembers a test that was hidden before
+  if(on&&!t.archived){ t.keepHidden=t.hidden?true:undefined; t.archived=true; t.hidden=true; }
+  else if(!on&&t.archived){ t.hidden=!!t.keepHidden; delete t.archived; delete t.keepHidden; } }
+async function setArchived(ids,on,btn,name){ if(TP.working||!TP.files) return;
+  const list=TP.index.map(t=>Object.assign({},t)); let n=0;
+  list.forEach(t=>{ if(ids.includes(t.id)&&!!t.archived!==on){ archiveSet(t,on); n++; } }); if(!n) return;
+  TP.working=true; const old=btn.textContent; btn.disabled=true; btn.textContent='Saving…';
+  const what=name?name+' ('+n+' test'+(n===1?'':'s')+')':ids[0];
+  try{ await versions(list); const r=await publish([{path:'tests/index.js',bytes:ENC.encode(indexText(list))}],(on?'Archive ':'Bring back ')+what,$('#tlMsg'));
+    $('#tlMsg').textContent=''; TP.working=false; MP.campus=null; MP.tests=null; if(!r.nothing) await tpLoad(); else renderList(); }
   catch(x){ TP.working=false; btn.disabled=false; btn.textContent=old; dlg('Could not save',errText(x)); } }
 /* ---------- delete a test: its folder, its line in tests/index.js and its single file go in one commit ---------- */
 function zipStore(files){   // files: [{name, bytes}] -> a plain (stored) zip, so a deleted test can be saved first and dropped back on this page
@@ -4172,7 +4197,7 @@ async function checkPackage(P){ const box=$('#pkg'); TP.pkg=null;
   try{ box.innerHTML='<p class="msg2">Checking '+esc(P.from)+'…</p>';
     const r=await evalTest(P.testJs); P.errs=r.errs||[]; P.calls=r.calls; P.td=r.td; P.used=new Set(r.used||[]);
     if(P.td&&P.td.id){ const id=P.td.id; P.listed=TP.index.find(t=>t.id===id)||null; P.exists=!!(P.listed||(TP.files&&TP.files['tests/'+id+'/test.js']));
-      P.old=P.exists?await metaOf(id):null; P.oldTitle=P.listed?P.listed.title:(P.old&&P.old.title)||''; P.show=P.listed?!P.listed.hidden:true; }
+      P.old=P.exists?await metaOf(id):null; P.oldTitle=P.listed?P.listed.title:(P.old&&P.old.title)||''; P.show=P.listed?(P.listed.archived?!P.listed.keepHidden:!P.listed.hidden):true; }
     if(P.td&&P.td.items.length&&!P.errs.length){ box.innerHTML='<p class="msg2">Checking every answer key in the real player…</p>';
       try{ P.self=await selfCheck(P.td.id,P.td.title,P.td.reference,P.testJs,P.assets,P.refs); }catch(e){ P.self={err:e.message}; } }
     TP.pkg=P; renderPkg(); }
@@ -4235,7 +4260,7 @@ async function fileChanges(P){   // what one publish will write
   Object.keys(TP.files||{}).filter(p=>p.startsWith('tests/'+id+'/')&&!have.has(p)).forEach(p=>out.push({path:p,del:true}));
   Object.entries(P.refs).forEach(([p,b])=>out.push({path:p,bytes:b}));
   const list=TP.index.map(t=>Object.assign({},t)); let e=list.find(t=>t.id===id); if(!e){ e={id,title:P.td.title}; list.push(e); }
-  e.title=P.td.title; e.hidden=!P.show;
+  e.title=P.td.title; if(e.archived){ e.hidden=true; e.keepHidden=P.show?undefined:true; } else e.hidden=!P.show;   /* replacing an archived test keeps it archived */
   const parts=[]; for(const f of out) if(!f.del&&f.path.startsWith('tests/'+id+'/')) parts.push(f.path+':'+await gitSha(f.bytes));
   await versions(list,{id,parts:parts.sort()}); out.push({path:'tests/index.js',bytes:ENC.encode(indexText(list))});
   const single=await singleFor(id,P.td.title,P.td.reference,P.testJs,P.assets,P.refs);
@@ -4267,7 +4292,7 @@ async function renderPkg(){ const P=TP.pkg, box=$('#pkg'); if(!P){ box.innerHTML
     h+='<h3>What changes</h3>'+(d===null?'<p class="hint">The old test could not be read, so changes can\'t be listed.</p>':d.length?'<table class="t">'+d.map(r=>`<tr><td style="white-space:nowrap"><b>${r[0]}</b></td><td>${r[1]}</td></tr>`).join('')+'</table>':'<p class="hint">No question changes.</p>')+'<div id="fchg" class="hint" style="margin-top:6px">Comparing files…</div>';
     if(ses.length) h+=`<ul class="chk"><li class="w"><b>${plural(ses.length,'open session')} use${ses.length===1?'s':''} this test</b> (${ses.map(s=>esc(short(s.id))).join(', ')}). Students who already started keep their answers by question number, so if questions were added, removed or reordered, close ${ses.length===1?'it':'them'} and make a new session.</li></ul>`; }
   if(td&&!E.length) h+=`<details><summary>Show every question and its answer key</summary><table class="t" style="margin-top:6px"><tr><th>#</th><th>Type</th><th>Points</th><th>TEKS</th><th>Cat.</th><th>Answer key</th><th>Question starts</th></tr>${td.items.map((it,i)=>`<tr><td><b>${i+1}</b></td><td class="rs">${esc(it.label||it.type)}</td><td class="n">${it.max}</td><td>${esc(it.teks)}</td><td>${it.cat==null?'':esc(it.cat)}</td><td class="k" title="${esc(it.disp)}">${esc(it.disp)}</td><td class="k rs" title="${esc(it.stem)}">${esc(it.stem)}</td></tr>`).join('')}</table></details>`;
-  h+=`<div class="row">${td&&!E.length?`<label class="sw"><input type="checkbox" id="pkShow" ${P.show?'checked':''}> Show on the practice list</label><span class="sp" style="flex:1"></span>`:''}
+  h+=`<div class="row">${td&&!E.length?`<label class="sw"><input type="checkbox" id="pkShow" ${P.show?'checked':''}> Show on the practice list${P.listed&&P.listed.archived?' (once it is brought back from the archive)':''}</label><span class="sp" style="flex:1"></span>`:''}
     <button class="btn" id="pkCancel">Cancel</button>${td&&!E.length?'<button class="btn" id="pkPrev">Preview</button>':''}<button class="btn pri" id="pkPub" ${can?'':'disabled'}>${P.exists?'Publish the new version':'Publish'}</button></div>
     ${E.length?'<p class="msg2 err">Fix the problems marked ✕ in test.js or the files, then add it again.</p>':!TP.files?'<p class="msg2">Publishing needs a GitHub token (see the top of this page).</p>':''}<div class="msg2" id="pkMsg"></div>`;
   box.innerHTML=h;
