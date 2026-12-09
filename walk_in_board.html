@@ -12,9 +12,10 @@
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Caveat:wght@500&family=Rubik:wght@700;800&family=Bangers&display=swap" rel="stylesheet">
 <style>
 /* Walk-in board · Spitzlberger Algebra 1
-   Left: the table of contents (a published Google Doc). Right: today's warm-up.
+   Top: the three steps (step 1 lists today's materials). Left: the table of contents (a published Google Doc), today's rows highlighted.
+   Right: today's warm-up (typed, filled from an Arcade question set, a picture, or a graph). Bottom: announcements.
    Saves to Google (Apps Script) so every computer shows the same board.
-   Clicker / keyboard: → PageDown Space = show answer · ← PageUp = hide · P teacher menu (asks the PIN: warm-ups, what you'll need, setup) · H hide/show contents
+   Clicker / keyboard: → PageDown Space = show answer · ← PageUp = hide · P teacher menu (asks the PIN: warm-ups, what you'll need, setup, Checkpoint, announcements) · H hide/show contents
    T timer · Q pen (1–6 colors, H highlighter, X eraser, Z undo, Delete clear) · W whiteboard · C NumWorks · D Desmos · Esc close · F fullscreen */
 :root{
   --board:#2B2B2B; --grid:rgba(255,255,255,.075); --chalk:#F2F0EA; --dust:#A9A6A0;
@@ -37,8 +38,8 @@ body{ background:var(--board); color:var(--chalk); font-family:var(--font-body);
 .bg text{ font-family:var(--font-chalk); fill:#fff; }
 .vignette{ position:fixed; inset:0; z-index:0; pointer-events:none; background:radial-gradient(120% 90% at 50% 40%, transparent 55%, rgba(0,0,0,.45)); }
 
-.main{ position:relative; z-index:1; height:1080px; display:flex; flex-direction:column; gap:15px; transition:margin-right .25s;
-  padding:19px 42px 60px; }
+.main{ position:relative; z-index:1; height:1080px; display:flex; flex-direction:column; gap:16px; transition:margin-right .25s;
+  padding:19px 42px 34px; }
 
 /* title bar */
 header{ display:flex; align-items:center; gap:31px; }
@@ -53,15 +54,20 @@ header{ display:flex; align-items:center; gap:31px; }
 .clock{ font-family:var(--font-display); font-weight:700; font-size:36px; color:var(--cheese); font-variant-numeric:tabular-nums; }
 
 /* the three things to do, in order */
-.todo{ list-style:none; margin:0; padding:0; display:flex; gap:31px; flex-wrap:wrap; counter-reset:t; }
-.todo li{ counter-increment:t; display:flex; align-items:center; gap:.55em; font-size:29px; font-weight:700; white-space:nowrap; }
-.todo li::before{ content:counter(t); display:grid; place-items:center; width:1.6em; height:1.6em; border-radius:50%;
+.todo{ list-style:none; margin:0; padding:0; display:flex; align-items:center; gap:34px; flex-wrap:nowrap; counter-reset:t; font-size:29px; }
+.todo.tight{ font-size:25px; gap:24px; }
+.todo.tighter{ font-size:22px; gap:18px; }
+.todo.iconsonly .chips li{ font-size:0; padding:.2em .45em; gap:0; } .todo.iconsonly .chips .ico{ width:30px; height:30px; }
+.todo > li{ counter-increment:t; display:flex; align-items:center; gap:.55em; font-size:1em; font-weight:700; white-space:nowrap; }
+.todo .grab{ display:flex; align-items:center; gap:.5em; }
+.todo .grab #step1{ margin-right:.1em; }
+.todo > li::before{ content:counter(t); display:grid; place-items:center; width:1.6em; height:1.6em; border-radius:50%;
   background:var(--sauce); color:var(--black); border:.12em solid var(--black); font-family:var(--font-display); font-weight:800; }
 
 .split{ flex:1; min-height:0; display:grid; grid-template-columns:minmax(0,1.45fr) minmax(0,1fr); gap:31px; }
 .panel{ min-height:0; background:var(--panel-glass); border:2px solid var(--panel-edge); border-radius:16px; display:flex; flex-direction:column; overflow:hidden;
   box-shadow:0 10px 40px rgba(0,0,0,.45); }
-.panel h2{ margin:0; padding:.5em .9em .4em; font-family:var(--font-display); font-weight:800; font-size:36px;
+.panel h2{ margin:0; padding:.42em .9em .34em; font-family:var(--font-display); font-weight:800; font-size:34px;
   display:flex; align-items:center; gap:.6em; border-bottom:2px solid var(--panel-edge); }
 .panel h2 .tools{ margin-left:auto; display:flex; gap:8px; }
 
@@ -72,12 +78,13 @@ header{ display:flex; align-items:center; gap:31px; }
 .empty{ position:absolute; inset:0; display:grid; place-items:center; text-align:center; padding:6%; background:transparent; color:var(--dust); font-size:27px; line-height:1.4; }
 .empty[hidden]{ display:none; }
 /* table of contents drawn by the board itself (crisp text, fills the panel at any zoom) */
-.tocn{ position:absolute; inset:0; overflow:auto; background:rgba(18,18,18,.55); --tz:1; font-size:calc(25px * var(--tz)); }
+.tocn{ position:absolute; inset:0; overflow:auto; background:rgba(18,18,18,.55); --tz:1; font-size:calc(31px * var(--tz)); scrollbar-width:none; }
+.tocn::-webkit-scrollbar{ display:none; }
 .tocn[hidden]{ display:none; }
 .toc-t{ width:100%; border-collapse:collapse; }
 .toc-t th{ position:sticky; top:0; z-index:1; background:#141414; color:var(--cheese); font-family:var(--font-display); font-weight:800;
-  font-size:.78em; letter-spacing:.06em; text-transform:uppercase; padding:.7em .9em; text-align:left; border-bottom:3px solid var(--sauce); }
-.toc-t td{ padding:.5em .9em; border-bottom:1px solid rgba(255,255,255,.1); line-height:1.3; vertical-align:middle; }
+  font-size:.62em; letter-spacing:.06em; text-transform:uppercase; padding:.6em 1em; text-align:left; border-bottom:3px solid var(--sauce); }
+.toc-t td{ padding:.42em .8em; border-bottom:1px solid rgba(255,255,255,.1); line-height:1.25; vertical-align:middle; }
 .toc-t .c-first{ width:5.2em; text-align:center; font-family:var(--font-display); font-weight:800; color:var(--sauce); }
 .toc-t th.c-first{ color:var(--cheese); }
 .toc-t .c-last{ width:6.4em; text-align:right; white-space:nowrap; color:var(--dust); font-variant-numeric:tabular-nums; }
@@ -87,7 +94,8 @@ header{ display:flex; align-items:center; gap:31px; }
 .toc-t tr.sec td{ background:var(--sec); color:#111; font-weight:800; }
 .toc-t tr.sec td.c-first, .toc-t tr.sec td.c-last, .toc-t tr.sec a{ color:#111; }
 /* newest entries: the whole row is highlighted (links included), like a highlighter across the line */
-.toc-t tr.newest td{ background:var(--cheese) !important; color:#111; font-weight:700; }
+.toc-t tr.newest td{ background:var(--cheese) !important; color:#111; font-weight:800; font-size:1.08em; padding-top:.5em; padding-bottom:.5em; }
+.toc-t tr.newest td.c-last{ font-family:var(--font-display); font-weight:800; }
 .toc-t tr.newest td.c-first, .toc-t tr.newest td.c-last, .toc-t tr.newest a{ color:#111; }
 .toc-t tr.newest a{ text-decoration-color:rgba(0,0,0,.55); }
 .toc-t tr.newest + tr.newest td{ border-top:1px solid rgba(0,0,0,.18); }
@@ -100,7 +108,7 @@ header{ display:flex; align-items:center; gap:31px; }
 /* Checkpoint screen (K): swaps the to-do list and panels for how to get on Checkpoint, with today's Session ID */
 .cp{ display:none; flex:1; min-height:0; grid-template-columns:minmax(0,1.25fr) minmax(0,1fr); gap:31px; }
 body.cpon .cp{ display:grid; }
-body.cpon .todo, body.cpon .needs, body.cpon .split{ display:none; }
+body.cpon .todo, body.cpon .split, body.cpon .news{ display:none; }
 .cp .panel h2{ background:var(--sauce); color:var(--black); border-bottom:3px solid var(--black); }
 .cpsteps{ list-style:none; margin:0; padding:40px 44px; display:flex; flex-direction:column; justify-content:space-evenly; flex:1; counter-reset:c; }
 .cpsteps li{ counter-increment:c; display:flex; align-items:center; gap:.7em; font-size:46px; font-weight:700; line-height:1.2; }
@@ -114,18 +122,37 @@ body.cpon .todo, body.cpon .needs, body.cpon .split{ display:none; }
 .cpid input:hover, .cpid input:focus{ border-color:var(--panel-edge); }
 .cpid input::placeholder{ color:var(--dust); font-size:48px; letter-spacing:0; text-transform:none; }
 .cpid p{ margin:0; font-size:30px; line-height:1.35; color:var(--dust); }
-.wbody{ flex:1; min-height:0; overflow:auto; padding:27px 35px; display:flex; flex-direction:column; gap:15px; }
-.prompt{ margin:0; font-size:41px; line-height:1.35; white-space:pre-wrap; overflow-wrap:anywhere; }
-.wimg{ max-width:100%; max-height:410px; object-fit:contain; align-self:flex-start; border-radius:8px; background:#fff; }
-.choices{ list-style:none; margin:0; padding:0; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:11px 1.4vw; }
-.choices li{ display:flex; gap:.6em; align-items:baseline; font-size:37px; padding:.25em .45em; border-radius:10px; }
+.wbody{ --wz:1; flex:1; min-height:0; overflow:hidden; padding:24px 32px; display:flex; flex-direction:column; gap:calc(16px * var(--wz)); }
+.wtop{ display:flex; gap:22px; align-items:flex-start; }
+.wtop .prompt{ flex:1; min-width:0; }
+.wtop.stack{ flex-direction:column; align-items:stretch; } .wtop.stack .wgraph{ align-self:center; width:calc(300px * var(--wz)); }
+.prompt{ margin:0; font-size:calc(41px * var(--wz)); line-height:1.32; white-space:pre-wrap; overflow-wrap:break-word; text-wrap:pretty; }
+.nb, .wbody .wb-eq{ white-space:nowrap; }
+.wimg{ max-width:100%; max-height:calc(410px * var(--wz)); object-fit:contain; align-self:flex-start; border-radius:8px; background:#fff; }
+.wgraph{ flex:none; width:calc(330px * var(--wz)); height:auto; display:block; border-radius:14px; }
+.wgraph svg{ width:100%; height:auto; display:block; }
+.choices{ list-style:none; margin:0; padding:0; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:calc(10px * var(--wz)) 24px; }
+.choices.one{ grid-template-columns:minmax(0,1fr); }
+.choices li{ display:flex; gap:.6em; align-items:baseline; font-size:calc(37px * var(--wz)); line-height:1.25; padding:.2em .45em; border-radius:10px; text-wrap:pretty; }
 .choices li .n{ font-family:var(--font-display); font-weight:800; color:var(--sauce); min-width:1.1em; }
 .choices li.right{ background:var(--cheese); color:var(--black); }
 .choices li.right .n{ color:var(--black); }
-.answer{ margin-top:auto; font-size:37px; font-weight:700; color:var(--cheese); white-space:pre-wrap; }
+.answer{ margin-top:auto; font-size:calc(35px * var(--wz)); line-height:1.28; font-weight:700; color:var(--cheese); white-space:pre-wrap; text-wrap:pretty; }
+/* question-set markup (fractions, colored numbers) shown on the dark board */
+.wbody .wb-fr{ display:inline-flex; flex-direction:column; align-items:center; vertical-align:middle; font-size:.78em; line-height:1.05; margin:0 .08em; }
+.wbody .wb-fr > span:first-child{ border-bottom:.08em solid currentColor; padding:0 .12em; }
+.wbody .c-m{ color:#FF6B5B; font-weight:700; } .wbody .c-b{ color:#4CC9F0; font-weight:700; } .wbody .c-x{ color:#2DE2C8; font-weight:700; }
+.wbody .c-pt, .wbody .c-ans{ color:var(--cheese); font-weight:700; }
+.choices li.right .c-m, .choices li.right .c-b, .choices li.right .c-x, .choices li.right .c-pt{ color:var(--black); }
 .answer[hidden]{ display:block !important; visibility:hidden; }
-.cue{ margin-top:auto; color:var(--dust); font-size:21px; }
-.answer:not([hidden]) + .cue{ display:none; }
+.cue{ margin-top:auto; color:var(--dust); font-size:22px; }
+.wbody.measure .answer, .wbody.measure .cue{ margin-top:0; }
+.pop .choices li.right{ animation:pickIn .45s ease-out both; }
+.pop .answer{ animation:ansIn .5s ease-out both; }
+@keyframes pickIn{ from{ transform:scale(.94); opacity:.3; } to{ transform:none; opacity:1; } }
+@keyframes ansIn{ from{ transform:translateY(12px); opacity:0; } to{ transform:none; opacity:1; } }
+@media (prefers-reduced-motion:reduce){ .pop .choices li.right, .pop .answer{ animation:none; } }
+.answer:not([hidden]) + .cue{ visibility:hidden; }
 
 /* buttons: big enough for a touch board */
 button{ font:inherit; font-size:19px; font-weight:700; color:var(--chalk); background:#2E2E2E; border:2px solid var(--panel-edge);
@@ -145,6 +172,7 @@ button.pri:hover{ background:#ff6a3a; }
 .corner:has(.status[data-s="warn"]){ opacity:1; }
 
 /* dialogs */
+#dlgEdit{ width:min(1240px,96vw); }
 dialog{ border:2px solid var(--sauce); border-radius:16px; padding:0; width:min(900px,94vw); max-height:92vh; background:var(--panel); color:var(--chalk); box-shadow:0 24px 80px rgba(0,0,0,.6); }
 dialog::backdrop{ background:rgba(0,0,0,.65); }
 .dlg{ padding:26px 30px; display:flex; flex-direction:column; gap:14px; overflow:auto; max-height:92vh; }
@@ -157,34 +185,67 @@ dialog::backdrop{ background:rgba(0,0,0,.65); }
 .row{ display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
 .days{ display:flex; gap:6px; flex-wrap:wrap; }
 .days button[aria-pressed="true"]{ background:var(--chalk); color:var(--black); border-color:var(--chalk); }
+/* week planner: Mon–Fri cards at the top of the warm-up editor */
+.week{ display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:10px; }
+.week button{ display:flex; flex-direction:column; align-items:stretch; gap:6px; text-align:left; border-radius:14px; padding:10px 12px; min-height:128px; font-weight:400; }
+.week button .wd{ display:flex; align-items:center; gap:8px; font-family:var(--font-display); font-weight:800; font-size:20px; }
+.week button .wd .tag{ margin-left:auto; font-family:var(--font-body); font-size:13px; font-weight:700; color:var(--dust); }
+.week button .wq{ font-size:15px; line-height:1.3; color:var(--chalk); display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
+.week button .wq.none{ color:var(--dust); font-style:normal; }
+.week button.today .wd::after{ content:""; width:9px; height:9px; border-radius:50%; background:var(--sauce); order:-1; }
+.week button[aria-pressed="true"]{ background:#2B2B2B; border-color:var(--cheese); box-shadow:inset 0 0 0 1px var(--cheese); }
 .ch4{ display:grid; grid-template-columns:1fr 1fr; gap:8px; }
 .drop{ border:2px dashed var(--panel-edge); border-radius:10px; padding:12px; color:var(--dust); font-size:15px; display:flex; gap:12px; align-items:center; }
 .drop img{ max-height:90px; border-radius:6px; background:#fff; }
 .msg{ color:var(--cheese); font-weight:700; min-height:1.2em; margin:0; }
 
 /* what you'll need today */
-.needs{ display:flex; align-items:center; gap:18px; flex-wrap:wrap; }
-.needs[hidden]{ display:none; }
-.needs h2{ margin:0; font-family:var(--font-display); font-weight:800; font-size:27px; color:var(--cheese); white-space:nowrap; }
-.needs ul{ list-style:none; margin:0; padding:0; display:flex; gap:14px; flex-wrap:wrap; }
-.needs li{ display:flex; align-items:center; gap:.4em; font-size:26px; font-weight:700; padding:.22em .75em .22em .5em;
-  border:2px solid var(--cheese); border-radius:999px; background:rgba(0,0,0,.45); white-space:nowrap; }
-.needs li .ic{ font-size:1.15em; line-height:1; }
+.chips{ list-style:none; margin:0; padding:0; display:flex; gap:10px; }
+.chips[hidden]{ display:none; }
+.chips li{ display:inline-flex; align-items:center; gap:.35em; font-size:.88em; font-weight:700; line-height:1; padding:.26em .7em .26em .42em;
+  border:2px solid var(--cheese); border-radius:999px; background:rgba(0,0,0,.5); white-space:nowrap; }
+.ico{ flex:none; width:1.3em; height:1.3em; display:block; overflow:visible; }
+
+/* announcements along the bottom */
+.news{ flex:none; display:flex; align-items:center; gap:18px; min-height:74px; padding:0 26px 0 18px; border-radius:16px;
+  background:var(--cheese); color:var(--black); box-shadow:0 10px 40px rgba(0,0,0,.45); overflow:hidden; }
+.news[hidden]{ display:none; }
+.news .ico{ width:52px; height:52px; }
+.news .items{ flex:1; min-width:0; display:flex; align-items:center; gap:0; font-size:36px; font-weight:700; line-height:1.15; }
+.news .item{ flex:none; white-space:nowrap; transition:opacity .4s; }
+.news .item:only-child{ flex:0 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; }
+.news .item + .item::before{ content:""; display:inline-block; width:.32em; height:.32em; border-radius:50%; background:var(--black); margin:0 .8em; vertical-align:.2em; }
+.news .item.fade{ opacity:0; }
+.news .pager{ flex:none; font-family:var(--font-display); font-weight:800; font-size:22px; opacity:.7; }
+/* announcements editor */
+.nrow{ display:grid; grid-template-columns:1fr 190px auto auto; gap:8px; align-items:center; }
+.nrow .cd{ display:flex; flex-direction:row; align-items:center; gap:6px; font-size:15px; font-weight:700; white-space:nowrap; }
+.nrow .cd input{ width:20px; height:20px; accent-color:var(--cheese); }
+.news .when{ display:inline-block; margin-left:.4em; font-family:var(--font-display); font-weight:800; }
+.news .when.soon{ padding:0 .3em; border-radius:6px; background:var(--black); color:var(--cheese); }
+.nrow input[type=date]{ color-scheme:dark; }
 
 /* hide the table of contents (T): warm-up takes the whole board */
 body.no-toc .toc, body.no-toc .todo .step-toc{ display:none; }
 body.no-toc .split{ grid-template-columns:minmax(0,1fr); }
-body.no-toc .prompt{ font-size:56px; }
-body.no-toc .choices li, body.no-toc .answer{ font-size:50px; }
+body.no-toc .prompt{ font-size:calc(56px * var(--wz)); }
+body.no-toc .choices li, body.no-toc .answer{ font-size:calc(50px * var(--wz)); }
+body.no-toc .wgraph{ width:calc(480px * var(--wz)); }
 body.no-toc .wimg{ max-height:497px; }
 
 /* need-today picker */
 .pick{ display:grid; grid-template-columns:repeat(auto-fill,minmax(190px,1fr)); gap:8px; }
 .pick button{ display:flex; align-items:center; gap:.5em; justify-content:flex-start; border-radius:12px; padding:.5em .8em; font-size:18px; min-height:54px; text-align:left; }
-.pick button .box{ flex:none; width:1.2em; height:1.2em; border:2px solid var(--dust); border-radius:5px; display:grid; place-items:center; font-size:.85em; }
+.pick button .box{ flex:none; width:24px; height:24px; border:2px solid var(--dust); border-radius:6px; display:grid; place-items:center; }
+.pick button .box svg{ width:16px; height:16px; display:none; }
+.pick button .ico{ width:28px; height:28px; }
 .pick button[aria-pressed="true"]{ border-color:var(--cheese); background:rgba(255,194,46,.14); }
 .pick button[aria-pressed="true"] .box{ background:var(--cheese); border-color:var(--cheese); color:var(--black); }
-.pick button[aria-pressed="true"] .box::after{ content:"✓"; font-weight:800; }
+.pick button[aria-pressed="true"] .box svg{ display:block; }
+.fromset{ border:2px solid var(--panel-edge); border-radius:14px; padding:12px 14px; display:flex; flex-direction:column; gap:10px; }
+.fromset select, .dlg select{ font:inherit; font-size:18px; color:var(--chalk); background:#121212; border:2px solid var(--panel-edge); border-radius:10px; padding:8px 10px; }
+.gprev{ width:170px; flex:none; }
+.gprev svg{ width:100%; height:auto; display:block; }
 .pick .rm{ margin-left:auto; color:var(--dust); font-size:14px; padding:0 .3em; }
 
 /* live calculators: NumWorks (C) docks on the right, Desmos (D) opens wide */
@@ -393,15 +454,11 @@ body.nw-open #stage .tmr-chip{ left:905px; }
       <div class="clock" id="clock" aria-label="Current time"></div>
     </div>
   </header>
-  <ol class="todo">
-    <li id="step1">Grab your journal and materials</li>
+  <ol class="todo" id="todo">
+    <li class="grab"><span id="step1">Grab your journal and materials</span><ul class="chips" id="needList" hidden aria-label="What you'll need today"></ul></li>
     <li class="step-toc">Update your table of contents</li>
     <li>Answer the warm-up</li>
   </ol>
-  <section class="needs" id="needs" hidden aria-label="What you'll need today">
-    <h2>What you'll need today</h2>
-    <ul id="needList"></ul>
-  </section>
   <div class="split">
     <section class="panel toc">
       <h2>Table of contents
@@ -418,6 +475,11 @@ body.nw-open #stage .tmr-chip{ left:905px; }
       <div class="wbody" id="wbody"></div>
     </section>
   </div>
+  <section class="news" id="news" hidden aria-label="Announcements">
+    <svg class="ico" viewBox="0 0 48 48" aria-hidden="true"><path d="M8 19h7l17-9v28l-17-9H8z" fill="#0A0A0A"/><path d="M14 29l3 10h5l-3-10" fill="#0A0A0A"/><path d="M37 17c3 2 3 12 0 14" stroke="#0A0A0A" stroke-width="3.5" fill="none" stroke-linecap="round"/></svg>
+    <div class="items" id="newsItems"></div>
+    <span class="pager" id="newsPager"></span>
+  </section>
   <div class="cp" id="cp">
     <section class="panel">
       <h2>Today: Checkpoint</h2>
@@ -505,8 +567,19 @@ body.nw-open #stage .tmr-chip{ left:905px; }
 <dialog id="dlgMenu">
   <form method="dialog" class="dlg">
     <h3>Teacher menu</h3>
-    <div class="row"><button type="button" class="pri" data-open="edit">1 · Warm-ups</button><button type="button" class="pri" data-open="needs">2 · What you'll need</button><button type="button" class="pri" data-open="setup">3 · Setup</button><button type="button" class="pri" data-open="cp">4 · Checkpoint</button></div>
+    <div class="row"><button type="button" class="pri" data-open="edit">1 · Warm-ups</button><button type="button" class="pri" data-open="needs">2 · What you'll need</button><button type="button" class="pri" data-open="setup">3 · Setup</button><button type="button" class="pri" data-open="cp">4 · Checkpoint</button><button type="button" class="pri" data-open="news">5 · Announcements</button></div>
     <div class="row"><button value="cancel">Close</button></div>
+  </form>
+</dialog>
+
+<dialog id="dlgNews">
+  <form method="dialog" class="dlg">
+    <h3>Announcements</h3>
+    <p class="hint" style="margin:0">Shown along the bottom of the board. Give one a date and it counts down on its own (Thursday, then TOMORROW, then TODAY) and goes away after that day. Untick "Count down" to just hide it after the date.</p>
+    <div id="newsRows" style="display:flex;flex-direction:column;gap:8px"></div>
+    <div class="row"><button type="button" id="addNews">+ Add an announcement</button></div>
+    <p class="msg" id="newsMsg" role="status"></p>
+    <div class="row"><button type="button" class="pri" id="saveNews">Save</button><button value="cancel">Close without saving</button></div>
   </form>
 </dialog>
 
@@ -539,7 +612,7 @@ body.nw-open #stage .tmr-chip{ left:905px; }
         <span class="hint">Leave blank to use the address built into this file.</span>
       </label>
     </details>
-    <p class="hint" style="margin:0"><b>Table of contents status:</b> <span id="tocInfo"></span><br>Board version 2026-10-24</p>
+    <p class="hint" style="margin:0"><b>Table of contents status:</b> <span id="tocInfo"></span><br>Board version 2026-12-09</p>
     <p class="msg" id="setupMsg" role="status"></p>
     <div class="row"><button type="button" class="pri" id="saveSetup">Save setup</button><button value="cancel">Cancel</button></div>
   </form>
@@ -549,7 +622,11 @@ body.nw-open #stage .tmr-chip{ left:905px; }
 <dialog id="dlgEdit">
   <form method="dialog" class="dlg" id="editForm">
     <h3>Warm-ups for the week</h3>
-    <div class="days" id="dayBtns" role="group" aria-label="Day"></div>
+    <div class="week" id="dayBtns" role="group" aria-label="Pick a day to edit"></div>
+    <div class="fromset">
+      <span style="font-weight:700;font-size:17px">Fill from an Arcade question set <span class="hint">(you can still edit anything it fills)</span></span>
+      <div class="row"><select id="qSet" aria-label="Question set"><option value="">Loading sets…</option></select><select id="qTopic" aria-label="Topic"></select><button type="button" id="qFill">Fill this day</button><button type="button" id="qAgain" hidden>Another one</button><button type="button" id="qEmpty">Fill empty days</button><button type="button" id="qWeek">Fill the whole week</button></div>
+    </div>
     <label>Question<textarea id="fPrompt" placeholder="What is the slope of the line through (1, 2) and (3, 8)?"></textarea></label>
     <div>
       <span style="font-weight:700;font-size:17px">Choices <span class="hint">(optional; leave blank for an open response)</span></span>
@@ -559,6 +636,11 @@ body.nw-open #stage .tmr-chip{ left:905px; }
     </div>
     <label>Answer shown on the click<input id="fAnswer" placeholder="2.  m = 3"></label>
     <label>Correct choice number <span class="hint">(highlights that choice when the answer shows)</span><input id="fRight" inputmode="numeric" placeholder="2"></label>
+    <div class="row" style="align-items:flex-start;flex-wrap:nowrap">
+      <label style="flex:1">Graph <span class="hint">(optional; one equation or point per line, like y = 2x + 3, 3x + 2y = 8, x = 4 or (1, 3). Drawn on white graph paper.)</span><textarea id="fGraph" style="min-height:70px" placeholder="y = 2x + 3&#10;y = 2x - 1"></textarea>
+        <span class="row" style="gap:8px;font-weight:400;font-size:16px">Grid from −<select id="fWin"><option>5</option><option>6</option><option selected>10</option><option>15</option><option>20</option></select> to the same number</span></label>
+      <div class="gprev" id="gPrev" aria-hidden="true"></div>
+    </div>
     <div class="drop" id="drop" tabindex="0">Paste or drop a picture of the problem here (a screenshot works). <img id="fImg" alt="" hidden><button type="button" id="rmImg" hidden>Remove picture</button></div>
     <details>
       <summary>Import a week from Claude</summary>
@@ -596,7 +678,7 @@ const SAVE_URL = "https://script.google.com/macros/s/AKfycbx639KsczdlRGLuWguhvJO
 
   /* shared state (synced to Google): warm-ups + table of contents link.
      Per-computer: zoom, PIN, cached copy. Older boards' saved warm-ups carry over. */
-  const tidy = d => ({ warmups: d.warmups || {}, docUrl: d.docUrl || "", needs: d.needs || {}, extraNeeds: d.extraNeeds || [] });
+  const tidy = d => ({ warmups: d.warmups || {}, docUrl: d.docUrl || "", needs: d.needs || {}, extraNeeds: d.extraNeeds || [], news: d.news || [] });
   let state = tidy(local.get("state", null) || { warmups: local.get("warmups", {}), docUrl: local.get("docUrl", "") });
   let stamp = local.get("stamp", 0);
   let pending = local.get("pending", false);
@@ -625,7 +707,7 @@ const SAVE_URL = "https://script.google.com/macros/s/AKfycbx639KsczdlRGLuWguhvJO
       const hasData = d.warmups || d.docUrl || d.needs;
       if(hasData && j.updated !== stamp && !document.querySelector("dialog[open]")){
         state = tidy(d);
-        stamp = j.updated; cache(); loadDoc(); render(); renderNeeds();
+        stamp = j.updated; cache(); loadDoc(); render(); renderNeeds(); renderNews();
       }
       if(!hasData && (Object.keys(state.warmups || {}).length || state.docUrl)){ pending = true; cache(); await push(); }
       idleStatus();
@@ -649,12 +731,12 @@ const SAVE_URL = "https://script.google.com/macros/s/AKfycbx639KsczdlRGLuWguhvJO
 
   /* date + clock */
   const today = () => { const d = new Date().getDay(); return DAYS[d - 1] || "Mon"; };
-  let lastDay = today();
+  let lastDay = today(), lastDayKey = new Date().toDateString();
   function tick(){
     const n = new Date();
     $("date").textContent = n.toLocaleDateString(undefined, document.body.classList.contains("nw-open") ? { weekday:"short", month:"short", day:"numeric" } : { weekday:"long", month:"long", day:"numeric" });
     $("clock").textContent = n.toLocaleTimeString(undefined, { hour:"numeric", minute:"2-digit" });
-    if(today() !== lastDay){ lastDay = today(); shown = false; render(); renderNeeds(); applyToc(); }
+    if(n.toDateString() !== lastDayKey){ lastDayKey = n.toDateString(); lastDay = today(); shown = false; render(); renderNeeds(); renderNews(); applyToc(); if(tocMode === "native") fetchToc(true); }
   }
   tick(); setInterval(tick, 15000);
 
@@ -721,8 +803,29 @@ const SAVE_URL = "https://script.google.com/macros/s/AKfycbx639KsczdlRGLuWguhvJO
     box.innerHTML = out; box.hidden = false; box.style.setProperty("--tz", tz);
     $("doc").hidden = true; $("doc").removeAttribute("src"); tocMode = "native";
     box.scrollTop = jumpToNewest ? box.scrollHeight : keep;   // newest lessons are at the bottom
+    if(jumpToNewest) snapToc();
     return true;
   }
+  /* line the top up with a whole row, so no half-cut row peeks out under the column titles */
+  function snapToc(){
+    const box = $("tocNative"), th = box.querySelector("thead"), headH = th ? th.offsetHeight : 0;
+    const rows = [...box.querySelectorAll("tbody tr")]; if(!rows.length) return;
+    let pad = box.querySelector(".tocpad"); if(!pad){ pad = document.createElement("div"); pad.className = "tocpad"; box.appendChild(pad); }
+    pad.style.height = "0px";
+    const atEnd = box.scrollTop + box.clientHeight >= box.scrollHeight - 8;
+    if(atEnd) box.scrollTop = box.scrollHeight;
+    const top = box.scrollTop + headH, r = rows.find(tr => tr.offsetTop >= top - 1); if(!r) return;
+    const want = Math.max(0, r.offsetTop - headH), max = box.scrollHeight - box.clientHeight;
+    if(want > max) pad.style.height = (want - max) + "px";   // a little room under the last row so the top row lines up
+    box.scrollTop = want;
+  }
+  let tocFollow = true;   // the teacher hasn't scrolled up, so today's rows stay at the bottom
+  /* only a hand on the list (wheel, finger) turns this off; it turns back on when they scroll back to the bottom */
+  const tocHand = () => setTimeout(() => { const b = $("tocNative"), rows = b.querySelectorAll("tbody tr"), last = rows[rows.length - 1];
+    tocFollow = !last || last.offsetTop + last.offsetHeight <= b.scrollTop + b.clientHeight + 2; }, 250);
+  ["wheel", "touchend"].forEach(ev => $("tocNative").addEventListener(ev, tocHand, { passive:true }));
+  function keepTocEnd(){ if(tocMode === "native" && tocFollow){ const b = $("tocNative"); b.scrollTop = b.scrollHeight; snapToc(); } }
+  if(document.fonts) document.fonts.ready.then(() => setTimeout(keepTocEnd, 50));
   let tocInfo = "Not checked yet.";
   async function fetchToc(jump){
     const src = tocSource(state.docUrl), url = serverUrl();
@@ -766,7 +869,7 @@ const SAVE_URL = "https://script.google.com/macros/s/AKfycbx639KsczdlRGLuWguhvJO
     if(tocMode === "native"){
       const box = $("tocNative"), atEnd = box.scrollTop + box.clientHeight >= box.scrollHeight - 8;
       tz = Math.min(2.5, Math.max(.6, Math.round((tz + dir) * 10) / 10)); local.set("tocZoom", tz); box.style.setProperty("--tz", tz);
-      if(atEnd) box.scrollTop = box.scrollHeight;            // keep the newest lessons in view
+      if(atEnd){ box.scrollTop = box.scrollHeight; snapToc(); }   // keep the newest lessons in view
     }
     else { zoom = Math.min(3, Math.max(.6, Math.round((zoom + dir) * 10) / 10)); local.set("zoom", zoom); fitDoc(); }
   }
@@ -781,23 +884,228 @@ const SAVE_URL = "https://script.google.com/macros/s/AKfycbx639KsczdlRGLuWguhvJO
 
   /* warm-up */
   const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;" }[c]));
+  /* keep math together: "y = 2x + 3" and "(2, −1)" never break across lines */
+  const OPS = /^(=|\+|−|-|<|>|≤|≥|×|÷|·|≠|≈)$/;
+  /* group words joined by math signs into one no-break piece; works on typed text and on question-set markup */
+  function nbGroup(toks){                       // toks: [{h: html, t: text, sp: true for spaces}]
+    const out = []; let run = [];
+    const words = r => r.filter(x => !x.sp);
+    const flush = () => { if(run.length){ const j = run.map(x => x.h).join(""); out.push(words(run).length > 1 ? '<span class="nb">' + j + '</span>' : j); run = []; } };
+    const dropTrail = () => { const tail = []; while(run.length && run[run.length - 1].sp) tail.unshift(run.pop()); flush(); tail.forEach(x => out.push(x.h)); };
+    for(const w of toks){
+      if(w.sp){ (run.length ? run : out).push(run.length ? w : w.h); continue; }
+      const ws = words(run), prev = ws[ws.length - 1];
+      const openParen = prev && /^\([^)]*$/.test(prev.t);
+      const joinable = run.length && (OPS.test(w.t) || (prev && OPS.test(prev.t)) || openParen);
+      if(!joinable) dropTrail();
+      run.push(w);
+    }
+    dropTrail();
+    return out.join("");
+  }
+  function mathText(s){
+    return String(s ?? "").split("\n").map(line => nbGroup(line.split(/( +)/).filter(x => x !== "").map(x => ({ h: esc(x), t: x, sp: !x.trim() })))).join("\n");
+  }
+  function mathHtml(html){
+    const d = document.createElement("div"); d.innerHTML = html; const toks = [];
+    const add = k => { const last = toks[toks.length - 1];   // pieces with no space between them are one word ("−" + a fraction)
+      if(last && !last.sp && !k.sp && !last.br){ last.h += k.h; last.t += k.t; } else toks.push(k); };
+    d.childNodes.forEach(n => {
+      if(n.nodeType === 3) n.textContent.split(/( +)/).filter(x => x !== "").forEach(x => add({ h: esc(x), t: x, sp: !x.trim() }));
+      else if(n.nodeName === "BR") toks.push({ h: "<br>", t: "\n", sp: true, br: true });
+      else add({ h: n.outerHTML, t: n.textContent.trim(), sp: false });
+    });
+    return nbGroup(toks);
+  }
+  /* a question filled from an Arcade set keeps its fractions and colors until the text is edited */
+  const plainOf = hh => { const d = document.createElement("div"); d.innerHTML = String(hh || "").replace(/<span class="[a-z]+-fr"><span>(.*?)<\/span><span>(.*?)<\/span><\/span>/g, "$1/$2"); return d.textContent.replace(/\s+/g, " ").trim(); };
+  const safeHtml = hh => String(hh || "").replace(/<(?!\/?(span|b|i|sup|sub|br)\b)[^>]*>/gi, "").replace(/\son\w+=("[^"]*"|'[^']*'|[^\s>]*)/gi, "").replace(/(href|src)=/gi, "x-$1=");
   function render(){
     const w = (state.warmups || {})[today()] || {};
     const ch = (w.choices || []).filter(c => String(c).trim());
     const body = $("wbody");
-    if(!w.prompt && !w.image){
+    if(!w.prompt && !w.image && !w.graph && !w.visual){
       body.innerHTML = '<p class="prompt" style="color:var(--dust)">No warm-up for ' + today() + ' yet.</p>';
       return;
     }
+    const H = w.html || {};
+    const same = (txt, html) => html && plainOf(html) === String(txt || "").replace(/\s+/g, " ").trim();
+    const show = (txt, html) => same(txt, html) ? mathHtml(safeHtml(html)) : mathText(txt);
+    const pic = w.graph ? graphSVG(w.graph, w.win) : (w.visual && w.visual.startsWith("<svg") ? w.visual.replace(/<script[\s\S]*?<\/script>/gi, "").replace(/\son\w+=/gi, " x=") : "");
     body.innerHTML =
-      (w.prompt ? '<p class="prompt">' + esc(w.prompt) + '</p>' : "") +
+      '<div class="wtop">' + (w.prompt ? '<p class="prompt">' + show(w.prompt, H.prompt) + '</p>' : '<span style="flex:1"></span>') +
+        (pic ? '<div class="wgraph">' + pic + '</div>' : "") + '</div>' +
       (w.image ? '<img class="wimg" src="' + esc(w.image) + '" alt="Warm-up problem">' : "") +
-      (ch.length ? '<ol class="choices">' + ch.map((c, i) => '<li data-i="' + (i + 1) + '"><span class="n">' + (i + 1) + '</span><span' + (String(c).length <= 14 ? ' style="white-space:nowrap"' : '') + '>' + esc(c) + '</span></li>').join("") + '</ol>' : "") +
-      '<p class="answer" id="ans"' + (shown ? "" : " hidden") + '>' + esc(w.answer || "") + '</p>' +
+      (ch.length ? '<ol class="choices">' + ch.map((c, i) => '<li data-i="' + (i + 1) + '"><span class="n">' + (i + 1) + '</span><span class="ct">' + show(c, (H.choices || [])[i]) + '</span></li>').join("") + '</ol>' : "") +
+      '<p class="answer" id="ans"' + (shown ? "" : " hidden") + '>' + show(w.answer || "", H.answer) + '</p>' +
       '<p class="cue">Work silently. The answer shows when class starts.</p>';
     body.querySelectorAll(".choices li").forEach(li => li.classList.toggle("right", shown && +li.dataset.i === +w.right));
+    fitWarm();
   }
-  function reveal(on){ shown = on; render(); }
+  /* size the warm-up to its panel: two columns of choices when each fits on one line, else one column; shrink only if it would spill */
+  function warmFits(body){
+    const kids = [...body.children].filter(c => c.getClientRects().length), last = kids[kids.length - 1]; if(!last) return true;
+    const b = body.getBoundingClientRect(), l = last.getBoundingClientRect(), pad = 24 * (b.height / body.offsetHeight || 1);
+    return l.bottom <= b.bottom - pad + 1;
+  }
+  function fitWarm(){
+    const body = $("wbody"), ol = body.querySelector(".choices"); body.classList.add("measure");
+    const lis = ol ? [...ol.querySelectorAll(".ct")] : [];
+    const wraps = () => lis.some(s => s.getClientRects().length > 1 || s.offsetHeight > parseFloat(getComputedStyle(s).lineHeight) * 1.4);
+    const top = body.querySelector(".wtop"); if(top) top.classList.toggle("stack", body.clientWidth < 640);
+    const zMax = body.querySelector(".wgraph, .wimg") ? 1.2 : 1.4;   // a short question grows into the empty panel
+    for(let z = zMax; z >= .55; z = Math.round((z - .05) * 100) / 100){
+      body.style.setProperty("--wz", z);
+      if(ol){ ol.classList.remove("one"); if(wraps()) ol.classList.add("one"); }
+      if(warmFits(body)) break;
+    }
+    body.classList.remove("measure");
+  }
+  addEventListener("resize", () => setTimeout(fitWarm, 50));
+  if(document.fonts) document.fonts.ready.then(() => { fitWarm(); fitTodo(); });
+
+  /* ---------- graph warm-ups: equations drawn on white graph paper ---------- */
+  function parseExpr(src){
+    const s = String(src).replace(/[−–]/g, "-").replace(/[×·]/g, "*").replace(/÷/g, "/").replace(/\s+/g, "").toLowerCase();
+    let i = 0;
+    const peek = () => s[i], eat = c => { if(s[i] === c){ i++; return true; } return false; };
+    function expr(){ let f = term(); for(;;){ if(eat("+")){ const a = f, b = term(); f = v => a(v) + b(v); } else if(eat("-")){ const a = f, b = term(); f = v => a(v) - b(v); } else return f; } }
+    function term(){ let f = unary(); for(;;){
+      if(eat("*")){ const a = f, b = unary(); f = v => a(v) * b(v); }
+      else if(eat("/")){ const a = f, b = unary(); f = v => a(v) / b(v); }
+      else if(peek() && /[0-9.xy(s]/.test(peek())){ const a = f, b = power(); f = v => a(v) * b(v); }   // 2x, 3(x-1), 2sqrt(x)
+      else return f; } }
+    function unary(){ if(eat("-")){ const a = unary(); return v => -a(v); } if(eat("+")) return unary(); return power(); }
+    function power(){ const b = atom(); if(eat("^")){ const e = unary(); return v => Math.pow(b(v), e(v)); } return b; }
+    function atom(){
+      const c = peek();
+      if(c === "("){ i++; const e = expr(); if(!eat(")")) throw 0; return e; }
+      if(c === "|"){ i++; const e = expr(); if(!eat("|")) throw 0; return v => Math.abs(e(v)); }
+      if(c === "x"){ i++; return v => v.x; }
+      if(c === "y"){ i++; return v => v.y; }
+      if(s.startsWith("sqrt", i)){ i += 4; const a = atom(); return v => Math.sqrt(a(v)); }
+      const m = s.slice(i).match(/^\d*\.?\d+/); if(m){ i += m[0].length; const k = +m[0]; return () => k; }
+      throw 0;
+    }
+    const f = expr(); if(i !== s.length) throw 0; return f;
+  }
+  /* one line → {kind:"pt", x, y} or {kind:"fn", f(x)} or {kind:"vx", x} */
+  function parseGraphLine(line){
+    const L = line.trim().replace(/^[a-z]\(x\)\s*=/i, "y ="); if(!L) return null;
+    let m = L.replace(/[−–]/g, "-").match(/^\(\s*(-?\d*\.?\d+)\s*,\s*(-?\d*\.?\d+)\s*\)$/);
+    if(m) return { kind:"pt", x:+m[1], y:+m[2] };
+    const parts = L.split(/=|≤|≥|<|>/); if(parts.length !== 2) return null;
+    try{
+      const A = parseExpr(parts[0]), B = parseExpr(parts[1]), G = (x, y) => A({ x, y }) - B({ x, y });
+      const hasY = /y/i.test(L), hasX = /x/i.test(L);
+      if(hasY){
+        const linear = [-3, 0, 2.5].every(x => { const g0 = G(x, 0), g1 = G(x, 1), g2 = G(x, 2); return Math.abs((g2 - g1) - (g1 - g0)) < 1e-9 && Math.abs(g1 - g0) > 1e-12; });
+        if(!linear) return null;
+        return { kind:"fn", f: x => { const g0 = G(x, 0), g1 = G(x, 1); return -g0 / (g1 - g0); } };
+      }
+      if(hasX){ const g0 = G(0, 0), g1 = G(1, 0); if(Math.abs(g1 - g0) < 1e-12) return null; return { kind:"vx", x: -g0 / (g1 - g0) }; }
+    }catch(e){ return null; }
+    return null;
+  }
+  const GCOL = ["#E0262B", "#0A84C2", "#1E9E4A", "#8E44AD"];
+  function graphSVG(text, win){
+    const W = Math.max(2, Math.min(30, +win || 10)), S = 400, u = S / (2 * W), X = x => (x + W) * u, Y = y => (W - y) * u, f1 = v => v.toFixed(1);
+    const step = W <= 10 ? 1 : W <= 20 ? 2 : 5, lab = W <= 5 ? 1 : W <= 10 ? 2 : W <= 20 ? 5 : 10;
+    let g = '<rect x="0" y="0" width="' + S + '" height="' + S + '" rx="14" fill="#FFFFFF"/>';
+    for(let k = -W; k <= W; k += step){ if(k === 0) continue; g += '<line x1="' + f1(X(k)) + '" y1="0" x2="' + f1(X(k)) + '" y2="' + S + '" stroke="#C9D1DD" stroke-width="1.5"/><line x1="0" y1="' + f1(Y(k)) + '" x2="' + S + '" y2="' + f1(Y(k)) + '" stroke="#C9D1DD" stroke-width="1.5"/>'; }
+    g += '<line x1="' + f1(X(0)) + '" y1="0" x2="' + f1(X(0)) + '" y2="' + S + '" stroke="#1C2130" stroke-width="3"/><line x1="0" y1="' + f1(Y(0)) + '" x2="' + S + '" y2="' + f1(Y(0)) + '" stroke="#1C2130" stroke-width="3"/>';
+    for(let k = -W + lab; k < W; k += lab){ if(k === 0) continue;
+      g += '<text x="' + f1(X(k)) + '" y="' + f1(Y(0) + 22) + '" font-size="20" font-weight="700" text-anchor="middle" fill="#3A4256" font-family="Atkinson Hyperlegible, sans-serif">' + (k < 0 ? "−" + -k : k) + '</text>';
+      g += '<text x="' + f1(X(0) - 7) + '" y="' + f1(Y(k) + 7) + '" font-size="20" font-weight="700" text-anchor="end" fill="#3A4256" font-family="Atkinson Hyperlegible, sans-serif">' + (k < 0 ? "−" + -k : k) + '</text>'; }
+    const items = String(text || "").split(/\n|;/).map(parseGraphLine).filter(Boolean);
+    let c = 0, dots = "";
+    items.forEach(it => {
+      if(it.kind === "pt"){ dots += '<circle cx="' + f1(X(it.x)) + '" cy="' + f1(Y(it.y)) + '" r="8" fill="#FFC22E" stroke="#1C2130" stroke-width="3"/>'; return; }
+      const col = GCOL[c++ % GCOL.length];
+      if(it.kind === "vx"){ g += '<line x1="' + f1(X(it.x)) + '" y1="0" x2="' + f1(X(it.x)) + '" y2="' + S + '" stroke="' + col + '" stroke-width="5" stroke-linecap="round"/>'; return; }
+      let d = "", pen = false;
+      for(let p = 0; p <= 400; p++){
+        const x = -W + p * (2 * W) / 400, y = it.f(x);
+        if(!isFinite(y) || Math.abs(y) > W * 4){ pen = false; continue; }
+        d += (pen ? "L" : "M") + f1(X(x)) + " " + f1(Y(y)); pen = true;
+      }
+      g += '<path d="' + d + '" fill="none" stroke="' + col + '" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>';
+    });
+    return '<svg viewBox="0 0 ' + S + ' ' + S + '" role="img" aria-label="Graph"><clipPath id="gclip' + (++graphN) + '"><rect x="0" y="0" width="' + S + '" height="' + S + '" rx="14"/></clipPath><g clip-path="url(#gclip' + graphN + ')">' + g + '</g>' + dots + '</svg>';
+  }
+  let graphN = 0;
+  function reveal(on){
+    const was = shown; shown = on; render();
+    if(on && !was) $("wbody").classList.add("pop");
+    else $("wbody").classList.remove("pop");
+  }
+
+  /* ---------- announcements (P → 5): along the bottom, each one can end on a day ---------- */
+  const isoToday = () => { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
+  let newsT = null, newsPage = 0;
+  function liveNews(){ const t = isoToday(); return (state.news || []).filter(a => a && String(a.text || "").trim() && (!a.until || a.until >= t)); }
+  /* "Unit 5 test" + date → "Unit 5 test Thursday" → "… TOMORROW" → "… TODAY" */
+  function whenWord(iso){
+    const [y, m, d] = iso.split("-").map(Number), day = new Date(y, m - 1, d), now = new Date(); now.setHours(0, 0, 0, 0);
+    const n = Math.round((day - now) / 864e5);
+    if(n <= 0) return ["TODAY", true];
+    if(n === 1) return ["TOMORROW", true];
+    if(n < 7) return [day.toLocaleDateString(undefined, { weekday:"long" }), false];
+    return [day.toLocaleDateString(undefined, { weekday:"short", month:"short", day:"numeric" }), false];
+  }
+  function newsHtml(a){
+    if(!a.until || a.countdown === false) return mathText(a.text);
+    const [w, soon] = whenWord(a.until);
+    return mathText(a.text) + '<span class="when' + (soon ? " soon" : "") + '">' + esc(w) + '</span>';
+  }
+  function renderNews(){
+    const list = liveNews(), box = $("newsItems"); clearInterval(newsT); newsPage = 0;
+    $("news").hidden = !list.length; $("newsPager").textContent = "";
+    if(!list.length) return;
+    /* as many as fit on one line; more than that take turns every 8 seconds */
+    const pages = []; let cur = [];
+    box.innerHTML = ""; box.style.fontSize = "";
+    list.forEach(a => {
+      const test = cur.concat(a);
+      box.innerHTML = test.map(x => '<span class="item">' + newsHtml(x) + '</span>').join("");
+      if(cur.length && box.scrollWidth > box.clientWidth + 1){ pages.push(cur); cur = [a]; } else cur = test;
+    });
+    if(cur.length) pages.push(cur);
+    /* one long announcement on a narrow board: smaller text instead of cutting it off */
+    const longest = pages.reduce((a, pg) => pg.length === 1 && (!a || pg[0].text.length > a.text.length) ? pg[0] : a, null);
+    if(longest){ box.innerHTML = '<span class="item">' + newsHtml(longest) + '</span>';
+      for(let fs = 36; fs > 22 && box.scrollWidth > box.clientWidth + 1; fs -= 2) box.style.fontSize = (fs - 2) + "px"; }
+    const show = p => { box.innerHTML = pages[p].map(x => '<span class="item">' + newsHtml(x) + '</span>').join(""); $("newsPager").textContent = pages.length > 1 ? (p + 1) + " / " + pages.length : ""; };
+    show(0);
+    if(pages.length > 1) newsT = setInterval(() => {
+      box.querySelectorAll(".item").forEach(x => x.classList.add("fade"));
+      setTimeout(() => { newsPage = (newsPage + 1) % pages.length; show(newsPage); }, 400);
+    }, 8000);
+    setTimeout(fitWarm, 0);
+  }
+  let newsDraft = [];
+  function newsRows(){
+    $("newsRows").innerHTML = newsDraft.map((a, i) => '<div class="nrow"><input data-n="' + i + '" data-k="text" value="' + esc(a.text || "") + '" placeholder="Test on Thursday" aria-label="Announcement"><input type="date" data-n="' + i + '" data-k="until" value="' + esc(a.until || "") + '" aria-label="Date"><label class="cd"><input type="checkbox" data-n="' + i + '" data-k="countdown"' + (a.countdown === false ? "" : " checked") + '>Count down</label><button type="button" data-rmn="' + i + '" aria-label="Remove">✕</button></div>').join("") ||
+      '<p class="hint" style="margin:0">No announcements yet.</p>';
+  }
+  $("newsRows").addEventListener("input", e => { const t = e.target; if(t.dataset.n != null) newsDraft[+t.dataset.n][t.dataset.k] = t.type === "checkbox" ? t.checked : t.value; });
+  $("newsRows").addEventListener("click", e => { const b = e.target.closest("[data-rmn]"); if(b){ newsDraft.splice(+b.dataset.rmn, 1); newsRows(); } });
+  $("addNews").onclick = () => { newsDraft.push({ text:"", until:"" }); newsRows(); const ins = $("newsRows").querySelectorAll("input:not([type=date])"); if(ins.length) ins[ins.length - 1].focus(); };
+  function openNews(){
+    const t = isoToday();
+    newsDraft = JSON.parse(JSON.stringify(state.news || [])).filter(a => !a.until || a.until >= t);   // past ones drop off
+    if(!newsDraft.length) newsDraft.push({ text:"", until:"" });
+    newsRows(); $("newsMsg").textContent = ""; $("dlgNews").showModal();
+  }
+  $("saveNews").onclick = async () => {
+    state.news = newsDraft.map(a => Object.assign({ text: String(a.text || "").trim(), until: a.until || "" }, a.countdown === false ? { countdown:false } : {})).filter(a => a.text);
+    renderNews(); $("newsMsg").textContent = "Saving…";
+    const r = await saveShared();
+    if(r === "ok" || r === "local"){ $("dlgNews").close(); return; }
+    $("newsMsg").textContent = r === "nopin" ? "Saved on this computer. Add your PIN in Setup to save to every computer."
+      : r === "badpin" ? "Saved on this computer, but the PIN is wrong. Fix it in Setup."
+      : "Saved on this computer. Google didn't answer; the board will keep trying.";
+  };
 
   /* editor */
   let editDay = today(), draft = {};
@@ -806,8 +1114,9 @@ const SAVE_URL = "https://script.google.com/macros/s/AKfycbx639KsczdlRGLuWguhvJO
     $("fPrompt").value = w.prompt || "";
     ["fC1","fC2","fC3","fC4"].forEach((id, i) => $(id).value = (w.choices || [])[i] || "");
     $("fAnswer").value = w.answer || ""; $("fRight").value = w.right || "";
+    $("fGraph").value = w.graph || ""; $("fWin").value = String(w.win || 10); gPreview();
     $("fImg").hidden = !w.image; $("rmImg").hidden = !w.image; if(w.image) $("fImg").src = w.image; else $("fImg").removeAttribute("src");
-    $("dayBtns").querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b.dataset.d === editDay));
+    weekCards();
   }
   function readForm(){
     const prev = draft[editDay] || {};
@@ -818,13 +1127,96 @@ const SAVE_URL = "https://script.google.com/macros/s/AKfycbx639KsczdlRGLuWguhvJO
       right: parseInt($("fRight").value, 10) || null,
       image: prev.image || null
     };
+    const g = $("fGraph").value.trim();
+    if(g){ draft[editDay].graph = g; draft[editDay].win = +$("fWin").value || 10; }
+    if(prev.html) draft[editDay].html = prev.html;
+    if(prev.visual && !g) draft[editDay].visual = prev.visual;
+    if(prev.from) draft[editDay].from = prev.from;
   }
+  function gPreview(){ const g = $("fGraph").value.trim(); $("gPrev").innerHTML = g ? graphSVG(g, $("fWin").value) : (((draft[editDay] || {}).visual) || ""); }
+  $("fGraph").addEventListener("input", gPreview); $("fWin").addEventListener("change", gPreview);
+  ["fPrompt","fC1","fC2","fC3","fC4","fGraph"].forEach(id => $(id).addEventListener("input", () => { readForm(); weekCards(); }));
+
+  /* fill a day from the Arcade question sets (games/questions.js, loaded the first time the editor opens) */
+  let qReady = null;
+  function loadSets(){
+    if(qReady) return qReady;
+    qReady = new Promise(res => {
+      if(window.SpitzQ) return res(true);
+      const sc = document.createElement("script"); sc.src = "/games/questions.js"; sc.onload = () => res(!!window.SpitzQ); sc.onerror = () => res(false);
+      document.head.appendChild(sc);
+    }).then(ok => {
+      const sel = $("qSet");
+      if(!ok){ sel.innerHTML = '<option value="">Question sets need the internet</option>'; return false; }
+      const S = window.SpitzQ.sets, last = local.get("qSet", "sys");
+      sel.innerHTML = Object.keys(S).map(k => '<option value="' + esc(k) + '"' + (k === last ? " selected" : "") + '>' + esc(S[k].name) + '</option>').join("");
+      topics(); weekCards(); return true;
+    });
+    return qReady;
+  }
+  function topics(){
+    const S = window.SpitzQ && window.SpitzQ.sets, set = S && S[$("qSet").value]; if(!set) return;
+    $("qTopic").innerHTML = '<option value="">Any topic</option>' + set.topics.map((t, i) => '<option value="' + i + '">' + esc(t[1]) + '</option>').join("");
+  }
+  $("qSet").addEventListener("change", () => { local.set("qSet", $("qSet").value); topics(); });
+  function makeFromSet(){
+    const S = window.SpitzQ && window.SpitzQ.sets, id = $("qSet").value, set = S && S[id]; if(!set) return null;
+    const ti = $("qTopic").value, pool = ti === "" ? set.topics : [set.topics[+ti]];
+    let q = null;
+    for(let n = 0; n < 30 && !q; n++){
+      const t = pool[Math.floor(Math.random() * pool.length)], type = t[2][Math.floor(Math.random() * t[2].length)];
+      try{ q = set.make("wb").build(type); }catch(e){ q = null; }
+      if(q && (!q.choices || q.choices.length < 2)) q = null;
+    }
+    if(!q) return null;
+    const ch = q.choices.slice(0, 4).map((c, i) => ({ c, r: Math.random() }));
+    if(!ch.some(x => x.c.ok)) ch[ch.length - 1] = { c: q.choices.find(c => c.ok), r: Math.random() };
+    ch.sort((a, b) => a.r - b.r);
+    const right = ch.findIndex(x => x.c.ok) + 1, ans = ch[right - 1].c;
+    const ansHtml = '<b>' + ans.html + '</b>' + (q.explain ? '<br>' + q.explain : "");
+    return {
+      prompt: plainOf(q.prompt), choices: ch.map(x => plainOf(x.c.html)), answer: plainOf(ansHtml), right,
+      image: null, visual: q.visual || null, from: id,
+      html: { prompt: q.prompt, choices: ch.map(x => x.c.html), answer: ansHtml }
+    };
+  }
+  const setName = () => { const S = window.SpitzQ && window.SpitzQ.sets; return S && S[$("qSet").value] ? S[$("qSet").value].name : "that set"; };
+  function fillFromSet(){
+    readForm(); const w = makeFromSet();
+    if(!w){ $("editMsg").textContent = "That set didn't give a question. Try again."; return; }
+    draft[editDay] = w; fillForm(); $("qAgain").hidden = false;
+    $("editMsg").textContent = "Filled " + DAYNAME[editDay] + " from " + setName() + ". Save warm-ups to keep it.";
+  }
+  function fillDays(onlyEmpty){
+    readForm(); let n = 0;
+    DAYS.forEach(d => { const w = draft[d] || {}; if(onlyEmpty && (w.prompt || w.image || w.graph)) return; const q = makeFromSet(); if(q){ draft[d] = q; n++; } });
+    fillForm();
+    $("editMsg").textContent = n ? "Filled " + n + " day" + (n > 1 ? "s" : "") + " from " + setName() + ". Click a day to check or change it, then Save warm-ups." : "Every day already has a warm-up.";
+  }
+  $("qFill").onclick = fillFromSet; $("qAgain").onclick = fillFromSet;
+  $("qEmpty").onclick = () => fillDays(true);
+  $("qWeek").onclick = () => { if(DAYS.some(d => (draft[d] || {}).prompt) && !confirmWeek()) return; fillDays(false); };
+  /* "Fill the whole week" over typed warm-ups asks once with a second click instead of a browser pop-up */
+  let weekArm = 0;
+  function confirmWeek(){ if(Date.now() - weekArm < 4000){ weekArm = 0; return true; } weekArm = Date.now(); $("editMsg").textContent = "That replaces every day's warm-up. Click Fill the whole week again to do it."; return false; }
+  const DAYNAME = { Mon:"Monday", Tue:"Tuesday", Wed:"Wednesday", Thu:"Thursday", Fri:"Friday" };
   DAYS.forEach(d => {
-    const b = document.createElement("button"); b.type = "button"; b.textContent = d; b.dataset.d = d;
-    b.onclick = () => { readForm(); editDay = d; fillForm(); };
+    const b = document.createElement("button"); b.type = "button"; b.dataset.d = d;
+    b.onclick = () => { readForm(); editDay = d; $("qAgain").hidden = true; fillForm(); };
     $("dayBtns").appendChild(b);
   });
-  function openEdit(){ draft = JSON.parse(JSON.stringify(state.warmups || {})); editDay = today(); fillForm(); $("editMsg").textContent = ""; $("dlgEdit").showModal(); }
+  function weekCards(){
+    $("dayBtns").querySelectorAll("button").forEach(b => {
+      const d = b.dataset.d, w = draft[d] || {}, S = window.SpitzQ && window.SpitzQ.sets;
+      const kind = w.graph ? "Graph" : w.visual ? "Graph" : w.image ? "Picture" : (w.choices || []).filter(Boolean).length ? (w.choices.filter(Boolean).length + " choices") : w.prompt ? "Open" : "";
+      const from = w.from && S && S[w.from] ? S[w.from].name : "";
+      b.classList.toggle("today", d === today());
+      b.innerHTML = '<span class="wd">' + DAYNAME[d] + '<span class="tag">' + esc(from || kind) + '</span></span>' +
+        '<span class="wq' + (w.prompt || w.image || w.graph ? "" : " none") + '">' + esc(w.prompt || (w.image ? "(picture)" : w.graph ? "(graph)" : "Empty")) + '</span>';
+      b.setAttribute("aria-pressed", d === editDay);
+    });
+  }
+  function openEdit(){ draft = JSON.parse(JSON.stringify(state.warmups || {})); editDay = today(); $("qAgain").hidden = true; fillForm(); $("editMsg").textContent = ""; $("dlgEdit").showModal(); loadSets(); }
   $("saveEdit").onclick = async () => {
     readForm(); state.warmups = draft; render();
     $("editMsg").textContent = "Saving…";
@@ -864,14 +1256,14 @@ const SAVE_URL = "https://script.google.com/macros/s/AKfycbx639KsczdlRGLuWguhvJO
       let n = 0;
       for(const [k, v] of Object.entries(data)){
         const d = DAYS.find(x => k.toLowerCase().startsWith(x.toLowerCase())); if(!d || typeof v !== "object") continue;
-        draft[d] = { prompt: v.prompt || "", choices: v.choices || [], answer: v.answer || v.exemplar || "", right: v.right || null, image: (draft[d] || {}).image || null }; n++;
+        draft[d] = { prompt: v.prompt || "", choices: v.choices || [], answer: v.answer || v.exemplar || "", right: v.right || null, image: (draft[d] || {}).image || null }; if(v.graph){ draft[d].graph = v.graph; draft[d].win = v.win || 10; } n++;
       }
       fillForm(); $("editMsg").textContent = n ? "Imported " + n + " day(s). Save warm-ups to keep them." : "No Mon–Fri days found in that code.";
     }catch(err){ $("editMsg").textContent = "That code isn't complete. Copy the whole block, from { to }."; }
   };
   $("doExport").onclick = async () => {
     readForm();
-    const out = {}; DAYS.forEach(d => { if(draft[d]){ const { image, ...rest } = draft[d]; out[d] = rest; } });
+    const out = {}; DAYS.forEach(d => { if(draft[d]){ const { image, visual, html, from, ...rest } = draft[d]; out[d] = rest; } });
     const txt = JSON.stringify(out, null, 1);
     try{ await navigator.clipboard.writeText(txt); $("editMsg").textContent = "Copied (pictures aren't included)."; }
     catch(e){ $("fImport").value = txt; $("editMsg").textContent = "Copy the code from the box above."; }
@@ -884,12 +1276,12 @@ const SAVE_URL = "https://script.google.com/macros/s/AKfycbx639KsczdlRGLuWguhvJO
     if(!local.get("pin", "") && !serverUrl()) return fn();   // first setup, before there's a PIN to ask for
     pinNext = fn; $("pinAsk").value = ""; $("pinMsg").textContent = ""; $("dlgPin").showModal();
   }
-  const MENU = { edit: openEdit, needs: openNeeds, setup: openSetup, cp: () => setCp(true) };
+  const MENU = { edit: openEdit, needs: openNeeds, setup: openSetup, cp: () => setCp(true), news: openNews };
   function openMenu(){ $("dlgMenu").showModal(); }
   function menuPick(id){ $("dlgMenu").close(); MENU[id](); }
   $("dlgMenu").addEventListener("click", e => { const b = e.target.closest("[data-open]"); if(b) menuPick(b.dataset.open); });
   $("dlgMenu").addEventListener("keydown", e => {
-    const id = { "1":"edit", "2":"needs", "3":"setup", "4":"cp", e:"edit", m:"needs", s:"setup", p:"" }[e.key.toLowerCase()];
+    const id = { "1":"edit", "2":"needs", "3":"setup", "4":"cp", "5":"news", e:"edit", m:"needs", s:"setup", p:"" }[e.key.toLowerCase()];
     if(id === undefined) return;
     e.preventDefault(); if(id) menuPick(id); else $("dlgMenu").close();
   });
@@ -903,7 +1295,7 @@ const SAVE_URL = "https://script.google.com/macros/s/AKfycbx639KsczdlRGLuWguhvJO
         if(d.warmups || d.docUrl || d.needs){ state = tidy(d); stamp = j.updated; }
       }
       const r = await fetch(url, { method:"POST", headers:{ "Content-Type":"text/plain;charset=utf-8" }, body: JSON.stringify({ pin, data: state }) }), j = await r.json();
-      if(j.ok){ pending = false; stamp = j.updated; cache(); loadDoc(); render(); renderNeeds(); idleStatus(); return "ok"; }
+      if(j.ok){ pending = false; stamp = j.updated; cache(); loadDoc(); render(); renderNeeds(); renderNews(); idleStatus(); return "ok"; }
       return j.error === "pin" ? "badpin" : "offline";
     }catch(e){ return "offline"; }
   }
@@ -940,6 +1332,27 @@ const SAVE_URL = "https://script.google.com/macros/s/AKfycbx639KsczdlRGLuWguhvJO
 
 
   /* ---------- what you'll need today (M) ---------- */
+  const IC = (body) => '<svg class="ico" viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="#F2F0EA" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">' + body + '</svg>';
+  const ICONS = {
+    journal: IC('<rect x="7" y="4" width="19" height="24" rx="2.5" fill="#FF4D12" stroke="#F2F0EA"/><path d="M11 4v24"/><rect x="14" y="9" width="8" height="5" rx="1" fill="#F2F0EA" stroke="none"/>'),
+    calc: IC('<rect x="7" y="3.5" width="18" height="25" rx="3" fill="#2E2E2E"/><rect x="10" y="7" width="12" height="5" rx="1" fill="#7CC243" stroke="none"/><g fill="#F2F0EA" stroke="none"><circle cx="11.5" cy="16.5" r="1.4"/><circle cx="16" cy="16.5" r="1.4"/><circle cx="20.5" cy="16.5" r="1.4"/><circle cx="11.5" cy="20.5" r="1.4"/><circle cx="16" cy="20.5" r="1.4"/><circle cx="11.5" cy="24.5" r="1.4"/><circle cx="16" cy="24.5" r="1.4"/></g><rect x="19.2" y="19.2" width="2.6" height="6.6" rx="1.2" fill="#FF4D12" stroke="none"/>'),
+    chromebook: IC('<rect x="6" y="7" width="20" height="13.5" rx="1.8" fill="#2E2E2E"/><rect x="8.5" y="9.5" width="15" height="8.5" rx=".6" fill="#4CC9F0" stroke="none"/><path d="M3 23.5h26l-2 3H5z" fill="#F2F0EA"/>'),
+    pencil: IC('<path d="M21.5 4.5l6 6L12 26l-7 2 2-7z" fill="#FFC22E"/><path d="M7 21l4 4"/><path d="M5 28l2-7 4 4z" fill="#F2F0EA"/><path d="M19 7l6 6"/>'),
+    highlighter: IC('<path d="M19 4l9 9-10 10-9-9z" fill="#7CC243"/><path d="M9 14l9 9-3 3-9-3z" fill="#2E2E2E"/><path d="M6 23l-3 5h6"/>'),
+    colors: IC('<path d="M16 4C9 4 4 9 4 15.5S9 28 15 28c2 0 2.5-1.5 2-3s0-3 2-3h3c3.5 0 6-2.5 6-6C28 9 22.5 4 16 4z" fill="#2E2E2E"/><circle cx="10" cy="13" r="2.2" fill="#FF4D12" stroke="none"/><circle cx="15" cy="9" r="2.2" fill="#FFC22E" stroke="none"/><circle cx="21" cy="10" r="2.2" fill="#7CC243" stroke="none"/><circle cx="23" cy="16" r="2.2" fill="#4CC9F0" stroke="none"/>'),
+    glue: IC('<rect x="10" y="12" width="12" height="16" rx="2" fill="#4CC9F0"/><rect x="11.5" y="7" width="9" height="5" fill="#F2F0EA"/><path d="M12.5 7c0-2 1.5-3 3.5-3s3.5 1 3.5 3" fill="#F2F0EA"/><path d="M13 18h6"/>'),
+    scissors: IC('<circle cx="9" cy="23" r="4" fill="#FF4D12"/><circle cx="23" cy="23" r="4" fill="#FF4D12"/><path d="M11.5 20L24 4M20.5 20L8 4"/>'),
+    notes: IC('<path d="M8 4h11l6 6v18H8z" fill="#F2F0EA" stroke="#F2F0EA"/><path d="M19 4v6h6" stroke="#2B2B2B"/><path d="M11.5 15h10M11.5 19h10M11.5 23h7" stroke="#2B2B2B"/>'),
+    homework: IC('<path d="M8 4h16v24H8z" fill="#F2F0EA" stroke="#F2F0EA"/><path d="M11.5 11h9M11.5 15h9" stroke="#2B2B2B"/><path d="M12 22l3 3 6-7" stroke="#FF4D12" stroke-width="3"/>'),
+    graph: IC('<rect x="4.5" y="4.5" width="23" height="23" rx="1.5" fill="#F2F0EA" stroke="#F2F0EA"/><path d="M10 5v22M16 5v22M22 5v22M5 10h22M5 16h22M5 22h22" stroke="#B8C2D0" stroke-width="1.2"/><path d="M7 25L25 8" stroke="#FF4D12" stroke-width="2.8"/>'),
+    ruler: IC('<rect x="2.5" y="11" width="27" height="10" rx="1.5" fill="#FFC22E"/><path d="M7 11v4M11.5 11v6M16 11v4M20.5 11v6M25 11v4" stroke="#2B2B2B" stroke-width="1.8"/>'),
+    whiteboard: IC('<rect x="3.5" y="5" width="25" height="18" rx="2" fill="#F2F0EA"/><path d="M8 17c3-6 5 2 8-3s4 1 7-3" stroke="#4CC9F0" stroke-width="2.4"/><path d="M11 23l-2 5M21 23l2 5"/>'),
+    headphones: IC('<path d="M6 20v-4a10 10 0 0 1 20 0v4"/><rect x="4" y="18" width="6" height="9" rx="2.5" fill="#FF4D12"/><rect x="22" y="18" width="6" height="9" rx="2.5" fill="#FF4D12"/>'),
+    star: IC('<path d="M16 4l3.6 7.6 8.1 1-6 5.7 1.6 8.2L16 22.4l-7.3 4.1 1.6-8.2-6-5.7 8.1-1z" fill="#FFC22E"/>')
+  };
+  const icon = id => ICONS[id] || ICONS.star;
+  const CHECK = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3.2L13 4.8" fill="none" stroke="#0A0A0A" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
   const NEEDS = [
     ["journal","📓","Journal"], ["calc","🧮","Calculator"], ["chromebook","💻","Chromebook"], ["pencil","✏️","Pencil"],
     ["highlighter","🖍️","Highlighter"], ["colors","🎨","Colored pencils"], ["glue","🧴","Glue stick"], ["scissors","✂️","Scissors"],
@@ -950,15 +1363,27 @@ const SAVE_URL = "https://script.google.com/macros/s/AKfycbx639KsczdlRGLuWguhvJO
   function renderNeeds(){
     const ids = (state.needs || {})[today()] || [];
     const items = allNeeds().filter(n => ids.includes(n[0]));
-    $("needs").hidden = !items.length;
-    $("needList").innerHTML = items.map(n => '<li><span class="ic" aria-hidden="true">' + n[1] + '</span>' + esc(n[2]) + '</li>').join("");
-    $("step1").textContent = items.length ? "Grab what you'll need today" : "Grab your journal and materials";
+    $("needList").hidden = !items.length;
+    $("needList").innerHTML = items.map(n => '<li title="' + esc(n[2]) + '" aria-label="' + esc(n[2]) + '">' + icon(n[0]) + esc(n[2]) + '</li>').join("");
+    $("step1").textContent = items.length ? "Grab" : "Grab your journal and materials";
+    fitTodo();
+  }
+  /* the three steps stay on one line: smaller text first, then shorter step names */
+  function fitTodo(){
+    const t = $("todo"), toc = t.querySelector(".step-toc");
+    t.classList.remove("tight", "tighter"); toc.textContent = "Update your table of contents";
+    const over = () => t.scrollWidth > t.clientWidth + 1;
+    if(over()) t.classList.add("tight");
+    if(over()){ t.classList.remove("tight"); t.classList.add("tighter"); }
+    if(over()) toc.textContent = "Update your contents";
+    t.classList.remove("iconsonly");
+    if(over()) t.classList.add("iconsonly");
   }
   let needDay = today(), needDraft = {}, extraDraft = [];
   function fillPick(){
     const on = needDraft[needDay] || [];
     const list = NEEDS.concat(extraDraft.map(x => [x.id, x.icon || "⭐", x.label, true]));
-    $("pick").innerHTML = list.map(n => '<button type="button" data-id="' + n[0] + '" aria-pressed="' + on.includes(n[0]) + '"><span class="box" aria-hidden="true"></span><span aria-hidden="true">' + n[1] + '</span>' + esc(n[2]) +
+    $("pick").innerHTML = list.map(n => '<button type="button" data-id="' + n[0] + '" aria-pressed="' + on.includes(n[0]) + '"><span class="box" aria-hidden="true">' + CHECK + '</span>' + icon(n[0]) + esc(n[2]) +
       (n[3] ? '<span class="rm" data-rm="' + n[0] + '" title="Remove from the list">✕</span>' : '') + '</button>').join("");
     $("needDays").querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b.dataset.d === needDay));
   }
@@ -1006,6 +1431,7 @@ const SAVE_URL = "https://script.google.com/macros/s/AKfycbx639KsczdlRGLuWguhvJO
     const off = local.get("tocOff", "") === dayKey();
     document.body.classList.toggle("no-toc", off);
     if(!off) setTimeout(fitDoc, 0);
+    setTimeout(() => { fitTodo(); fitWarm(); keepTocEnd(); }, 0);
   }
   function toggleToc(){ local.set("tocOff", local.get("tocOff", "") === dayKey() ? "" : dayKey()); applyToc(); }
 
@@ -1035,6 +1461,7 @@ const SAVE_URL = "https://script.google.com/macros/s/AKfycbx639KsczdlRGLuWguhvJO
     if(name === "nw"){
       document.body.classList.toggle("nw-open", on); tick();
       if(on) fitNW(); else { document.querySelector(".main").style.marginRight = ""; setTimeout(fitDoc, 300); }
+      setTimeout(() => { fitTodo(); fitWarm(); renderNews(); keepTocEnd(); }, 320);
     }
     if(!on) takeFocusBack();
   }
@@ -1355,7 +1782,7 @@ function timerPanelKeys(e){
   $("wbody").addEventListener("click", () => reveal(!shown));   // tap the warm-up on the board to show / hide
 
   /* start: show the cached board right away, then check Google; re-check every 2 minutes while visible */
-  applyToc(); loadDoc(); render(); renderNeeds(); idleStatus(); pull();
+  applyToc(); loadDoc(); render(); renderNeeds(); renderNews(); idleStatus(); pull();
   setInterval(() => { if(!document.hidden) pull(); }, 2 * 60 * 1000);
   document.addEventListener("visibilitychange", () => { if(!document.hidden) pull(); });
 })();
