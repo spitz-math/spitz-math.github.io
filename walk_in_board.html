@@ -146,12 +146,13 @@ body.cpon .todo, body.cpon .split, body.cpon .news{ display:none; }
 .choices li.right .c-m, .choices li.right .c-b, .choices li.right .c-x, .choices li.right .c-pt{ color:var(--black); }
 .answer[hidden]{ display:block !important; visibility:hidden; }
 .cue{ margin-top:auto; color:var(--dust); font-size:22px; }
+.wbody.measure .answer, .wbody.measure .cue{ margin-top:0; }
 .pop .choices li.right{ animation:pickIn .45s ease-out both; }
 .pop .answer{ animation:ansIn .5s ease-out both; }
 @keyframes pickIn{ from{ transform:scale(.94); opacity:.3; } to{ transform:none; opacity:1; } }
 @keyframes ansIn{ from{ transform:translateY(12px); opacity:0; } to{ transform:none; opacity:1; } }
 @media (prefers-reduced-motion:reduce){ .pop .choices li.right, .pop .answer{ animation:none; } }
-.answer:not([hidden]) + .cue{ display:none; }
+.answer:not([hidden]) + .cue{ visibility:hidden; }
 
 /* buttons: big enough for a touch board */
 button{ font:inherit; font-size:19px; font-weight:700; color:var(--chalk); background:#2E2E2E; border:2px solid var(--panel-edge);
@@ -171,6 +172,7 @@ button.pri:hover{ background:#ff6a3a; }
 .corner:has(.status[data-s="warn"]){ opacity:1; }
 
 /* dialogs */
+#dlgEdit{ width:min(1240px,96vw); }
 dialog{ border:2px solid var(--sauce); border-radius:16px; padding:0; width:min(900px,94vw); max-height:92vh; background:var(--panel); color:var(--chalk); box-shadow:0 24px 80px rgba(0,0,0,.6); }
 dialog::backdrop{ background:rgba(0,0,0,.65); }
 .dlg{ padding:26px 30px; display:flex; flex-direction:column; gap:14px; overflow:auto; max-height:92vh; }
@@ -183,6 +185,15 @@ dialog::backdrop{ background:rgba(0,0,0,.65); }
 .row{ display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
 .days{ display:flex; gap:6px; flex-wrap:wrap; }
 .days button[aria-pressed="true"]{ background:var(--chalk); color:var(--black); border-color:var(--chalk); }
+/* week planner: Mon–Fri cards at the top of the warm-up editor */
+.week{ display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:10px; }
+.week button{ display:flex; flex-direction:column; align-items:stretch; gap:6px; text-align:left; border-radius:14px; padding:10px 12px; min-height:128px; font-weight:400; }
+.week button .wd{ display:flex; align-items:center; gap:8px; font-family:var(--font-display); font-weight:800; font-size:20px; }
+.week button .wd .tag{ margin-left:auto; font-family:var(--font-body); font-size:13px; font-weight:700; color:var(--dust); }
+.week button .wq{ font-size:15px; line-height:1.3; color:var(--chalk); display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
+.week button .wq.none{ color:var(--dust); font-style:normal; }
+.week button.today .wd::after{ content:""; width:9px; height:9px; border-radius:50%; background:var(--sauce); order:-1; }
+.week button[aria-pressed="true"]{ background:#2B2B2B; border-color:var(--cheese); box-shadow:inset 0 0 0 1px var(--cheese); }
 .ch4{ display:grid; grid-template-columns:1fr 1fr; gap:8px; }
 .drop{ border:2px dashed var(--panel-edge); border-radius:10px; padding:12px; color:var(--dust); font-size:15px; display:flex; gap:12px; align-items:center; }
 .drop img{ max-height:90px; border-radius:6px; background:#fff; }
@@ -207,7 +218,11 @@ dialog::backdrop{ background:rgba(0,0,0,.65); }
 .news .item.fade{ opacity:0; }
 .news .pager{ flex:none; font-family:var(--font-display); font-weight:800; font-size:22px; opacity:.7; }
 /* announcements editor */
-.nrow{ display:grid; grid-template-columns:1fr 200px auto; gap:8px; align-items:center; }
+.nrow{ display:grid; grid-template-columns:1fr 190px auto auto; gap:8px; align-items:center; }
+.nrow .cd{ display:flex; flex-direction:row; align-items:center; gap:6px; font-size:15px; font-weight:700; white-space:nowrap; }
+.nrow .cd input{ width:20px; height:20px; accent-color:var(--cheese); }
+.news .when{ display:inline-block; margin-left:.4em; font-family:var(--font-display); font-weight:800; }
+.news .when.soon{ padding:0 .3em; border-radius:6px; background:var(--black); color:var(--cheese); }
 .nrow input[type=date]{ color-scheme:dark; }
 
 /* hide the table of contents (T): warm-up takes the whole board */
@@ -560,7 +575,7 @@ body.nw-open #stage .tmr-chip{ left:905px; }
 <dialog id="dlgNews">
   <form method="dialog" class="dlg">
     <h3>Announcements</h3>
-    <p class="hint" style="margin:0">Shown along the bottom of the board. Pick a last day and it goes away on its own after that day.</p>
+    <p class="hint" style="margin:0">Shown along the bottom of the board. Give one a date and it counts down on its own (Thursday, then TOMORROW, then TODAY) and goes away after that day. Untick "Count down" to just hide it after the date.</p>
     <div id="newsRows" style="display:flex;flex-direction:column;gap:8px"></div>
     <div class="row"><button type="button" id="addNews">+ Add an announcement</button></div>
     <p class="msg" id="newsMsg" role="status"></p>
@@ -607,10 +622,10 @@ body.nw-open #stage .tmr-chip{ left:905px; }
 <dialog id="dlgEdit">
   <form method="dialog" class="dlg" id="editForm">
     <h3>Warm-ups for the week</h3>
-    <div class="days" id="dayBtns" role="group" aria-label="Day"></div>
+    <div class="week" id="dayBtns" role="group" aria-label="Pick a day to edit"></div>
     <div class="fromset">
-      <span style="font-weight:700;font-size:17px">Fill from an Arcade question set <span class="hint">(fills this day; you can still edit it)</span></span>
-      <div class="row"><select id="qSet" aria-label="Question set"><option value="">Loading sets…</option></select><select id="qTopic" aria-label="Topic"></select><button type="button" id="qFill">Fill this day</button><button type="button" id="qAgain" hidden>Another one</button></div>
+      <span style="font-weight:700;font-size:17px">Fill from an Arcade question set <span class="hint">(you can still edit anything it fills)</span></span>
+      <div class="row"><select id="qSet" aria-label="Question set"><option value="">Loading sets…</option></select><select id="qTopic" aria-label="Topic"></select><button type="button" id="qFill">Fill this day</button><button type="button" id="qAgain" hidden>Another one</button><button type="button" id="qEmpty">Fill empty days</button><button type="button" id="qWeek">Fill the whole week</button></div>
     </div>
     <label>Question<textarea id="fPrompt" placeholder="What is the slope of the line through (1, 2) and (3, 8)?"></textarea></label>
     <div>
@@ -915,16 +930,23 @@ const SAVE_URL = "https://script.google.com/macros/s/AKfycbx639KsczdlRGLuWguhvJO
     fitWarm();
   }
   /* size the warm-up to its panel: two columns of choices when each fits on one line, else one column; shrink only if it would spill */
+  function warmFits(body){
+    const kids = [...body.children].filter(c => c.getClientRects().length), last = kids[kids.length - 1]; if(!last) return true;
+    const b = body.getBoundingClientRect(), l = last.getBoundingClientRect(), pad = 24 * (b.height / body.offsetHeight || 1);
+    return l.bottom <= b.bottom - pad + 1;
+  }
   function fitWarm(){
-    const body = $("wbody"), ol = body.querySelector(".choices");
+    const body = $("wbody"), ol = body.querySelector(".choices"); body.classList.add("measure");
     const lis = ol ? [...ol.querySelectorAll(".ct")] : [];
     const wraps = () => lis.some(s => s.getClientRects().length > 1 || s.offsetHeight > parseFloat(getComputedStyle(s).lineHeight) * 1.4);
     const top = body.querySelector(".wtop"); if(top) top.classList.toggle("stack", body.clientWidth < 640);
-    for(let z = 1.15; z >= .55; z = Math.round((z - .05) * 100) / 100){
+    const zMax = body.querySelector(".wgraph, .wimg") ? 1.2 : 1.4;   // a short question grows into the empty panel
+    for(let z = zMax; z >= .55; z = Math.round((z - .05) * 100) / 100){
       body.style.setProperty("--wz", z);
       if(ol){ ol.classList.remove("one"); if(wraps()) ol.classList.add("one"); }
-      if(body.scrollHeight <= body.clientHeight + 1) return;
+      if(warmFits(body)) break;
     }
+    body.classList.remove("measure");
   }
   addEventListener("resize", () => setTimeout(fitWarm, 50));
   if(document.fonts) document.fonts.ready.then(() => { fitWarm(); fitTodo(); });
@@ -1009,6 +1031,20 @@ const SAVE_URL = "https://script.google.com/macros/s/AKfycbx639KsczdlRGLuWguhvJO
   const isoToday = () => { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
   let newsT = null, newsPage = 0;
   function liveNews(){ const t = isoToday(); return (state.news || []).filter(a => a && String(a.text || "").trim() && (!a.until || a.until >= t)); }
+  /* "Unit 5 test" + date → "Unit 5 test Thursday" → "… TOMORROW" → "… TODAY" */
+  function whenWord(iso){
+    const [y, m, d] = iso.split("-").map(Number), day = new Date(y, m - 1, d), now = new Date(); now.setHours(0, 0, 0, 0);
+    const n = Math.round((day - now) / 864e5);
+    if(n <= 0) return ["TODAY", true];
+    if(n === 1) return ["TOMORROW", true];
+    if(n < 7) return [day.toLocaleDateString(undefined, { weekday:"long" }), false];
+    return [day.toLocaleDateString(undefined, { weekday:"short", month:"short", day:"numeric" }), false];
+  }
+  function newsHtml(a){
+    if(!a.until || a.countdown === false) return mathText(a.text);
+    const [w, soon] = whenWord(a.until);
+    return mathText(a.text) + '<span class="when' + (soon ? " soon" : "") + '">' + esc(w) + '</span>';
+  }
   function renderNews(){
     const list = liveNews(), box = $("newsItems"); clearInterval(newsT); newsPage = 0;
     $("news").hidden = !list.length; $("newsPager").textContent = "";
@@ -1018,15 +1054,15 @@ const SAVE_URL = "https://script.google.com/macros/s/AKfycbx639KsczdlRGLuWguhvJO
     box.innerHTML = ""; box.style.fontSize = "";
     list.forEach(a => {
       const test = cur.concat(a);
-      box.innerHTML = test.map(x => '<span class="item">' + mathText(x.text) + '</span>').join("");
+      box.innerHTML = test.map(x => '<span class="item">' + newsHtml(x) + '</span>').join("");
       if(cur.length && box.scrollWidth > box.clientWidth + 1){ pages.push(cur); cur = [a]; } else cur = test;
     });
     if(cur.length) pages.push(cur);
     /* one long announcement on a narrow board: smaller text instead of cutting it off */
-    const longest = pages.reduce((a, pg) => pg.length === 1 && pg[0].text.length > a.length ? pg[0].text : a, "");
-    if(longest){ box.innerHTML = '<span class="item">' + mathText(longest) + '</span>';
+    const longest = pages.reduce((a, pg) => pg.length === 1 && (!a || pg[0].text.length > a.text.length) ? pg[0] : a, null);
+    if(longest){ box.innerHTML = '<span class="item">' + newsHtml(longest) + '</span>';
       for(let fs = 36; fs > 22 && box.scrollWidth > box.clientWidth + 1; fs -= 2) box.style.fontSize = (fs - 2) + "px"; }
-    const show = p => { box.innerHTML = pages[p].map(x => '<span class="item">' + mathText(x.text) + '</span>').join(""); $("newsPager").textContent = pages.length > 1 ? (p + 1) + " / " + pages.length : ""; };
+    const show = p => { box.innerHTML = pages[p].map(x => '<span class="item">' + newsHtml(x) + '</span>').join(""); $("newsPager").textContent = pages.length > 1 ? (p + 1) + " / " + pages.length : ""; };
     show(0);
     if(pages.length > 1) newsT = setInterval(() => {
       box.querySelectorAll(".item").forEach(x => x.classList.add("fade"));
@@ -1036,10 +1072,10 @@ const SAVE_URL = "https://script.google.com/macros/s/AKfycbx639KsczdlRGLuWguhvJO
   }
   let newsDraft = [];
   function newsRows(){
-    $("newsRows").innerHTML = newsDraft.map((a, i) => '<div class="nrow"><input data-n="' + i + '" data-k="text" value="' + esc(a.text || "") + '" placeholder="Test on Thursday" aria-label="Announcement"><input type="date" data-n="' + i + '" data-k="until" value="' + esc(a.until || "") + '" aria-label="Last day to show it"><button type="button" data-rmn="' + i + '" aria-label="Remove">✕</button></div>').join("") ||
+    $("newsRows").innerHTML = newsDraft.map((a, i) => '<div class="nrow"><input data-n="' + i + '" data-k="text" value="' + esc(a.text || "") + '" placeholder="Test on Thursday" aria-label="Announcement"><input type="date" data-n="' + i + '" data-k="until" value="' + esc(a.until || "") + '" aria-label="Date"><label class="cd"><input type="checkbox" data-n="' + i + '" data-k="countdown"' + (a.countdown === false ? "" : " checked") + '>Count down</label><button type="button" data-rmn="' + i + '" aria-label="Remove">✕</button></div>').join("") ||
       '<p class="hint" style="margin:0">No announcements yet.</p>';
   }
-  $("newsRows").addEventListener("input", e => { const t = e.target; if(t.dataset.n != null) newsDraft[+t.dataset.n][t.dataset.k] = t.value; });
+  $("newsRows").addEventListener("input", e => { const t = e.target; if(t.dataset.n != null) newsDraft[+t.dataset.n][t.dataset.k] = t.type === "checkbox" ? t.checked : t.value; });
   $("newsRows").addEventListener("click", e => { const b = e.target.closest("[data-rmn]"); if(b){ newsDraft.splice(+b.dataset.rmn, 1); newsRows(); } });
   $("addNews").onclick = () => { newsDraft.push({ text:"", until:"" }); newsRows(); const ins = $("newsRows").querySelectorAll("input:not([type=date])"); if(ins.length) ins[ins.length - 1].focus(); };
   function openNews(){
@@ -1049,7 +1085,7 @@ const SAVE_URL = "https://script.google.com/macros/s/AKfycbx639KsczdlRGLuWguhvJO
     newsRows(); $("newsMsg").textContent = ""; $("dlgNews").showModal();
   }
   $("saveNews").onclick = async () => {
-    state.news = newsDraft.map(a => ({ text: String(a.text || "").trim(), until: a.until || "" })).filter(a => a.text);
+    state.news = newsDraft.map(a => Object.assign({ text: String(a.text || "").trim(), until: a.until || "" }, a.countdown === false ? { countdown:false } : {})).filter(a => a.text);
     renderNews(); $("newsMsg").textContent = "Saving…";
     const r = await saveShared();
     if(r === "ok" || r === "local"){ $("dlgNews").close(); return; }
@@ -1067,7 +1103,7 @@ const SAVE_URL = "https://script.google.com/macros/s/AKfycbx639KsczdlRGLuWguhvJO
     $("fAnswer").value = w.answer || ""; $("fRight").value = w.right || "";
     $("fGraph").value = w.graph || ""; $("fWin").value = String(w.win || 10); gPreview();
     $("fImg").hidden = !w.image; $("rmImg").hidden = !w.image; if(w.image) $("fImg").src = w.image; else $("fImg").removeAttribute("src");
-    $("dayBtns").querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b.dataset.d === editDay));
+    weekCards();
   }
   function readForm(){
     const prev = draft[editDay] || {};
@@ -1086,6 +1122,7 @@ const SAVE_URL = "https://script.google.com/macros/s/AKfycbx639KsczdlRGLuWguhvJO
   }
   function gPreview(){ const g = $("fGraph").value.trim(); $("gPrev").innerHTML = g ? graphSVG(g, $("fWin").value) : (((draft[editDay] || {}).visual) || ""); }
   $("fGraph").addEventListener("input", gPreview); $("fWin").addEventListener("change", gPreview);
+  ["fPrompt","fC1","fC2","fC3","fC4","fGraph"].forEach(id => $(id).addEventListener("input", () => { readForm(); weekCards(); }));
 
   /* fill a day from the Arcade question sets (games/questions.js, loaded the first time the editor opens) */
   let qReady = null;
@@ -1100,7 +1137,7 @@ const SAVE_URL = "https://script.google.com/macros/s/AKfycbx639KsczdlRGLuWguhvJO
       if(!ok){ sel.innerHTML = '<option value="">Question sets need the internet</option>'; return false; }
       const S = window.SpitzQ.sets, last = local.get("qSet", "sys");
       sel.innerHTML = Object.keys(S).map(k => '<option value="' + esc(k) + '"' + (k === last ? " selected" : "") + '>' + esc(S[k].name) + '</option>').join("");
-      topics(); return true;
+      topics(); weekCards(); return true;
     });
     return qReady;
   }
@@ -1109,8 +1146,8 @@ const SAVE_URL = "https://script.google.com/macros/s/AKfycbx639KsczdlRGLuWguhvJO
     $("qTopic").innerHTML = '<option value="">Any topic</option>' + set.topics.map((t, i) => '<option value="' + i + '">' + esc(t[1]) + '</option>').join("");
   }
   $("qSet").addEventListener("change", () => { local.set("qSet", $("qSet").value); topics(); });
-  function fillFromSet(){
-    const S = window.SpitzQ && window.SpitzQ.sets, id = $("qSet").value, set = S && S[id]; if(!set) return;
+  function makeFromSet(){
+    const S = window.SpitzQ && window.SpitzQ.sets, id = $("qSet").value, set = S && S[id]; if(!set) return null;
     const ti = $("qTopic").value, pool = ti === "" ? set.topics : [set.topics[+ti]];
     let q = null;
     for(let n = 0; n < 30 && !q; n++){
@@ -1118,27 +1155,54 @@ const SAVE_URL = "https://script.google.com/macros/s/AKfycbx639KsczdlRGLuWguhvJO
       try{ q = set.make("wb").build(type); }catch(e){ q = null; }
       if(q && (!q.choices || q.choices.length < 2)) q = null;
     }
-    if(!q){ $("editMsg").textContent = "That set didn't give a question. Try again."; return; }
+    if(!q) return null;
     const ch = q.choices.slice(0, 4).map((c, i) => ({ c, r: Math.random() }));
     if(!ch.some(x => x.c.ok)) ch[ch.length - 1] = { c: q.choices.find(c => c.ok), r: Math.random() };
     ch.sort((a, b) => a.r - b.r);
     const right = ch.findIndex(x => x.c.ok) + 1, ans = ch[right - 1].c;
     const ansHtml = '<b>' + ans.html + '</b>' + (q.explain ? '<br>' + q.explain : "");
-    readForm();
-    draft[editDay] = {
+    return {
       prompt: plainOf(q.prompt), choices: ch.map(x => plainOf(x.c.html)), answer: plainOf(ansHtml), right,
       image: null, visual: q.visual || null, from: id,
       html: { prompt: q.prompt, choices: ch.map(x => x.c.html), answer: ansHtml }
     };
-    fillForm(); $("qAgain").hidden = false;
-    $("editMsg").textContent = "Filled " + editDay + " from " + set.name + ". Save warm-ups to keep it.";
+  }
+  const setName = () => { const S = window.SpitzQ && window.SpitzQ.sets; return S && S[$("qSet").value] ? S[$("qSet").value].name : "that set"; };
+  function fillFromSet(){
+    readForm(); const w = makeFromSet();
+    if(!w){ $("editMsg").textContent = "That set didn't give a question. Try again."; return; }
+    draft[editDay] = w; fillForm(); $("qAgain").hidden = false;
+    $("editMsg").textContent = "Filled " + DAYNAME[editDay] + " from " + setName() + ". Save warm-ups to keep it.";
+  }
+  function fillDays(onlyEmpty){
+    readForm(); let n = 0;
+    DAYS.forEach(d => { const w = draft[d] || {}; if(onlyEmpty && (w.prompt || w.image || w.graph)) return; const q = makeFromSet(); if(q){ draft[d] = q; n++; } });
+    fillForm();
+    $("editMsg").textContent = n ? "Filled " + n + " day" + (n > 1 ? "s" : "") + " from " + setName() + ". Click a day to check or change it, then Save warm-ups." : "Every day already has a warm-up.";
   }
   $("qFill").onclick = fillFromSet; $("qAgain").onclick = fillFromSet;
+  $("qEmpty").onclick = () => fillDays(true);
+  $("qWeek").onclick = () => { if(DAYS.some(d => (draft[d] || {}).prompt) && !confirmWeek()) return; fillDays(false); };
+  /* "Fill the whole week" over typed warm-ups asks once with a second click instead of a browser pop-up */
+  let weekArm = 0;
+  function confirmWeek(){ if(Date.now() - weekArm < 4000){ weekArm = 0; return true; } weekArm = Date.now(); $("editMsg").textContent = "That replaces every day's warm-up. Click Fill the whole week again to do it."; return false; }
+  const DAYNAME = { Mon:"Monday", Tue:"Tuesday", Wed:"Wednesday", Thu:"Thursday", Fri:"Friday" };
   DAYS.forEach(d => {
-    const b = document.createElement("button"); b.type = "button"; b.textContent = d; b.dataset.d = d;
+    const b = document.createElement("button"); b.type = "button"; b.dataset.d = d;
     b.onclick = () => { readForm(); editDay = d; $("qAgain").hidden = true; fillForm(); };
     $("dayBtns").appendChild(b);
   });
+  function weekCards(){
+    $("dayBtns").querySelectorAll("button").forEach(b => {
+      const d = b.dataset.d, w = draft[d] || {}, S = window.SpitzQ && window.SpitzQ.sets;
+      const kind = w.graph ? "Graph" : w.visual ? "Graph" : w.image ? "Picture" : (w.choices || []).filter(Boolean).length ? (w.choices.filter(Boolean).length + " choices") : w.prompt ? "Open" : "";
+      const from = w.from && S && S[w.from] ? S[w.from].name : "";
+      b.classList.toggle("today", d === today());
+      b.innerHTML = '<span class="wd">' + DAYNAME[d] + '<span class="tag">' + esc(from || kind) + '</span></span>' +
+        '<span class="wq' + (w.prompt || w.image || w.graph ? "" : " none") + '">' + esc(w.prompt || (w.image ? "(picture)" : w.graph ? "(graph)" : "Empty")) + '</span>';
+      b.setAttribute("aria-pressed", d === editDay);
+    });
+  }
   function openEdit(){ draft = JSON.parse(JSON.stringify(state.warmups || {})); editDay = today(); $("qAgain").hidden = true; fillForm(); $("editMsg").textContent = ""; $("dlgEdit").showModal(); loadSets(); }
   $("saveEdit").onclick = async () => {
     readForm(); state.warmups = draft; render();
