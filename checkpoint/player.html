@@ -828,8 +828,6 @@ tr.ra-now{background:none!important;outline:0}
 #tcSpeak.play{background:#1d6fa5}#tcSpeak.play svg *{stroke:#fff}#tcSpeak.play svg .f{fill:#fff}
 .tcset{padding:10px 16px 16px}
 .tcset p{margin:8px 0 6px}
-.tts-panel .tv b{display:block}
-.tts-panel select{font-size:14px;max-width:100%;padding:2px}
 .tts-panel .tsl{display:grid;grid-template-columns:1fr 34px;align-items:center;gap:8px;margin-top:4px}
 .tts-panel .tsl span{grid-column:1/-1;font-size:15px;padding-left:8px}
 .tts-panel input[type=range]{width:100%;accent-color:#1d6fa5}
@@ -3520,29 +3518,26 @@ const LS={ get(k){ try{ return JSON.parse(localStorage.getItem(k)); }catch(e){ r
 let CTX=null;   // {key, sessionId, student, test, name, period}
 const newer=(a,b)=>!!(a&&a.state&&(!b||!b.state||(a.state.rev||0)>(b.state.rev||0)));
 
-/* ---------- text-to-speech settings (voice, volume, pitch, rate) and the sound check read aloud students see after
-   signing in, set up like the state test's. Settings stay on this computer. ---------- */
-const TTS=window.SpitzTTS={vol:10,pitch:10,rate:10,voice:''};
-try{ Object.assign(TTS,JSON.parse(localStorage.getItem('spitzTTS')||'{}')); }catch(e){}
-TTS.save=()=>{ try{ localStorage.setItem('spitzTTS',JSON.stringify({vol:TTS.vol,pitch:TTS.pitch,rate:TTS.rate,voice:TTS.voice})); }catch(e){} };
+/* ---------- text-to-speech settings and the sound check read aloud students see after signing in, set up like the
+   state test's. Students change only the volume; the voice, pitch and rate are fixed (Kody, 12/9). The volume stays on
+   this computer; a voice, pitch or rate an older version saved here is ignored. ---------- */
+const TTS=window.SpitzTTS={vol:10};
+try{ const v=+(JSON.parse(localStorage.getItem('spitzTTS')||'{}')||{}).vol; if(Number.isFinite(v)) TTS.vol=Math.max(0,Math.min(10,Math.round(v))); }catch(e){}
+TTS.save=()=>{ try{ localStorage.setItem('spitzTTS',JSON.stringify({vol:TTS.vol})); }catch(e){} };
 /* English voices, the ones on this computer first: only they report each word as it is said, which the word highlight follows */
 TTS.voices=()=>{ const sy=window.speechSynthesis, v=sy&&sy.getVoices?sy.getVoices():[];
   return v.filter(x=>/^en/i.test(x.lang)).sort((a,b)=>(b.localService-a.localService)||(/en-US/i.test(b.lang)-/en-US/i.test(a.lang))); };
-TTS.pick=()=>{ const v=TTS.voices(); return v.find(x=>x.name===TTS.voice)||v[0]||null; };
+TTS.pick=()=>TTS.voices()[0]||null;
 TTS.utter=text=>{ const u=new SpeechSynthesisUtterance(text); u.lang='en-US'; const v=TTS.pick(); if(v) u.voice=v;
-  u.volume=TTS.vol/10; u.pitch=TTS.pitch/10; u.rate=TTS.rate<=10?0.5+TTS.rate*0.05:1+(TTS.rate-10)*0.1; return u; };
+  u.volume=TTS.vol/10; u.pitch=1; u.rate=1; return u; };
 const TTS_PANELS=[];
-TTS.panel=(el,note)=>{ const q=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
-  el.innerHTML=`<label class="tv"><b>Current Voice Pack:</b><select></select></label>${note?`<p>${note}</p>`:''}`
-    +[['vol','Volume',10],['pitch','Pitch',20],['rate','Rate',20]].map(([k,l,m])=>`<div class="tsl"><span>${l}</span><input type="range" min="0" max="${m}" step="1" data-k="${k}" aria-label="${l}"><output></output></div>`).join('');
-  const sel=el.querySelector('select');
-  el.sync=()=>{ const v=TTS.voices(), cur=TTS.pick(); sel.innerHTML=v.length?v.map(x=>`<option>${q(x.name)}</option>`).join(''):'<option>Default voice</option>'; if(cur) sel.value=cur.name;
-    el.querySelectorAll('input').forEach(i=>{ i.value=TTS[i.dataset.k]; i.nextElementSibling.textContent=i.value; }); };
-  sel.onchange=()=>{ TTS.voice=sel.value; TTS.save(); TTS_PANELS.forEach(p=>p!==el&&p.sync()); };
-  el.querySelectorAll('input').forEach(i=>i.oninput=()=>{ TTS[i.dataset.k]=+i.value; i.nextElementSibling.textContent=i.value; TTS.save(); TTS_PANELS.forEach(p=>p!==el&&p.sync()); });
+TTS.panel=(el,note)=>{
+  el.innerHTML=(note?`<p>${note}</p>`:'')+'<div class="tsl"><span>Volume</span><input type="range" min="0" max="10" step="1" aria-label="Volume"><output></output></div>';
+  const i=el.querySelector('input');
+  el.sync=()=>{ i.value=TTS.vol; i.nextElementSibling.textContent=i.value; };
+  i.oninput=()=>{ TTS.vol=+i.value; i.nextElementSibling.textContent=i.value; TTS.save(); TTS_PANELS.forEach(p=>p!==el&&p.sync()); };
   TTS_PANELS.push(el); el.sync(); };
-{ const sy=window.speechSynthesis; if(sy&&sy.addEventListener) sy.addEventListener('voiceschanged',()=>TTS_PANELS.forEach(p=>p.sync())); }
-TTS.panel($('#tcPanel'),'You can move the sliders and click the speaker button again to choose the settings that works best for you.');
+TTS.panel($('#tcPanel'),'You can move the slider and click the speaker button again to choose the volume that works best for you.');
 /* resolves 'heard' or 'skipped'; the student can always go on, as on the state test */
 function soundCheck(){ const box=$('#ttsCheck'); box.hidden=false; $('#tcYes').disabled=true; $('#tcMsg').hidden=true; $('#tcPanel').sync();
   $('#tcSpeak').onclick=()=>{ const sy=window.speechSynthesis; if(!sy){ $('#tcMsg').hidden=false; return; } sy.cancel();
