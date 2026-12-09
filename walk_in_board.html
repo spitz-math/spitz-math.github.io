@@ -12,7 +12,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Caveat:wght@500&family=Rubik:wght@700;800&family=Bangers&display=swap" rel="stylesheet">
 <style>
 /* Walk-in board · Spitzlberger Algebra 1
-   Top: the three steps (step 1 lists today's materials). Left: the table of contents (a published Google Doc), today's rows say Today.
+   Top: the three steps (step 1 lists today's materials). Left: the table of contents (a published Google Doc), today's rows highlighted.
    Right: today's warm-up (typed, filled from an Arcade question set, a picture, or a graph). Bottom: announcements.
    Saves to Google (Apps Script) so every computer shows the same board.
    Clicker / keyboard: → PageDown Space = show answer · ← PageUp = hide · P teacher menu (asks the PIN: warm-ups, what you'll need, setup, Checkpoint, announcements) · H hide/show contents
@@ -782,9 +782,7 @@ const SAVE_URL = "https://script.google.com/macros/s/AKfycbx639KsczdlRGLuWguhvJO
       "<tbody>" + rows.map((r, ri) => {
         const col = r.map(c => c.color).find(c => c && !/^#f{3}(f{3})?$/i.test(c));
         const k = (col ? "sec" : "") + (newest.has(ri) ? " newest" : "");
-        const isNew = newest.has(ri);
-        return "<tr" + (k.trim() ? ' class="' + k.trim() + '"' : "") + (col ? ' style="--sec:' + col + '"' : "") + ">" +
-          r.map((c, i) => (isNew && i === n - 1 && n > 2 && /\d{1,2}\/\d{1,2}\/\d{2,4}/.test(c.text)) ? '<td class="c-last">Today</td>' : cell(c, i, "td")).join("") + "</tr>";
+        return "<tr" + (k.trim() ? ' class="' + k.trim() + '"' : "") + (col ? ' style="--sec:' + col + '"' : "") + ">" + r.map((c, i) => cell(c, i, "td")).join("") + "</tr>";
       }).join("") + "</tbody></table>";
     const box = $("tocNative"), keep = box.scrollTop;
     box.innerHTML = out; box.hidden = false; box.style.setProperty("--tz", tz);
