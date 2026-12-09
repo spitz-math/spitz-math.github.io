@@ -127,7 +127,7 @@ body.cpon .todo, body.cpon .split, body.cpon .news{ display:none; }
 .wtop .prompt{ flex:1; min-width:0; }
 .wtop.stack{ flex-direction:column; align-items:stretch; } .wtop.stack .wgraph{ align-self:center; width:calc(300px * var(--wz)); }
 .prompt{ margin:0; font-size:calc(41px * var(--wz)); line-height:1.32; white-space:pre-wrap; overflow-wrap:break-word; text-wrap:pretty; }
-.nb{ white-space:nowrap; }
+.nb, .wbody .wb-eq{ white-space:nowrap; }
 .wimg{ max-width:100%; max-height:calc(410px * var(--wz)); object-fit:contain; align-self:flex-start; border-radius:8px; background:#fff; }
 .wgraph{ flex:none; width:calc(330px * var(--wz)); height:auto; display:block; border-radius:14px; }
 .wgraph svg{ width:100%; height:auto; display:block; }
@@ -886,23 +886,36 @@ const SAVE_URL = "https://script.google.com/macros/s/AKfycbx639KsczdlRGLuWguhvJO
   const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;" }[c]));
   /* keep math together: "y = 2x + 3" and "(2, −1)" never break across lines */
   const OPS = /^(=|\+|−|-|<|>|≤|≥|×|÷|·|≠|≈)$/;
+  /* group words joined by math signs into one no-break piece; works on typed text and on question-set markup */
+  function nbGroup(toks){                       // toks: [{h: html, t: text, sp: true for spaces}]
+    const out = []; let run = [];
+    const words = r => r.filter(x => !x.sp);
+    const flush = () => { if(run.length){ const j = run.map(x => x.h).join(""); out.push(words(run).length > 1 ? '<span class="nb">' + j + '</span>' : j); run = []; } };
+    const dropTrail = () => { const tail = []; while(run.length && run[run.length - 1].sp) tail.unshift(run.pop()); flush(); tail.forEach(x => out.push(x.h)); };
+    for(const w of toks){
+      if(w.sp){ (run.length ? run : out).push(run.length ? w : w.h); continue; }
+      const ws = words(run), prev = ws[ws.length - 1];
+      const openParen = prev && /^\([^)]*$/.test(prev.t);
+      const joinable = run.length && (OPS.test(w.t) || (prev && OPS.test(prev.t)) || openParen);
+      if(!joinable) dropTrail();
+      run.push(w);
+    }
+    dropTrail();
+    return out.join("");
+  }
   function mathText(s){
-    const lines = String(s ?? "").split("\n");
-    return lines.map(line => {
-      const t = line.split(/( +)/), out = []; let run = [];
-      const flush = () => { if(run.length){ const j = run.join(""); out.push(run.filter(x => x.trim()).length > 1 ? '<span class="nb">' + esc(j) + '</span>' : esc(j)); run = []; } };
-      for(let i = 0; i < t.length; i++){
-        const w = t[i];
-        if(!w.trim()){ (run.length ? run : out).push(w); continue; }
-        const prev = run.filter(x => x.trim()).slice(-1)[0];
-        const joinable = run.length && (OPS.test(w) || OPS.test(prev) || (/^\([^)]*$/.test(run.join("").split(/ +/).filter(Boolean).slice(-1)[0] || "") ));
-        if(!joinable){ while(run.length && !run[run.length - 1].trim()) { const sp = run.pop(); flush(); out.push(sp); } flush(); }
-        run.push(w);
-      }
-      while(run.length && !run[run.length - 1].trim()){ const sp = run.pop(); flush(); out.push(sp); }
-      flush();
-      return out.join("");
-    }).join("\n");
+    return String(s ?? "").split("\n").map(line => nbGroup(line.split(/( +)/).filter(x => x !== "").map(x => ({ h: esc(x), t: x, sp: !x.trim() })))).join("\n");
+  }
+  function mathHtml(html){
+    const d = document.createElement("div"); d.innerHTML = html; const toks = [];
+    const add = k => { const last = toks[toks.length - 1];   // pieces with no space between them are one word ("−" + a fraction)
+      if(last && !last.sp && !k.sp && !last.br){ last.h += k.h; last.t += k.t; } else toks.push(k); };
+    d.childNodes.forEach(n => {
+      if(n.nodeType === 3) n.textContent.split(/( +)/).filter(x => x !== "").forEach(x => add({ h: esc(x), t: x, sp: !x.trim() }));
+      else if(n.nodeName === "BR") toks.push({ h: "<br>", t: "\n", sp: true, br: true });
+      else add({ h: n.outerHTML, t: n.textContent.trim(), sp: false });
+    });
+    return nbGroup(toks);
   }
   /* a question filled from an Arcade set keeps its fractions and colors until the text is edited */
   const plainOf = hh => { const d = document.createElement("div"); d.innerHTML = String(hh || "").replace(/<span class="[a-z]+-fr"><span>(.*?)<\/span><span>(.*?)<\/span><\/span>/g, "$1/$2"); return d.textContent.replace(/\s+/g, " ").trim(); };
@@ -917,7 +930,7 @@ const SAVE_URL = "https://script.google.com/macros/s/AKfycbx639KsczdlRGLuWguhvJO
     }
     const H = w.html || {};
     const same = (txt, html) => html && plainOf(html) === String(txt || "").replace(/\s+/g, " ").trim();
-    const show = (txt, html) => same(txt, html) ? safeHtml(html) : mathText(txt);
+    const show = (txt, html) => same(txt, html) ? mathHtml(safeHtml(html)) : mathText(txt);
     const pic = w.graph ? graphSVG(w.graph, w.win) : (w.visual && w.visual.startsWith("<svg") ? w.visual.replace(/<script[\s\S]*?<\/script>/gi, "").replace(/\son\w+=/gi, " x=") : "");
     body.innerHTML =
       '<div class="wtop">' + (w.prompt ? '<p class="prompt">' + show(w.prompt, H.prompt) + '</p>' : '<span style="flex:1"></span>') +
