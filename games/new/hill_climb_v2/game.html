@@ -227,7 +227,7 @@ function groundSlope(x){ var i=Math.floor(x/SEG); return (gy(i+1)-gy(i))/SEG; }
    Sizes are Trial Bikes' dirt bike at 84 px to its metre (big enough to read on a Chromebook): wheels 116 px apart, the rider's helmet is
    the crash point. T keeps the old truck's field names (T.wh = the two wheels) so the rest of the game did not change. */
 var BSC=84, TK={ R:32, anchors:[[-57,0],[59,0]], L:27, Lmin:7,
-  pts:[[-36,12],[31,10],[-4,17]], head:[10,-89], headR:17 };
+  pts:[[-36,12],[31,10],[-4,17]], head:[12,-58], headR:15 };   /* v21: the painted rider's helmet (was [10,-89] r17 for the taller code rider) */
 var TUNE={ top:560, torque:1, grip:0, nitro:false };
 function safeSpot(x,minX){ minX=minX||0; for(var lim=0.3;lim<=0.46;lim+=0.15) for(var k=0;k<100;k++){ var c=x-k*PPM*0.4, ok=true; if(c<minX) break;
     for(var e=-110;e<=110;e+=22) if(Math.abs(groundSlope(c+e))>lim){ ok=false; break; } if(ok) return c; } return x; }
@@ -724,6 +724,7 @@ function crate(x){ var y=groundY(x), p=w2s(x,y), s=Z*0.9, a=Math.atan(groundSlop
    Multiplayer Agent), inked to match this game. Drawn in the bike's own frame in Trial Bikes metres (y up), BSC px to the metre. */
 var BIKE={ body:'#FF5A40', jersey:'#FFB21E', ink:'#1A0A14', dark:'#2A2630', metal:'#C8CCD4', tyre:'#1D1B1A' };
 function drawTruck(T,turbo,cage,crashed){ var K=BIKE, lean=-(S.leanS||0);
+  var bkB=pimg('bkBody'), bkW=pimg('bkWheel'); if(bkB&&bkW&&window.HC_PLAY_META&&HC_PLAY_META.bkBody) return drawBikeArt(T,turbo,cage,crashed,bkB,bkW,HC_PLAY_META);   /* v21 painted bike; the code bike below stays as the fallback */
   g.save(); g.lineCap='round'; g.lineJoin='round';
   T.wh.forEach(function(w){ var b=w2s(w.x,w.y), r=TK.R*Z; g.lineWidth=0.16*BSC*Z; g.strokeStyle=K.tyre; g.beginPath(); g.arc(b[0],b[1],r-0.08*BSC*Z,0,6.283); g.stroke();
     g.lineWidth=0.035*BSC*Z; g.strokeStyle=K.metal; g.beginPath(); for(var s=0;s<6;s++){ var q=w.rot+s*Math.PI/3; g.moveTo(b[0],b[1]); g.lineTo(b[0]+Math.cos(q)*r*0.72,b[1]+Math.sin(q)*r*0.72); } g.stroke();
@@ -745,6 +746,20 @@ function drawTruck(T,turbo,cage,crashed){ var K=BIKE, lean=-(S.leanS||0);
   g.strokeStyle='#333'; g.lineWidth=0.06; g.beginPath(); g.moveTo(0.38,0.42); g.lineTo(0.3,0.6); g.stroke();   /* handlebar */
   if(!crashed) drawRider(lean,cage);
   g.restore(); }
+/* v21 painted dirt bike (Sprite Drop 22bce24c, approved): HC_PLAY_META bk and rd boxes are [x0,y0,w,h] in the bike's own frame in px,
+   y down, so the painted hub mounts sit on the physics wheel anchors. The rider pose follows the eased lean (forward / neutral / back). */
+function drawBikeArt(T,turbo,cage,crashed,bb,bw,M){ var r=TK.R*Z, ls=S.leanS||0, m;
+  T.wh.forEach(function(w){ var b=w2s(w.x,w.y); g.save(); g.translate(b[0],b[1]); g.rotate(w.rot); g.drawImage(bw,-r,-r,2*r,2*r); g.restore(); });
+  var p=w2s(T.x,T.y); LERP.sx=p[0]; LERP.sy=p[1];
+  g.save(); g.translate(p[0],p[1]); g.rotate(T.a); g.scale(Z,Z);
+  if(J.sx!==1||J.sy!==1){ var sq=0.2*BSC; g.translate(0,sq); g.scale(J.sx,J.sy); g.translate(0,-sq); }
+  if(turbo>0){ var fl=0.5+Math.sin(gt*40)*0.12; g.fillStyle='rgba(255,140,30,.9)'; g.beginPath(); g.moveTo(-58,-17); g.lineTo(-58-fl*110,-10); g.lineTo(-58,-3); g.closePath(); g.fill();
+    g.fillStyle='rgba(255,240,120,.9)'; g.beginPath(); g.moveTo(-58,-13); g.lineTo(-58-fl*60,-10); g.lineTo(-58,-7); g.closePath(); g.fill(); }
+  m=M.bkBody; g.drawImage(bb,m[0],m[1],m[2],m[3]);
+  if(!crashed){ var key=ls>0.35?'rdF':ls<-0.35?'rdB':'rdN', ri=pimg(key); if(!ri){ key='rdN'; ri=pimg(key); }
+    if(ri&&M[key]){ m=M[key]; g.drawImage(ri,m[0],m[1],m[2],m[3]); }
+    if(cage){ g.strokeStyle='#5BE38A'; g.lineWidth=3; g.globalAlpha=0.8; g.beginPath(); g.arc(TK.head[0],TK.head[1],TK.headR+5,0,6.283); g.stroke(); g.globalAlpha=1; } }   /* crash pads ring */
+  g.restore(); }
 /* the rider in the bike's frame; lean shifts the body back (+) or forward (-) */
 function drawRider(lean,cage){ var K=BIKE, hip=[-0.32-lean*0.08,0.5], sh=[0.02-lean*0.22,0.92-Math.abs(lean)*0.05], hd=[sh[0]+0.1,sh[1]+0.2], hand=[0.3,0.6];
   g.strokeStyle=K.ink; g.lineWidth=0.2; g.beginPath(); g.moveTo(hip[0],hip[1]); g.lineTo(0.14-lean*0.05,0.3); g.lineTo(-0.05,0); g.stroke();
@@ -757,7 +772,9 @@ function drawRider(lean,cage){ var K=BIKE, hip=[-0.32-lean*0.08,0.5], sh=[0.02-l
   if(cage){ g.strokeStyle='#5BE38A'; g.lineWidth=0.04; g.globalAlpha=0.8; g.beginPath(); g.arc(hd[0],hd[1],0.25,0,6.283); g.stroke(); g.globalAlpha=1; } }   /* crash pads ring */
 /* after a crash the rider tumbles off on their own (Trial Bikes' flying rider) */
 function drawFlyer(rd,dt){ rd.vy+=GRAV*dt; rd.x+=rd.vx*dt; rd.y+=rd.vy*dt; rd.rot+=rd.w*dt; if(rd.y>groundY(rd.x)-12){ rd.y=groundY(rd.x)-12; rd.vy*=-0.3; rd.vx*=0.7; rd.w*=0.6; }
-  var p=w2s(rd.x,rd.y), K=BIKE; g.save(); g.translate(p[0],p[1]); g.rotate(rd.rot); g.scale(Z*BSC,Z*BSC); g.lineCap='round';
+  var p=w2s(rd.x,rd.y), K=BIKE, ri=pimg('rdN'), M=window.HC_PLAY_META;
+  if(ri&&M&&M.rdN){ var m=M.rdN; if(rd.y>groundY(rd.x)-34) rd.y=groundY(rd.x)-34; p=w2s(rd.x,rd.y); g.save(); g.translate(p[0],p[1]); g.rotate(rd.rot); g.scale(Z,Z); g.drawImage(ri,-m[2]/2,-m[3]/2,m[2],m[3]); g.restore(); return; }
+  g.save(); g.translate(p[0],p[1]); g.rotate(rd.rot); g.scale(Z*BSC,Z*BSC); g.lineCap='round';
   g.strokeStyle=K.jersey; g.lineWidth=0.2; g.beginPath(); g.moveTo(0,-0.3); g.lineTo(0,0.3); g.stroke();
   g.strokeStyle='#2A2F3A'; g.lineWidth=0.1; g.beginPath(); g.moveTo(0,0.3); g.lineTo(-0.2,0.7); g.moveTo(0,0.3); g.lineTo(0.2,0.7); g.moveTo(0,-0.2); g.lineTo(-0.3,0.1); g.moveTo(0,-0.2); g.lineTo(0.3,0.1); g.stroke();
   g.fillStyle='#F4F4F4'; g.strokeStyle=K.ink; g.lineWidth=0.05; g.beginPath(); g.arc(0,-0.48,0.17,0,6.283); g.fill(); g.stroke(); g.restore(); }
