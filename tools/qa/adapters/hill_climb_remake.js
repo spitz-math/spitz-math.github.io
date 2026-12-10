@@ -20,11 +20,11 @@ async function flagCard(pg, pattern) { await waitFor(pg, s => s.cardOpen);
   for (const ch of pattern) { if (!(await snap(pg)).cardOpen) break; await answer(pg, ch === 'R'); await goOn(pg); }
   await sleep(250); if ((await snap(pg)).pickOpen) { await sleep(450); await pg.keyboard.press('Digit1'); await sleep(250); }
   return waitFor(pg, s => !s.cardOpen && !s.pickOpen); }
-const holdGas = async (pg, ms) => { await pg.keyboard.down('ArrowRight'); await sleep(ms); await pg.keyboard.up('ArrowRight'); };
+const holdGas = async (pg, ms) => { await pg.keyboard.down('ArrowUp'); await sleep(ms); await pg.keyboard.up('ArrowUp'); };
 
 function make(URL) {
 const A = {
-  intents: { right: 'ArrowRight' },
+  intents: { right: 'ArrowUp' },
   resetKeys: ['bonus', 'answered', 'correct', 'crashes', 'leg', 'cans', 'over'],
   async open(pg, set = 'mult') {
     await pg.goto(pg.qaUrl(`${URL}?set=${set}`), { waitUntil: 'load' });
@@ -34,8 +34,8 @@ const A = {
   async start(pg) { await pg.fill('#hc-nameinput', 'Test H'); await pg.click('#hc-go');
     await pg.waitForFunction(() => __G.state().started, null, { timeout: 8000 }).catch(() => {}); await sleep(300);
     /* v18: the run starts driving; the first card waits at flag 1. Hop to just before it and drive in with real gas. */
-    await pg.evaluate(() => __G.toFlag()); await pg.keyboard.down('ArrowRight');
-    await pg.waitForFunction(() => __G.card.isOpen(), null, { timeout: 10000 }).catch(() => {}); await pg.keyboard.up('ArrowRight'); await sleep(300); },
+    await pg.evaluate(() => __G.toFlag()); await pg.keyboard.down('ArrowUp');
+    await pg.waitForFunction(() => __G.card.isOpen(), null, { timeout: 10000 }).catch(() => {}); await pg.keyboard.up('ArrowUp'); await sleep(300); },
   snapshot: snap,
   playable: s => s.started && !s.over,
   moved: (a, b) => b.x > a.x + 5,
@@ -67,17 +67,17 @@ const A = {
         r.check(`${p}: ${want[p]} canister(s)`, want[p], c.cans);
         r.check(`${p}: points multiplier for the leg`, [1, 2, 3][want[p]], c.legK);
         if (p === 'WW') { const d = await snap(pg); await holdGas(pg, 2500); const e = await snap(pg);
-          r.check('WW: the truck still drives on gas', true, e.x > d.x + 200 && !e.over);
+          r.check('WW: the bike still rides on gas', true, e.x > d.x + 200 && !e.over);
           await r.shot(pg, 'zero_right_still_drives'); }
       }
       await pg.context().close();
     } },
-    { name: 'a crash puts the truck back on the road just behind the crash and keeps the score', async run(r) {
+    { name: 'a crash puts the bike back on the road just behind the crash and keeps the score', async run(r) {
       const pg = await r.page('chromebook'); await A.open(pg); await A.start(pg); await flagCard(pg, 'WW');
       await holdGas(pg, 4000); const a = await snap(pg);
       await pg.evaluate(() => __G.crash()); const b = await waitFor(pg, s => s.phase === 'drive' && s.crashes > a.crashes, 4000);
       r.check('the crash counts', a.crashes + 1, b.crashes);
-      r.check('the truck is back on the road, not ahead of where it crashed', true, b.x <= a.x + 60 && b.x >= b.cpM * 0);
+      r.check('the bike is back on the road, not ahead of where it crashed', true, b.x <= a.x + 60 && b.x >= b.cpM * 0);
       r.check('the score is kept', true, b.score >= a.score);
       await pg.context().close();
     } },
