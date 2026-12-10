@@ -7,13 +7,17 @@ name: Gameplay checks
 #   so, and a changed page that has no gameplay tests yet is listed as "not tested yet", never as passed.
 # - Results: the run's Summary page, plus screenshots and results.json as a downloadable artifact (7 days).
 # - Read-only: it never comments, merges, deploys or uses secrets.
-# Runs on pushes to claude/* branches, because pull requests opened by the draft-PR Action wait for a maintainer's
-# approval and never start (GitHub then marks them failed when the PR closes). Their duplicate pull_request run is
-# renamed and skipped, so it can't stand in for the real check. Pull requests from any other branch run as usual.
+# Fewer emails (2026-12-09, Kody "over the email spam"): GitHub emails whoever pushed when a run fails or is cancelled,
+# and Claude threads push as Kody. So:
+# - Runs on pushes to any branch but main (claude/* included), never on pull_request: the draft PRs opened by the
+#   draft-PR Action wait for approval, never start, and end "failed" or "action required". A push run shows on its PR.
+# - The run itself stays green; the real result is the commit status "Gameplay checks result" (red X on the PR),
+#   plus a FAILED line in the Summary and an error note.
+# - No concurrency group (a replaced run ends "cancelled", which emails), and 60 minutes, because a full play of
+#   every game takes about 38 minutes and two runs were cut off at the old 40-minute limit.
 on:
   push:
-    branches: ['claude/**']
-  pull_request:
+    branches-ignore: [main]
   workflow_dispatch:
     inputs:
       lane:
@@ -24,15 +28,12 @@ on:
         default: all
 permissions:
   contents: read
-concurrency:
-  group: qa-${{ github.ref }}-${{ github.event_name }}
-  cancel-in-progress: true
+  statuses: write
 jobs:
   play:
-    name: ${{ (github.event_name == 'pull_request' && startsWith(github.head_ref, 'claude/')) && 'Gameplay checks (duplicate, see the push run)' || 'Gameplay checks' }}
-    if: github.event_name != 'pull_request' || !startsWith(github.head_ref, 'claude/')
+    name: Gameplay checks
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
         with:
@@ -42,15 +43,13 @@ jobs:
           node-version: 20
       - name: Decide what to play
         id: plan
+        continue-on-error: true
         env:
           EVENT: ${{ github.event_name }}
-          BASE_REF: ${{ github.base_ref }}
           APPS: ${{ inputs.apps }}
         run: |
           if [ "$EVENT" = "workflow_dispatch" ]; then
             if [ "$APPS" = "all" ]; then node tools/qa/run.js --all --plan; else node tools/qa/run.js $APPS --plan; fi
-          elif [ "$EVENT" = "pull_request" ]; then
-            node tools/qa/run.js --changed "origin/$BASE_REF" --plan
           else
             node tools/qa/run.js --changed origin/main --plan
           fi
@@ -61,17 +60,16 @@ jobs:
           npm install --no-save playwright@1.49.1
           npx playwright install --with-deps chromium
       - name: Play the changed games
+        id: play
+        continue-on-error: true
         env:
           EVENT: ${{ github.event_name }}
-          BASE_REF: ${{ github.base_ref }}
           LANE: ${{ inputs.lane }}
           APPS: ${{ inputs.apps }}
         run: |
           set -o pipefail
           if [ "$EVENT" = "workflow_dispatch" ]; then
             if [ "$APPS" = "all" ]; then node tools/qa/run.js --all --lane "$LANE"; else node tools/qa/run.js $APPS --lane "$LANE"; fi
-          elif [ "$EVENT" = "pull_request" ]; then
-            node tools/qa/run.js --changed "origin/$BASE_REF"
           else
             node tools/qa/run.js --changed origin/main
           fi
@@ -83,3 +81,21 @@ jobs:
           path: qa-out/
           retention-days: 7
           if-no-files-found: ignore
+      - name: Report the result
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PLAN: ${{ steps.plan.outcome }}
+          PLAY: ${{ steps.play.outcome }}
+        run: |
+          url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          if [ "$PLAN" = success ] && [ "$PLAY" = success ]; then
+            state=success; desc="Passed (see the Summary for what was played)"
+            echo "## Gameplay checks PASSED" >> "$GITHUB_STEP_SUMMARY"
+          else
+            state=failure; desc="FAILED (plan: $PLAN, play: $PLAY). See the Summary and log."
+            echo "## Gameplay checks FAILED (plan: $PLAN, play: $PLAY)" >> "$GITHUB_STEP_SUMMARY"
+            echo "::error::Gameplay checks FAILED (plan: $PLAN, play: $PLAY). See the steps above."
+          fi
+          gh api "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" -f state="$state" -f context="Gameplay checks result" \
+            -f description="$desc" -f target_url="$url" > /dev/null || echo "::warning::Could not post the commit status."

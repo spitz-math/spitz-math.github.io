@@ -4,15 +4,13 @@ name: Live site check
 # two offline caches must answer, and the files that changed in this deploy must match main byte for byte.
 # A failed Pages deploy (like the "Internal server error" runs of Nov 7-9) or a site that still serves the old files
 # after 10 minutes turns this run red, and GitHub emails the repo owner about the failed run.
+# No concurrency group (2026-12-09): a run replaced by a newer deploy ended "cancelled", and that emailed Kody too.
 # Read-only: it never comments, merges, deploys or uses secrets. It can also be run by hand (Actions > Live site check).
 on:
   deployment_status:
   workflow_dispatch:
 permissions:
   contents: read
-concurrency:
-  group: live-check
-  cancel-in-progress: true
 jobs:
   live:
     name: Live site check

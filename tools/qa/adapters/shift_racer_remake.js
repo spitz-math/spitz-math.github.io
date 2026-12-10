@@ -95,7 +95,9 @@ const A = {
       r.check('driving into a car is a crash', a.crashes + 1, b.crashes);
       r.check('the crash drops the speed', true, b.v < a.v * 0.5);
       r.check('the crash takes no time off the clock beyond the seconds that passed', true, a.left - b.left < 2.5);
-      await sleep(2600); await pg.evaluate(() => { __G.state().shield = 1; }); const c = await snap(pg); await put(); await sleep(1500); const d = await snap(pg);
+      await sleep(2600); await pg.evaluate(() => { __G.state().shield = 1; }); const c = await snap(pg); await put();
+      /* wait for the hit itself, not a fixed 1.5 s: after the crash the car is slow and can take longer to reach the car 150 ahead (flaky ~1 in 3) */
+      const d = await waitFor(pg, s => s.shield === 0 || s.crashes > c.crashes, 6000); await sleep(150);
       r.check('with a shield the next hit is not a crash and the shield is used up', JSON.stringify([c.crashes, 0]), JSON.stringify([d.crashes, d.shield]));
       await sleep(1200); await pg.evaluate(() => { __G.state().r.nitro = 3; __G.state().r.nitT = 3; }); const e = await snap(pg); await put(true); await sleep(900); const f = await snap(pg);
       const sm = await pg.evaluate(() => __G.state().smashes || 0);
@@ -161,7 +163,7 @@ const A = {
           pick: __G.pick.isOpen() ? 0 : false }; }),
       drive,
       moments: { min: 8, max: 8, gap: 3 },
-      cap: 260, idleSecs: 30,   /* 200 -> 260 in v32: longer stretches at short=0.4 */
+      cap: 360, idleSecs: 30,   /* 200 -> 260 in v32: longer stretches at short=0.4; 260 -> 360 2026-12-09: the always-wrong bot needs ~223 s and failed on a busy runner */
     }),
   ],
 };

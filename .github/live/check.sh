@@ -14,7 +14,8 @@ pages=( "" "arcade/" "leaderboard.html" "teacher.html" "games/catalog.js" "games
         "games/scorecode.js" "games/sw.js" "sw.js" "data/topics.json" "data/news.json" "data/leaderboard.json" )
 for f in games/*.html; do pages+=("$f"); done
 for p in "${pages[@]}"; do
-  code=$(get "$p" /tmp/live_body)
+  # A single 503 from GitHub's servers is common during a deploy (12-09: rocket_buds.html once): ask up to 3 times.
+  for try in 1 2 3; do code=$(get "$p" /tmp/live_body); [ "$code" = "200" ] && break; sleep 20; done
   if [ "$code" != "200" ]; then echo "::error::$SITE/$p answered $code"; fail=1; else echo "ok   $p"; fi
 done
 
