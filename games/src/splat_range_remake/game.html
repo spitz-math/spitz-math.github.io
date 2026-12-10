@@ -174,7 +174,8 @@ setInterval(function(){ var a=(S&&S.started)?RK.ac():null; if(!a) return; scmLoa
   var want=!!SCM.buf&&S.started&&!S.over&&!RK.muted()&&!KIT.musicOff()&&!document.hidden&&RK.vol('music')>0&&a.state==='running';
   if(want&&!SCM.src){ var s=a.createBufferSource(), g=a.createGain(); s.buffer=SCM.buf; s.loop=true; g.gain.setValueAtTime(0.0001,a.currentTime); s.connect(g); g.connect(a.destination); s.start(); SCM.src=s; SCM.dk=g; }
   else if(!want&&SCM.src){ scmStop(a,S.over?1.2:0.3); }
-  if(SCM.src) SCM.dk.gain.setTargetAtTime(SCM.BASE*RK.vol('music')*(RK.busy()?0.45:1),a.currentTime,0.3); },250);
+  if(SCM.src){ SCM.dk.gain.setTargetAtTime(SCM.BASE*RK.vol('music')*(RK.busy()?0.45:1),a.currentTime,0.3);
+    var rush=G&&G.phase==='play'&&!G.endAt&&!DEF[G.id].alley&&(stageSecs()-G.t)<=8&&!RK.busy(); SCM.src.playbackRate.setTargetAtTime(rush?1.12:1,a.currentTime,rush?0.4:0.2); } },250);   /* 12-10: the music hurries in the last 8 s */
 window.__SCM=SCM;   /* test hook */
 /* the start box in one framed card under the logo, with three how-to tiles (like Rook & Ruin, Super Jump Man, Monster Hill Climb) */
 (function(){ var st=$('sr-start'), bx=st&&st.querySelector('.rk-box'); if(!bx) return;
@@ -418,12 +419,13 @@ DEF.alley={ name:'Answer Alley', alley:true, rule:function(){ return 'SHOOT THE 
   init:function(){ G.aq=0; G.aqWait=0; aaNext(); },
   update:function(dt){ if(G.aqWait>0){ G.aqWait-=dt; if(G.aqWait<=0){ if(G.aq>=4){ G.t=stageSecs(); } else aaNext(); } return; }
     G.aqT=(G.aqT||0)+dt; G.T.forEach(function(t){ t.x+=t.vx*dt; if(t.x<260||t.x>W-260) t.vx=-t.vx; t.y=t.y0+Math.sin(G.time*1.4+t.ph)*30; });
+    var ar=Math.ceil(aaSecs()-G.aqT); if(ar<=3&&ar>=1&&ar!==G.atk){ G.atk=ar; RK.snd('tock'); }
     if(G.aqT>aaSecs()){ aaAnswer(-1); } },
   hit:function(t){ if(G.aqWait>0) return {n:0,base:0}; return aaAnswer(t.ci); } };
 function aaKey(q){ return q?String(q.prompt)+'|'+String(q.visual||''):''; }
 function aaNext(){ G.T=[]; G.aqSeen=G.aqSeen||[]; var q=nextQuestion();
   for(var tries=0;tries<5&&G.aqSeen.indexOf(aaKey(q))>=0;tries++){ var back=q; q=nextQuestion(); if(window.SpitzQ&&SpitzQ.missed) SpitzQ.missed(back); }   /* v13: a question already asked in this Alley waits for later */
-  G.aqSeen.push(aaKey(q)); S.q=q; S.qDone=false; S.picked=-1; G.aqT=0; var xs=[380,800,1120,1540];
+  G.aqSeen.push(aaKey(q)); S.q=q; S.qDone=false; S.picked=-1; G.aqT=0; G.atk=0; var xs=[380,800,1120,1540];
   var order=[0,1,2,3]; for(var i=3;i>0;i--){ var j=(rnd()*(i+1))|0, tt=order[i]; order[i]=order[j]; order[j]=tt; }
   var top=q.visual?670:640;   /* v11: a picture makes the strip taller, so the balloons ride 30 px lower and their labels stay clear of it */
   order.forEach(function(ci,k){ T({k:'balloon',big:1,ci:ci,x:xs[k],y0:top+(k%2)*130,y:top,vx:(k%2?-1:1)*rr(40,80)*TT.speed,ph:k,r:92,col:PAINT[k%4]}); });
@@ -625,7 +627,7 @@ function step(dt){ if(!S||!S.started||S.over||RK.busy()) return; if(!G) return;
   if(!G.cleared&&G.got>=G.need&&!d.alley&&!d.show&&!d.canvas){ G.cleared=1; J.quotaK=1; G.endAt=Math.min(stageSecs(),G.t+CFG.bonusSecs); RK.fx.banner('QUOTA MET!',Math.ceil(G.endAt-G.t)+' s bonus time',{kind:'good',ms:1100}); RK.snd('quota'); }
   if(d.show&&G.got>=G.need){ stageEnd(); return; }
   if(d.canvas&&G.got>=100){ stageEnd(); return; }
-  var rem=Math.ceil((G.endAt||stageSecs())-G.t); if(rem>=1&&rem<=5&&rem!==G.tk&&!d.alley){ G.tk=rem; RK.snd('tock'); }   /* last 5 seconds */
+  var rl=(G.endAt||stageSecs())-G.t, rem=Math.ceil(rl), half=Math.ceil(rl*2); if(!d.alley&&!G.endAt){ if(rem>=6&&rem<=10&&rem!==G.tk){ G.tk=rem; RK.snd('tock'); } else if(rem<=5&&half>=1&&half!==G.tk2){ G.tk2=half; RK.snd('tock'); } }   /* 12-10: ticks from 10 s, twice a second in the last 5 */
   if(G.t>=(G.endAt||stageSecs())) stageEnd();
   if((G.saveT=(G.saveT||0)+dt)>1){ G.saveT=0; save(); } }
 function stepShots(dt){ if(J.links){ J.links.forEach(function(l){ l.t+=dt; }); J.links=J.links.filter(function(l){ return l.t<0.35; }); } G.shots.forEach(function(s){ s.t+=dt; if(s.t>=CFG.flight&&!s.done){ s.done=true; land(s); } }); G.shots=G.shots.filter(function(s){ return !s.done; }); }
@@ -757,7 +759,19 @@ function ticket(c,x,y,on){ c.save(); c.translate(x,y); c.rotate(-0.06); var w=86
   c.lineWidth=6; c.strokeStyle=INK; c.fillStyle=on?'#FF3DB4':'rgba(80,66,58,0.55)'; c.fill(); c.stroke(); c.fillStyle=on?'#fff':'rgba(255,255,255,0.25)'; star(c,0,0,13); c.restore(); }
 function tube(c,f,gold){ var x0=620,x1=1300,y=20,h=34, col=gold?GOLD:'#2DE2E6'; c.lineWidth=6; c.strokeStyle=INK; c.fillStyle='#d8dde4';
   c.beginPath(); c.moveTo(x0,y); c.lineTo(x1-30,y-4); c.lineTo(x1,y+h/2); c.lineTo(x1-30,y+h+4); c.lineTo(x0,y+h); c.closePath(); c.fill(); c.stroke();
-  c.fillStyle=col; c.fillRect(x0+4,y+4,Math.max(0,(x1-x0-34)*f),h-8); c.fillStyle='#555'; c.beginPath(); c.roundRect(x0-42,y-2,44,h+4,8); c.fill(); c.stroke(); }
+  c.fillStyle=col; c.fillRect(x0+4,y+4,Math.max(0,(x1-x0-34)*f),h-8); }
+/* 12-10 Kody: "an actual number time and more stress from the clock". Seconds left, big, on a stopwatch at the left end of the fuse. */
+function clockLeft(){ var d=DEF[G.id]; if(G.phase==='intro'||G.phase==='card') return d.alley?aaSecs():stageSecs();
+  if(G.phase!=='play') return 0; if(d.alley) return Math.max(0,aaSecs()-(G.aqT||0)); return Math.max(0,(G.endAt||stageSecs())-G.t); }
+function clockDraw(c,dt){ var d=DEF[G.id], left=clockLeft(), n=Math.ceil(left-1e-6), bonus=!!G.endAt&&G.phase==='play'&&!d.alley, hot=G.phase==='play'&&n<=5&&!bonus, warm=G.phase==='play'&&n<=10&&!bonus;
+  if(n!==J.clkN){ J.clkN=n; if(G.phase==='play'&&n<=10) J.clkK=1; } J.clkK=Math.max(0,(J.clkK||0)-dt*4);
+  var still=RK.reduceMotion&&RK.reduceMotion(), k=still?1:1+(hot?0.32:0.16)*J.clkK, x=468, y=96, r=66, col=bonus?'#B6FF3D':hot?'#FF3B3B':warm?GOLD:'#FBF7F2';
+  c.save(); c.translate(x,y); c.scale(k,k); c.lineWidth=8; c.strokeStyle=INK; c.fillStyle='#55504b'; c.fillRect(-12,-r-14,24,16); c.strokeRect(-12,-r-14,24,16);
+  c.beginPath(); c.arc(0,0,r,0,6.2832); c.fillStyle=hot?'#3a0d0d':'#1b1613'; c.fill(); c.stroke();
+  var f=d.alley?left/aaSecs():left/stageSecs(); c.beginPath(); c.moveTo(0,0); c.arc(0,0,r-8,-1.5708,-1.5708+6.2832*Math.max(0,Math.min(1,f))); c.closePath(); c.globalAlpha=0.28; c.fillStyle=col; c.fill(); c.globalAlpha=1;
+  c.lineWidth=5; c.strokeStyle=col; c.beginPath(); c.arc(0,0,r-5,-1.5708,-1.5708+6.2832*Math.max(0,Math.min(1,f))); c.stroke();
+  otext(c,String(Math.max(0,n)),0,26,n>=10?70:80,col,DISP,'center',10); c.restore();
+  if(hot&&!still){ var a=0.16+0.12*Math.abs(Math.sin(left*Math.PI)); var g=c.createRadialGradient(W/2,H/2,H*0.42,W/2,H/2,H*0.95); g.addColorStop(0,'rgba(255,40,40,0)'); g.addColorStop(1,'rgba(255,40,40,'+a.toFixed(3)+')'); c.fillStyle=g; c.fillRect(0,0,W,H); } }
 function draw(){ var c=view.begin(); c.clearRect(0,0,W,H); var h=hview.begin(); h.clearRect(0,0,W,H);
   if(!S||!S.started||!G){ return; }
   var d=DEF[G.id], tn0=performance.now(), dt=Math.min(0.05,Math.max(0.001,(tn0-(draw.t||tn0-16.7))/1000)); draw.t=tn0;   /* v11: real time per drawn frame (was a fixed 1/60) */
@@ -785,7 +799,7 @@ function draw(){ var c=view.begin(); c.clearRect(0,0,W,H); var h=hview.begin(); 
   cannon(c); if(!RK.busy()) crosshair(c);
   /* ---- HUD on its own canvas (shake never moves it) ---- */
   for(var i=0,tn=Math.max(TT.tickets,S.tickets);i<tn;i++) ticket(h,78+i*98,128,i<S.tickets);   /* v11: an Extra Ticket (up to 5) gets its own slot; the row used to stop at 3 */
-  var left=G.phase==='play'?(G.endAt?Math.min(1-G.t/stageSecs(),(G.endAt-G.t)/stageSecs()):1-G.t/stageSecs()):(G.phase==='intro'||G.phase==='card'?1:0); tube(h,Math.max(0,left),isGold());
+  var left=G.phase==='play'?(G.endAt?Math.min(1-G.t/stageSecs(),(G.endAt-G.t)/stageSecs()):1-G.t/stageSecs()):(G.phase==='intro'||G.phase==='card'?1:0); tube(h,Math.max(0,left),isGold()); clockDraw(h,dt);
   otext(h,d.rule(),W/2,126,52,'#FBF7F2',SPRAY,'center',12);
   otext(h,'Stage '+S.stage+' of 13 · '+d.name,W/2,166,26,'#C9BEB3',DISP,'center',7);
   if(G.tw){ var tw=TWN[G.tw].split(' · '), tp=1+0.06*Math.sin(G.time*5); h.save(); h.translate(40,214); h.scale(tp,tp); h.fillStyle='rgba(20,14,10,0.78)'; h.strokeStyle=GOLD; h.lineWidth=5; h.beginPath(); h.roundRect(-8,-44,372,94,18); h.fill(); h.stroke();
