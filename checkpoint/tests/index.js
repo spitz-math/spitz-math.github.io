@@ -69,7 +69,6 @@ window.SPITZ_TESTS=[
   {id:"sci8-redesign24", title:"Grade 8 Science 2024 Redesign Practice Test", v:"a4a7686115", hidden:true, keepHidden:true, archived:true},
   {id:"sci8-2021", title:"Grade 8 Science 2021 Released Test", v:"08843eaa6e", hidden:true, keepHidden:true, archived:true},
   {id:"sci8-2022", title:"Grade 8 Science 2022 Released Test", v:"e9b8e9c5d0", hidden:true, keepHidden:true, archived:true},
-  {id:"exit-ticket-11-3", title:"Exit Ticket 11/3", v:"2e834945e9"},
   {id:"exit-ticket-11-4", title:"Exit Ticket 11/4", v:"8880075f1e"},
   {id:"exit-ticket-11-11", title:"Exit Ticket 11/11", v:"7b8b04c14e"},
   {id:"exit-ticket-12-1", title:"Exit Ticket 12/1", v:"8b9d79dd3e"},
