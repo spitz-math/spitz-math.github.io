@@ -503,7 +503,7 @@ function make(env){
     function shut(){ el.hidden=true; } function yes(){ shut(); o.onYes(); }
     $('askno').addEventListener('click',shut); $('askyes').addEventListener('click',yes);
     document.addEventListener('keydown',function(e){ var t=e.target&&e.target.tagName; if(t==='INPUT') return;
-      if(el.hidden){ if(e.shiftKey&&(e.key==='R'||e.key==='r')&&(!o.when||o.when())&&!idOpen('pause')){   /* never on top of the Pause box */ e.preventDefault(); e.stopImmediatePropagation(); el.hidden=false; } return; }
+      if(el.hidden){ if(e.shiftKey&&(e.key==='R'||e.key==='r')&&(!o.when||o.when())){ e.preventDefault(); e.stopImmediatePropagation(); el.hidden=false; } return; }
       e.stopImmediatePropagation(); if((e.key==='y'||e.key==='Y')&&o.keys!==false) yes(); else if(e.key==='n'||e.key==='N'||e.key==='Escape') shut(); },true);
     return { el:el, open:function(){ return !el.hidden; } };
   };
