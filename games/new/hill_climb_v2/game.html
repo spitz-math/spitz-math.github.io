@@ -667,10 +667,16 @@ function road(Lk){ var x0=cam.x-(W*0.36)/Z-40, x1=cam.x+(W*0.64)/Z+40, i0=Math.f
   /* ice lake: a pale glassy band */
   var L=legAtM(cam.x/PPM); if(L.feat==='ice'){ var a=(L.at+L.len*0.35)*PPM, b=(L.at+L.len*0.7)*PPM; g.beginPath(); for(i=Math.floor(Math.max(a,x0)/SEG);i<=Math.ceil(Math.min(b,x1)/SEG);i++){ p=w2s(i*SEG,gy(i)); g.lineTo(p[0],p[1]+3); } g.strokeStyle='rgba(190,240,255,.85)'; g.lineWidth=14*Z; g.stroke(); }
   return [x0,x1]; }
-function post(m,on){ var x=m*PPM, p=w2s(x,groundY(x)), s=Z, pi=pimg(on?'postOn':'post'); if(pi){ var ph=140*s, pw=ph*pi.naturalWidth/pi.naturalHeight; g.drawImage(pi,p[0]-pw*0.276,p[1]-ph+4*s,pw,ph); return; } g.save(); g.translate(p[0],p[1]);
+function post(m,on){ var x=m*PPM, p=w2s(x,groundY(x)), s=Z, fl=pimg(on?'cpFlagOn':'cpFlag'), FM=window.HC_PLAY_META&&HC_PLAY_META.cpFlag;
+  if(fl&&FM){ var fh=200*s, fw=fh*FM[0]/FM[1]; g.drawImage(fl,p[0]-fw*FM[2],p[1]-fh*0.96,fw,fh); return; }   /* v21 painted checkpoint flag (d756cb5a), green once passed */
+  var pi=pimg(on?'postOn':'post'); if(pi){ var ph=140*s, pw=ph*pi.naturalWidth/pi.naturalHeight; g.drawImage(pi,p[0]-pw*0.276,p[1]-ph+4*s,pw,ph); return; } g.save(); g.translate(p[0],p[1]);
   for(var k=0;k<6;k++){ g.fillStyle=k%2?'#1A1410':'#FFF6EA'; g.fillRect(-5*s,-(k+1)*22*s,10*s,22*s); }
   g.fillStyle=on?'#5BE38A':'#FF5A4A'; g.strokeStyle='#1A1410'; g.lineWidth=3; g.beginPath(); g.moveTo(5*s,-132*s); g.lineTo(70*s,-118*s); g.lineTo(5*s,-104*s); g.closePath(); g.fill(); g.stroke(); g.restore(); }
 function bigFlag(L){ var x=L.end*PPM, p=w2s(x,groundY(x)), s=Z, gi=pimg('gate'); g.save(); g.translate(p[0],p[1]);
+  var ff=pimg('finFlag'), FF=window.HC_PLAY_META&&HC_PLAY_META.finFlag;
+  if(ff&&FF){ var hh=340*s, ww=hh*FF[0]/FF[1], px0=-ww*FF[2]; g.drawImage(ff,px0,-hh+4*s,ww,hh);   /* v21 painted finish flag (1edab0fb) with the leg's number on a plate */
+    g.fillStyle='#FFE2A0'; g.strokeStyle='#1A0A14'; g.lineWidth=5*s; rr(g,8*s,-hh*0.36,150*s,52*s,10*s); g.fill(); g.stroke();
+    g.fillStyle='#1A0A14'; g.font=font(Math.round(30*s)); g.textAlign='center'; g.textBaseline='middle'; g.fillText('FLAG '+(L.i+1),83*s,-hh*0.36+27*s); g.restore(); return; }
   if(gi){ var gh=340*s, gw=gh*gi.naturalWidth/gi.naturalHeight; g.drawImage(gi,-gw/2,-gh+4*s,gw,gh); g.fillStyle='#3A2210'; g.font=font(Math.round(30*s)); g.textAlign='center'; g.textBaseline='middle'; g.fillText('FLAG '+(L.i+1),0,-gh+4*s+gh*0.607); g.restore(); return; }
   g.fillStyle='#2B2118'; g.fillRect(-170*s,-300*s,14*s,300*s); g.fillRect(156*s,-300*s,14*s,300*s);
   for(var r=0;r<2;r++) for(var k=0;k<14;k++){ g.fillStyle=(k+r)%2?'#1A1410':'#FFF6EA'; g.fillRect(-170*s+k*24.3*s,-340*s+r*20*s,24.3*s,20*s); }
