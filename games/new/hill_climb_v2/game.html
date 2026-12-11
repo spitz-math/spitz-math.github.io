@@ -747,7 +747,7 @@ function drawTruck(T,turbo,cage,crashed){ var K=BIKE, lean=-(S.leanS||0);
   if(!crashed) drawRider(lean,cage);
   g.restore(); }
 /* v21 painted dirt bike (Sprite Drop 22bce24c, approved): HC_PLAY_META bk and rd boxes are [x0,y0,w,h] in the bike's own frame in px,
-   y down, so the painted hub mounts sit on the physics wheel anchors. The rider pose follows the eased lean (forward / neutral / back). */
+   y down, so the painted hub mounts sit on the physics wheel anchors. The rider bends with the eased lean (v21b; the 3 swapped poses were jumpy). */
 function drawBikeArt(T,turbo,cage,crashed,bb,bw,M){ var r=TK.R*Z, ls=S.leanS||0, m;
   T.wh.forEach(function(w){ var b=w2s(w.x,w.y); g.save(); g.translate(b[0],b[1]); g.rotate(w.rot); g.drawImage(bw,-r,-r,2*r,2*r); g.restore(); });
   var p=w2s(T.x,T.y); LERP.sx=p[0]; LERP.sy=p[1];
@@ -756,9 +756,13 @@ function drawBikeArt(T,turbo,cage,crashed,bb,bw,M){ var r=TK.R*Z, ls=S.leanS||0,
   if(turbo>0){ var fl=0.5+Math.sin(gt*40)*0.12; g.fillStyle='rgba(255,140,30,.9)'; g.beginPath(); g.moveTo(-58,-17); g.lineTo(-58-fl*110,-10); g.lineTo(-58,-3); g.closePath(); g.fill();
     g.fillStyle='rgba(255,240,120,.9)'; g.beginPath(); g.moveTo(-58,-13); g.lineTo(-58-fl*60,-10); g.lineTo(-58,-7); g.closePath(); g.fill(); }
   m=M.bkBody; g.drawImage(bb,m[0],m[1],m[2],m[3]);
-  if(!crashed){ var key=ls>0.35?'rdF':ls<-0.35?'rdB':'rdN', ri=pimg(key); if(!ri){ key='rdN'; ri=pimg(key); }
-    if(ri&&M[key]){ m=M[key]; g.drawImage(ri,m[0],m[1],m[2],m[3]); }
-    if(cage){ g.strokeStyle='#5BE38A'; g.lineWidth=3; g.globalAlpha=0.8; g.beginPath(); g.arc(TK.head[0],TK.head[1],TK.headR+5,0,6.283); g.stroke(); g.globalAlpha=1; } }   /* crash pads ring */
+  if(!crashed){ var ri=pimg('rdN'); m=M.rdN; var hx=0;
+    if(ri&&m){ /* v21b one rider, bent smoothly by the eased lean (no pose swaps, same size): each strip slides by c*(y-boots)*(y-grips),
+       so boots and gloves stay put, the head goes over the bars (forward) or back, and the hips go the other way */
+      var yb=m[1]+m[3], yh=-27.6, c=Math.max(-1,Math.min(1,ls))*20/((m[1]-yb)*(m[1]-yh)), n=Math.ceil(m[3]/2), iw=ri.naturalWidth, ih=ri.naturalHeight;
+      for(var i=0;i<n;i++){ var y0=m[1]+i*m[3]/n, yc=y0+m[3]/n/2; g.drawImage(ri,0,i*ih/n,iw,ih/n,m[0]+c*(yc-yb)*(yc-yh),y0,m[2],m[3]/n+0.7); }
+      hx=c*(TK.head[1]-yb)*(TK.head[1]-yh); }
+    if(cage){ g.strokeStyle='#5BE38A'; g.lineWidth=3; g.globalAlpha=0.8; g.beginPath(); g.arc(TK.head[0]+hx,TK.head[1],TK.headR+5,0,6.283); g.stroke(); g.globalAlpha=1; } }   /* crash pads ring */
   g.restore(); }
 /* the rider in the bike's frame; lean shifts the body back (+) or forward (-) */
 function drawRider(lean,cage){ var K=BIKE, hip=[-0.32-lean*0.08,0.5], sh=[0.02-lean*0.22,0.92-Math.abs(lean)*0.05], hd=[sh[0]+0.1,sh[1]+0.2], hand=[0.3,0.6];

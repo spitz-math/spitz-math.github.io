@@ -37,7 +37,8 @@ im, bb = sprite('bike.png', '1278d615e125')
 x0, y0 = to_body(bb[0], bb[1]); put('bkBody', im, x0, y0, (bb[2] - bb[0]) * K, (bb[3] - bb[1]) * K)
 im, bb = sprite('wheel.png', '7d6eefe77a8c')
 d = 64 * OVER; data['bkWheel'] = uri(im.resize((round(d), round(d)), Image.LANCZOS)); meta['bkWheel'] = [64]; print('bkWheel', im.size)
-for key, fn, sha, dy in (('rdN', 'rider_n.png', '4a9a865a54fd', 0), ('rdB', 'rider_b.png', '89effc0a39da', -25), ('rdF', 'rider_f.png', '81f65970a9d7', -31)):
+for k in ('rdB', 'rdF'): data.pop(k, None); meta.pop(k, None)   # v21b: Kody found the 3 poses jumpy (size + snapping); the game bends rdN in code
+for key, fn, sha, dy in (('rdN', 'rider_n.png', '4a9a865a54fd', 0),):
     im, bb = sprite(fn, sha); s = 1.22
     ix, iy = 995 + (bb[0] - 985) * s, 330 + (bb[1] + dy - 330) * s
     x0, y0 = to_body(ix, iy); put(key, im, x0, y0, (bb[2] - bb[0]) * s * K, (bb[3] - bb[1]) * s * K)
