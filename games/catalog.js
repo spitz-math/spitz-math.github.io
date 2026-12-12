@@ -101,7 +101,7 @@ window.SpitzGames=[
    '<g transform="translate(100 22)"><circle cx="0" cy="0" r="7" fill="#F2C49B"/><path d="M-7 -2Q0 -12 7 -2L8 4Q0 -4 -8 4Z" fill="#43302A"/><path d="M-8 9H8L6 22L22 54H-22L-6 22Z" fill="#FF6CB3"/><path d="M-6 22H6" stroke="#FFD84A" stroke-width="3"/>'+
    '<path d="M-9 10L-16 30M9 10L16 30" stroke="#F2C49B" stroke-width="4" stroke-linecap="round"/><path d="M-7 54V66M7 54V66" stroke="#F2C49B" stroke-width="4" stroke-linecap="round"/></g>'+
    '<g fill="#FFD84A"><path d="M36 30l3 7 7 1-5 5 1 7-6-4-6 4 1-7-5-5 7-1z"/><path d="M164 40l2 5 5 1-4 3 1 5-4-3-4 3 1-5-4-3 5-1z"/></g>'},
-  {id:'hill_climb',name:'Hill Climb',d:'Monster truck over the hills',font:"'Bowlby One'",paper:'#0F0B08',panel:'#1B1510',acc:'#FFB21E',
+  {id:'hill_climb',name:'Monster Hill Climb',d:'Flip a monster truck over wild hills',font:"'Bowlby One'",paper:'#0F0B08',panel:'#1B1510',acc:'#FFB21E',
    art:'<defs><linearGradient id="hcsky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1C1446"/><stop offset=".55" stop-color="#5A2E6E"/><stop offset="1" stop-color="#E8774A"/></linearGradient></defs><rect width="200" height="110" fill="url(#hcsky)"/>'+
    '<circle cx="152" cy="52" r="15" fill="#FFE1A0"/><path d="M0 74L30 58L58 70L92 50L126 66L160 54L200 64V110H0z" fill="#3A2A5E"/>'+
    '<path d="M0 88C30 80 50 92 80 84S130 66 160 76S190 82 200 78V110H0z" fill="#6B4426"/><path d="M0 88C30 80 50 92 80 84S130 66 160 76S190 82 200 78" fill="none" stroke="#7BD84A" stroke-width="4"/>'+
@@ -162,7 +162,7 @@ window.SpitzGames=[
    so it has a spot once its NEW badge runs out. */
 (function(){
   var NEW_DAYS=7;
-  var ADDED={ shift_racer:'2026-11-30T16:00' /* Shift Racer Turbo replaced Shift Racer: Kody 2026-11-30 wants the NEW tag */, brick_breaker:'2026-10-10T20:16', mini_golf:'2026-10-10T20:30', burger_blaster:'2026-10-11T04:15', rocket_buds:'2026-10-11T04:25', paint_royale:'2026-10-11T04:30', snake_arena:'2026-10-11T19:20', brawl_buds:'2026-10-11T19:25', pinball:'2026-10-11T20:00', fit_check:'2026-10-24T14:30' };
+  var ADDED={ hill_climb:'2026-12-07T12:00' /* Monster Hill Climb replaced Hill Climb (NEW tag, as Shift Racer Turbo had) */, shift_racer:'2026-11-30T16:00' /* Shift Racer Turbo replaced Shift Racer: Kody 2026-11-30 wants the NEW tag */, brick_breaker:'2026-10-10T20:16', mini_golf:'2026-10-10T20:30', burger_blaster:'2026-10-11T04:15', rocket_buds:'2026-10-11T04:25', paint_royale:'2026-10-11T04:30', snake_arena:'2026-10-11T19:20', brawl_buds:'2026-10-11T19:25', pinball:'2026-10-11T20:00', fit_check:'2026-10-24T14:30' };
   var BEST=['hoop_buds','football_buds','rocket_buds','paint_royale','snake_arena','brawl_buds','pinball','hill_climb','rook_and_ruin','fit_check','burger_blaster','burger_shop','mini_golf','skate','dash','fishing','brick_breaker','star_swarm','splat_range','shift_racer','jump_man_multiplication'];
   /* Drip release (Kody, 2026-10-11): students start with 10 games and more unlock each week. A game listed in UNLOCK is hidden from the hub
      and leaderboard until its date (UTC); null = locked until Kody says so. To unlock, set the date: the game appears then with a NEW badge.
