@@ -114,6 +114,8 @@ var TV=Dev?Dev.tune('main',{
   turboK:{v:1.45,min:1.1,max:2,step:0.05,label:'Turbo strength',group:'Turbo'},
   turboS:{v:2,min:1,max:4,step:0.25,label:'Turbo seconds per canister',group:'Turbo'},
   tank:{v:100,min:60,max:160,step:5,label:'Tank size',group:'Gas'},
+  chPts:{v:2000,min:0,max:6000,step:100,label:'Leg challenge bonus',group:'Points'},
+  turboAir:{v:150,min:0,max:600,step:10,label:'Turbo air points per second',group:'Points'},
   stick:{v:1,min:0,max:3,step:0.1,label:'Ride away this long before a flip pays (s)',group:'Points'},
   turboHelp:{v:1.5,min:0,max:4,step:0.1,label:'Steady wheels after turbo (s)',group:'Gas'},
   drain:{v:1.5,min:0.5,max:3,step:0.1,label:'Gas per second (pedal held)',group:'Gas'},
@@ -131,7 +133,7 @@ var TV=Dev?Dev.tune('main',{
   magClean:{v:1.5,min:0,max:5,step:0.1,label:'Magnet help still counted clean (rad/s)',group:'Points'},
   crashGas:{v:3,min:0,max:20,step:1,label:'Gas lost per crash',group:'Gas'},
   legLen:{v:240,min:200,max:600,step:10,label:'Leg length (m)',group:'Road'}
-}):{wheelie:0.6,magnet:14,magArc:1.7,magClean:1.5,crashGas:3,airw:8.5,aira:28,level:0,top:760,turboK:1.45,turboS:2,tank:100,drain:1.5,idle:0.7,can:20,stick:1,turboHelp:1.5,flipGas:8,distPts:5,parSpeed:8.5,parPts:40,flipPts:1200,perfPts:250,legLen:240,levelAim:0.35};
+}):{wheelie:0.6,magnet:14,magArc:1.7,magClean:1.5,crashGas:3,airw:8.5,aira:28,level:0,top:760,turboK:1.45,turboS:2,tank:100,drain:1.5,idle:0.7,can:20,stick:1,turboHelp:1.5,chPts:2000,turboAir:150,flipGas:8,distPts:5,parSpeed:8.5,parPts:40,flipPts:1200,perfPts:250,legLen:240,levelAim:0.35};
 /* test pages only: ?legs=3 shortens the run for the bots, ?leg=7 starts on a later leg */
 var TESTBOX=SpitzRemake.isTest();
 
@@ -325,14 +327,14 @@ $('sz-mus').addEventListener('click',function(){ KIT.musicToggle(); }); KIT.musB
   var pn=document.createElement('div'); pn.className='hc-panel'; var lg=bx.querySelector('.rk-logo'); Array.prototype.slice.call(bx.children).forEach(function(c){ if(c!==lg&&!c.classList.contains('sz-eyebrow')) pn.appendChild(c); }); bx.appendChild(pn); 
   var sub=pn.querySelector('.rk-sub'), tl=document.createElement('div'); tl.className='hc-tiles';
   tl.innerHTML='<div class="hc-tile" style="--c:#FFB21E"><b style="color:#FFB21E">Ride</b>Hold ↑ for gas. Lean <span style="white-space:nowrap">← →</span> to flip and land on two wheels.</div>'+
-    '<div class="hc-tile"><b style="color:#5BE38A">Answer</b>Right answers at flags = turbo, upgrades and up to ×3 points.</div>'+
+    '<div class="hc-tile"><b style="color:#5BE38A">Answer</b>Right answers at flags = turbo, upgrades and up to ×3 bonus points.</div>'+
     '<div class="hc-tile"><b style="color:#FF7A5A">Fly</b>Reach the Moon and jump the Mega Ramp!</div>';
   sub.parentNode.insertBefore(tl,sub.nextSibling);
   var nm=document.createElement('div'); nm.className='hc-name'; nm.textContent='Your name'; tl.parentNode.insertBefore(nm,tl.nextSibling); })();
 
 /* the flag card: two questions plus a spare. 0 right still drives on (gas never comes from answers) */
 var card=RK.card({ fast:!!(QS&&QS.set==='mult')||!QS, kinds:{
-  flag:{ title:'Fill ’er up!', safe:'Your tank is full. Answers never cost gas.', icon:'🔥', rewards:['No turbo this time. Points ×1 this leg.','1 turbo canister and ×2 points this leg','2 turbo canisters, an upgrade and ×3 points this leg'],
+  flag:{ title:'Fill ’er up!', safe:'Your tank is full. Answers never cost gas.', icon:'🔥', rewards:['No turbo this time. Bonus points ×1 this leg.','1 turbo canister and ×2 bonus points this leg','2 turbo canisters, an upgrade and ×3 bonus points this leg'],
     done:function(r){ flagDone(r); } } } });
 function flagDone(r){ RES.push(r); RK.spend(function(S){ S.cans=Math.min(5,S.cans+r.right); S.legK=[1,2,3][Math.min(2,r.right)]; });
   if(r.right>=2&&upgradeChoices().length){ if(window.__SIM){ var o=upgradeChoices()[0]; S.up[o.id]++; if(o.id==='tank') S.gas=tank(); tune(); } else pick.open(1,r.missed?'Nice recovery! Pick an upgrade.':'Both right! Pick an upgrade.'); }
@@ -343,6 +345,13 @@ function upgradeChoices(){ if(!S) return []; var left=UPG.filter(function(u){ re
   var a=Math.floor(hash(S.answered,S.seed+5)*left.length), b=(a+1+Math.floor(hash(S.answered,S.seed+6)*(left.length-1)))%left.length;
   return (left.length===1?[left[0]]:[left[a],left[b]]).map(function(u){ return { id:u.id, name:u.name, desc:u.desc, icon:u.icon }; }); }
 function legName(L){ return LAND[L.land].name.replace('the ',''); }
+/* v24 one optional challenge per leg (playtest: legs 3-8 all play the same with gas held). Never a fail state: done = bonus points */
+var CHAL={ first:{t:'Get 2 BIG AIRs',n:2,k:'air'}, crates:{t:'Smash all 8 crates',n:8,k:'crate'}, ramps:{t:'Stick 2 clean flips',n:2,k:'stuck'}, ice:{t:'No crashes on the ice leg',k:'nocrash'},
+  big:{t:'Stay in the air for 2 seconds',n:1,k:'hang'}, gap:{t:'Clear the gaps without falling in',k:'nofall'}, rocks:{t:'Beat par',k:'par'}, moon:{t:'Stick a flip on the Moon',n:1,k:'stuck'}, stars:{t:'Beat par',k:'par'} };
+function chDef(L){ L=L||leg(); if(!L||L.land==='mega') return null; return L.land==='moon'?CHAL.moon:L.land==='stars'?CHAL.stars:L.feat?CHAL[L.feat]:L.i===0?CHAL.first:null; }
+function ch(){ if(!S.ch||S.ch.leg!==S.leg) S.ch={ leg:S.leg, c:0, done:0, fail:0 }; return S.ch; }
+function chHit(k){ var d=chDef(), c=ch(); if(!d||d.k!==k||c.done||c.fail) return; c.c++; if(c.c>=(d.n||1)) chDone(); }
+function chDone(){ var c=ch(); if(c.done) return; c.done=1; var p=Math.round(TV.chPts*mult()); addPts('chal',p); S.chals=(S.chals||0)+1; if(!window.__SIM){ RK.fx.banner('CHALLENGE DONE!',chDef().t+'  +'+p.toLocaleString(),{kind:'good'}); } sfx('perfect'); }
 function featName(L){ return L.land==='mega'?'One giant jump. Save your turbo!':L.land==='stars'?'Easy downhill. Grab everything.':L.land==='moon'?'Low gravity. Flip it!':FEATURES[L.feat]||''; }
 
 var end=RK.end({ name:NAME, onAgain:function(){ S=fresh(S.name); save(); toTitle(); } });
@@ -368,11 +377,11 @@ function endTip(won,was){ var g=RK.goal({ score:S.score, was:was, streak:999 });
 function endRun(won){ if(S.over) return; S.over=true; S.won=!!won; if(!won) setTimeout(function(){ sfx("over"); },550); S.score=score(); S.card=null; S.pick=null; save(); $('hc-pedals').hidden=true; card.close(); pick.close(); RK.fx.clear();
   var was=RK.best.keep(S.score);
   end.show({ score:S.score, headline:won?'You landed the Mega Ramp!':'Out of gas on leg '+S.leg+' ('+legName(leg())+').', goal:endTip(won,was),
-    stats:[ ['Correct',S.correct+' / '+S.answered], ['Legs under par',S.underPar+' of '+Math.max(1,S.leg-(won?0:1))], ['Best flip',S.bestTrick||'none yet'] ].concat(S.megaTrick?[['Mega Ramp',S.megaTrick]]:[]), topics:S.topics, code:'' });
+    stats:[ ['Correct',S.correct+' / '+S.answered], ['Legs under par',S.underPar+' of '+Math.max(1,S.leg-(won?0:1))], ['Best flip',S.bestTrick||'none yet'], ['Leg challenges',(S.chals||0)+' of '+ROAD.legs.filter(function(L){ return chDef(L); }).length] ].concat(S.megaTrick?[['Mega Ramp',S.megaTrick]]:[]), topics:S.topics, code:'' });
   if(won) KIT.confetti(960,300,90,2.6); }
 
 /* ---------- input: 4 bits (1 gas, 2 brake, 4 turbo, 8 back to checkpoint) so the devkit can replay a moment exactly ---------- */
-var tapTurbo=false, busyAt=-1e9;
+var tapTurbo=false, tapReset=false, busyAt=-1e9;
 /* watched play 12-06: after a miss a kid holding gas sat on the card. Once the card can move on, gas (→ or D) moves it on too (window capture runs before the kit's card keys) */
 addEventListener('keydown',function(e){ var k=e.key; if(!(k==='ArrowRight'||k==='d'||k==='D')||!card.isOpen()) return; var nb=document.getElementById('hc-next'); if(nb&&!nb.disabled){ e.preventDefault(); e.stopImmediatePropagation(); card.proceed(); } },true);
 document.querySelectorAll('.hc-pedal[data-k=gas]').forEach(function(b){ b.addEventListener('pointerdown',function(){ var nb=document.getElementById('hc-next'); if(card.isOpen()&&nb&&!nb.disabled) card.proceed(); }); });
@@ -380,7 +389,7 @@ document.querySelectorAll('.hc-pedal[data-k=gas]').forEach(function(b){ b.addEve
 /* gas already held down when the card can move on (a held key or the on-screen pedal): move on after 1 more second to read */
 (function(){ var since=0; setInterval(function(){ var nb=document.getElementById('hc-next'), held=keys.arrowright||keys.d||keys.arrowup||keys.w||pad.gas; if(card.isOpen()&&nb&&!nb.disabled&&held){ since+=100; if(since>=1000){ since=0; card.proceed(); } } else since=0; },100); })();
 /* busyAt: when a card/pick/pause was last up; Space that closed a card never fires turbo. tapTurbo: a quick Space tap between two frames still fires turbo */
-addEventListener('keydown',function(e){ if(e.target&&e.target.tagName==='INPUT') return; if(Dev&&Dev.busy()) return; var k=e.key.toLowerCase(); keys[k]=true; if(k===' '&&!e.repeat&&!RK.busy()) tapTurbo=true; if(/^arrow| $/.test(k)) e.preventDefault(); });
+addEventListener('keydown',function(e){ if(e.target&&e.target.tagName==='INPUT') return; if(Dev&&Dev.busy()) return; var k=e.key.toLowerCase(); keys[k]=true; if(k===' '&&!e.repeat&&!RK.busy()) tapTurbo=true; if(k==='r'&&!e.repeat&&!e.shiftKey&&!RK.busy()) tapReset=true;   /* v23: a quick tap of R between two steps still counts */ if(/^arrow| $/.test(k)) e.preventDefault(); });
 addEventListener('keyup',function(e){ keys[e.key.toLowerCase()]=false; });
 addEventListener('blur',function(){ keys={}; pad={gas:0,brake:0,turbo:0}; });
 document.querySelectorAll('.hc-pedal').forEach(function(b){ var k=b.dataset.k;
@@ -389,8 +398,8 @@ document.querySelectorAll('.hc-pedal').forEach(function(b){ var k=b.dataset.k;
 /* v20 bike keys, as Trial Bikes: ↑/W gas, ↓/S brake, ← → (A D) lean. Lean keys are lean only: a bot holding → for gas+lean flipped over
    the bars every jump (382 crashes in 15 min), so gas is its own key. Bits: 1 gas, 2 brake, 4 turbo, 8 reset, 16 lean forward, 32 lean back. */
 function liveBits(){ if(window.__SIM&&window.__SIM.drive) return window.__SIM.drive(S); var lf=keys.arrowright||keys.d||pad.leanF, lb=keys.arrowleft||keys.a||pad.leanB;
-  var g=keys.arrowup||keys.w||pad.gas, b=keys.arrowdown||keys.s||pad.brake, tb=keys[' ']||pad.turbo||tapTurbo; tapTurbo=false;
-  return (g?1:0)|(b?2:0)|(tb?4:0)|(keys.r&&!keys.shift?8:0)|(lf?16:0)|(lb?32:0); }
+  var g=keys.arrowup||keys.w||pad.gas, b=keys.arrowdown||keys.s||pad.brake, tb=keys[' ']||pad.turbo||tapTurbo; tapTurbo=false; var tr=tapReset; tapReset=false; if(tr&&!keys.r){ S.prevR=0; }
+  return (g?1:0)|(b?2:0)|(tb?4:0)|((keys.r||tr)&&!keys.shift?8:0)|(lf?16:0)|(lb?32:0); }
 
 /* ---------- one fixed 60 Hz step of the run (4 physics steps inside) ---------- */
 function pop(t,x,y,kind){ var p=w2s(x,y); RK.fx.pop(p[0],p[1],t,kind||'gold'); }
@@ -447,10 +456,10 @@ function step(dt){ if(!S||!S.started||S.over) return; if(Dev&&Dev.busy()) return
   /* turbo: Space burns one canister (on the press, not while held) */
   if((bits&4)&&!S.prevTurbo&&S.cans>0&&S.turbo<=0){ RK.spend(function(S){ S.cans--; S.turbo=TV.turboS; }); sfx('turbo'); pop('TURBO!',T.x,T.y-180,'gold'); var e0=rotp(T,-76,-12); RK.fx.shake(0.15); burst('spark',T.x+e0[0],T.y+e0[1],6); }
   S.prevTurbo=bits&4; if(S.turbo>0){ S.turbo=Math.max(0,S.turbo-dt); S.tHelp=TV.turboHelp; } else if(S.tHelp>0) S.tHelp=Math.max(0,S.tHelp-dt);   /* v22: a turbo jump gets steady wheels, so a math-earned boost never wrecks the run */ TUNE.nitro=S.turbo>0;
-  var rNew=(bits&8)&&!S.prevR; S.prevR=bits&8; if(S.resetW>0) S.resetW-=dt; if(rNew&&S.resetW<=0&&S.phase==='drive'&&truckSpeed(T)<80){ S.resetW=1; crash(true); return; }   /* v22: once per press, 1 s apart (held R reset 3000 times) */
+  var rNew=(bits&8)&&!S.prevR; S.prevR=bits&8; if(S.resetW>0) S.resetW-=dt; if(rNew&&(S.resetW||0)<=0&&S.phase==='drive'&&truckSpeed(T)<80){ S.resetW=1; crash(true); return; }   /* v22: once per press, 1 s apart (held R reset 3000 times) */
   var park=S.gas<=0; if(park) thr=0;
   for(c=0;c<4;c++){ var ev=physStep(T,{thr:thr,park:park,rescue:S.rescue||S.turbo>0||S.tHelp>0,lean:S.leanS},STEP); if(ev){ if(ev.crash){ S.why=S.why||{}; S.why['roof']=(S.why['roof']||0)+1; if(window.__SIM&&window.__SIM.log) window.__SIM.log.push([ev.crash,Math.round(T.x/PPM),S.leg,+upright(T).toFixed(2),+Math.atan(groundSlope(T.x)).toFixed(2),Math.round(T.vx),Math.round(T.vy),+T.air.toFixed(2),+T.w.toFixed(1)]); crash(false); return; } if(ev.land) landed(ev); } }
-  if(S.pend){ S.pend.t-=dt; if(S.pend.t<=0){ var pd=S.pend; S.pend=null; addPts('flip',pd.p); if(pd.gas){ S.gas=Math.min(tank(),S.gas+pd.gas); pop('+'+pd.gas+' GAS',T.x+60,T.y-90,'good'); } pop('STUCK IT! +'+pd.p.toLocaleString(),T.x,T.y-230,'gold'); sfx('perfect'); } }
+  if(S.pend){ S.pend.t-=dt; if(S.pend.t<=0){ var pd=S.pend; S.pend=null; addPts('flip',pd.p); if(pd.clean) chHit('stuck'); if(pd.gas){ S.gas=Math.min(tank(),S.gas+pd.gas); pop('+'+pd.gas+' GAS',T.x+60,T.y-90,'good'); } pop('STUCK IT! +'+pd.p.toLocaleString(),T.x,T.y-230,'gold'); sfx('perfect'); } }
   var gas0=S.gas; S.gas=Math.max(0,S.gas-(thr?TV.drain:TV.idle)*dt); if(gas0>=tank()*0.2&&S.gas<tank()*0.2) sfx('lowGas');
   if(S.rescue&&S.lastCrashX!=null&&T.x>S.lastCrashX+PPM*25){ S.rescue=0; }
   if(S.lastCrashX!=null&&T.x>S.lastCrashX+PPM*60){ S.crashRun=0; S.lastCrashX=null; }
@@ -462,7 +471,7 @@ function step(dt){ if(!S||!S.started||S.over) return; if(Dev&&Dev.busy()) return
   var a=upright(T); if(Math.abs(a)>1.9&&truckSpeed(T)<60){ T.still+=dt; if(T.still>1.2){ S.why=S.why||{}; S.why['stuck']=(S.why['stuck']||0)+1; crash(false); return; } } else T.still=0;
   /* checkpoint posts every 100 m inside a leg */
   var m=T.x/PPM; for(var cp=L.at+100;cp<L.end-20;cp+=100) if(m>=cp&&S.cpM<cp){ S.cpM=cp; pop('CHECKPOINT',cp*PPM,groundY(cp*PPM)-260,'good'); ring(cp*PPM+30,groundY(cp*PPM)-120,'#5BE38A'); sfx('checkpoint'); save(); }
-  pickups(T,L);
+  pickups(T,L); if(T.air>=2) chHit('hang');
   /* the Mega Ramp: past the lip you are flying; the first touch down ends the run */
   if(L.land==='mega'){ var lip=L.at+MEGA.run+MEGA.ramp; if(!S.mega&&m>lip){ S.mega={ x0:T.x, flips:0 }; RK.fx.banner('MEGA RAMP!','flip it!',{kind:'good'}); sfx('megaGo'); RK.fx.shake(0.3); burst('glint',T.x,T.y,12); }
     if(S.mega&&T.air===0&&(T.wh[0].gt>0||T.wh[1].gt>0)&&m>lip+3){ megaLand(T); return; } }
@@ -471,16 +480,17 @@ function step(dt){ if(!S||!S.started||S.over) return; if(Dev&&Dev.busy()) return
   /* out of gas: the wheels lock; still (or 4 s) = the run is over */
   if(S.gas<=0){ S.emptyT+=dt; if((truckSpeed(T)<25&&S.emptyT>0.7)||S.emptyT>4){ sfx('outGas'); endRun(false); } } else S.emptyT=0; }
 function landed(ev){ var T=S.T, k=mult();
+  if((S.turbo>0||S.tHelp>0)&&ev.land>=0.6&&!S.mega){ var ta=Math.round(ev.land*TV.turboAir*k); addPts('turbo',ta); pop('+'+ta+' TURBO AIR',T.x-80,T.y-120,'gold'); }   /* v24: math-earned turbo pays when you fly with it */
   if(ev.turns>0&&T.x<=(S.flipX||0)+PPM*5&&!S.mega){ pop('FLIP! (no points on the same ground twice)',T.x,T.y-170,'good'); sfx('land'); return; }
-  if(ev.turns>0){ var n=ev.turns, ck=chainK(), clean=ev.tilt<0.35, dir=ev.back?'b':'f', same=S.flipDir===dir?(S.flipRep||0)+1:0, rk=Math.max(0.25,Math.pow(0.6,same)), p=Math.round(TV.flipPts*n*(n>1?1.5:1)*k*ck*rk*(clean?1:0.4)), fg=clean&&same<2?TV.flipGas*n:0;   /* v22: the same flip again and again (a held lean) pays x0.6 each time down to x0.25; a PERFECT LANDING or the other flip resets it */
-    S.flipDir=dir; S.flipRep=same;   /* v20: the bike spins fast, so 2+ flips in one jump pay x1.5 each, not n x n (a held lean was a 700k flip farm) */ S.flips+=n; if(clean) S.chain=(S.chain||0)+1;   /* a clean landing (wheels square to the road) pays full and grows the chain; a sloppy one pays 40% */ S.flipX=T.x; if(S.mega){ addPts('flip',p); } else S.pend={ p:p, gas:fg, t:TV.stick, x:T.x };   /* v22 (playtest: held lean farmed flips with 58 crashes): a flip pays only once you ride away from it for TV.stick s; a crash first cancels it. Messy landings give no gas */
+  if(ev.turns>0){ var n=ev.turns, ck=chainK(), clean=ev.tilt<0.35, dir=ev.back?'b':'f', same=S.flipRep!=null&&S.flipDir?(S.flipRep||0)+1:0, rk=Math.max(0.25,Math.pow(0.6,same)), p=Math.round(TV.flipPts*n*(n>1?1.5:1)*k*ck*rk*(clean?1:0.2)), fg=clean&&same<2?TV.flipGas*n:0;   /* v22/v23: flip after flip pays x0.6 each time down to x0.25 (any direction: switching lean every few seconds was the next farm); only a PERFECT LANDING resets it. Messy = 20% */
+    S.flipDir=dir; S.flipRep=same;   /* v20: the bike spins fast, so 2+ flips in one jump pay x1.5 each, not n x n (a held lean was a 700k flip farm) */ S.flips+=n; if(clean) S.chain=(S.chain||0)+1;   /* a clean landing (wheels square to the road) pays full and grows the chain; a sloppy one pays 40% */ S.flipX=T.x; if(S.mega){ addPts('flip',p); } else S.pend={ p:p, gas:fg, t:TV.stick, x:T.x, clean:clean };   /* v22 (playtest: held lean farmed flips with 58 crashes): a flip pays only once you ride away from it for TV.stick s; a crash first cancels it. Messy landings give no gas */
     var name=(n>1?n+'× ':'')+(ev.back?'BACKFLIP':'FRONTFLIP'); if(clean&&n>=(S.bestN||0)){ S.bestN=n; S.bestTrick=name; }
-    pop((S.mega?'+'+p+' ':'')+(clean?'CLEAN ':'')+name+(ck>1&&clean?'  chain ×'+ck:'')+(same?'  again ×'+(+rk.toFixed(2)):''),T.x,T.y-170,clean?'gold':'good'); if(same===1&&!S.mega&&!window.__SIM) RK.fx.banner('Same flip again = fewer points','mix it up, or stick a PERFECT LANDING to reset',{kind:'good',limit:2}); if(fg&&S.mega) S.gas=Math.min(tank(),S.gas+fg); sfx('flip'); juice('large',T.x,T.y-40,'glint'); ring(T.x,T.y-40,'#FFD23A',true); squash(0.16); burst('dust',T.x,groundY(T.x),8); if(S.mega) S.mega.flips+=n; return; }
+    pop(S.mega?'+'+p+' '+name:(n>1?n+'× ':'')+(clean?'FLIP!':'MESSY FLIP'),T.x,T.y-170,clean?'gold':'good');   /* v24: three big words in play (FLIP! / STUCK IT! / FLIP LOST); the maths is on the end screen */ if(same===1&&!S.mega&&!window.__SIM) RK.fx.banner('Flip after flip = fewer points','stick a PERFECT LANDING to reset',{kind:'good',limit:2}); if(fg&&S.mega) S.gas=Math.min(tank(),S.gas+fg); sfx('flip'); juice('large',T.x,T.y-40,'glint'); ring(T.x,T.y-40,'#FFD23A',true); squash(0.16); burst('dust',T.x,groundY(T.x),8); if(S.mega) S.mega.flips+=n; return; }
   if(ev.land>=0.6&&ev.tilt<0.12&&ev.slope>=0.2&&ev.mag<TV.magClean){   /* perfect = matched a real downslope yourself; letting go aims only partway, so it lands safe but not perfect */ var q=Math.round(TV.perfPts*k*chainK()); S.chain=(S.chain||0)+1; S.flipRep=0; S.flipDir=''; addPts('perf',q); sfx('perfect'); pop('+'+q+' PERFECT LANDING',T.x,T.y-170,'good'); juice('medium',T.x,groundY(T.x),'dust'); ring(T.x,groundY(T.x)-20,'#5BE38A'); squash(0.08+ev.land*0.06);
     var sa=Math.atan(groundSlope(T.x)), bx=70*Math.cos(sa), by=70*Math.sin(sa); T.vx+=bx; T.vy+=by; T.wh.forEach(function(w){ w.vx+=bx; w.vy+=by; }); }
-  else if(ev.land>=1){ var b=Math.round(ev.land*50*k); addPts('air',b); sfx('landBig'); pop('+'+b+' BIG AIR',T.x,T.y-170,'gold'); juice('medium',T.x,groundY(T.x),'dust'); squash(0.1+ev.land*0.06); }
+  else if(ev.land>=1){ var b=Math.round(ev.land*50*k); addPts('air',b); chHit('air'); sfx('landBig'); pop('+'+b+' BIG AIR',T.x,T.y-170,'gold'); juice('medium',T.x,groundY(T.x),'dust'); squash(0.1+ev.land*0.06); }
   else if(ev.land>=0.35){ sfx('land',Math.min(1,0.5+ev.land)); burst('dust',T.x,groundY(T.x),5); squash(ev.land*0.2); } }
-function crash(quiet){ var T=S.T; S.crashes++; if(S.pend){ if(!quiet) pop('FLIP LOST',T.x,T.y-230,'bad'); S.pend=null; } J.rider=quiet?null:{ x:T.x, y:T.y-50, vx:T.vx*0.7, vy:Math.min(-200,T.vy-280), rot:T.a, w:-6 };
+function crash(quiet){ var T=S.T; S.crashes++; if(!quiet&&S.phase==='drive'){ var cd=chDef(); if(cd&&(cd.k==='nocrash'||(cd.k==='nofall'&&S.fellIn))) ch().fail=1; } if(S.pend){ if(!quiet) pop('FLIP LOST',T.x,T.y-230,'bad'); S.pend=null; } J.rider=quiet?null:{ x:T.x, y:T.y-50, vx:T.vx*0.7, vy:Math.min(-200,T.vy-280), rot:T.a, w:-6 };
   if(!quiet&&S.up.cage>0){ RK.spend(function(S){ S.up.cage=0; }); S.fellIn=0; S.chain=0; S.T=truckAt(safeSpot(T.x,Math.max(leg().at,S.cpM)*PPM+40)); RK.fx.banner('Crash pads saved you!','no stop this time',{kind:'good'}); return; }
   if(!quiet&&!window.__SIM){ S.legCrash=(S.legCrash||0)+1;
     if(S.fellIn&&S.legCrash>=2&&!S.gapTip){ S.gapTip=1; RK.fx.banner('Tip: hold the gas all the way to the gap','fire turbo (Space) on the ramp if you have it',{kind:'good'}); }
@@ -489,13 +499,15 @@ function crash(quiet){ var T=S.T; S.crashes++; if(S.pend){ if(!quiet) pop('FLIP 
   var fellNow=S.fellIn; S.fellIn=0; S.phase='crash'; var cpX=Math.max(leg().at,S.cpM)*PPM+40; S.chain=0;
   if(!quiet&&!fellNow){ var near=S.lastCrashX!=null&&T.x<S.lastCrashX+PPM*60; S.crashRun=near?(S.crashRun||0)+1:1; S.lastCrashX=near?Math.max(S.lastCrashX,T.x):T.x;   /* a crash that hasn't got 60 m past the last trouble spot counts toward 'moved past' (two bad spots close together count as one) */
     var sx=safeSpot(T.x-PPM*3,cpX); S.respX=Math.max(cpX,sx===T.x-PPM*3&&Math.abs(groundSlope(sx))>0.46?cpX:sx);
-    if(S.crashRun>=3){ var from=Math.max(T.x,S.lastCrashX)+PPM*6, ahead=safeAhead(from,(leg().end-12)*PPM); if(ahead==null&&from+PPM*8<(leg().end-12)*PPM&&!gapZone(leg(),(from+PPM*8)/PPM)) ahead=from+PPM*8;   /* v20: no flat spot ahead (boulder field): just hop 14 m on */ if(ahead!=null){ S.respX=ahead; S.crashRun=0; S.lastCrashX=null; S.rescue=0; if(!window.__SIM) RK.fx.banner('Tough spot!','we moved you past it',{kind:'good'}); } }
+    if(S.crashRun>=3){ var from=Math.max(T.x,S.lastCrashX)+PPM*6, ahead=safeAhead(from,(leg().end-12)*PPM); if(ahead==null&&from+PPM*8<(leg().end-12)*PPM&&!gapZone(leg(),(from+PPM*8)/PPM)) ahead=from+PPM*8;   /* v20: no flat spot ahead (boulder field): just hop 14 m on */ if(ahead==null&&S.crashRun>=5&&!gapZone(leg(),leg().end-3)) ahead=(leg().end-3)*PPM;   /* v23: still stuck near the end of a leg: put the bike just short of the flag */
+      if(ahead!=null){ S.respX=ahead; S.crashRun=0; S.lastCrashX=null; S.rescue=0; if(!window.__SIM) RK.fx.banner('Tough spot!','we moved you past it',{kind:'good'}); } }
     if(S.crashRun>=2) S.rescue=1; if(!window.__SIM&&S.crashRun===2) RK.fx.banner('Steady wheels on!','the bike tips itself level in the air',{kind:'good',limit:4});
-    S.gas=Math.max(1,S.gas-TV.crashGas); } else S.respX=null;
+    S.gas=Math.max(0,S.gas-TV.crashGas); } else S.respX=null;   /* v23: no floor of 1 gas, so a crash loop on an empty tank ends the run (playtest: 723 crashes at 0 gas) */
   if(fellNow){ S.gapFalls=(S.gapFalls||0)+1; var gz=gapZone(leg(),T.x/PPM); if(S.gapFalls>=3&&gz){ var past=safeAhead((gz.a+GAP.run+GAP.ramp+GAP.w+GAP.land)*PPM,(leg().end-12)*PPM); if(past!=null){ S.respX=past; S.gapFalls=0; if(!window.__SIM) RK.fx.banner('Tough jump!','we moved you past it',{kind:'good'}); } } } if(quiet) sfx('reset'); S.crashT=quiet?0.3:0.8; if(!quiet){ RK.fx.shake(0.55); if(!window.__SIM) RK.fx.stop(80); burst('spark',T.x,T.y-30,12); burst('dust',T.x,groundY(T.x),6); sfx(fellNow?'fell':'crash'); pop('CRASH!',T.x,T.y-160,'bad'); } save(); }
 function respawn(){ var x=Math.max(leg().at,S.cpM)*PPM; S.T=truckAt(S.respX!=null?Math.max(x+40,S.respX):x+40); S.respX=null; S.phase='drive'; S.turbo=0; save(); }
 function flag(L){ sfx('flag'); var T=S.T, p=par(L), under=Math.max(0,p-S.legT), k=mult(), pts=Math.round(under*TV.parPts*k);
   if(under>0){ S.underPar++; addPts('par',pts); }
+  var cd=chDef(L); if(cd&&!ch().done&&!ch().fail&&(cd.k==='nocrash'||cd.k==='nofall'||(cd.k==='par'&&under>0))) chDone();
   ring(L.end*PPM,groundY(L.end*PPM)-200,'#FFD23A',true); burst('glint',L.end*PPM,groundY(L.end*PPM)-260,14); RK.fx.banner('Flag '+S.leg+' clear!', under>0?Math.ceil(under)+' s under par  +'+pts.toLocaleString():'Over par this time', {kind:'good'}); RK.snd('right');
   S.leg++; S.legT=0; S.legCrash=0; S.gapFalls=0; S.crashRun=0; S.lastCrashX=null; S.rescue=0; S.cpM=L.end; S.gas=tank(); S.turbo=0; S.T=truckAt(L.end*PPM+60); S.phase='drive'; openFlag(); }
 function megaLand(T){ var d=Math.max(0,Math.round((T.x-S.mega.x0)/PPM)), k=mult(), tl=upright(T)-Math.atan(groundSlope(T.x)), clean=Math.abs(Math.atan2(Math.sin(tl),Math.cos(tl)))<0.35, fl=clean?S.mega.flips:0, pts=Math.round((5000+d*20*(1+fl))*k);
@@ -508,7 +520,7 @@ function crateList(L){ if(L.feat!=='crates') return []; var out=[]; for(var j=0;
 function starList(L){ if(L.land!=='stars') return []; var out=[]; for(var j=0;j<24;j++) out.push((L.at+30+j*10)*PPM); return out; }
 function pickups(T,L){ var reach=S.up.magnet?260:90, j, x;
   for(j=0;j<canCount(L);j++){ var id='c'+L.i+'_'+j; if(S.got[id]) continue; x=canAt(L,j); var y=groundY(x)-70; if(Math.hypot(x-T.x,y-T.y)<reach){ S.got[id]=1; S.gas=Math.min(tank(),S.gas+TV.can); pop('+'+TV.can+' GAS',x,y-40,'good'); sfx('can'); juice('small',x,y,'glint'); ring(x,y,'#FF7A2E'); } }
-  crateList(L).forEach(function(cx,j){ var id='k'+L.i+'_'+j; if(S.got[id]) return; if(Math.abs(T.x-cx)<100&&T.y>groundY(cx)-220){ S.got[id]=1; var p=Math.round(150*mult()); addPts('crate',p); sfx('crate'); pop('+'+p+' SMASH',cx,groundY(cx)-150,'gold'); T.vx*=0.93; RK.fx.shake(0.3); if(!window.__SIM) RK.fx.stop(45);
+  crateList(L).forEach(function(cx,j){ var id='k'+L.i+'_'+j; if(S.got[id]) return; if(Math.abs(T.x-cx)<100&&T.y>groundY(cx)-220){ S.got[id]=1; var tb=S.turbo>0, p=Math.round(150*mult()*(tb?2:1)); addPts('crate',p); sfx('crate'); chHit('crate'); pop('+'+p+(tb?' TURBO SMASH':' SMASH'),cx,groundY(cx)-150,'gold'); T.vx*=0.93; RK.fx.shake(0.3); if(!window.__SIM) RK.fx.stop(45);
       for(var q=0;q<10;q++) fx.push({x:cx,y:groundY(cx)-30,vx:(Math.random()-0.2)*500+T.vx*0.4,vy:-200-Math.random()*300,c:q%2?'#B8743A':'#6A3A18',s:9,life:0,max:1.1}); } });
   starList(L).forEach(function(sx,j){ var id='s'+L.i+'_'+j; if(S.got[id]) return; var sy=groundY(sx)-110; if(Math.hypot(sx-T.x,sy-T.y)<reach){ S.got[id]=1; var p=Math.round(50*mult()); addPts('star',p); sfx('star',0.8); burst('glint',sx,sy,4); } }); }
 
@@ -800,9 +812,10 @@ function hud(){ var L=leg(), T=S.T;
   for(var r=0;r<2;r++) for(var k=0;k<3;k++){ g.fillStyle=(k+r)%2?'#1A1410':'#FFF6EA'; g.fillRect(lx+lw+13+k*10,ly-34+r*10,10,10); } g.fillStyle='#1A1410'; g.fillRect(lx+lw+8,ly-34,5,40);
   g.restore();
   if(L.land!=='mega'){ var left=pr-S.legT; outlined(left>=0?clock(S.legT)+'  ·  par '+clock(pr):clock(S.legT)+'  ·  over par',W/2,140,26,left>=0?'#FFE2A0':'#FFB0A0','center',ifont(800,26)); }
+  var cd=chDef(); if(cd&&!S.mega){ var cc=ch(), txt=cc.done?'★ CHALLENGE DONE!':cc.fail?'★ Challenge missed: '+cd.t:'★ Challenge: '+cd.t+(cd.n>1?'  '+Math.min(cc.c,cd.n)+'/'+cd.n:''); outlined(txt,W/2,178,24,cc.done?'#5BE38A':cc.fail?'#C9B8A8':'#FFD23A','center',ifont(800,24)); }
   /* top right: score and the streak multiplier */
   outlined(score().toLocaleString(),W-40,52,56,'#FFF6EA','right');
-  var m=mult(); outlined('POINTS ×'+m,W-40,110,30,m>1?'#FFB21E':'#FFE2A0','right');
+  var m=mult(); outlined('BONUS POINTS ×'+m,W-40,110,30,m>1?'#FFB21E':'#FFE2A0','right');
   outlined(S.streak>=6?'6 in a row: ×1.5 on top!':'Right in a row: '+S.streak+' of 6 for ×1.5 more',W-40,146,22,'#FFE2A0','right',ifont(800,22));
   if(S.chain>0) outlined('Trick chain ×'+chainK()+'  (crash = chain over)',W-40,180,22,'#FFD23A','right',ifont(800,22));
   /* bottom left: the gas dial and turbo canisters */
