@@ -758,10 +758,20 @@ var ART={ src:'art/hero_bobble.webp', k:1.95/329,
     [0,687,212,332,0.54,0],[214,687,198,324,0.502,0],[414,687,227,333,0.417,0],[643,687,246,312,0.429,0],[891,687,243,328,0.51,0]],
   /* where the BALL CENTRE sits in a pose, measured on the painted sheets: [x, y] from the picture's top left (0-1), then +1 = in front of
      the picture, -1 = just behind it so the painted fingers overlap the ball (a grip). */
-  ball:{ 0:[0.62,0.56,1], 7:[0.40,0.86,1], 8:[0.71,0.12,-1], 9:[0.82,0.09,-1], 12:[0.80,0.53,1], 13:[0.80,0.21,-1], 15:[0.11,0.11,-1], 16:[0.60,0.86,1] } };
+  ball:{ 0:[0.62,0.56], 7:[0.40,0.86], 8:[0.78,0.02], 9:[0.88,0.05], 12:[0.86,0.45], 13:[0.86,0.14], 15:[0.13,0.05] },
+  /* poses where the fingertips wrap over the ball's edge: the painted pixels in a ring from grip x ball radius out to the rim of the ball
+     are drawn again IN FRONT of the ball (a hand mask), so the middle of the ball always shows (about 70-80% visible) */
+  grip:0.72, gripPoses:[8,9,12,13,15] };
 var POSE={ ready:0, run:1, reach:2, drib:7, shoot:8, dunk:9, block:10, down:11, gather:12, load:13, follow:14, windup:15, slam:16 };
 /* the pictures face the camera, which looks down about 20 degrees: "up the picture" is up and a little away from the camera */
 var CAM_UP={ y:Math.cos(20*Math.PI/180), z:-Math.sin(20*Math.PI/180) };
+/* one hand-mask picture per gripping pose (sprite pixels in the ball's outer ring), for one team colour and one body size */
+function gripSet(c,scale){ var T3=GX.T, out={}, k=ART.k*TT.artSize*(scale||1), rp=ballVisR()/k;
+  ART.gripPoses.forEach(function(p){ var f=ART.fr[p], b=ART.ball[p], cv=document.createElement('canvas'); cv.width=f[2]; cv.height=f[3]; var x=cv.getContext('2d');
+    x.drawImage(c,f[0],f[1],f[2],f[3],0,0,f[2],f[3]); var d=x.getImageData(0,0,f[2],f[3]), a=d.data, cx=b[0]*f[2], cy=b[1]*f[3];
+    for(var yy=0;yy<f[3];yy++) for(var xx=0;xx<f[2];xx++){ var r=Math.hypot(xx+0.5-cx,yy+0.5-cy); if(r<ART.grip*rp||r>rp*1.03) a[(yy*f[2]+xx)*4+3]=0; }
+    x.putImageData(d,0,0); var tx=new T3.CanvasTexture(cv); tx.colorSpace=T3.SRGBColorSpace; out[p]=new T3.MeshBasicMaterial({ map:tx, alphaTest:0.5, side:T3.DoubleSide }); });
+  return out; }
 /* the ball centre in a pose, in metres from the player's feet (x along where he faces); the shot leaves from the jump-shot spot */
 function artScale(i){ var g=GX&&GX.ballers&&GX.ballers[i]; return (g&&g.userData.scale)||1; }
 function poseBall(i,pose){ var fr=ART.fr[pose], p=ART.ball[pose], k=ART.k*TT.artSize*artScale(i), up=fr[5]*k+(1-p[1])*fr[3]*k; return { x:(p[0]-fr[4])*fr[2]*k, y:up*CAM_UP.y, z:up*CAM_UP.z, up:up }; }
@@ -777,12 +787,13 @@ function artSet(main,trim){ var A=GX.art, key=main+trim; if(A.sets[key]) return 
   x.putImageData(d,0,0); var base=new T3.CanvasTexture(c); base.colorSpace=T3.SRGBColorSpace; base.anisotropy=4;
   var W=c.width, H=c.height, set=ART.fr.map(function(f){ var t=base.clone(); t.repeat.set(f[2]/W,f[3]/H); t.offset.set(f[0]/W,1-(f[1]+f[3])/H); t.needsUpdate=true;
     return new T3.MeshBasicMaterial({ map:t, alphaTest:0.5, side:T3.DoubleSide }); });
-  A.sets[key]=set; return set; }
+  set.canvas=c; set.grips={}; A.sets[key]=set; return set; }
 function artBaller(g,jersey,trim,scale){ var T3=GX.T; if(!GX.planeGeo){ GX.planeGeo=new T3.PlaneGeometry(1,1); GX.planeGeo.translate(0,0.5,0);
     GX.blobGeo=new T3.CircleGeometry(0.5,20); GX.blobMat=new T3.MeshBasicMaterial({ color:'#000', transparent:true, opacity:0.32, depthWrite:false }); }
   var set=artSet(jersey,trim), m=new T3.Mesh(GX.planeGeo,set[0]); m.renderOrder=1; GX.scene.add(m);
+  var gk=String(scale||1), grips=set.grips[gk]||(set.grips[gk]=gripSet(set.canvas,scale)), ov=new T3.Mesh(GX.planeGeo,grips[8]); ov.renderOrder=3; ov.visible=false; GX.scene.add(ov);
   var blob=new T3.Mesh(GX.blobGeo,GX.blobMat); blob.rotation.x=-Math.PI/2; blob.position.y=0.015; blob.scale.set(1,0.55,1); g.add(blob);
-  Object.assign(g.userData,{ art:true, spr:m, set:set, blob:blob, dir:1, pose:-1, run:0, scale:scale||1 }); }
+  Object.assign(g.userData,{ art:true, spr:m, set:set, ov:ov, grips:grips, blob:blob, dir:1, pose:-1, run:0, scale:scale||1 }); }
 /* pick the painted pose from what the body is doing; the run plays its 6 frames in order, faster when he runs faster */
 function artPose(g,d,s,dt,hold,dk,now){ var u=g.userData, o=PL.B[s], sp=Math.hypot(d.vx||0,d.vz||0), air=d.j>0.05, f=Math.sin(GX.facing[s]), fl=PL.ball.f;
   /* face where he is running (sideways speed), else where the body faces; flip only after it holds for 0.2 s so he never twitches.
@@ -790,36 +801,61 @@ function artPose(g,d,s,dt,hold,dk,now){ var u=g.userData, o=PL.B[s], sp=Math.hyp
   var shooting=(s===hold&&(air||d.a===3))||!!dk;
   var rdx=rimXOf(o.team)-(dk?fl.x0:o.x), wantDir=shooting?(Math.abs(rdx)>0.3?(rdx>0?1:-1):dirOf(o.team)):Math.abs(d.vx||0)>1.2?(d.vx>0?1:-1):Math.abs(f)>0.5?(f>0?1:-1):u.dir;
   if(wantDir!==u.dir){ u.flipT=(u.flipT||0)+dt; if(u.flipT>0.2||d.rag>0||air||shooting){ u.dir=wantDir; u.flipT=0; } } else u.flipT=0;
-  /* possession phases: dribble -> gather -> load -> rise -> release -> follow-through -> land; dunk: wind-up -> reach -> slam */
-  if(PL.ball.st==='flight'&&fl&&fl.by===s&&fl.k==='shot') u.relT=now; if(dk) u.slamT=now;
+  /* possession phases. Shot: dribble -> gather -> load -> rise -> release at the top -> follow-through -> land.
+     Dunk: wind-up (ball behind the head) -> reach over the rim -> the ball goes down into the rim -> slam follow-through -> land. */
+  if(PL.ball.st==='flight'&&fl&&fl.by===s&&fl.k==='shot') u.relT=now;
   var pose, de=dk?(PL.t-fl.t0)/fl.T:0;
   if(d.rag>0) pose=POSE.down;
-  else if(dk) pose=de<0.45?POSE.windup:de<0.85?POSE.dunk:POSE.slam;
-  else if(air&&u.slamT&&now-u.slamT<450) pose=POSE.slam;
+  else if(dk) pose=de<0.38?POSE.windup:POSE.dunk;
+  else if(u.slamT&&now-u.slamT<480&&(air||u.visOff)) pose=POSE.slam;
   else if(s===hold&&(air||d.a===3)){ var tj=o.shooting&&o.j>0?(PL.t-o.jumpAt)/PEAK:1; pose=tj<0.18?POSE.gather:tj<0.42?POSE.load:POSE.shoot; }
   else if(air&&u.relT&&now-u.relT<700) pose=POSE.follow;
   else if(air||d.a===3) pose=POSE.block; else if(d.a===2) pose=POSE.reach;
   else if(sp>0.8){ u.run=(u.run+dt*(5+sp*1.1)*TT.artRun)%6; pose=POSE.run+Math.floor(u.run); }
   else pose=s===hold?POSE.drib:POSE.ready;
-  var fr=ART.fr[pose], k=ART.k*TT.artSize*u.scale, m=u.spr; if(pose!==u.pose){ m.material=u.set[pose]; u.pose=pose; }
+  var fr=ART.fr[pose], k=ART.k*TT.artSize*u.scale, m=u.spr, prevPose=u.pose; if(pose!==u.pose){ m.material=u.set[pose]; u.pose=pose; }
   if(!GX.camR){ GX.camR=new GX.T.Vector3(); GX.camU=new GX.T.Vector3(); GX.camF=new GX.T.Vector3(); }
   GX.camR.set(1,0,0).applyQuaternion(GX.camera.quaternion); GX.camU.set(0,1,0).applyQuaternion(GX.camera.quaternion); GX.camF.set(0,0,-1).applyQuaternion(GX.camera.quaternion);
-  var R=GX.camR, U=GX.camU, w=fr[2]*k*u.dir, h=fr[3]*k;
-  /* a picture point (fractions from its top left) in the world, for this sprite at feet (fx,fy,fz) */
-  function pic(px,py,fx,fy,fz){ var a=(px-fr[4])*w, b=fr[5]*k+(1-py)*h; return { x:fx+a*R.x+b*U.x, y:fy+a*R.y+b*U.y, z:fz+a*R.z+b*U.z }; }
+  /* small squash and stretch, short and never more than about 10%: push-off, landing, the slam */
+  var wasAir=u.air; u.air=air; if(air&&!wasAir) u.sqT=now; if(!air&&wasAir) u.landT=now;
+  var sq=0; if(!REDUCE){ var ta=(now-(u.sqT||-1e9))/1000, tl=(now-(u.landT||-1e9))/1000, tsl=(now-(u.slamT||-1e9))/1000;
+    if(ta<0.1) sq-=0.09*(1-ta/0.1); if(tl<0.16) sq+=0.1*Math.sin(Math.PI*Math.min(1,tl/0.16)); if(tsl<0.14) sq-=0.07*(1-tsl/0.14);
+    if(pose===POSE.gather&&s===hold) sq+=0.03; }
+  var sx=1-sq*0.6, sy=1-sq;      /* sy < 1 = squashed down, wider */
+  var R=GX.camR, U=GX.camU, w=fr[2]*k*u.dir*sx, h=fr[3]*k*sy;
+  function pic(px,py,fx,fy,fz,ff,ww,hh){ ff=ff||fr; ww=ww||w; hh=hh||h; var a=(px-ff[4])*ww, b=ff[5]*k+(1-py)*hh; return { x:fx+a*R.x+b*U.x, y:fy+a*R.y+b*U.y, z:fz+a*R.z+b*U.z }; }
   var bx=d.x, bj=d.j, bz=d.z+0.05;
-  if(dk&&ART.ball[pose]){ /* the dunk: the ball's path decides it, so the body hangs from the ball, never the other way round */
-    var bp=flightPos(fl,Math.min(PL.t-fl.t0,fl.T)), q=ART.ball[pose], at0=pic(q[0],q[1],0,0,0); bx=bp.x-at0.x; bj=Math.max(0,bp.y-at0.y); bz=bp.z-at0.z; }
+  if(dk){ /* the dunk: the body hangs from the ball's path at the reach-pose hand, the same anchor all the way, so it never jumps */
+    var bp=flightPos(fl,Math.min(PL.t-fl.t0,fl.T)), F9=ART.fr[POSE.dunk], q=ART.ball[POSE.dunk], at0=pic(q[0],q[1],0,0,0,F9,F9[2]*k*u.dir,F9[3]*k);
+    bx=bp.x-at0.x; bj=Math.max(0,bp.y-at0.y); bz=bp.z-at0.z; u.dunkVis={ x:bx, j:bj, z:bz }; u.slamT=now; u.visOff=null; }
+  else if(u.dunkVis){ /* the release: hang on the rim a moment, then drop to the real body over about 0.3 s (landing) */
+    u.visOff={ x:u.dunkVis.x-d.x, j:u.dunkVis.j-d.j, z:u.dunkVis.z-(d.z+0.05), t:now }; u.dunkVis=null; }
+  if(u.visOff){ var vt=(now-u.visOff.t)/1000, hang=0.08, fall=Math.max(0,Math.min(1,(vt-hang)/0.3)), kk=1-fall*fall;
+    if(fall>=1) u.visOff=null; else { bx+=u.visOff.x*kk; bj+=u.visOff.j*kk; bz+=u.visOff.z*kk; } }
   /* the picture hangs from its feet; line every pose up on his chest, not the picture's edge, so swapping poses never jumps sideways */
-  var feet=pic(0.5,1,bx,bj,bz); m.position.set(feet.x,feet.y,feet.z); m.quaternion.copy(GX.camera.quaternion); m.scale.set(w,h,1);
+  var feet=pic(0.5,1,bx,bj,bz); m.position.set(feet.x,feet.y,feet.z); m.quaternion.copy(GX.camera.quaternion);
+  var lean=(!REDUCE&&pose===POSE.dunk)?-u.dir*0.1*Math.min(1,(de-0.38)/0.3):0; if(lean) m.rotateZ(lean);   /* a little forward rotation reaching for the rim */
+  m.scale.set(w,h,1);
   u.blob.scale.set(pose===POSE.down?1.5:1,0.55,1); u.blob.position.y=0.015-d.j/g.scale.y;
-  /* the ball in his hands: straight from the painted hand spot of this exact pose, so it never lags or floats */
-  u.ballPt=null; u.handPt=null; if(s!==hold&&!dk) return;
-  var BR=ballVisR(), P, side=1, q2=ART.ball[pose];
-  if(q2&&pose!==POSE.drib&&pose!==POSE.ready){ P=pic(q2[0],q2[1],bx,bj,bz); side=q2[2]; }
-  else if(pose===POSE.drib){ var top=pic(ART.ball[7][0],ART.ball[7][1],bx,bj,bz), bb=Math.abs(Math.sin((now/1000)*8.5+s)); P={ x:top.x, y:BR+(Math.max(BR,top.y-BR*0.55)-BR)*(1-bb), z:top.z }; }
-  else { var bb2=Math.abs(Math.sin((now/1000)*8.5+s)), sc=k/ART.k; P={ x:bx+u.dir*0.42*sc, y:BR+(0.85*sc-BR)*(1-bb2), z:bz }; }
-  u.handPt={ x:P.x, y:P.y, z:P.z }; var e=side<0?0.14:-0.16, F=GX.camF; u.ballPt={ x:P.x+F.x*e, y:P.y+F.y*e, z:P.z+F.z*e }; }
+  var top=feet.y+h*U.y;
+  /* the ball in his hands: straight from this pose's painted ball spot, so it never lags or floats. When the pose (so the hand) swaps,
+     the ball travels from the old spot to the new one over 0.08 s with the hand instead of jumping. */
+  u.ballPt=null; u.handPt=null; u.ov.visible=false;
+  if(s===hold||dk){
+    var BR=ballVisR(), P, q2=ART.ball[pose];
+    if(q2&&pose!==POSE.drib&&pose!==POSE.ready){ P=pic(q2[0],q2[1],bx,bj,bz);
+      if(lean){ var c0=m.position, dx0=P.x-c0.x, dy0=P.y-c0.y, cl=Math.cos(lean), sl=Math.sin(lean); P={ x:c0.x+dx0*cl-dy0*sl, y:c0.y+dx0*sl+dy0*cl, z:P.z }; } }
+    else if(pose===POSE.drib){ var tp=pic(ART.ball[7][0],ART.ball[7][1],bx,bj,bz), bb=Math.abs(Math.sin((now/1000)*8.5+s)); P={ x:tp.x, y:BR+(Math.max(BR,tp.y-BR*0.55)-BR)*(1-bb), z:tp.z }; }
+    else { var bb2=Math.abs(Math.sin((now/1000)*8.5+s)), sc=k/ART.k; P={ x:bx+u.dir*0.42*sc, y:BR+(0.85*sc-BR)*(1-bb2), z:bz }; }
+    if(prevPose!==pose&&u.lastBall&&q2&&ART.ball[prevPose]) u.tw={ x:u.lastBall.x, y:u.lastBall.y, z:u.lastBall.z, t:now };
+    if(u.tw){ var tw=(now-u.tw.t)/80; if(tw>=1||!q2) u.tw=null; else { var e2=tw*tw*(3-2*tw); P={ x:lerp(u.tw.x,P.x,e2), y:lerp(u.tw.y,P.y,e2), z:lerp(u.tw.z,P.z,e2) }; } }
+    u.lastBall=P; u.handPt={ x:P.x, y:P.y, z:P.z }; var F=GX.camF; u.ballPt={ x:P.x-F.x*0.16, y:P.y-F.y*0.16, z:P.z-F.z*0.16 };
+    /* the hand mask: the same picture drawn again just in front of the ball, only its fingertip ring */
+    if(u.grips[pose]&&!u.tw){ var ov=u.ov; ov.material=u.grips[pose]; ov.visible=true; ov.position.set(m.position.x-F.x*0.3,m.position.y-F.y*0.3,m.position.z-F.z*0.3); ov.quaternion.copy(m.quaternion); ov.scale.copy(m.scale); }
+    top=Math.max(top,P.y+BR); }
+  else u.lastBall=null;
+  /* the name tag rides above whatever is highest: his head, raised hands or the ball; your tag hides while the shot meter shows */
+  u.topY=top; if(u.lab){ u.lab.position.y=(top+0.32-g.position.y)/g.scale.y; u.lab.visible=!(s===0&&o.shooting); } }
 /* painted players put the ball in u.ballPt themselves (artPose); this is only the code players' fallback */
 function artHand(){ return null; }
 /* render size = the stage's size on screen (capped), and lower when the computer is slow */
@@ -854,12 +890,12 @@ function makeBaller(jersey,dark,own,skin,label,mine,scale,trim){ var T3=GX.T, g=
   var legs=[limb(-0.16,0.9,0.78,0.085,km,true),limb(0.16,0.9,0.78,0.085,km,true)], arms=[limb(-0.42,1.6,0.68,0.07,km),limb(0.42,1.6,0.68,0.07,km)];
   [torso,hips,head].forEach(function(m){ m.castShadow=true; }); rig.add(torso,hips,head,band,eyes[0],eyes[1]);
   var ring=new T3.Mesh(new T3.RingGeometry(0.5,mine?0.68:0.6,28),new T3.MeshBasicMaterial({ color:mine?'#FFC23D':own, transparent:true, opacity:0.85, depthWrite:false })); ring.rotation.x=-Math.PI/2; ring.position.y=0.02; g.add(ring);
-  if(label){ var c=document.createElement('canvas'); c.width=256; c.height=64; var x=c.getContext('2d'); x.font='400 38px Righteous, Inter, sans-serif'; x.textAlign='center'; x.lineWidth=8; x.strokeStyle='rgba(0,0,0,.75)'; x.strokeText(label,128,46); x.fillStyle=mine?'#FFC23D':'#fff'; x.fillText(label,128,46);
+  var sp=null; if(label){ var c=document.createElement('canvas'); c.width=256; c.height=64; var x=c.getContext('2d'); x.font='400 38px Righteous, Inter, sans-serif'; x.textAlign='center'; x.lineWidth=8; x.strokeStyle='rgba(0,0,0,.75)'; x.strokeText(label,128,46); x.fillStyle=mine?'#FFC23D':'#fff'; x.fillText(label,128,46);
     var tt=new T3.CanvasTexture(c); tt.colorSpace=T3.SRGBColorSpace; var sp=new T3.Sprite(new T3.SpriteMaterial({ map:tt, depthTest:false, transparent:true })); sp.renderOrder=5; sp.position.y=2.85; sp.scale.set(1.5,0.375,1); g.add(sp); }
-  g.scale.setScalar(scale||1); g.userData={ rig:rig, legs:legs, arms:arms, ring:ring, run:0, fall:0, roll:0 }; GX.scene.add(g);
+  g.scale.setScalar(scale||1); g.userData={ rig:rig, legs:legs, arms:arms, ring:ring, lab:sp, run:0, fall:0, roll:0 }; GX.scene.add(g);
   if(GX.art){ rig.visible=false; artBaller(g,jersey,trim||'#ffffff',scale); } return g; }
 function buildBallers(){ var r=RV(), key=r.id+'|'+((S&&S.jersey)||0)+(GX.rig?'|gl':''); if(GX.who===key) return; GX.who=key;
-  GX.ballers.forEach(function(g){ GX.scene.remove(g); if(g.userData.spr) GX.scene.remove(g.userData.spr); });
+  GX.ballers.forEach(function(g){ GX.scene.remove(g); if(g.userData.spr) GX.scene.remove(g.userData.spr); if(g.userData.ov) GX.scene.remove(g.userData.ov); });
   GX.ballers=[ makeBaller(myCol(),myDark(),'#FFC23D','#f1c9a5','YOU',true,1,'#ffffff'), makeBaller(myCol(),myDark(),'#ffffff','#8d5a3b','BUD',false,1,'#ffffff'),
     makeBaller(r.col,r.dark,'#111111','#c68a5a',r.short,false,r.tall,r.dark), makeBaller(r.col,r.dark,'#ffffff','#e8b48a','',false,r.tall>1?1.05:1,r.dark) ]; }
 function emit(x,y,z,color,n,speed,up,g,life,size){ if(REDUCE) n=Math.ceil(n/3); for(var k=0;k<n;k++){ var p=GX.parts[GX.nextPart], i=GX.nextPart; GX.nextPart=(GX.nextPart+1)%GX.parts.length;
@@ -975,7 +1011,7 @@ function drawHud(now){ var me=PL.B[0], t=PL.t;
   $('hb-hint').style.opacity=S.game===0&&S.half===1&&S.clock>gameSecs()-12&&PL.phase!=='huddle'?1:0;
   $('hb-turbo').querySelector('b').style.width=(me.turbo/C.turboMax*100)+'%'; $('hb-turbo').classList.toggle('fire',isFire(0));
   /* the shot meter over your head and how good the release was */
-  var hp=toStage(me.x,2.95+me.j,me.z), mt=$('hb-meter'), show=me.shooting&&PL.phase!=='huddle';
+  var u0=GX.ballers[0]&&GX.ballers[0].userData, hp=toStage(me.x,(u0&&u0.art&&u0.topY?u0.topY+0.3:2.95+me.j),me.z), mt=$('hb-meter'), show=me.shooting&&PL.phase!=='huddle';
   mt.hidden=!show; mt.classList.toggle('cold',S.cold>0);
   if(show&&hp){ mt.style.left=hp.x+'px'; mt.style.top=hp.y+'px'; var w=myWin(), span=2*PEAK; mt.firstElementChild.style.width=clamp((t-me.jumpAt)/span,0,1)*100+'%';
     var gb=mt.querySelector('b'); gb.style.left=((PEAK-w)/span*100)+'%'; gb.style.width=(2*w/span*100)+'%'; }
