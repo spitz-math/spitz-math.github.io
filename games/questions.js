@@ -1920,7 +1920,7 @@ function makeSys(PFX){
       return { topic:'Standard form first', prompt:'Rewrite in y = mx + b. Which system do you get? '+eq(stdStr(L.A,L.B,L.C))+' and '+eq(e2), data:{m:m1,b:b1},
         check:function(v){ return !!v&&v.m!==undefined&&v.m*L.B===-L.A&&v.b*L.B===L.C; },
         choices:fill([T(sysPair(right,e2),{m:m1,b:b1})],cand),
-        explain:'Slide: '+eq((L.B===1?'':num(L.B))+'y = '+num(-L.A)+'x'+sgn(L.C))+'. Slice by '+num(L.B)+': <span class="c-ans">'+right+'</span>.' }; }
+        explain:L.B===1?'Slide: <span class="c-ans">'+right+'</span>. It is already solved for y, so there is nothing to slice.':'Slide: '+eq(num(L.B)+'y = '+num(-L.A)+'x'+sgn(L.C))+'. Slice by '+num(L.B)+': <span class="c-ans">'+right+'</span>.' }; }   /* 12-12: no "slice by 1" step (ChatGPT playtest) */
     /* how many solutions, with standard form in the mix */
     var kind=pick(['one','one','none','inf']), Q, e2b, mQ=m1, bQ=b1;
     if(kind==='one'){ mQ= Math.random()<0.5&&L.A/L.B!==m1&&L.A%L.B===0? L.A/L.B : nz(-3,3); if(mQ===m1) return null; bQ=ri(-6,6); e2b=siW(mQ,bQ); Q=stdLine(mQ,bQ,1); }
