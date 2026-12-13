@@ -126,6 +126,16 @@ const A = {
       await r.shot(pg, 'out_of_tickets');
       await pg.context().close();
     } },
+    { name: 'a full Giant Canvas starts a Star Frenzy (time bonus banked, stars x2), then the run ends won', async run(r) {
+      const pg = await r.page('chromebook'); await A.open(pg); await A.start(pg); await waitFor(pg, x => x.phase === 'play');
+      await jump(pg, 'canvas', 13); await waitFor(pg, x => x.phase === 'play' && x.id === 'canvas', 5000);
+      await pg.evaluate(() => { __G.stage().got = 100; });
+      await sleep(400); const f = await pg.evaluate(() => ({ fr: !!__G.stage().frenzy, bonus: __G.stage().cvBonus || 0, over: __G.state().over }));
+      r.check('100% painted starts the frenzy and banks a time bonus, the run goes on', JSON.stringify([true, true, false]), JSON.stringify([f.fr, f.bonus > 0, f.over]));
+      const e = await waitFor(pg, x => x.over, 14000);
+      r.check('the frenzy ends in a won run', true, e.over && e.won);
+      await pg.context().close();
+    } },
     { name: 'the Giant Canvas: holding the mouse paints, the bar shows points, the score adds % painted and the run is won', async run(r) {
       const pg = await r.page('chromebook'); await A.open(pg); await A.start(pg); await waitFor(pg, x => x.phase === 'play');
       await jump(pg, 'canvas', 13); await waitFor(pg, x => x.phase === 'play' && x.id === 'canvas', 5000);
