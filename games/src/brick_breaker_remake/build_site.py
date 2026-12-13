@@ -9,13 +9,15 @@ root = os.path.normpath(os.path.join(here, '..', '..', '..'))
 s = open(os.path.join(here, 'game.html'), encoding='utf8').read()
 def rd(*p): return open(os.path.join(root, *p), encoding='utf8').read()
 kit = rd('games', 'new', 'remake_kit', 'remake_kit.js'); dev = rd('games', 'new', 'remake_kit', 'devkit.js'); dig = rd('games', 'new', 'remake_kit', 'spitz_digits.css')
-for js in (kit, dev): assert '</script>' not in js
+snd = open(os.path.join(here, 'bb_sound.js'), encoding='utf8').read()
+for js in (kit, dev, snd): assert '</script>' not in js
 def put(old, new):
     global s
     assert s.count(old) == 1, old
     s = s.replace(old, new)
 put('<script src="../../new/remake_kit/remake_kit.js"></script>', '<script>\n' + kit + '\n</script>')
 put('<script src="../../new/remake_kit/devkit.js"></script>', '<script>\n' + dev + '\n</script>')
+put('<script src="bb_sound.js"></script>', '<script>\n' + snd + '\n</script>')
 put('<link href="../../new/remake_kit/spitz_digits.css" rel="stylesheet">', '<style>' + dig + '</style>')
 s = s.replace('href="../../../fonts/', 'href="../fonts/')
 s = re.sub(r'src="\.\./\.\./(kit|questions|scorecode)\.js"', r'src="\1.js"', s)
