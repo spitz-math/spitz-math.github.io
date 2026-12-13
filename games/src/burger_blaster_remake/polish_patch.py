@@ -425,4 +425,77 @@ rep("if(wakeSoon){ wakeSoon=false; wakeAll(); }",
     "if(wakeSoon){ wakeSoon=false; wakeAll(); }\n  if(J.tantrum&&stepN>=J.tantrum.at){ var tk=J.tantrum.m; if(tk.state!=='hungry'||world.bodies.indexOf(tk)<0) J.tantrum=null; else if(!J.tantrum.hop){ J.tantrum.hop=1; J.tantrum.at=stepN+38; wakeAll(); M.Body.setVelocity(tk,{x:0,y:-12}); pop(tk.position.x,tk.position.y-tk.R-70,'MORE BURGERS!','#FF6A3D'); SND.king(); }\n"
     "    else { J.tantrum=null; if(!RM) shake=Math.max(shake,9); rings.push({x:tk.position.x,y:tk.position.y+tk.R,R:300,t:0}); SND.boom(); M.Composite.allBodies(world).forEach(function(b){ if(b.isStatic||b.dead||b===tk||b.kind==='burger') return; var dx=b.position.x-tk.position.x, dy=b.position.y-tk.position.y, dd=Math.hypot(dx,dy); if(dd>300) return; var f=1-dd/300; if(b.isSleeping) M.Sleeping.set(b,false); M.Body.setVelocity(b,{x:b.velocity.x+(dd>1?dx/dd:0)*7*f,y:b.velocity.y-6*f}); }); dirty=true; } }")
 
+
+# ---- v41 (Kody 2026-12-13: fixes from the second ChatGPT play-test report, 8.9/10) ----
+# 1. The first-fling finger demo no longer shows under the question card (it waits until both questions are done).
+rep("if(ready&&S.level===0&&!S.shots&&!drag&&!S.trayDue){", "if(ready&&S.level===0&&!S.shots&&!drag&&!S.trayDue&&!S.tray){")
+# 2. Two right answers always load two specials. With 1 burger left, the second special had no burger to ride on
+#    (the 2-for-2 bonus burger only arrives after the card), so it was lost. It is now owed and loaded with the bonus burger.
+rep("if(traySpecials()<=SPEC_MAX&&S.spec.length<Math.max(0,S.burgers)){ S.spec.push(SPECS[S.specN++%3]); setTimeout(SND.special,200); } SND.correct(); }",
+    "if(traySpecials()<=SPEC_MAX){ if(S.spec.length<Math.max(0,S.burgers)){ S.spec.push(SPECS[S.specN++%3]); setTimeout(SND.special,200); } else t.owed=(t.owed||0)+1; } SND.correct(); }")
+rep("if(perfect){ var pb=giveBurgers(1); toast(pb.g?'2 for 2! +1 burger':'2 for 2! Pile full: +'+pb.pts+' points'); }",
+    "if(perfect){ var pb=giveBurgers(1); toast(pb.g?'2 for 2! +1 burger':'2 for 2! Pile full: +'+pb.pts+' points'); }\n  while(t.owed>0&&S.spec.length<S.burgers){ S.spec.push(SPECS[S.specN++%3]); t.owed--; }")
+# 3. Shot coach: after 5 burgers in a fort without feeding or bonking a Muncher, a green dotted path shows one shot that
+#    really reaches a hungry Muncher (wind included, around brick platforms, boulders and stone), with a ghost pouch to match.
+#    It teaches the shot; it never breaks anything for you. It goes away once a Muncher goes down.
+rep("S.lvShots=0; S.lvPar=d.par;", "S.lvShots=0; S.lvDry=0; J.coach=null; S.lvPar=d.par;")
+rep("S.shots++; S.lvShots++;", "S.shots++; S.lvShots++; S.lvDry=(S.lvDry||0)+1; J.coach=null;")
+rep("function feed(m,how){ m.state=how; m.t=0;", "function feed(m,how){ m.state=how; m.t=0; S.lvDry=0; J.coach=null;")
+COACH = r"""
+/* v41 shot coach: one aim that reaches a hungry Muncher, the way the burger really flies (wind too) */
+function bbCoachHits(tx,ty,obs){ var out=[], fa=1-0.002;
+  for(var a=-10;a<=80;a+=2) for(var pw=0.4;pw<=1.001;pw+=0.03){ var v=aimVel(a,pw), x=SL.x, y=SL.y, vx=v.x, vy=v.y, ok=false;
+    for(var i=1;i<=420;i++){ vx*=fa; vy=vy*fa+GRAV; x+=vx; y+=vy; if(S.wind&&i<240&&y<GY-40) vx+=S.wind; if(y>GY-12||x>W+40) break;
+      if((x-tx)*(x-tx)+(y-ty)*(y-ty)<46*46){ ok=true; break; }
+      var hit=false; for(var k=0;k<obs.length;k++){ var o=obs[k]; if(o.R){ if((x-o.x)*(x-o.x)+(y-o.y)*(y-o.y)<o.R*o.R){ hit=true; break; } } else if(Math.abs(x-o.x)<o.w&&Math.abs(y-o.y)<o.h){ hit=true; break; } }
+      if(hit) break; }
+    if(ok) out.push([a,Math.round(pw*100)/100]); }
+  return out; }
+function bbCoach(){ var tg=munchers.filter(function(m){ return m.state==='hungry'&&!m.king; }); if(!tg.length) return {none:1};
+  var hard=[], soft=[]; statics.forEach(function(s){ var o={x:s.position.x,y:s.position.y,w:s.w/2+24,h:s.h/2+24}; hard.push(o); soft.push(o); });
+  blocks.forEach(function(b){ if(b.dead) return; if(b.mat==='rock'){ var o={x:b.position.x,y:b.position.y,R:b.w/2+24}; hard.push(o); soft.push(o); } else if(b.mat==='stone') hard.push({x:b.position.x,y:b.position.y,w:b.w/2+22,h:(b.h||b.w)/2+22}); });
+  var best=null; [hard,soft].some(function(obs){ tg.forEach(function(m){ var hs=bbCoachHits(m.position.x,m.position.y,obs); if(hs.length&&(!best||hs.length>best.hs.length)) best={m:m,hs:hs}; }); return !!best; });
+  if(!best) return {none:1};
+  var ca=0, cp=0; best.hs.forEach(function(q){ ca+=q[0]; cp+=q[1]; }); ca/=best.hs.length; cp/=best.hs.length;
+  var pick=best.hs.reduce(function(o,q){ var d=Math.abs(q[0]-ca)/10+Math.abs(q[1]-cp)/0.1; return !o||d<o.d?{q:q,d:d}:o; },null).q;
+  var tx=best.m.position.x, ty=best.m.position.y, pts=path(pick[0],pick[1],420), cut=pts.length;
+  for(var i=0;i<pts.length;i++) if(Math.hypot(pts[i][0]-tx,pts[i][1]-ty)<62){ cut=i+1; break; }
+  return {a:pick[0],pw:pick[1],tx:tx,ty:ty,pts:pts.slice(0,cut)}; }
+function bbDrawCoach(c){ if(!S||!S.started||S.over||S.clearing||S.tray||S.trayDue||(S.lvDry||0)<5||flying.length||!haveBurger()) return;
+  if(!J.coach){ J.coach=bbCoach(); if(!J.coach.none) toast('Here is a shot that works: match the green path!'); }
+  var co=J.coach; if(co.none) return; var t=now();
+  c.save(); co.pts.forEach(function(p,i){ c.globalAlpha=0.9; c.beginPath(); c.arc(p[0],p[1],7,0,7); c.fillStyle='#9BE87A'; c.fill(); c.lineWidth=2.5; c.strokeStyle='#2B1B14'; c.stroke(); });
+  var rr=58+(RM?0:Math.sin(t/180)*6); c.globalAlpha=1; c.setLineDash([12,9]); c.lineWidth=6; c.strokeStyle='#9BE87A'; c.beginPath(); c.arc(co.tx,co.ty,rr,0,7); c.stroke(); c.setLineDash([]);
+  var px=SL.x-Math.cos(co.a*Math.PI/180)*co.pw*PULL*0.55*1.45, py=SL.y+Math.sin(co.a*Math.PI/180)*co.pw*PULL*0.55*1.45;
+  c.globalAlpha=0.85; c.setLineDash([8,8]); c.lineWidth=4; c.strokeStyle='#9BE87A'; c.beginPath(); c.moveTo(SL.x,SL.y); c.lineTo(px,py); c.stroke(); c.setLineDash([]);
+  c.beginPath(); c.arc(px,py,22,0,7); c.fillStyle='rgba(155,232,122,.55)'; c.fill(); c.lineWidth=4; c.strokeStyle='#2B1B14'; c.stroke(); c.restore();
+  var top=co.pts.reduce(function(o,p){ return p[1]<o[1]?p:o; },co.pts[0]||[SL.x,SL.y]);
+  canvasText('Try this shot!',Math.max(SL.x+120,Math.min(W-260,top[0])),Math.max(150,top[1]-40),44,'#9BE87A'); dirty=true; }
+/* v41 the King's entrance: after he thuds down he roars for his burgers before the card comes in */
+function bbKingRoar(){ if(!S||S.over||S.won||S.tray||fortOf(S.level).d!=='king') return; var k=munchers.filter(function(m){ return m.king; })[0]; if(!k) return;
+  SND.king(); if(!RM) shake=Math.max(shake,8); rings.push({x:k.position.x,y:k.position.y+k.R,R:340,t:0}); k.madUntil=now()+1400; k.ouch=0.6;
+  pop(k.position.x,k.position.y-k.R-90,'BRING ME BURGERS!','#FF6A3D'); dirty=true; }
+function bbFirstAim(){"""
+rep("function bbFirstAim(){", COACH)
+rep("canvasText('Drag back, then let go!',SL.x-170,SL.y-300,48,'#FFC53D','left'); canvasText('or aim with arrows, then Space',SL.x-170,SL.y-250,34,'#FFF4DC','left'); }",
+    "canvasText('Drag back, then let go!',SL.x-170,SL.y-300,48,'#FFC53D','left'); canvasText('or aim with arrows, then Space',SL.x-170,SL.y-250,34,'#FFF4DC','left'); }\n  bbDrawCoach(c);")
+# 4. The special's "what Space does" line under the loaded burger is bigger, with the action in capitals.
+rep("canvasText(SPEC[lsp].name.toUpperCase()+' loaded',SL.x-150,SL.y-120,36,SPEC[lsp].c,'left'); canvasText('Space in the air: '+SPEC[lsp].tip,SL.x-150,SL.y-84,26,'#FFF4DC','left');",
+    "canvasText(SPEC[lsp].name.toUpperCase()+' loaded',SL.x-150,SL.y-128,38,SPEC[lsp].c,'left'); canvasText('Space in the air: '+SPEC[lsp].tip.toUpperCase()+'!',SL.x-150,SL.y-86,34,'#FFF4DC','left');")
+rep("hint:function(){ return bbHighArcHint(); } };", "hint:function(){ return bbHighArcHint(); }, coach:function(){ var o=bbCoach(); return o.none?null:{a:o.a,pw:o.pw,tx:Math.round(o.tx),ty:Math.round(o.ty)}; } };")   # v41 test hook
+# 5. A drag can't launch a second burger in the first second of the last one's flight (Space already waits for it to hit).
+rep("if(!cancel&&d&&d[1]>=0.3) fire(d[0],d[1]); }",
+    "if(!cancel&&d&&d[1]>=0.3){ if(flying.some(function(b){ return b.main&&!b.hitFort&&stepN-b.born<60; })){ toast('Wait for it to land!'); return; } fire(d[0],d[1]); } }")
+# 6. A long explanation after a miss puts its last sentence (the fix) on its own bold line.
+rep("if(pw&&pe.indexOf(pw.replace(/[.!]+$/,'').slice(0,28))>=0) return e; return (w+' '+e).trim(); }",
+    "return bbFixLine(pw&&pe.indexOf(pw.replace(/[.!]+$/,'').slice(0,28))>=0?e:(w+' '+e).trim()); }\n"
+    "function bbFixLine(s){ var plain=s.replace(/<[^>]*>/g,''); if(plain.length<110) return s; var re=/[.!?] (?=\\S)/g, m, cut=-1;\n"
+    "  while((m=re.exec(s))){ var hd=s.slice(0,m.index+1), tl=s.slice(m.index+2), bal=function(x){ return (x.match(/<[a-z]/gi)||[]).length===(x.match(/<\\//g)||[]).length; };\n"
+    "    if(bal(hd)&&bal(tl)&&hd.replace(/<[^>]*>/g,'').length>=25&&tl.replace(/<[^>]*>/g,'').length>=12) cut=m.index; }\n"
+    "  return cut<0?s:s.slice(0,cut+1)+'<b class=\"fix\">'+s.slice(cut+2)+'</b>'; }")
+rep("</style>", ".bb-tray .foot b.fix{ display:block; margin-top:6px; font-weight:800; color:#2B1B14; }   /* v41: the fix gets its own line */\n</style>", h.count("</style>"))
+# 7. The King gets a real entrance: he drops in, roars "BRING ME BURGERS!" with a stomp, then his card comes in (2.5 s, was 1.15 s).
+rep("if(!FASTSIM){ var lv0=S.level; S.tray=null; S.trayDue=1; save(); setTimeout(function(){ if(!S.over&&!S.won&&!S.clearing&&!S.tray&&S.trayDue&&S.level===lv0) trayOpen(); },code==='king'?1150:1100); }",
+    "if(!FASTSIM){ var lv0=S.level; S.tray=null; S.trayDue=1; save(); if(code==='king') setTimeout(bbKingRoar,1250); setTimeout(function(){ if(!S.over&&!S.won&&!S.clearing&&!S.tray&&S.trayDue&&S.level===lv0) trayOpen(); },code==='king'?2500:1100); }")
+
 open(dst, 'w').write(h); print('polish_patch ok', len(h))
