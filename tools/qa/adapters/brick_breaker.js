@@ -1,15 +1,4 @@
-/* Brick Breaker adapter (tier 1, built with _shared.js). Real input: arrow keys move the paddle, Up launches.
-   Number keys answer, two taps on Play again restart. Added 2026-11-23 in the Arcade-wide bug check. */
-const { sleep } = require('../lib/harness');   // used by act()
-const { make } = require('./_shared');
-
-module.exports = make({
-  id: 'brick_breaker', pre: 'bb', endBy: 'endAt',
-  extra: ['level', 'bricks', 'bosses'],
-  watch: ['G.paddle.x', 'freeLaunch'],
-  intents: { right: 'ArrowRight', left: 'ArrowLeft' },
-  moved: (a, b) => b['G.paddle.x'] !== a['G.paddle.x'],
-  act: async pg => { await pg.keyboard.press('ArrowUp'); await sleep(300); },
-  acted: (a, b) => a.freeLaunch && !b.freeLaunch,
-  actName: 'Up launches the ball',
-});
+/* Brick Breaker Overdrive, the live page (games/brick_breaker.html, built by games/src/brick_breaker_remake/build_site.py).
+   It runs the same checks as the source page (adapters/brick_breaker_remake.js): launch, Smash, wall push and crush,
+   level-up cards and squad picks, reload, math rule. The old Brick Breaker was replaced by the remake (it keeps id 11 and the leaderboard). */
+module.exports = require('./brick_breaker_remake').make('games/brick_breaker.html');
