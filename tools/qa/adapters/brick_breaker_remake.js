@@ -2,7 +2,7 @@
    (the kit's own adapter already proves the title, HUD, question card, pick, pause and end screen).
    This one checks Brick Breaker's own rules: Space launches, arrows move the paddle, a timed Space at the paddle is a Smash,
    mashing Space locks Smash, the wall pushes down on a clock, reaching the red line is a crush (combo + points lost, play goes on),
-   cards: 2 right = wall pushed back + pick 1 of 3, saved by the spare = pick 1 of 2, 0 right = wall +3 and a short paddle,
+   cards (level-ups when the bar fills): 2 right = pick 1 of 3 balls, saved by the spare = pick 1 of 2, 0 right = wall +3 and a short paddle,
    a reload lands back in the run, and the math rule holds over whole runs.
    Real input throughout: keys move, launch, Smash, answer and pick. Hooks only set the scene (ball position, wall rows, tune) and read state. */
 const { sleep } = require('../lib/harness');
@@ -46,7 +46,7 @@ const A = {
   playable: s => s.started && !s.over,
   resetKeys: ['score', 'rows', 'answered', 'correct', 'over', 'ups', 'crushes'],
   answeredRight: (before, after) => after.correct === before.correct + 1 && after.answered === before.answered + 1,
-  async openQuestion(pg) { await pg.evaluate(() => { __G.state().g.nextCard = 0.05; }); await waitFor(pg, s => s.qOpen); await sleep(400);
+  async openQuestion(pg) { await pg.evaluate(() => { __G.state().g.nextCard = 0.05; __G.state().g.lastCard = -99; }); await waitFor(pg, s => s.qOpen); await sleep(400);
     const before = await snap(pg), right = await pg.evaluate(() => { const S = __G.state(); return S.q ? S.q.choices.findIndex(c => c.ok) : -1; });
     return { open: before.qOpen, right, before }; },
   async continueQuestion(pg) { await goOn(pg); if ((await snap(pg)).cardOpen) await playCard(pg, 'R'); await sleep(300);
@@ -96,19 +96,19 @@ const A = {
       await sleep(600); r.check('play goes on after a crush', true, A.playable(await snap(pg)));
       await pg.context().close();
     } },
-    { name: 'cards: 2 right = wall back + pick 1 of 3; saved by the spare = 1 of 2; 0 right = wall +3 and a short paddle', async run(r) {
+    { name: 'level-up cards: 2 right = pick 1 of 3; saved by the spare = 1 of 2; 0 right = wall +3 and a short paddle', async run(r) {
       const pg = await r.page('chromebook'); await A.open(pg); await A.start(pg); await pg.keyboard.press('Space');
-      await pg.evaluate(() => { __G.state().g.nextCard = 0.05; }); const a = await snap(pg); await playCard(pg, 'RR');
+      await pg.evaluate(() => { __G.state().g.nextCard = 0.05; __G.state().g.lastCard = -99; }); const a = await snap(pg); await playCard(pg, 'RR');
       const p1 = await waitFor(pg, s => s.pickOpen, 3000);
       r.check('two right opens a pick with 3 upgrades', JSON.stringify([true, 3]), JSON.stringify([p1.pickOpen, p1.nOpts]));
-      r.check('two right pushed the wall back', true, p1.rows < a.rows + 1);
+      r.check('two right: the wall waited during the card', true, p1.rows <= a.rows + 1);
       await sleep(450); await pg.keyboard.press('Digit1'); const p2 = await waitFor(pg, s => !s.pickOpen, 3000);
-      r.check('the pick added an upgrade (or pushed the wall back)', true, p2.ups === 1 || p2.rows < p1.rows);
-      await pg.evaluate(() => { __G.state().g.nextCard = 0.05; }); await playCard(pg, 'WRR');
+      r.check('the pick added a squad ball', true, p2.ups === 1 || p2.rows < p1.rows);
+      await pg.evaluate(() => { __G.state().g.nextCard = 0.05; __G.state().g.lastCard = -99; }); await playCard(pg, 'WRR');
       const s1 = await waitFor(pg, s => s.pickOpen, 3000);
       r.check('saved by the spare opens a pick with 2 upgrades', JSON.stringify([true, 2]), JSON.stringify([s1.pickOpen, s1.nOpts]));
       await sleep(450); await pg.keyboard.press('Digit1'); await waitFor(pg, s => !s.pickOpen, 3000);
-      await pg.evaluate(() => { __G.state().g.nextCard = 0.05; }); const w0 = await snap(pg); await playCard(pg, 'WW'); await sleep(500); const w = await snap(pg);
+      await pg.evaluate(() => { __G.state().g.nextCard = 0.05; __G.state().g.lastCard = -99; }); const w0 = await snap(pg); await playCard(pg, 'WW'); await sleep(500); const w = await snap(pg);
       r.check('two wrong: no pick, wall +3 rows, short paddle, the ball waits on the paddle', JSON.stringify([false, true, true, true]), JSON.stringify([w.pickOpen, w.rows >= w0.rows + 3, w.shortT > 0, w.held]));
       await r.shot(pg, 'after_ww');
       await pg.context().close();
@@ -121,7 +121,7 @@ const A = {
       await pg.context().close();
     } },
     ...mathRule({
-      open: pg => A.open(pg, 'mult', { secs: 45, cardEvery: 9 }),
+      open: pg => A.open(pg, 'mult', { secs: 45, cardEvery: 9, minGap: 8 }),
       start: pg => A.start(pg),
       peek: pg => pg.evaluate(() => { const S = __G.state(), up = __G.card.isOpen(), q = S.q;
         return { over: !!S.over, score: S.score, t: Math.round(((S.g && S.g.t) || 0) * 10) / 10, correct: S.correct,

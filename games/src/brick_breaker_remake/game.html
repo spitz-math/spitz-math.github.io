@@ -60,12 +60,15 @@ function nextQuestion(){ if(QS) return QS.next();
 /* ======================= TUNING (T panel on test copies) ======================= */
 var T=SpitzDev.tune('main',{
   secs:     {v:300, min:60, max:420, step:10, label:'Run length (s)', group:'Run'},
-  cardEvery:{v:35,  min:15, max:60,  step:1,  label:'Card every (s)', group:'Run'},
+  cardEvery:{v:45,  min:9,  max:90,  step:1,  label:'Level up at least every (s)', group:'Run'},
+  xpBricks: {v:110, min:20, max:400, step:5,  label:'Bricks to fill the Level Up bar', group:'Run'},
+  xpGrow:   {v:0.12,min:0,  max:0.5, step:0.01,label:'Bar grows per level (x)', group:'Run'},
+  minGap:   {v:18,  min:3,  max:40,  step:1,  label:'Shortest gap between level-ups (s)', group:'Run'},
   push0:    {v:4.8, min:3,  max:14,  step:0.25,label:'Wall push, start (s)', group:'Wall'},
   push1:    {v:2.9, min:2,  max:10,  step:0.1, label:'Wall push, minute 4 (s)', group:'Wall'},
   startRows:{v:8,   min:3,  max:16,  step:1,  label:'Starting rows', group:'Wall'},
   crushPts: {v:0,min:0, max:4000,step:100,label:'Points lost to a crush', group:'Wall'},
-  winRows:  {v:4,   min:0,  max:5,   step:1,  label:'Rows a 2-right card clears', group:'Wall'},
+  winRows:  {v:0,   min:0,  max:5,   step:1,  label:'Rows a 2-right card clears', group:'Wall'},
   stingRows:{v:3,   min:0,  max:4,   step:1,  label:'Rows a 0-right card adds', group:'Wall'},
   crushDaze:{v:12,   min:0,  max:15,  step:1,  label:'Combo stuck at x1 after a crush (s)', group:'Wall'},
   crushRows:{v:4,   min:1,  max:6,   step:1,  label:'Rows cleared by a crush', group:'Wall'},
@@ -122,7 +125,7 @@ function trimRows(){ var r=S.g.rows; while(r.length&&!r[r.length-1].b.some(funct
 function cellX(row,i){ return BX+i*BRW+row.off; }
 
 /* ======================= SIM ======================= */
-function initSim(seed){ S.g={ seed:seed||((Date.now()%2147483000)+1), t:0, left:T.secs, nextCard:T.cardEvery, nextPush:T.push0, anim:0, rows:[], colr:0,
+function initSim(seed){ S.g={ seed:seed||((Date.now()%2147483000)+1), t:0, left:T.secs, nextCard:T.cardEvery, bxp:0, lastCard:-99, lvlT:0, nextPush:T.push0, anim:0, rows:[], colr:0,
   px:BX+BW/2, pw:T.paddleW, balls:[], serveT:2.5, prevSp:0, press:-9, lock:0, chain:0, combo:1, mega:0, megaReady:0, od:0, heightT:5,
   wideT:0, shortT:0, fireT:0, laserT:0, beams:[], caps:[], netT:0, net:0, up:{}, dock:[], frostT:0, crushed:0 };
   for(var i=0;i<T.startRows;i++) S.g.rows.push(newRow()); serve(); }
@@ -143,7 +146,7 @@ function breakCell(ri,ci,why){ var g=S.g, row=g.rows[ri], c=row.b[ci]; if(!c) re
   var x=cellX(row,ci), y=rowY(ri), wide=c.t==='B'?2:1;
   row.b[ci]=null; if(wide===2) row.b[ci+1]=null;
   var base=c.t==='t'?15:c.t==='s'?30:c.t==='c'?25:c.t==='B'?150:(c.hp0>1?20:10);
-  S.score+=pts(base); S.bricks++; addChain(1);
+  S.score+=pts(base); S.bricks++; addChain(1); g.bxp+=1/(T.xpBricks*(1+T.xpGrow*S.cards));
   if(c.t==='c'){ g.mega=Math.min(1,g.mega+(g.up.charge?0.3:0.2)); if(g.mega>=1&&!g.megaReady){ g.megaReady=1; fx('megaready'); } }
   if(c.cap) g.caps.push({x:x+BRW/2,y:y+BRH/2,k:c.cap});
   fx('break',{x:x+BRW*wide/2,y:y+BRH/2,c:c,why:why,p:pts(base)});
@@ -158,6 +161,9 @@ function hitCell(ri,ci,b){ var g=S.g, c=g.rows[ri].b[ci]; if(!c) return true; if
   c.hp--; if(c.hp<=0){ breakCell(ri,ci,'hit'); return false; } fx('ding',{c:c}); return false; }
 function step(dt){ if(!S||!S.started||S.over||!S.g) return;
   var bits=SpitzDev.step(liveBits|tapBits); tapBits=0; var L=bits&1, R=bits&2, SP=bits&4, g=S.g, i, sub;
+  /* level-up moment: everything slows, the balls zip home, then the card opens */
+  if(g.lvlT>0){ g.lvlT-=dt; var kk=Math.min(1,dt*7); g.balls.forEach(function(b){ b.x+=(g.px-b.x)*kk; b.y+=(PADY-BR-2-b.y)*kk; });
+    if(g.lvlT<=0){ g.lvlT=0; g.bxp=0; g.nextCard=T.cardEvery; g.lastCard=g.t; openCard(); } return; }
   g.t+=dt; g.left-=dt; gt+=dt;
   if(g.anim<0) g.anim=Math.min(0,g.anim+BRH*dt*5);
   ['wideT','shortT','fireT','lock','dazeT'].forEach(function(k){ if(g[k]>0) g[k]=Math.max(0,g[k]-dt); });
@@ -194,7 +200,8 @@ function step(dt){ if(!S||!S.started||S.over||!S.g) return;
   /* height bonus: keep the wall high */
   g.heightT-=dt; if(g.heightT<=0){ g.heightT=5; br=bottomRow(); var gap=br<0?18:Math.floor((DANGER-(rowY(br)+BRH))/BRH); if(gap>4&&T.heightPts){ var hb=pts((gap-4)*T.heightPts); S.score+=hb; fx('height',{p:hb}); } }
   if(g.left<=0){ endRun(); return; }
-  g.nextCard-=dt; if(g.nextCard<=0){ g.nextCard=T.cardEvery; openCard(); } }
+  g.nextCard-=dt; if(xpNow()>=1&&g.t-g.lastCard>=T.minGap&&!held){ g.lvlT=T.lvlSecs||0.9; fx('levelup'); } }
+function xpNow(){ var g=S.g; return Math.min(1,g.bxp+Math.max(0,1-g.nextCard/T.cardEvery)); }
 function cellAt(x,y){ var g=S.g; for(var ri=0;ri<g.rows.length;ri++){ var yy=rowY(ri); if(y<yy||y>=yy+BRH) continue; var row=g.rows[ri]; var ci=Math.floor((x-BX-row.off)/BRW); if(ci>=0&&ci<COLS&&row.b[ci]) return [ri,ci]; } return null; }
 function moveBall(b,dt){ var g=S.g;
   b.x+=b.vx*dt; b.y+=b.vy*dt; if(b.hot>0) b.hot=Math.max(0,b.hot-dt);
@@ -297,7 +304,7 @@ function steer(b,dt){ var g=S.g, k=b.k; if(k!=='magnet'&&k!=='phantom'||b.vy>0&&
 
 function sting(){ var g=S.g; for(var i=0;i<T.stingRows;i++) pushRow(); g.shortT=8; fx('sting'); }
 function afterCard(r){ RES.push(r); S.cards++; var g=S.g; g.offer=null;
-  if(r.right>=2){ g.offer=r.spare?1:2; dropRows(r.spare?T.winRows-1:T.winRows); } else if(r.right===0) sting();   /* 2 right = 1 of 3, saved by the spare = 1 of 2, 1 right = nothing, 0 = sting */
+  if(r.right>=2){ g.offer=r.spare?1:2; dropRows(r.spare?Math.max(0,T.winRows-1):T.winRows); } else if(r.right===0) sting();   /* 2 right = 1 of 3, saved by the spare = 1 of 2, 1 right = nothing, 0 = sting */
   serve(true); }
 var KIT=SpitzKit.game({ ac:function(){ return RK?RK.ac():null; }, muted:function(){ return RK?RK.muted():true; }, voice:function(){}, confetti:'bb-confetti', toast:'bb-toast' });
 var RK=SpitzRemake.make({ pre:'bb', S:function(){ return S; }, save:save, next:nextQuestion, hub:'../../../arcade/', suffix:QS?QS.suffix:'', music:KIT, toast:KIT.toast, shake:'bb-canvas' });
@@ -305,9 +312,9 @@ var CONTROLS='ARROWS/WASD=Move | Space=Launch/Smash | 1234=Answer';
 var title=RK.title({ name:NAME, logo:LOGO, tagline:TAGLINE, controls:CONTROLS, onStart:function(name){ S=fresh(name); S.started=true; initSim(); begin(); save(); play(true); } });
 $('sz-mus').addEventListener('click',function(){ KIT.musicToggle(); }); KIT.musBtn();
 var hud=RK.hud({ left:[ {id:'time',type:'num',label:'Time left',size:'big'}, {id:'mega',type:'bar',label:'Mega Ball',text:true} ],
-                 right:[ {id:'score',type:'num',label:'Score',size:'big'}, {id:'combo',type:'num',label:'Combo',size:'big'}, {id:'card',type:'bar',label:'Next card',text:true} ], cols:true });
+                 right:[ {id:'score',type:'num',label:'Score',size:'big'}, {id:'combo',type:'num',label:'Combo',size:'big'}, {id:'card',type:'bar',label:'Level up',text:true} ], cols:true });
 var card=RK.card({ fast:!!(QS&&QS.set==='mult')||!QS, kinds:{
-  wall:{ title:'Wall frozen!', safe:'The wall waits while you answer.', icon:'⚡', rewards:['The wall pushes down 3 rows.','no reward this time','the wall pushed back and a new ball'],
+  wall:{ title:'LEVEL UP!', safe:'The wall waits while you answer.', icon:'⚡', rewards:['The wall pushes down 3 rows.','no reward this time','a new ball for your squad'],
     done:function(r){ afterCard(r); if(S.g.offer) pick.open(1,S.g.offer===2?'Both right! Pick a ball for your squad.':'Saved by the spare! Pick 1 of 2.'); } } } });
 var pick=RK.pick({ title:'Ball squad', options:function(){ return upOptions(S.g&&S.g.offer===1?2:3).map(function(u){ var col=u.rgb?'rgb('+u.rgb+')':'#00F0FF'; return { id:u.id, name:u.name, desc:u.desc, icon:'<b style="display:inline-grid;place-items:center;width:84px;height:84px;border-radius:50%;border:5px solid '+col+';box-shadow:0 0 22px '+col+',inset 0 0 18px '+col+';font:400 46px/1 Russo One,Inter;color:#fff">'+u.icon+'</b>' }; }); },
   onPick:function(id){ applyUp(id); fx('pick',{id:id}); }, done:function(){ S.g.offer=null; save(); } });
@@ -356,6 +363,7 @@ function fx(kind,o){ o=o||{}; if(window.__BOT&&__BOT.fast) return;
   else if(kind==='zap'){ var p0=cellC(o.ri,o.ci); if(p0) o.L.forEach(function(d){ var p1=cellC(o.ri+d[0],o.ci+d[1]); if(p1) bolts.push({x0:p0[0],y0:p0[1],x1:p1[0],y1:p1[1],life:1,col:'255,240,80'}); }); }
   else if(kind==='burn'){ var p2=cellC(o.ri,o.ci); if(p2) sparks.push({x:p2[0],y:p2[1],r:10,life:0.7,col:o.k==='meteor'?'255,90,0':'255,106,26'}); }
   else if(kind==='boomb'){ var p3=cellC(o.ri,o.ci); if(p3){ sparks.push({x:p3[0],y:p3[1],r:20,life:1,col:'255,51,85'}); RK.fx.shake(0.2); } }
+  else if(kind==='levelup'){ RK.fx.banner('LEVEL UP!','',{ms:800}); RK.snd('pick'); sparks.push({x:S.g.px,y:PADY,r:20,life:1.2,col:'255,230,0'}); }
   else if(kind==='whiff'){ if(S.g.chain>0||S.g.combo>1) RK.fx.pop(S.g.px,PADY-60,'Too early!','bad',{merge:false}); }
 }
 
@@ -462,8 +470,8 @@ function draw(){ var c=cv.begin(), now=performance.now()/1000;
   drawSquad(c,g);
   /* HUD */
   var m=Math.max(0,Math.ceil(g.left)), mega=g.megaReady?{f:1,text:'READY: Smash to fire'}:{f:g.mega,text:'glowing bricks fill it'};
-  hud.set({ time:Math.floor(m/60)+':'+('0'+m%60).slice(-2), mega:mega, score:S.score, combo:(g.dazeT>0?'x1 ('+Math.ceil(g.dazeT)+' s)':'x'+g.combo)+(g.od?' ×2':''), card:{f:1-g.nextCard/T.cardEvery,text:Math.ceil(g.nextCard)+' s'} });
-  hud.flag('time','warn',g.od); hud.flag('combo','hot',g.combo>=4||g.od); hud.flag('combo','warn',g.dazeT>0); hud.flag('mega','hot',!!g.megaReady); }
+  hud.set({ time:Math.floor(m/60)+':'+('0'+m%60).slice(-2), mega:mega, score:S.score, combo:(g.dazeT>0?'x1 ('+Math.ceil(g.dazeT)+' s)':'x'+g.combo)+(g.od?' ×2':''), card:{f:g.lvlT>0?1:xpNow(),text:g.lvlT>0?'LEVEL UP!':'Lv '+(S.cards+1)} });
+  hud.flag('time','warn',g.od); hud.flag('card','hot',xpNow()>0.85||g.lvlT>0); hud.flag('combo','hot',g.combo>=4||g.od); hud.flag('combo','warn',g.dazeT>0); hud.flag('mega','hot',!!g.megaReady); }
 
 var acc=0, loop=RK.loop({ update:function(dt){ if(window.__AUTO&&S&&S.g) liveBits=__AUTO(S.g)|0; step(dt); if(S&&S.started&&!S.over&&S.g){ acc+=dt; if(acc>3){ acc=0; save(); } } }, draw:draw });
 SpitzDev.init({ game:'brick_breaker_v2', canvas:$('bb-canvas'), hz:60, seconds:15,
