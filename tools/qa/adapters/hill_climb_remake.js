@@ -7,7 +7,7 @@
 const { sleep } = require('../lib/harness');
 
 const snap = pg => pg.evaluate(() => { const S = __G.state(), T = S.T || {};
-  return { started: !!S.started, over: !!S.over, won: !!S.won, phase: S.phase, leg: S.leg, score: Math.round((S.dist || 0) + (S.bonus || 0)), gas: Math.round(S.gas), cans: S.cans,
+  return { started: !!S.started, over: !!S.over, won: !!S.won, phase: S.phase, leg: S.leg, score: Math.round((S.dist || 0) + (S.bonus || 0)), gas: Math.round(S.gas), gasPct: Math.round(100 * S.gas / (100 + 20 * ((S.up && S.up.tank) || 0))), cans: S.cans,
     answered: S.answered, bonus: S.bonus, correct: S.correct, crashes: S.crashes, streak: S.streak, x: Math.round((T.x || 0)), cpM: S.cpM, turbo: S.turbo, legK: S.legK,
     qOpen: !!(S.q && !S.qDone && __G.card.isOpen()), cardOpen: __G.card.isOpen(), pickOpen: __G.pick.isOpen() }; });
 const waitFor = async (pg, ok, ms = 8000) => { const t0 = Date.now(); let s = await snap(pg); while (!ok(s) && Date.now() - t0 < ms) { await sleep(80); s = await snap(pg); } return s; };
@@ -58,7 +58,7 @@ const A = {
       const pg = await r.page('chromebook'); await A.open(pg); await A.start(pg);
       const a = await waitFor(pg, s => s.cardOpen); const b = await flagCard(pg, 'RR');
       r.check('RR: 2 turbo canisters', 2, b.cans);
-      r.check('RR: gas is not changed by answers', a.gas, b.gas);
+      r.check('RR: gas is not changed by answers (as a share of the tank: Bigger tank fills its new space)', a.gasPct, b.gasPct);
       r.check('RR: points x3 on this leg', 3, b.legK);
       const want = { RWR: 2, WRW: 1, WW: 0 };
       for (const p of Object.keys(want)) {
