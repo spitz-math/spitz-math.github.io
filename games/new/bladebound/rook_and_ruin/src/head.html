@@ -556,7 +556,7 @@ body.dn-cine .dn-top, body.dn-cine .dn-side{ opacity:0; pointer-events:none; tra
 @media (prefers-reduced-motion:reduce){ #dn-pick.forge::before{ animation:none; display:none; } }
 
 /* View full build (2026-12-13): every power with its full name, level and what it does */
-.dn-fullb{ margin-top:10px; padding:8px 16px; font:700 20px/1 var(--body); color:var(--rr-ivory); background:#150C25; border:0; box-shadow:inset 0 0 0 3px #45346A; cursor:pointer; }
+.dn-ebh{ display:flex; align-items:center; justify-content:space-between; } .dn-fullb{ margin:0; padding:6px 14px; font:700 20px/1 var(--body); color:var(--rr-ivory); background:#150C25; border:0; box-shadow:inset 0 0 0 3px #45346A; cursor:pointer; }
 .dn-fullb:hover,.dn-fullb:focus-visible{ box-shadow:inset 0 0 0 3px var(--rr-gold); }
 .dn-fullbuild{ position:absolute; inset:0; z-index:60; display:flex; align-items:center; justify-content:center; background:rgba(7,8,18,.86); }
 .dn-fullbuild[hidden]{ display:none; }
@@ -568,6 +568,10 @@ body.dn-cine .dn-top, body.dn-cine .dn-side{ opacity:0; pointer-events:none; tra
 .dn-fbi .dn-pi{ font-size:36px; flex:none; }
 .dn-fbi b{ font:800 22px/1.15 var(--body); color:#F3EBDD; margin-right:8px; } .dn-fbi em{ font:700 18px/1 var(--body); font-style:normal; color:var(--rr-gold); }
 .dn-fbi span{ display:block; margin-top:3px; font:500 17px/1.25 var(--body); color:#C9BFD9; }
+
+/* a big build (13+) shows icons and levels only on the results; names live in View full build (retest 2026-12-13: the box ran off a 620 px screen) */
+.dn-endbuild.icons{ grid-template-columns:repeat(9,1fr); gap:6px 6px; }
+.dn-endbuild.icons .dn-eb{ flex-direction:column; gap:2px; font-size:16px; } .dn-endbuild.icons .dn-eb span{ display:none; } .dn-endbuild.icons .dn-eb em{ margin:0; padding:0; font-size:16px; } .dn-endbuild.icons .dn-eb .dn-pi{ font-size:34px; }
 </style>
 <script src="kit.js"></script>
 </head>
@@ -644,7 +648,7 @@ body.dn-cine .dn-top, body.dn-cine .dn-side{ opacity:0; pointer-events:none; tra
     <div class="dn-name" id="dn-endname"></div>
     <div class="dn-final" id="dn-endscore">0<small>points</small></div>
     <div class="dn-endcols">
-      <section class="dn-endcol"><h3>Your run</h3><div class="dn-stats" id="dn-endstats"></div><h4>Build</h4><div class="dn-endbuild" id="dn-endbuild"></div><button class="dn-fullb" id="dn-fullb" type="button" hidden>View full build (B)</button></section>
+      <section class="dn-endcol"><h3>Your run</h3><div class="dn-stats" id="dn-endstats"></div><h4 class="dn-ebh">Build<button class="dn-fullb" id="dn-fullb" type="button" hidden>View full build (B)</button></h4><div class="dn-endbuild" id="dn-endbuild"></div></section>
       <section class="dn-endcol"><h3>Your math</h3><div class="dn-mathbig" id="dn-mathbig"></div><div class="dn-topics" id="dn-endtopics"></div></section>
     </div>
     <button class="dn-again dn-next" id="dn-again">Play again</button>

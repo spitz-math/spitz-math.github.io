@@ -1079,7 +1079,7 @@ function drawVit(t,w,p,low){ var cv=VITC||(VITC=$('dn-vitc')); if(!cv) return;
   /* when the top bar runs out of room (Last Stand + Warden bars, big score, every heart and armor) the hearts draw smaller; re-checked whenever those bars change */
   var lsk=['dn-ls','dn-goal','dn-lsw'].map(function(id){ var e=$(id); return e&&!e.hidden?1:0; }).join(''); var chk=0; if(lsk!==VITLS){ VITLS=lsk; VITSM=0; VITK=''; chk=1; }
   var na=p.arm||0, rv=S.revExtra===1?1:0, beat=low&&!RM?1+0.12*Math.max(0,Math.sin(t*5.5)):1, burn=p.burn>0&&p.hp>0,
-    pend=w.pend>0&&!(w.last>0), k=[p.hp,p.max,na,rv,low?1:0,w.lv,w.xp,w.need,pend?w.pend:0,w.cleared?1:0,VITSM].join();
+    pend=w.pend>0&&!(w.last>0)&&S.mode!=='pick', k=[p.hp,p.max,na,rv,low?1:0,w.lv,w.xp,w.need,pend?w.pend:0,w.cleared?1:0,VITSM].join();
   if(k===VITK) return; VITK=beat>1||burn?'':k;
   var nIc=p.max+na+(S.revExtra===1?1:0), ST=Math.min(VITSM?24:30,Math.floor(336/Math.max(1,nIc))), HS=Math.min(27,ST-3), f=HS/18,   /* every heart and armor always fits (7 hearts + 6 armor + Second Wind) */ i, HE=heartEmpty(), hw=(p.max+na+rv)*ST, lvs='Lv '+w.lv, lvw=tspr(lvs,22,'#FFC93C','#12081C').width, xpw=tspr('XP',20,'#9AF2FF','#12081C').width,
     pts=pend?'⬆ '+w.pend+(w.cleared?' ready':' banked'):'', ptw=pend?tspr(pts,20,'#FFE08A','#12081C').width+8:0, lowOn=low&&hw+120<=340,
@@ -1241,8 +1241,8 @@ function showEnd(celebrate){ var w=S.w; endShownAt=performance.now(); $('dn-toas
     +row('Iron Warden',w&&w.won?'Beaten: you win!':'Not beaten',!(w&&w.won))+row('Last Stand',esc,!(w&&w.won))
     +row('Time',w?clock(S.sess||0)+' total · '+clock(w.runT)+' combat':'0:00')
 ;
-  $('dn-endbuild').className='dn-endbuild'+(bl.length>12?' many':'');
-  $('dn-endbuild').innerHTML=bl.length?bl.map(function(u){ return '<div class="dn-eb">'+ICON(u)+'<span>'+u.n+'</span><em>'+(u.syn?'Synergy':L(u.id)>=3?'MAX':'Lv '+L(u.id))+'</em></div>'; }).join(''):'<div class="dn-eb"><span>No powers yet</span></div>';
+  $('dn-endbuild').className='dn-endbuild'+(bl.length>12?' icons':'');
+  $('dn-endbuild').innerHTML=bl.length?bl.map(function(u){ return '<div class="dn-eb" title="'+u.n+'">'+ICON(u)+'<span>'+u.n+'</span><em>'+(u.syn?(bl.length>12?'Syn':'Synergy'):L(u.id)>=3?'MAX':'Lv '+L(u.id))+'</em></div>'; }).join(''):'<div class="dn-eb"><span>No powers yet</span></div>';
   /* play test 2026-12-13: a big build cut names short (Executo...), so the end screen offers the whole build in its own panel */
   $('dn-fullb').hidden=bl.length<7; fullBuild(false);
   $('dn-fullbody').innerHTML=bl.map(function(u){ var lv=L(u.id); return '<div class="dn-fbi'+(u.syn?' syn':'')+'">'+ICON(u)+'<div><b>'+u.n+'</b><em>'+(u.syn?'Synergy':lv>=3?'MAX':'Lv '+lv)+'</em><span>'+(u.syn?u.d:(INFO[u.id]&&INFO[u.id].how)||u.d||'')+'</span></div></div>'; }).join('');
