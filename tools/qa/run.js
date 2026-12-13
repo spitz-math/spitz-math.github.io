@@ -13,14 +13,17 @@
    or unimplemented (nothing tests it yet). Untested is never reported as passed: the headline names the gaps.
    Exit codes: 0 nothing failed, 1 a test failed (or, with --strict, something is untested), 2 the runner itself broke. */
 const fs = require('fs'), path = require('path'), { execSync, spawnSync } = require('child_process');
-const { Run, ROOT, git } = require('./lib/harness');
+const { Run, ROOT, SERVED, git } = require('./lib/harness');
 const { tier1 } = require('./lib/tier1');
 
 const CFG = JSON.parse(fs.readFileSync(path.join(__dirname, 'apps.json'), 'utf8'));
 const argv = process.argv.slice(2), flag = n => { const i = argv.indexOf(n); return i >= 0 ? (argv[i + 1] || true) : null; };
 const lane = flag('--lane') || 'quick';
-const report = flag('--report');
+const report = flag('--report'), expectSha = flag('--expect-sha256');
 if (report && report !== 'json') { console.error('--report takes json'); process.exit(2); }
+if (expectSha !== null && (!report || typeof expectSha !== 'string' || !/^[0-9a-fA-F]{64}$/.test(expectSha))) {
+  console.error('--expect-sha256 needs 64 hex characters and --report json'); process.exit(2); }
+if (report && (argv.includes('--plan') || argv.includes('--changed') || argv.includes('--all'))) { console.error('--report json plays one named app (no --plan, --changed or --all)'); process.exit(2); }
 
 /* Which apps a change touches: an app's own paths, or every app when a shared file changed. */
 function changedApps(ref) {
@@ -93,9 +96,9 @@ async function playtestRun(app) {
   const where = `-- ${build} tools/qa studio/playtest`, dirtyFiles = [git('diff --name-only HEAD ' + where), git('ls-files --others --exclude-standard ' + where)].filter(Boolean).join('\n');
   // an adapter that reads process.env.X (e.g. BB_FILE) can be pointed at another build: if X is set, the pin would lie
   const overridden = [...new Set([...fs.readFileSync(adapterFile, 'utf8').matchAll(/process\.env\.([A-Z0-9_]+)/g)].map(m => m[1]))].filter(k => process.env[k]);
-  const pin = { commit_sha: process.env.GITHUB_SHA || git('rev-parse HEAD'), build_path: build,
+  const pin = { commit_sha: git('rev-parse HEAD'), build_path: build,   // the checkout that is played, not the CI event's sha
     dirty: [dirtyFiles && 'uncommitted changes in ' + dirtyFiles.split('\n').join(', '), overridden.length && 'build overridden by ' + overridden.join(', ')].filter(Boolean).join('; ') || null,
-    sha_before: fs.existsSync(buildFile) ? P.sha256File(buildFile) : null, expected_sha: typeof flag('--expect-sha256') === 'string' ? flag('--expect-sha256').toLowerCase() : null,
+    sha_before: fs.existsSync(buildFile) ? P.sha256File(buildFile) : null, expected_sha: expectSha ? expectSha.toLowerCase() : null,
     runner_sha: git('log -1 --format=%H -- tools/qa'), adapter_sha256: P.sha256File(adapterFile) };
   const profiles = [];
   for (const f of ['universal', app.id].map(n => path.join(ROOT, 'studio', 'playtest', n + '.md')))
@@ -105,9 +108,13 @@ async function playtestRun(app) {
   fs.mkdirSync(path.join(ROOT, 'qa-out'), { recursive: true });
   const blocked = pin.dirty || (pin.expected_sha && pin.expected_sha !== pin.sha_before);
   if (!blocked) {   // a build that is not the pinned one is never played: its results would name the wrong build
-    try { await runApp(app, 0); res = JSON.parse(fs.readFileSync(path.join(ROOT, 'qa-out', app.id, 'results.json'), 'utf8')); }
+    const rf = path.join(ROOT, 'qa-out', app.id, 'results.json'); fs.rmSync(rf, { force: true });   // never read an older run's results
+    SERVED.clear(); pin.played = true;
+    try { await runApp(app, 0); res = JSON.parse(fs.readFileSync(rf, 'utf8')); }
     catch (e) { crash = e.stack || e; console.error(e); }
     pin.sha_after = fs.existsSync(buildFile) ? P.sha256File(buildFile) : null;
+    pin.served = SERVED.get(build) || [];
+    pin.other_pages = [...SERVED.keys()].filter(k => k !== build && /^games\/[^/]+\.html$/.test(k));
   }
   const rep = P.buildReport({ app, lane, res, pin, profiles, config, crash });
   const out = path.join(ROOT, 'qa-out', app.id, 'playtest.json'); fs.mkdirSync(path.dirname(out), { recursive: true });

@@ -20,8 +20,10 @@ const short = v => { const s = typeof v === 'string' ? v : JSON.stringify(v); re
 
 /* results.json -> check rows. One row per test (t:<name>) and one per coverage gap (cap:<test>:<capability>). */
 function checksFromResults(res) {
-  const rows = [], seen = new Set();
-  const add = (id, status, detail) => { let k = id, n = 2; while (seen.has(k)) k = id + '-' + n++; seen.add(k); rows.push({ id: k, status, detail: detail || '' }); };
+  const rows = [], seen = new Set(), dupes = [];
+  // ids must be stable: two tests whose names give the same id are reported as a collision (the report becomes invalid),
+  // never renamed by the order they ran in, so one test's pass can't stand in for another's
+  const add = (id, status, detail) => { if (seen.has(id)) { dupes.push(id); return; } seen.add(id); rows.push({ id, status, detail: detail || '' }); };
   for (const t of (res && res.tests) || []) {
     const bad = (t.checks || []).filter(c => !c.ok);
     const status = t.status === 'fail' ? 'fail' : t.status === 'flaky' ? 'flaky' : t.status === 'pass' ? 'pass' : 'errored';
@@ -34,6 +36,7 @@ function checksFromResults(res) {
     if (c.status === 'unsupported') add('cap:' + slug(c.test) + ':' + slug(c.cap), 'unsupported', c.why);
     else if (c.status === 'unimplemented') add('cap:' + slug(c.test) + ':' + slug(c.cap), 'not_run', 'not tested yet: ' + (c.why || ''));
   }
+  rows.dupes = [...new Set(dupes)];
   return rows;
 }
 
@@ -44,7 +47,13 @@ function loadProfile(file) {
   const fm = txt.match(/^---\n([\s\S]*?)\n---/), ver = fm && (fm[1].match(/^profile_version:\s*(\S+)/m) || [])[1];
   if (!ver) throw new Error(`${file}: no profile_version in front matter`);
   const sec = txt.split(/^## /m).find(s => /^Checks\b/.test(s)) || '';
-  const items = [...sec.matchAll(/^- `([^`]+)` \((measured|review)\)\s*(.*)$/gm)].map(m => ({ id: m[1], kind: m[2], text: m[3].trim() }));
+  const items = [];
+  for (const line of sec.split('\n').slice(1)) {   // one line at a time: a line can never swallow the next one
+    if (!/^\s*[-*] /.test(line)) continue;
+    const m = line.match(/^- `([^`\s]+)` \((measured|review)\)[ \t]+(\S.*)$/);
+    if (!m) throw new Error(`${file}: malformed check line (want "- \`id\` (measured|review) text"): ${line.trim().slice(0, 120)}`);
+    items.push({ id: m[1], kind: m[2], text: m[3].trim() });
+  }
   const dup = items.map(i => i.id).filter((id, i, a) => a.indexOf(id) !== i);
   if (dup.length) throw new Error(`${file}: check id listed twice: ${dup.join(', ')}`);
   return { file, version: ver, measured: items.filter(i => i.kind === 'measured'), review: items.filter(i => i.kind === 'review') };
@@ -89,17 +98,27 @@ function validate(rep) {
   return p;
 }
 
-/* Build the report. pin = {commit_sha, dirty (why the tree can't be pinned, or null), build_path, sha_before, sha_after, expected_sha, runner_sha, adapter_sha256}.
+/* Build the report. pin = {commit_sha, dirty (why the tree can't be pinned, or null), build_path, sha_before, played, sha_after,
+   served (hashes of the bytes the browser got for build_path), other_pages, expected_sha, runner_sha, adapter_sha256}.
    crash = an error from the runner itself (results.json missing or unreadable). */
 function buildReport({ app, lane, res, pin, profiles, config, crash }) {
   let status = 'completed', detail = null;
   const why = [];
   if (pin.dirty) why.push(pin.dirty);
   if (pin.expected_sha && pin.expected_sha !== pin.sha_before) why.push(`build changed: expected ${pin.expected_sha.slice(0, 12)}, found ${String(pin.sha_before).slice(0, 12)}`);
+  if (pin.played && !pin.sha_after) why.push('build hash after the run is missing');
   if (pin.sha_after && pin.sha_after !== pin.sha_before) why.push('build changed during the run');
+  if (pin.played && pin.served !== undefined) {   // the page the browser actually got must be the pinned bytes, and nothing else
+    const got = pin.served || [];
+    if (!got.length) why.push(`${pin.build_path} was never served to the browser`);
+    else if (got.some(h => h !== pin.sha_before)) why.push(`the browser got different bytes for ${pin.build_path}`);
+    if (pin.other_pages && pin.other_pages.length) why.push('other game pages were served: ' + pin.other_pages.slice(0, 5).join(', '));
+  }
+  if (res && (!Array.isArray(res.tests) || (res.coverage !== undefined && !Array.isArray(res.coverage)))) { crash = crash || 'results.json has the wrong shape'; res = null; }
   if (why.length) { status = 'invalid'; detail = why.join('; '); }
   else if (crash || !res) { status = 'errored'; detail = 'the test runner broke: ' + String(crash || 'no results.json').split('\n')[0].slice(0, 300); }
   const rows = res ? checksFromResults(res) : [];
+  if (rows.dupes && rows.dupes.length) { status = 'invalid'; detail = [detail, 'two runner tests share an id: ' + rows.dupes.join(', ')].filter(Boolean).join('; '); }
   const checks = mergeProfiles(rows, profiles);
   const rep = {
     schema: 'spitz-playtest/1', game: app.id, name: app.name, lane, status, detail,
@@ -107,7 +126,7 @@ function buildReport({ app, lane, res, pin, profiles, config, crash }) {
     runner_sha: pin.runner_sha, adapter_sha256: pin.adapter_sha256,
     profile_version: profiles.map(p => path.basename(p.file, '.md') + '@' + p.version).join('+'),
     config, checks, review_questions: profiles.flatMap(p => p.review.map(r => ({ id: r.id, text: r.text }))),
-    evidence: res ? (res.tests || []).flatMap(t => t.shots || []).map(f => ({ kind: 'screenshot', file: `qa-out/${app.id}/${f}` })) : [],
+    evidence: res ? res.tests.flatMap(t => Array.isArray(t && t.shots) ? t.shots : []).map(f => ({ kind: 'screenshot', file: `qa-out/${app.id}/${f}` })) : [],
     generated_at: new Date().toISOString()
   };
   const problems = validate(rep);

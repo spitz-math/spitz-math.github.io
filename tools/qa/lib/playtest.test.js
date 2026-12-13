@@ -32,7 +32,25 @@ t('flaky stays flaky, never pass', r.checks[0].status === 'flaky');
 r = R({ res: res([test('Baseline', 'pass')], [{ test: 'Baseline', cap: 'movement', status: 'unsupported', why: 'no movement' }, { test: 'Baseline', cap: 'question', status: 'unimplemented', why: 'none' }]) });
 t('coverage gaps: unsupported stays unsupported, unimplemented becomes not_run', r.checks.find(c => c.id === 'cap:baseline:movement').status === 'unsupported' && r.checks.find(c => c.id === 'cap:baseline:question').status === 'not_run');
 r = R({ res: res([test('Same name', 'pass'), test('Same name', 'fail', [{ ok: false }])]) });
-t('two tests with the same name get unique ids', new Set(r.checks.map(c => c.id)).size === r.checks.length && P.validate(r).length === 0, r.checks.map(c => c.id));
+t('two tests whose names give the same id = invalid (never renamed by run order)', r.status === 'invalid' && /share an id: t:same-name/.test(r.detail) && r.outcome === 'did_not_run', r.detail);
+r = R({ res: res([test('A+B', 'pass'), test('A B', 'pass')]) });
+t('lossy slugs that collide (A+B vs A B) = invalid', r.status === 'invalid', r.status);
+threw = null; try { prof('swallow', '---\nprofile_version: 1\n---\n## Checks\n- `a` (measured)\n- `b` (measured) real\n'); } catch (e) { threw = e.message; }
+t('a check line with no text is refused (it can not swallow the next line)', /malformed check line/.test(threw || ''), threw);
+threw = null; try { prof('typo', '---\nprofile_version: 1\n---\n## Checks\n- `a` (measurd) typo\n'); } catch (e) { threw = e.message; }
+t('a malformed check line is refused, not skipped', /malformed/.test(threw || ''));
+r = R({ res: res([test('Baseline', 'pass')]), pin: { played: true, sha_after: null } });
+t('played but no hash after the run = invalid', r.status === 'invalid' && /after the run is missing/.test(r.detail));
+r = R({ res: res([test('Baseline', 'pass')]), pin: { played: true, served: ['d'.repeat(64)] } });
+t('the browser got different bytes than the pinned build = invalid', r.status === 'invalid' && /different bytes/.test(r.detail));
+r = R({ res: res([test('Baseline', 'pass')]), pin: { played: true, served: [] } });
+t('the pinned build was never served = invalid', r.status === 'invalid' && /never served/.test(r.detail));
+r = R({ res: res([test('Baseline', 'pass')]), pin: { played: true, served: [H64], other_pages: ['games/_bb_v40.html'] } });
+t('another game page was served = invalid', r.status === 'invalid' && /other game pages/.test(r.detail));
+r = R({ res: res([test('Baseline', 'pass')]), pin: { played: true, served: [H64], other_pages: [] } });
+t('played, served bytes match the pin = completed', r.status === 'completed', r.detail);
+r = R({ res: { tests: {} } });
+t('results.json with the wrong shape = errored, no throw', r.status === 'errored' && /wrong shape/.test(r.detail), r.detail);
 r = R({ res: null, crash: 'Error: browser failed to start' });
 t('runner crash = errored, did_not_run, reason kept', r.status === 'errored' && r.outcome === 'did_not_run' && /browser failed/.test(r.detail), r);
 r = R({ res: res([test('Baseline', 'pass')]), pin: { dirty: 'uncommitted changes in games/burger_blaster.html' } });
