@@ -22,5 +22,6 @@ import base64 as _b64   # v32: the soundtrack goes inside the test copy too
 for k in ('funk_main', 'funk_king', 'sting_intro', 'sting_clear', 'sting_win', 'sting_over'):
     m = once(m, "'audio/burger_blaster/%s.ogg'" % k, "'data:audio/ogg;base64,%s'" % _b64.b64encode(open(REPO + 'audio/burger_blaster/%s.ogg' % k, 'rb').read()).decode())
 m = m.replace('href="../fonts/bangers-inter-0413fc.css"', 'href="https://fonts.googleapis.com/css2?family=Bangers&family=Inter:wght@500;600;700;800&display=swap"')
-assert 'src="' not in ''.join(l for l in m.split('\n') if '<script src=' in l)
+import re as _re
+assert not _re.search(r'^\s*<script src="', m, _re.M), 'a shared script is still loaded by URL'   # (scorecode.js mentions <script src= in a comment)
 open(out, 'w').write(m); print('built', out, len(m))

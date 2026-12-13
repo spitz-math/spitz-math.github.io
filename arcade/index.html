@@ -316,6 +316,13 @@ h1{font-family:var(--display);font-weight:400;margin:0;line-height:1;text-align:
 <script src="../games/catalog.js"></script>
 <script>
 var GAMES=window.SpitzGames;
+/* Grade levels (Kody, 2026-12-13): the hub and the teacher panel list sets under these headers, in this order. A set not named here is
+   Algebra 1. 6th and 7th grade sets come next; an empty level doesn't show. */
+var LEVELS=[['basics','Math basics'],['g6','6th grade'],['g7','7th grade'],['g8','8th grade'],['a1','Algebra 1']];
+var LEVEL_OF={ mult:'basics', div:'basics', int:'basics', sq:'basics', plot0:'g8', fslope:'g8', xform:'g8', prop:'g8', pyth:'g8', vol:'g8', real:'g8', angle:'g8',
+  slope:['g8','a1'], solve:['g8','a1'], rate:['g8','a1'] };   /* a list = shown under each of those levels (Kody, 2026-12-13) */
+var BY_LEVEL=false;   /* Kody, 2026-12-13: one big list for now. true = grade headers come back */
+function byLevel(list){ if(!BY_LEVEL) return [[null,list,'all']]; return LEVELS.map(function(L){ return [L[1],list.filter(function(s){ return [].concat(LEVEL_OF[s.id]||'a1').indexOf(L[0])>=0; }),L[0]]; }).filter(function(g){ return g[1].length; }); }
 var SETS=[
   {id:'mult',name:'Multiplication facts',unit:'Times tables 0–12',whole:'All facts 0–12, mixed together',topics:[['f03','Facts 0–3'],['f46','Facts 4–6'],['f79','Facts 7–9'],['f1012','Facts 10–12']]},
   {id:'slope',name:'Slope-intercept form',unit:'y = mx + b',topics:[['write','Write the equation'],['slope','Find slope or y-intercept'],['graph','Read a graph']]},
@@ -346,7 +353,17 @@ var SETS=[
   {id:'factor',name:'Factoring',unit:'Trinomials, GCF, difference of squares',topics:[['tri','x² + bx + c'],['gcf','Greatest common factor'],['dos','Difference of squares'],['lead','ax² + bx + c']]},
   {id:'quad',name:'Solving quadratics',unit:'Zero product, square roots, graphs',topics:[['zero','Zero product'],['root','Square roots'],['fact','Factor and solve'],['graph','From a graph']]},
   {id:'expgd',name:'Exponential growth & decay',unit:'y = a·bˣ: growth, decay, percent rate',topics:[['eq','From the equation'],['story','Word problems'],['write','Write the function'],['table','From a table']]},
-  {id:'expft',name:'Exponential features',unit:'Increasing, y-intercept, asymptote',topics:[['inc','Increasing or decreasing'],['yint','y-intercept'],['asym','Asymptote']]}
+  {id:'expft',name:'Exponential features',unit:'Increasing, y-intercept, asymptote',topics:[['inc','Increasing or decreasing'],['yint','y-intercept'],['asym','Asymptote']]},
+  {id:'parab',name:'Parabola features',unit:'Vertex, axis, max or min, intercept',topics:[['vertex','Vertex'],['axis','Axis of symmetry'],['max','Maximum or minimum'],['yint','y-intercept'],['dr','Domain & range']]},
+  {id:'qshift',name:'Quadratic transformations',unit:'Shifts, stretches and flips of y = x²',topics:[['vs','Up and down'],['hs','Left and right'],['st','Stretches & flips'],['write','Write the equation'],['graph','From a graph']]},
+  {id:'ineq',name:'Linear inequalities',unit:'Solve, write and graph inequalities',topics:[['solve','Solve'],['flip','Flip the sign'],['story','Word problems'],['graph','From a graph'],['point','Solution points']]},
+  {id:'seq',name:'Sequences',unit:'Arithmetic and geometric',topics:[['next','What comes next'],['rule','Find the rule'],['term','Find a term'],['write','Write the formula']]},
+  {id:'poly',name:'Polynomials',unit:'Add, subtract and multiply',topics:[['add','Adding'],['sub','Subtracting'],['mono','Monomial × polynomial'],['binom','Multiplying binomials']]},
+  {id:'lit',name:'Literal equations',unit:'Solve a formula for one letter',topics:[['one','One step'],['two','Two steps'],['std','Solve for y']]},
+  {id:'pyth',name:'Pythagorean theorem',unit:'Find a side, right triangles, distance',topics:[['hyp','Find the hypotenuse'],['leg','Find a leg'],['right','Is it a right triangle?'],['dist','Distance on a grid']]},
+  {id:'vol',name:'Volume',unit:'Cylinders, cones and spheres',topics:[['cyl','Cylinders'],['cone','Cones'],['sphere','Spheres'],['diam','Given the diameter']]},
+  {id:'real',name:'Real numbers',unit:'Rational, irrational, scientific notation',topics:[['irr','Rational or irrational'],['order','Order numbers'],['sci','Scientific notation'],['std','Standard form']]},
+  {id:'angle',name:'Angle relationships',unit:'Triangles and parallel lines',topics:[['tri','Triangle sum'],['ext','Exterior angles'],['par','Parallel lines'],['name','Name the angle pair']]}
 ];
 /* Teacher settings (data/topics.json): Mr. Spitz changes them on topics.html, the teacher control panel; games/questions.js reads the same
    file. hidden sets go away, topics that are off go away, and while assign lists sets students can only pick those sets and topics
@@ -390,7 +407,7 @@ function setup(raw){ var t=null; try{ t=JSON.parse(raw); }catch(e){} TOPICS=norm
     if(LEAD.length){ var anyAs=LEAD.some(function(k){ return k.as; }), anySug=LEAD.some(function(k){ return !k.as; });
       h+='<p class="grp gold">'+(anyAs?'📌 Assigned':'')+(anyAs&&anySug?' and ':'')+(anySug?(anyAs?'suggested':'⭐ Suggested')+' by Mr. Spitz':' by Mr. Spitz')+(TOPICS.bonus?' · +'+TOPICS.bonus+'% score bonus':'')+'</p>'+
         (note?'<p class="note">'+esc(note)+'</p>':'')+'<div class="rows lead">'+LEAD.map(function(k,i){ return rowHtml(k.s,k,i); }).join('')+'</div>'; }
-    if(rest.length) h+='<p class="grp">'+(LEAD.length?'All question sets':'Question sets')+'</p><div class="rows">'+rest.map(function(s){ return rowHtml(s,null); }).join('')+'</div>';
+    byLevel(rest).forEach(function(g){ h+='<p class="grp">'+(g[0]?esc(g[0]):LEAD.length?'All question sets':'Question sets')+'</p><div class="rows">'+g[1].map(function(s){ return rowHtml(s,null).replace('<div class="row" ','<div class="row" data-lv="'+g[2]+'" '); }).join('')+'</div>'; });
     $('qlist').innerHTML=h;
 }
 function $(i){ return document.getElementById(i); }
@@ -427,7 +444,9 @@ function rowHtml(s,k,i){ var tn=k&&k.t.length?k.t.map(function(t){ return s.topi
 function activeRow(){ var ts=st.t[st.set], k=-1;
   LEAD.forEach(function(x,i){ if(k<0&&x.s.id===st.set&&same(want(x),ts)) k=i; });
   if(k<0) LEAD.forEach(function(x,i){ if(k<0&&x.s.id===st.set) k=i; });
-  return k>=0?document.querySelector('.row[data-k="'+k+'"]'):document.querySelector('.row[data-s="'+st.set+'"]:not([data-k])'); }
+  if(k>=0) return document.querySelector('.row[data-k="'+k+'"]');
+  return (curLv&&document.querySelector('.row[data-s="'+st.set+'"][data-lv="'+curLv+'"]:not([data-k])'))||document.querySelector('.row[data-s="'+st.set+'"]:not([data-k])'); }
+var curLv='';   /* a set listed under two levels opens in the copy the student clicked */
 function render(){
   var g=gameOf(), s=SETS.filter(function(x){ return x.id===st.set; })[0], ts=st.t[st.set], ok=g&&ts.length, p=$('play'), bn=bonusFor(st.set,ts), on=activeRow();
   document.querySelectorAll('.row').forEach(function(r){ var a=r===on; r.classList.toggle('on',a); r.querySelector('.rh').setAttribute('aria-pressed',a?'true':'false');
@@ -493,7 +512,7 @@ $('back').addEventListener('click',shut);
 sheet.addEventListener('cancel',function(e){ e.preventDefault(); shut(); });   /* Esc closes with the same glide */
 sheet.addEventListener('click',function(e){ if(e.target===sheet) shut(); });   /* a click on the dark backdrop closes it */
 $('qlist').addEventListener('click',function(e){ var h=e.target.closest('.rh'); if(!h) return; var r=h.parentNode;
-  if(r.dataset.k!=null){ var k=LEAD[+r.dataset.k]; st.set=k.s.id; st.t[k.s.id]=want(k); } else st.set=r.dataset.s; save(); render(); if(sheet.open) warm(); });
+  if(r.dataset.k!=null){ var k=LEAD[+r.dataset.k]; st.set=k.s.id; st.t[k.s.id]=want(k); } else { st.set=r.dataset.s; curLv=r.dataset.lv||''; } save(); render(); if(sheet.open) warm(); });
 $('qlist').addEventListener('change',function(e){ var el=e.target;
   var a=st.t[el.dataset.s]; if(el.checked){ if(a.indexOf(el.value)<0) a.push(el.value); } else st.t[el.dataset.s]=a.filter(function(v){ return v!==el.value; }); st.set=el.dataset.s;
   save(); render(); });
