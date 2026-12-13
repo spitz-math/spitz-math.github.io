@@ -2928,6 +2928,407 @@ function makeExpFeat(PFX){
       shuffle(q.choices); q.visual=q.visual||''; delete q.check; return q; } throw new Error('generator failed: '+type); }
   return { build:build }; }
 
+function algKit(PFX){
+  /* Shared helpers for the Algebra 1 sets added 2026-12-13 (parab, qshift, ineq, seq, poly, lit). Older generators keep their own copies. */
+  var MINUS='−', K={ MINUS:MINUS };
+  K.ri=function(a,b){ return a+Math.floor(Math.random()*(b-a+1)); };
+  K.nz=function(a,b){ var v; do{ v=K.ri(a,b); }while(v===0); return v; };
+  K.pick=function(a){ return a[Math.floor(Math.random()*a.length)]; };
+  K.shuffle=function(a){ for(var i=a.length-1;i>0;i--){ var j=Math.floor(Math.random()*(i+1)), t=a[i]; a[i]=a[j]; a[j]=t; } return a; };
+  K.num=function(n){ return n<0? MINUS+(-n) : ''+n; };
+  K.sgn=function(v){ return v>0? ' + '+v : v<0? ' '+MINUS+' '+(-v) : ''; };
+  K.eq=function(h){ return '<span class="'+PFX+'-eq">'+h+'</span>'; };
+  K.sup=function(h){ return '<sup>'+h+'</sup>'; };
+  K.ans=function(h){ return '<span class="c-ans">'+h+'</span>'; };
+  K.frac=function(n,d){ return '<span class="'+PFX+'-fr"><span>'+n+'</span><span>'+d+'</span></span>'; };
+  K.pt=function(x,y){ return '('+K.num(x)+', '+K.num(y)+')'; };
+  K.C=function(html,val,why){ return {html:html,val:val,why:why||'',key:html.replace(/<[^>]+>/g,'')}; };
+  K.out=function(right,cand){ var o=[right], seen={}; seen[right.key]=1; K.shuffle(cand.slice()).forEach(function(c){ if(c&&o.length<4&&!seen[c.key]){ seen[c.key]=1; o.push(c); } }); return o; };
+  /* polynomial from coefficients, highest power first: [3,-4,5] → 3x² − 4x + 5 */
+  var POW=['','x','x²','x³','x⁴'];
+  K.poly=function(cs,v){ var deg=cs.length-1, s=''; cs.forEach(function(c,i){ var p=deg-i; if(!c) return; var w=p===0?'':p===1?(v||'x'):(v||'x')+POW[p].slice(1), a=Math.abs(c), body=(a===1&&p>0?'':a)+w;
+      s+= !s? (c<0?MINUS:'')+body : (c<0?' '+MINUS+' ':' + ')+body; }); return s||'0'; };
+  /* a slope or a stretch as text: 1 → '', −1 → '−', ½ → fraction */
+  K.coef=function(m,d){ if(d&&d!==1) return (m<0?MINUS:'')+K.frac(Math.abs(m),d); return m===1?'':m===-1?MINUS:K.num(m); };
+  /* a white-ready 12 × 12 grid (light() in this file turns it white); draw(X, Y) adds the lines */
+  var FONT=' font-family="Inter,sans-serif" font-weight="800"';
+  K.grid=function(draw,label){ var Sz=380, u=Sz/12, X=function(x){ return ((x+6)*u).toFixed(1); }, Y=function(y){ return ((6-y)*u).toFixed(1); }, h='';
+    for(var i=-6;i<=6;i++){ h+='<line x1="'+X(i)+'" y1="0" x2="'+X(i)+'" y2="'+Sz+'" stroke="#2A3142" stroke-width="2"/><line x1="0" y1="'+Y(i)+'" x2="'+Sz+'" y2="'+Y(i)+'" stroke="#2A3142" stroke-width="2"/>'; }
+    var under=draw.under? draw.under(X,Y) : '';
+    h+=under+'<line x1="0" y1="'+Y(0)+'" x2="'+Sz+'" y2="'+Y(0)+'" stroke="#C9D1E0" stroke-width="3"/><line x1="'+X(0)+'" y1="0" x2="'+X(0)+'" y2="'+Sz+'" stroke="#C9D1E0" stroke-width="3"/>';
+    [-4,-2,2,4].forEach(function(n){ h+='<text x="'+X(n)+'" y="'+(+Y(0)+24)+'" text-anchor="middle" font-size="20" fill="#9BA5B8"'+FONT+'>'+K.num(n)+'</text>'+
+      '<text x="'+(+X(0)-8)+'" y="'+(+Y(n)+7)+'" text-anchor="end" font-size="20" fill="#9BA5B8"'+FONT+'>'+K.num(n)+'</text>'; });
+    h+=(draw.top||draw)(X,Y);
+    return '<svg class="'+PFX+'-graph" width="'+Sz+'" height="'+Sz+'" viewBox="0 0 '+Sz+' '+Sz+'" role="img" aria-label="'+(label||'Graph on a grid')+'">'+h+'</svg>'; };
+  /* a curve y = f(x) clipped to the grid */
+  K.curve=function(f,X,Y,attrs){ var segs=[], cur=[];
+    for(var x=-6;x<=6.0001;x+=0.05){ var y=f(x); if(y>=-6.4&&y<=6.4) cur.push(X(x)+','+Y(y)); else if(cur.length){ segs.push(cur); cur=[]; } }
+    if(cur.length) segs.push(cur);
+    return segs.map(function(s){ return '<polyline points="'+s.join(' ')+'" fill="none" '+(attrs||'stroke="#FF4B4B" stroke-width="6"')+' stroke-linejoin="round" stroke-linecap="round"/>'; }).join(''); };
+  /* every question: 4 different choices, the first one right by its check, no wrong one passing it, a reason on every wrong one */
+  K.builder=function(GEN){ return function(type){ for(var tries=0;tries<400;tries++){ var q=GEN[type](); if(!q||q.choices.length!==4) continue;
+      if(new Set(q.choices.map(function(c){ return c.key; })).size!==4) continue;
+      if(!q.check(q.choices[0].val)) continue;
+      if(q.choices.slice(1).some(function(c){ return q.check(c.val); })) continue;
+      if(q.choices.slice(1).some(function(c){ return !c.why; })) continue;
+      q.type=type; q.choices.forEach(function(c,i){ c.ok=i===0; });
+      K.shuffle(q.choices); q.visual=q.visual||''; delete q.check; return q; } throw new Error('generator failed: '+type); }; };
+  return K; }
+
+function makeParab(PFX){
+  /* ================= QUESTION GENERATOR: parabola features (2026-12-13, TEKS A.7A, A.6A) =================
+     y = a(x − h)² + k shown as a white graph or in standard form y = ax² + bx + c: the vertex, the axis of symmetry, the maximum or minimum,
+     the y-intercept, and the domain and range. Answers are checked on the function itself (the vertex is where f is symmetric, the
+     y-intercept is f(0), the max or min is f at the vertex). Wrong choices: signs of the vertex flipped, x and y swapped, c read as the
+     vertex's y, x = and y = mixed up, max and min mixed up, the x of the vertex given as the max or min, the range inequality backwards. */
+  var K=algKit(PFX), num=K.num, eq=K.eq, ans=K.ans, C=K.C, pt=K.pt, pick=K.pick, ri=K.ri;
+  function make(topic){ var graph=Math.random()<0.5, a, h, k;
+    if(graph){ a=pick([1,-1,0.5,-0.5]); h=ri(-4,4); k=a>0? ri(-5,2) : ri(-2,5); if(a*a===0.25&&h%2) h=h>0?h-1:h+1; }
+    else { a=pick([1,1,-1,-1,2,-2]); h=ri(-5,5); k=ri(-9,9); }
+    var f=function(x){ return a*(x-h)*(x-h)+k; }, b=-2*a*h, c=a*h*h+k;
+    if(graph&&topic==='yint'&&(Math.abs(c)>6||c!==Math.round(c))) return null;
+    if(!graph&&(Math.abs(b)>20||Math.abs(c)>30)) return null;
+    var vis= graph? K.grid(function(X,Y){ return K.curve(f,X,Y); },'Parabola on a grid') : '';
+    return { a:a, h:h, k:k, b:b, c:c, f:f, graph:graph, vis:vis, std:eq('y = '+K.poly([a,b,c])), about: graph? 'the graph' : eq('y = '+K.poly([a,b,c])) }; }
+  function P(x,y,why){ return C(pt(x,y),{x:x,y:y},why); }
+  var GEN={
+  pbVertex:function(){ var F=make('vertex'); if(!F) return null; var h=F.h, k=F.k;
+    var right=P(h,k);
+    return { topic:'Vertex', prompt:F.graph? 'What is the vertex of the graph?' : 'What is the vertex of '+F.about+'?', visual:F.vis, data:{},
+      check:function(v){ return Math.abs(F.f(v.x+1)-F.f(v.x-1))<1e-9&&Math.abs(F.f(v.x)-v.y)<1e-9; },
+      choices:K.out(right,[ h!==0? P(-h,k,'Check the sign of x. The vertex is at x = '+num(h)+'.') : null, h!==k? P(k,h,'x comes first in a point: (x, y).') : null,
+        k!==0? P(h,-k,'Check the sign of y. At x = '+num(h)+', y = '+num(k)+'.') : null,
+        !F.graph&&F.c!==k? P(h,F.c,num(F.c)+' is c, the y-intercept. Plug x = '+num(h)+' in to get the vertex’s y.') : null,
+        F.graph&&F.c!==k&&F.c===Math.round(F.c)? P(0,F.c,'That’s where it crosses the y-axis. The vertex is the turning point.') : null,
+        !F.graph&&F.b!==0&&F.b!==h? P(F.b,k,'x = '+K.MINUS+'b ÷ 2a, not b.') : null ]),
+      explain:(F.graph? 'The vertex is the turning point of the parabola: ' : 'x = '+K.MINUS+'b ÷ 2a = '+num(h)+', and y at x = '+num(h)+' is '+num(k)+'. Vertex: ')+ans(pt(h,k))+'.' }; },
+  pbAxis:function(){ var F=make('axis'); if(!F) return null; var h=F.h, k=F.k;
+    function A(t,v,why){ return C(t+' = '+num(v),{t:t,v:v},why); }
+    var right=A('x',h);
+    return { topic:'Axis of symmetry', prompt:F.graph? 'What is the axis of symmetry?' : 'What is the axis of symmetry of '+F.about+'?', visual:F.vis, data:{},
+      check:function(v){ return v.t==='x'&&Math.abs(F.f(v.v+1)-F.f(v.v-1))<1e-9&&Math.abs(F.f(v.v+2.5)-F.f(v.v-2.5))<1e-9; },
+      choices:K.out(right,[ A('y',h,'The axis of symmetry is a vertical line through the vertex, so it’s x = something.'), h!==0? A('x',-h,'Check the sign. The vertex is at x = '+num(h)+'.') : null,
+        h!==k? A('x',k,num(k)+' is the y of the vertex. The axis uses the x.') : null, A('y',k,'The axis of symmetry is a vertical line through the vertex: x = '+num(h)+'.'),
+        !F.graph&&F.b!==0&&Math.abs(F.b)!==Math.abs(h)? A('x',-F.b,'Divide by 2a too: x = '+K.MINUS+'b ÷ 2a.') : null ]),
+      explain:(F.graph? 'The parabola folds onto itself along the vertical line through its vertex: ' : 'x = '+K.MINUS+'b ÷ 2a = '+num(-F.b)+' ÷ '+(F.a<0?'('+num(2*F.a)+')':num(2*F.a))+': ')+ans('x = '+num(h))+'.' }; },
+  pbMax:function(){ var F=make('max'); if(!F) return null; var h=F.h, k=F.k, mn=F.a>0;
+    function M(isMin,v,why){ return C((isMin?'Minimum: ':'Maximum: ')+num(v),{m:isMin,v:v},why); }
+    var right=M(mn,k);
+    return { topic:'Maximum or minimum', prompt:F.graph? 'Maximum or minimum? What is it?' : 'Does '+F.about+' have a maximum or a minimum? What is it?', visual:F.vis, data:{},
+      check:function(v){ var lo=F.f(h-3)>F.f(h); return v.m===lo&&Math.abs(v.v-F.f(h))<1e-9; },
+      choices:K.out(right,[ M(!mn,k,F.graph? 'It opens '+(mn?'up':'down')+', so the vertex is the '+(mn?'lowest':'highest')+' point: a '+(mn?'minimum':'maximum')+'.' : 'a = '+num(F.a)+' is '+(mn?'positive':'negative')+', so it opens '+(mn?'up':'down')+': a '+(mn?'minimum':'maximum')+'.'),
+        h!==k? M(mn,h,'The max or min is a y-value. '+num(h)+' is the x of the vertex.') : null, h!==k? M(!mn,h,'The max or min is the vertex’s y-value, and it opens '+(mn?'up':'down')+'.') : null,
+        F.c!==k&&F.c===Math.round(F.c)&&Math.abs(F.c)<=30? M(mn,F.c,num(F.c)+' is the y-intercept. The '+(mn?'minimum':'maximum')+' is at the vertex.') : null ]),
+      explain:'It opens '+(mn?'up':'down')+', so the vertex '+pt(h,k)+' is the '+(mn?'lowest':'highest')+' point: '+ans((mn?'minimum ':'maximum ')+num(k))+'.' }; },
+  pbYint:function(){ var F=make('yint'); if(!F) return null; var c=F.c;
+    var right=P(0,c);
+    return { topic:'y-intercept', prompt:F.graph? 'What is the y-intercept of the graph?' : 'What is the y-intercept of '+F.about+'?', visual:F.vis, data:{},
+      check:function(v){ return v.x===0&&Math.abs(v.y-F.f(0))<1e-9; },
+      choices:K.out(right,[ c!==0? P(c,0,'The y-intercept is on the y-axis, where x = 0.') : null, F.k!==c? P(0,F.k,num(F.k)+' is the y of the vertex. Plug in x = 0.') : null,
+        P(F.h,F.k,'That’s the vertex. The y-intercept is where x = 0.'), !F.graph&&F.b!==c? P(0,F.b,'Plug in x = 0: every x term is 0, so y = c = '+num(c)+'.') : null,
+        !F.graph&&F.a!==c? P(0,F.a,'Plug in x = 0: y = c = '+num(c)+'.') : null, c!==0? P(0,-c,'Check the sign: at x = 0, y = '+num(c)+'.') : null ]),
+      explain:(F.graph? 'The graph crosses the y-axis at ' : 'At x = 0 every x term is 0, so y = c: ')+ans(pt(0,c))+'.' }; },
+  pbRange:function(){ var F=make('dr'); if(!F) return null; var h=F.h, k=F.k, up=F.a>0, dom=Math.random()<0.25;
+    var ALL='All real numbers';
+    function R(t,op,v,why){ return C(t==='all'? ALL : t+' '+op+' '+num(v),{t:t,op:op,v:v},why); }
+    if(dom){ var rd=R('all');
+      return { topic:'Domain & range', prompt:F.graph? 'What is the domain of the graph?' : 'What is the domain of '+F.about+'?', visual:F.vis, data:{},
+        check:function(v){ return v.t==='all'; },
+        choices:K.out(rd,[ R('y',up?'≥':'≤',k,'That’s the range (the y-values). The domain is the x-values, and any x works.'), R('x',up?'≥':'≤',h,'The parabola keeps going left and right forever, so any x works.'),
+          R('x',up?'≤':'≥',h,'The parabola keeps going left and right forever, so any x works.'), h!==k? R('x',up?'≥':'≤',k,'The parabola keeps going left and right forever, so any x works.') : null ]),
+        explain:'A parabola keeps going left and right forever, so the domain is '+ans('all real numbers')+'.' }; }
+    var right=R('y',up?'≥':'≤',k);
+    return { topic:'Domain & range', prompt:F.graph? 'What is the range of the graph?' : 'What is the range of '+F.about+'?', visual:F.vis, data:{},
+      check:function(v){ var ext=F.f(h), lo=F.f(h+2)>ext; return v.t==='y'&&v.op===(lo?'≥':'≤')&&Math.abs(v.v-ext)<1e-9; },
+      choices:K.out(right,[ R('y',up?'≤':'≥',k,'It opens '+(up?'up':'down')+', so y goes '+(up?'up from':'down from')+' '+num(k)+'.'), R('x',up?'≥':'≤',h,'The range is about y-values, starting at the vertex’s y.'),
+        R('all',null,null,'It opens '+(up?'up':'down')+', so y never goes '+(up?'below':'above')+' '+num(k)+'.'), h!==k? R('y',up?'≥':'≤',h,num(h)+' is the x of the vertex. The range starts at its y: '+num(k)+'.') : null ]),
+      explain:'It opens '+(up?'up':'down')+' from the vertex '+pt(h,k)+', so y is '+(up?'at least ':'at most ')+num(k)+': '+ans('y '+(up?'≥':'≤')+' '+num(k))+'.' }; }
+  };
+  return { build:K.builder(GEN) }; }
+
+function makeQShift(PFX){
+  /* ================= QUESTION GENERATOR: quadratic transformations (2026-12-13, TEKS A.7C) =================
+     How y = a(x − h)² + k moves, stretches or flips compared with y = x²: up and down, left and right, stretches and flips, writing the new
+     equation from words, and reading the move off a graph (the parent y = x² dashed, the new graph red). Answers are checked by comparing
+     the functions at several x. Wrong choices: (x − 3) read as left 3, up and down swapped, left/right and up/down swapped, a > 1 read as
+     wider, a negative a not read as a flip. */
+  var K=algKit(PFX), num=K.num, eq=K.eq, ans=K.ans, C=K.C, pick=K.pick, ri=K.ri, nz=K.nz, MINUS=K.MINUS;
+  var XS=[-2,-1,0,1,2,3];
+  function same(f,g){ return XS.every(function(x){ return Math.abs(f(x)-g(x))<1e-9; }); }
+  function inner(h){ return h===0? 'x²' : '(x'+K.sgn(-h)+')²'; }
+  function form(a,ad,h,k){ return 'y = '+K.coef(a,ad)+inner(h)+K.sgn(k); }
+  function mv(dx,dy){ var p=[]; if(dx) p.push((dx>0?'right ':'left ')+Math.abs(dx)); if(dy) p.push((dy>0?'up ':'down ')+Math.abs(dy)); var s=p.join(', ')||'no move'; return s.charAt(0).toUpperCase()+s.slice(1); }
+  function M(dx,dy,why){ return C(mv(dx,dy),{dx:dx,dy:dy},why); }
+  function shiftCheck(g){ return function(v){ return same(g,function(x){ return (x-v.dx)*(x-v.dx)+v.dy; }); }; }
+  var GEN={
+  qsVert:function(){ var k=nz(-9,9), g=function(x){ return x*x+k; };
+    return { topic:'Up and down', prompt:'Compared with '+eq('y = x²')+', how does '+eq(form(1,1,0,k))+' move?', data:{}, check:shiftCheck(g),
+      choices:K.out(M(0,k),[ M(0,-k,(k>0?'Adding ':'Subtracting ')+Math.abs(k)+' outside the square moves it '+(k>0?'up':'down')+'.'),
+        M(-k,0,'A number added outside the square moves it up or down, not sideways.'), M(k,0,'A number added outside the square moves it up or down, not sideways.') ]),
+      explain:(k>0?'Adding ':'Subtracting ')+Math.abs(k)+' outside the square moves every point '+(k>0?'up':'down')+': '+ans(mv(0,k))+'.' }; },
+  qsHoriz:function(){ var h=nz(-9,9), g=function(x){ return (x-h)*(x-h); };
+    return { topic:'Left and right', prompt:'Compared with '+eq('y = x²')+', how does '+eq(form(1,1,h,0))+' move?', data:{}, check:shiftCheck(g),
+      choices:K.out(M(h,0),[ M(-h,0,'Inside the parentheses it works backwards: '+inner(h).replace('²','')+' is 0 at x = '+num(h)+', so it moves '+(h>0?'right':'left')+'.'),
+        M(0,h,'A number inside the parentheses moves it left or right.'), M(0,-h,'A number inside the parentheses moves it left or right.') ]),
+      explain:'The vertex moves to where '+inner(h).replace('²','')+' = 0: x = '+num(h)+'. '+ans(mv(h,0))+'.' }; },
+  qsStretch:function(){ var A=pick([[2,1],[3,1],[4,1],[1,2],[1,3],[1,4],[-1,1],[-2,1],[-3,1],[-1,2],[-1,3]]), a=A[0]/A[1], flip=a<0, w=Math.abs(a)>1?'n':Math.abs(a)<1?'w':'s';
+    var LAB={ n:'narrower', w:'wider', s:'' };
+    function S(f,ww,why){ var t= f? 'Opens down'+(ww==='s'?'':', '+LAB[ww]) : (ww==='s'? 'No change' : LAB[ww].charAt(0).toUpperCase()+LAB[ww].slice(1)); return C(t,{f:f,w:ww},why); }
+    var why1='|a| '+(w==='n'?'> 1 pulls it up: narrower':w==='w'?'&lt; 1 squashes it: wider':'= 1 keeps the same width')+'.', why2=flip? 'a is negative, so it opens down.' : 'a is positive, so it still opens up.';
+    return { topic:'Stretches & flips', prompt:'Compared with '+eq('y = x²')+', how is '+eq('y = '+K.coef(A[0],A[1])+'x²')+' different?', data:{},
+      check:function(v){ var f2=function(x){ return a*x*x; }; return v.f===(f2(1)<0)&&v.w===(Math.abs(f2(1))>1?'n':Math.abs(f2(1))<1?'w':'s'); },
+      choices:K.out(S(flip,w),[ S(!flip,w,why2), w!=='s'? S(flip,w==='n'?'w':'n',why1) : S(flip,'n',why1), w!=='s'? S(!flip,w==='n'?'w':'n',why2+' And '+why1) : S(!flip,'w',why2),
+        w!=='s'? S(flip,'s',why1) : null ]),
+      explain:(flip?'a is negative, so it opens down. ':'')+(w==='n'?'|a| > 1: narrower.':w==='w'?'|a| &lt; 1: wider.':'|a| = 1: same width.')+' '+ans(S(flip,w).html)+'.' }; },
+  qsWrite:function(){ var dx=Math.random()<0.8? nz(-7,7) : 0, dy=Math.random()<0.8||dx===0? nz(-9,9) : 0;
+    var g=function(x){ return (x-dx)*(x-dx)+dy; };
+    function F(h,k,why){ return C(eq(form(1,1,h,k)),{h:h,k:k},why); }
+    var words=mv(dx,dy).toLowerCase().replace(', ',' and ');
+    return { topic:'Write the equation', prompt:eq('y = x²')+' moves '+words+'. What is the new equation?', data:{},
+      check:function(v){ return same(g,function(x){ return (x-v.h)*(x-v.h)+v.k; }); },
+      choices:K.out(F(dx,dy),[ dx? F(-dx,dy,(dx>0?'Right':'Left')+' '+Math.abs(dx)+' is '+inner(dx).replace('²','')+': the sign inside is backwards.') : null, dy? F(dx,-dy,(dy>0?'Up':'Down')+' '+Math.abs(dy)+' is '+(dy>0?'+ ':MINUS+' ')+Math.abs(dy)+' outside.') : null,
+        dx&&dy? F(-dx,-dy,'Left and right go inside the parentheses with the sign backwards. Up and down go outside as is.') : null,
+        dx!==dy&&dy!==-dx? F(dy,dx,'Left and right go inside the parentheses. Up and down go outside.') : null, !dx? F(dy,0,'Up and down go outside the square, not inside.') : null,
+        !dy? F(0,dx,'Left and right go inside the parentheses.') : null ]),
+      explain:(dx?(dx>0?'Right ':'Left ')+Math.abs(dx)+' goes inside: '+inner(dx).replace('²','')+'. ':'')+(dy?(dy>0?'Up ':'Down ')+Math.abs(dy)+' goes outside. ':'')+ans(eq(form(1,1,dx,dy))) }; },
+  qsGraph:function(){ var dx=ri(-4,4), dy=ri(-4,3); if(!dx&&!dy) return null; var g=function(x){ return (x-dx)*(x-dx)+dy; };
+    var vis=K.grid(function(X,Y){ return K.curve(function(x){ return x*x; },X,Y,'stroke="#9BA5B8" stroke-width="4" stroke-dasharray="10 9"')+K.curve(g,X,Y); },'Dashed parabola y = x squared and a moved red parabola');
+    return { topic:'From a graph', prompt:'Dashed: y = x². How did it move to red?', visual:vis, data:{}, check:shiftCheck(g),
+      choices:K.out(M(dx,dy),[ dx? M(-dx,dy,'Follow the vertex: it went from (0, 0) to ('+num(dx)+', '+num(dy)+').') : null, dy? M(dx,-dy,'Follow the vertex: it went from (0, 0) to ('+num(dx)+', '+num(dy)+').') : null,
+        dx&&dy? M(-dx,-dy,'Follow the vertex: it went from (0, 0) to ('+num(dx)+', '+num(dy)+').') : null, dx!==dy? M(dy,dx,'x moves are left and right, y moves are up and down.') : null,
+        !dx? M(dy,0,'The vertex stayed on the y-axis, so it only moved up or down.') : null, !dy? M(0,dx,'The vertex stayed on the x-axis, so it only moved left or right.') : null ]),
+      explain:'The vertex moved from (0, 0) to ('+num(dx)+', '+num(dy)+'): '+ans(mv(dx,dy))+'.' }; }
+  };
+  return { build:K.builder(GEN) }; }
+
+function makeIneq(PFX){
+  /* ================= QUESTION GENERATOR: linear inequalities (2026-12-13, TEKS A.5B, A.2H, A.3D) =================
+     Solve ax + b < c (a > 0), solve when you divide by a negative, write an inequality from a story, name the inequality a white graph
+     shows (dashed or solid line, shaded above or below), and pick the point that is a solution. Solved answers are checked by testing
+     many x values against the original; graphs by testing points; points by plugging in. Wrong choices: the sign not flipped (or flipped
+     when it shouldn't be), < and ≤ mixed up, a step done the wrong way, dashed and solid mixed up, shaded side read backwards, a point on a
+     dashed line. */
+  var K=algKit(PFX), num=K.num, eq=K.eq, ans=K.ans, C=K.C, pick=K.pick, ri=K.ri, nz=K.nz, MINUS=K.MINUS;
+  var LT='&lt;', OPS=[LT,'>','≤','≥'], FLIP={'&lt;':'>','>':LT,'≤':'≥','≥':'≤'}, STRICT={'&lt;':'≤','>':'≥','≤':LT,'≥':'>'};   /* < is written &lt; in HTML */
+  function test(op,l,r){ return op===LT? l<r-1e-9 : op==='>'? l>r+1e-9 : op==='≤'? l<=r+1e-9 : l>=r-1e-9; }
+  function X(op,v,why){ return C('x '+op+' '+num(v),{op:op,v:v},why); }
+  function solveCheck(a,b,op,c){ return function(v){ for(var t=-30;t<=30;t+=0.5) if(test(op,a*t+b,c)!==test(v.op,t,v.v)) return false; return true; }; }
+  function lhs(a,b){ return Math.random()<0.75||!b? K.coef(a)+'x'+K.sgn(b) : num(b)+(a<0?' '+MINUS+' '+(a===-1?'':-a):' + '+(a===1?'':a))+'x'; }
+  function lin(m,d,b){ return 'y '+'{op}'+' '+K.coef(m,d)+'x'+K.sgn(b); }
+  var GEN={
+  inSolve:function(){ var a=ri(2,9), s=ri(-9,9), b=nz(-15,15), c=a*s+b, op=pick(OPS);
+    var right=X(op,s), alt=(c+b)/a;
+    return { topic:'Solve', prompt:'Solve. '+eq(K.coef(a)+'x'+K.sgn(b)+' '+op+' '+num(c)), data:{}, check:solveCheck(a,b,op,c),
+      choices:K.out(right,[ X(FLIP[op],s,'You divided by '+a+', a positive number, so the sign stays '+op+'.'), X(STRICT[op],s,op+' and '+STRICT[op]+' are different: keep the same sign the problem has.'),
+        alt===Math.round(alt)&&alt!==s? X(op,alt,(b>0?'Subtract ':'Add ')+Math.abs(b)+' on both sides first: '+num(c)+(b>0?' − ':' + ')+Math.abs(b)+' = '+num(c-b)+'.') : null,
+        s!==0? X(op,-s,'Check the sign: '+num(c-b)+' ÷ '+a+' = '+num(s)+'.') : null, X(op,s+1,num(c-b)+' ÷ '+a+' = '+num(s)+'.') ]),
+      explain:(b>0?'Subtract ':'Add ')+Math.abs(b)+': '+a+'x '+op+' '+num(c-b)+'. Divide by '+a+' (positive, so the sign stays): '+ans('x '+op+' '+num(s))+'.' }; },
+  inFlip:function(){ var a=-ri(1,9), s=ri(-9,9), b=nz(-15,15), c=a*s+b, op=pick(OPS); if(a===-1&&Math.random()<0.5) a=-ri(2,9), c=a*s+b;
+    var right=X(FLIP[op],s), L=lhs(a,b);
+    return { topic:'Flip the sign', prompt:'Solve. '+eq(L+' '+op+' '+num(c)), data:{}, check:solveCheck(a,b,op,c),
+      choices:K.out(right,[ X(op,s,'You divided by '+num(a)+', a negative number, so flip the sign: '+op+' becomes '+FLIP[op]+'.'), s!==0? X(FLIP[op],-s,'Check the sign: '+num(c-b)+' ÷ '+num(a)+' = '+num(s)+'.') : null,
+        s!==0? X(op,-s,'Dividing by a negative flips the sign: '+op+' becomes '+FLIP[op]+'. And '+num(c-b)+' ÷ '+num(a)+' = '+num(s)+'.') : null, X(STRICT[FLIP[op]],s,'Flip '+op+' to '+FLIP[op]+', not '+STRICT[FLIP[op]]+'.') ]),
+      explain:(b>0?'Subtract ':'Add ')+Math.abs(b)+': '+num(a)+'x '+op+' '+num(c-b)+'. Divide by '+num(a)+'. It’s negative, so flip the sign: '+ans('x '+FLIP[op]+' '+num(s))+'.' }; },
+  inStory:function(){ var T=pick([
+      ['Tickets cost ${A} each. You have ${C}. Which shows how many tickets, t, you can buy?','t','≤',0],
+      ['A box can hold at most {C} pounds. Each book weighs {A} pounds. Which shows how many books, b, fit?','b','≤',0],
+      ['You need at least {C} points. Each level gives {A} points. Which shows how many levels, n, you need?','n','≥',0],
+      ['You have ${B} saved and add ${A} each week. You want at least ${C}. Which shows the weeks, w?','w','≥',1],
+      ['A phone plan costs ${B} plus ${A} per gig. You can spend at most ${C}. Which shows the gigs, g?','g','≤',1],
+      ['You have {B} points and earn {A} more per round. You need more than {C}. Which shows the rounds, r?','r','>',1] ]);
+    var A=ri(3,9), B=T[3]? ri(2,6)*5 : 0, C0=B+A*ri(4,12)+ri(0,A-1), v=T[1], op=T[2];
+    function S(a,o,b,c,why){ var h=(b? b+' + '+a+v : a+v)+' '+o+' '+c; return C(eq(h),{a:a,o:o,b:b,c:c},why); }
+    var words=op==='≤'?'at most':op==='≥'?'at least':'more than';
+    return { topic:'Word problems', prompt:T[0].replace('{A}',A).replace('{B}',B).replace('{C}',C0), data:{},
+      check:function(x){ return x.a===A&&x.o===op&&x.b===B&&x.c===C0; },
+      choices:K.out(S(A,op,B,C0),[ S(A,FLIP[op],B,C0,'“'+words.charAt(0).toUpperCase()+words.slice(1)+'” means '+op+'.'), S(A,STRICT[op],B,C0,'“'+words.charAt(0).toUpperCase()+words.slice(1)+'” means '+op+'.'),
+        B? S(B,op,A,C0,'The amount that repeats ('+A+' each time) goes with '+v+'. The '+B+' is added once.') : S(C0,op,0,A,'Each '+v+' is '+A+', so '+A+v+' is the total. It has to be '+words+' '+C0+'.'),
+        B? S(A,op,0,C0,'Don’t forget the '+B+' you start with.') : null ]),
+      explain:'Each one adds '+A+', so the total is '+(B?B+' + ':'')+A+v+'. “'+words+'” means '+op+': '+ans(eq((B?B+' + ':'')+A+v+' '+op+' '+C0)) }; },
+  inGraph:function(){ var Ms=[[1,1],[-1,1],[2,1],[-2,1],[3,1],[-3,1],[1,2],[-1,2]], M=pick(Ms), m=M[0]/M[1], b=ri(-3,3), op=pick(OPS);
+    var f=function(x){ return m*x+b; }, strict=op===LT||op==='>', above=op==='>'||op==='≥';
+    function L(o,mm,why){ return C(lin(mm[0],mm[1],b).replace('{op}',o),{op:o,m:mm[0]/mm[1],b:b},why); }
+    var vis=K.grid({ under:function(X,Y){ var pts=[], x0=-6, x1=6, edge=above?6.5:-6.5;
+        pts.push(X(x0)+','+Y(Math.max(-6.5,Math.min(6.5,f(x0))))); pts.push(X(x1)+','+Y(Math.max(-6.5,Math.min(6.5,f(x1)))));
+        pts.push(X(x1)+','+Y(edge)); pts.push(X(x0)+','+Y(edge));
+        return '<polygon points="'+pts.join(' ')+'" fill="#3DE0FF" fill-opacity="0.28"/>'; },
+      top:function(X,Y){ return K.curve(f,X,Y,'stroke="#FF4B4B" stroke-width="6"'+(strict?' stroke-dasharray="14 12"':'')); } },'Shaded inequality graph');
+    return { topic:'From a graph', prompt:'Which inequality does the graph show?', visual:vis, data:{},
+      check:function(v){ if(Math.abs(v.m-m)>1e-9||v.b!==b) return false; for(var x=-3;x<=3;x++) for(var d=-2;d<=2;d++){ var y=f(x)+d; if(test(v.op,y,v.m*x+v.b)!==test(op,y,f(x))) return false; } return true; },
+      choices:K.out(L(op,M),[ L(STRICT[op],M,strict?'The line is dashed, so points on it don’t count: '+op+', not '+STRICT[op]+'.':'The line is solid, so points on it count: '+op+', not '+STRICT[op]+'.'),
+        L(FLIP[op],M,'The shading is '+(above?'above':'below')+' the line, so y is '+(above?'greater':'less')+'.'), L(STRICT[FLIP[op]],M,'Shaded '+(above?'above':'below')+' with a '+(strict?'dashed':'solid')+' line: '+op+'.'),
+        L(op,[-M[0],M[1]],'Check the slope: the line goes '+(m>0?'up':'down')+' from left to right.') ]),
+      explain:(strict?'Dashed line: &lt; or >. ':'Solid line: ≤ or ≥. ')+'Shaded '+(above?'above':'below')+': y is '+(above?'greater':'less')+'. '+ans(L(op,M).html) }; },
+  inPoint:function(){ var m=nz(-3,3), b=ri(-4,4), op=pick(OPS), f=function(x){ return m*x+b; }, strict=op===LT||op==='>';
+    var ok=function(p){ return test(op,p[1],f(p[0])); }, good=null, bad=[], on=null, tries=0;
+    while((!good||bad.length<3)&&tries++<200){ var p=[ri(-5,5),ri(-6,6)]; if(Math.abs(p[1]-f(p[0]))<1e-9){ if(strict&&!on) on=p; else if(!strict&&!good) good=p; continue; }
+      if(ok(p)){ if(!good) good=p; } else if(bad.length<3&&!bad.some(function(q){ return q[0]===p[0]&&q[1]===p[1]; })) bad.push(p); }
+    if(!good||bad.length<3) return null;
+    function P(p,why){ return C(K.pt(p[0],p[1]),{x:p[0],y:p[1]},why); }
+    function why(p){ return 'Plug it in: '+num(p[1])+' '+op+' '+num(f(p[0]))+' is false.'; }
+    var cand=bad.map(function(p){ return P(p,why(p)); }); if(on) cand[0]=P(on,'It’s on the line: '+num(on[1])+' = '+num(f(on[0]))+', and '+op+' doesn’t count equal.');
+    return { topic:'Solution points', prompt:'Which point is a solution of '+eq(lin(m,1,b).replace('{op}',op))+'?', data:{},
+      check:function(v){ return test(op,v.y,f(v.x)); },
+      choices:K.out(P(good),cand),
+      explain:'Plug in '+K.pt(good[0],good[1])+': '+num(good[1])+' '+op+' '+num(f(good[0]))+' is true. '+ans(K.pt(good[0],good[1])) }; }
+  };
+  return { build:K.builder(GEN) }; }
+
+function makeSeq(PFX){
+  /* ================= QUESTION GENERATOR: arithmetic and geometric sequences (2026-12-13, TEKS A.12C, A.12D) =================
+     What comes next, the rule (add or multiply), a term from f(n) = a + d(n − 1) or f(n) = a·r⁽ⁿ⁻¹⁾, and the formula that fits a list.
+     Every answer is checked against the terms. Wrong choices: adding when it multiplies, a step too far, n used instead of n − 1, the first
+     term and the step swapped. */
+  var K=algKit(PFX), num=K.num, eq=K.eq, ans=K.ans, C=K.C, pick=K.pick, ri=K.ri, nz=K.nz, MINUS=K.MINUS, sup=K.sup;
+  function seq(){ var geo=Math.random()<0.4, a, d, t=[];
+    if(geo){ var r=pick([2,2,3,-2,0.5]); a= r===0.5? pick([16,32,48,64,80,96]) : pick([1,2,3,4,5]); for(var i=0;i<5;i++) t.push(a*Math.pow(r,i)); d=r; }
+    else { a=ri(-10,20); d=nz(-9,9); if(Math.abs(d)===1) d*=ri(2,9); for(i=0;i<5;i++) t.push(a+d*i); }
+    return { geo:geo, a:a, d:d, t:t, list:t.slice(0,4).map(num).join(', ')+', …' }; }
+  function ruleTxt(geo,d){ return geo? (d===0.5? 'Divide by 2' : 'Multiply by '+num(d)) : (d>0? 'Add '+d : 'Subtract '+(-d)); }
+  function fTxt(geo,a,d){ return geo? 'f(n) = '+num(a)+'('+(d===0.5?K.frac(1,2):num(d))+')'+sup('n − 1') : 'f(n) = '+num(a)+K.sgn(d)+'(n − 1)'; }
+  var GEN={
+  sqNext:function(){ var S=seq(), t=S.t, nx=t[4], last=t[3], step=t[3]-t[2];
+    function V(v,why){ return C(num(v),{v:v},why); }
+    return { topic:'What comes next', prompt:'What comes next? '+eq(S.list), data:{}, check:function(v){ return v.v===nx; },
+      choices:K.out(V(nx),[ S.geo? V(last+step,'It doesn’t add the same amount. It '+(S.d===0.5?'divides by 2':'multiplies by '+num(S.d))+' each time.') : V(last+2*S.d,'That skips a term. '+(S.d>0?'Add '+S.d:'Subtract '+(-S.d))+' once.'),
+        S.geo? V(nx*S.d,'That’s two steps. '+(S.d===0.5?'Divide by 2':'Multiply by '+num(S.d))+' once.') : V(last+3*S.d,'That adds the whole jump from the first term. Take one step: '+(S.d>0?'add '+S.d:'subtract '+(-S.d))+'.'),
+        V(nx+(nx>0?1:-1)*pick([1,2]),'Find the step from one term to the next, then use it once more.'), !S.geo? V(last+S.d+(S.d>0?1:-1),'Each step is '+num(S.d)+': '+num(last)+K.sgn(S.d)+' = '+num(nx)+'.') : V(-nx,'Check the sign of the next term.') ]),
+      explain:(S.geo? (S.d===0.5?'Each term is half the one before':'Each term is '+num(S.d)+' times the one before') : 'Each term '+(S.d>0?'adds '+S.d:'subtracts '+(-S.d)))+': '+ans(num(nx))+'.' }; },
+  sqRule:function(){ var S=seq(), t=S.t;
+    function R(geo,d,why){ return C(ruleTxt(geo,d),{g:geo,d:d},why); }
+    var diff=t[1]-t[0];
+    return { topic:'Find the rule', prompt:'What is the rule? '+eq(S.list), data:{},
+      check:function(v){ for(var i=1;i<4;i++){ var w=v.g? t[i-1]*v.d : t[i-1]+v.d; if(Math.abs(w-t[i])>1e-9) return false; } return true; },
+      choices:K.out(R(S.geo,S.d),[ S.geo? R(false,diff,'Check the next step: '+num(t[1])+' to '+num(t[2])+' isn’t '+(diff>0?'+':MINUS)+Math.abs(diff)+'. It multiplies.') : R(true,2,'It adds the same amount each time. It doesn’t multiply.'),
+        S.geo? R(true,S.d===0.5?2:S.d===-2?2:S.d+1,'Divide a term by the one before it: '+num(t[1])+' ÷ '+num(t[0])+'.') : R(false,-S.d,'Check the direction: the terms '+(S.d>0?'go up':'go down')+'.'),
+        S.geo? R(false,t[2]-t[1],'Check every step: it doesn’t add the same amount.') : R(false,S.d+(S.d>0?1:-1),'Subtract a term from the next one: '+num(t[1])+' − '+(t[0]<0?'('+num(t[0])+')':num(t[0]))+' = '+num(S.d)+'.'),
+        !S.geo&&Math.abs(S.d)<=4? R(true,Math.abs(S.d),'Check: '+num(t[0])+' × '+Math.abs(S.d)+' isn’t '+num(t[1])+'. It adds.') : null ]),
+      explain:'From each term to the next it '+(S.geo? (S.d===0.5?'divides by 2':'multiplies by '+num(S.d)) : (S.d>0?'adds '+S.d:'subtracts '+(-S.d)))+'. '+ans(ruleTxt(S.geo,S.d)) }; },
+  sqTerm:function(){ var geo=Math.random()<0.35, a, d, n, f;
+    if(geo){ a=ri(1,5); d=pick([2,3]); n=ri(3,5); f=function(k){ return a*Math.pow(d,k-1); }; }
+    else { a=ri(-10,20); d=nz(-9,9); n=ri(6,20); if(Math.abs(d)<2) return null; f=function(k){ return a+d*(k-1); }; }
+    var right=f(n); function V(v,why){ return C(num(v),{v:v},why); }
+    var cand= geo? [ V(a*Math.pow(d,n),'Use n − 1 = '+(n-1)+' as the exponent, not '+n+'.'), V(Math.pow(a*d,n-1),'Do the power first: '+d+sup(n-1)+', then multiply by '+a+'.'), V(a*d*(n-1),'(n − 1) is an exponent here, not something to multiply by.'), V(right*d,'Use n − 1 = '+(n-1)+' as the exponent.') ]
+      : [ V(a+d*n,'Use n − 1 = '+(n-1)+', not n.'), V(d+a*(n-1),'a = '+num(a)+' is the first term. d = '+num(d)+' multiplies (n − 1).'), V((a+d)*(n-1),'Multiply d by (n − 1) first, then add a.'), V(a-d*(n-1),'Check the sign of d.') ];
+    return { topic:'Find a term', prompt:eq(fTxt(geo,a,d))+'. What is '+eq('f('+n+')')+'?', data:{}, check:function(v){ return v.v===right; },
+      choices:K.out(V(right),cand),
+      explain:geo? 'f('+n+') = '+a+'('+d+')'+sup(n-1)+' = '+a+' × '+Math.pow(d,n-1)+' = '+ans(num(right))+'.' : 'f('+n+') = '+num(a)+K.sgn(d)+'('+(n-1)+') = '+num(a)+K.sgn(d*(n-1))+' = '+ans(num(right))+'.' }; },
+  sqWrite:function(){ var S=seq(); if(S.geo&&S.d===0.5&&Math.random()<0.5) return null; var t=S.t, a=S.a, d=S.d;
+    function F(geo,A,D,lin2,why){ var h= lin2? 'f(n) = '+num(A)+K.sgn(D)+'n' : fTxt(geo,A,D); return C(eq(h),{g:geo,a:A,d:D,l:!!lin2},why); }
+    function val(v,n){ return v.g? v.a*Math.pow(v.d,n-1) : v.l? v.a+v.d*n : v.a+v.d*(n-1); }
+    return { topic:'Write the formula', prompt:'Which formula fits '+eq(S.list)+'?', data:{},
+      check:function(v){ for(var n=1;n<=4;n++) if(Math.abs(val(v,n)-t[n-1])>1e-9) return false; return true; },
+      choices:K.out(F(S.geo,a,d),[ S.geo? F(false,a,d,0,'It multiplies each time, so it’s geometric: a·r'+sup('n − 1')+'.') : F(true,a,Math.abs(d)<=3?Math.abs(d)+1:2,0,'It adds the same amount each time, so it’s arithmetic: a + d(n − 1).'),
+        S.geo? (d!==0.5&&a!==d&&a!==1? F(true,d,a,0,'The first term is '+num(a)+'. It multiplies by '+num(d)+'.') : F(true,a,2,0,'Each term is half the one before: r = ½.')) : (a!==d? F(false,d,a,0,'The first term is '+num(a)+'. It '+(d>0?'adds '+d:'subtracts '+(-d))+' each time.') : null),
+        S.geo? (d!==0.5? F(true,a*d,d,0,'At n = 1 this gives '+num(a*d)+'. The first term is '+num(a)+'.') : null) : F(false,a,d,1,'At n = 1 this gives '+num(a+d)+'. Use (n − 1) so n = 1 gives '+num(a)+'.'),
+        !S.geo? F(false,a+d,d,0,'At n = 1 this gives '+num(a+d)+'. The first term is '+num(a)+'.') : null, !S.geo? F(false,a,-d,0,'Check the direction: it '+(d>0?'goes up':'goes down')+'.') : null ]),
+      explain:(S.geo? 'It multiplies by '+(d===0.5?'½':num(d))+' each time, starting at '+num(a)+': ' : 'It '+(d>0?'adds ':'subtracts ')+Math.abs(d)+' each time, starting at '+num(a)+': ')+ans(eq(fTxt(S.geo,a,d))) }; }
+  };
+  return { build:K.builder(GEN) }; }
+
+function makePoly(PFX){
+  /* ================= QUESTION GENERATOR: adding, subtracting and multiplying polynomials (2026-12-13, TEKS A.10A, A.10B) =================
+     Add two trinomials, subtract them, multiply a monomial by a polynomial, and multiply two binomials (with squares of a binomial mixed in).
+     Every choice is a polynomial checked by its value at x = 2, 3 and 5. Wrong choices: a sign kept when subtracting, only the first term
+     subtracted or multiplied, the middle term left out, x² and x combined, (x + p)² = x² + p². */
+  var K=algKit(PFX), eq=K.eq, ans=K.ans, C=K.C, pick=K.pick, ri=K.ri, nz=K.nz;
+  function ev(cs,x){ return cs.reduce(function(s,c){ return s*x+c; },0); }
+  function P(cs,why){ var h=K.poly(cs); return C(eq(h),{cs:cs},why); }
+  function checker(right){ return function(v){ return [2,3,5,-1].every(function(x){ return Math.abs(ev(v.cs,x)-ev(right,x))<1e-9; }); }; }
+  function tri(){ return [nz(-6,6),nz(-9,9),nz(-9,9)]; }
+  function par(cs){ return '('+K.poly(cs)+')'; }
+  function plus(a,b){ return a+' + '+(b.charAt(0)===K.MINUS?'('+b+')':b); }          /* "8 + (−5)" */
+  function minus(a,b){ return a+' − '+(b.charAt(0)===K.MINUS?'('+b+')':b); }
+  var GEN={
+  pyAdd:function(){ var p=tri(), q=tri(), s=[p[0]+q[0],p[1]+q[1],p[2]+q[2]]; if(!s[0]) return null;
+    return { topic:'Adding', prompt:'Simplify. '+eq(par(p)+' + '+par(q)), data:{}, check:checker(s),
+      choices:K.out(P(s),[ P([s[0],p[1]-q[1],s[2]],'Add the x terms with their signs: '+plus(K.poly([p[1],0]),K.poly([q[1],0]))+' = '+K.poly([s[1],0])+'.'),
+        P([s[0],s[1],p[2]-q[2]],'Add the numbers with their signs: '+plus(K.num(p[2]),K.num(q[2]))+' = '+K.num(s[2])+'.'), P([s[0]+s[1],0,s[2]],'x² and x are not like terms. Only add x² with x² and x with x.'),
+        P([s[1],s[0],s[2]],'Line up like terms: x² with x², x with x.') ]),
+      explain:'Add like terms: x² with x², x with x, numbers with numbers. '+ans(eq(K.poly(s))) }; },
+  pySub:function(){ var p=tri(), q=tri(), s=[p[0]-q[0],p[1]-q[1],p[2]-q[2]]; if(!s[0]) return null;
+    return { topic:'Subtracting', prompt:'Simplify. '+eq(par(p)+' − '+par(q)), data:{}, check:checker(s),
+      choices:K.out(P(s),[ P([p[0]+q[0],p[1]+q[1],p[2]+q[2]],'Subtracting changes the sign of every term in the second polynomial.'),
+        P([s[0],p[1]+q[1],p[2]+q[2]],'The minus goes to every term in the parentheses, not just the first.'), P([-s[0],-s[1],-s[2]],'Order matters: it’s the first minus the second.'),
+        P([s[0],s[1],p[2]+q[2]],'The minus goes to the last term too: '+minus(K.num(p[2]),K.num(q[2]))+' = '+K.num(s[2])+'.') ]),
+      explain:'Change every sign in the second polynomial, then add like terms: '+ans(eq(K.poly(s))) }; },
+  pyMono:function(){ var k=nz(-6,6), big=Math.random()<0.35, q= big? tri() : [nz(-9,9),nz(-9,9)], deg=q.length, r=q.map(function(c){ return k*c; }).concat([0]);
+    if(Math.abs(k)===1) return null; var mono=K.poly([k,0]);
+    var firstOnly=[k*q[0]].concat(q.slice(1)).concat([0]); firstOnly=q.length===2? [k*q[0],0,q[1]] : [k*q[0],0,q[1],q[2]];
+    return { topic:'Monomial × polynomial', prompt:'Multiply. '+eq(mono+par(q)), data:{}, check:checker(r),
+      choices:K.out(P(r),[ P(firstOnly,'Multiply '+mono+' by every term in the parentheses.'), P(q.map(function(c){ return k*c; }),'x times x is x². Every power goes up by one.'),
+        P(r.map(function(c,i){ return i===deg-1? -c : c; }),'Check the signs: '+mono+' times each term.'), P([k+q[0]].concat(r.slice(1)),'Multiply the numbers in front: '+K.num(k)+' × '+(q[0]<0?'('+K.num(q[0])+')':q[0])+' = '+K.num(k*q[0])+'.') ]),
+      explain:'Multiply '+mono+' by every term: '+ans(eq(K.poly(r))) }; },
+  pyBinom:function(){ var sq=Math.random()<0.2, a=!sq&&Math.random()<0.3? pick([2,3]) : 1, p=nz(-9,9), q=sq? p : nz(-9,9);
+    var r=[a,a*q+p,p*q], lhs= sq? '(x'+K.sgn(p)+')²' : '('+(a===1?'':a)+'x'+K.sgn(p)+')(x'+K.sgn(q)+')';
+    var cand= sq? [ P([1,0,p*p],'(x'+K.sgn(p)+')² means (x'+K.sgn(p)+')(x'+K.sgn(p)+'). Don’t forget the middle term '+K.poly([2*p,0])+'.'), P([1,p,p*p],'The middle term comes twice: '+plus(K.poly([p,0]),K.poly([p,0]))+' = '+K.poly([2*p,0])+'.'),
+        P([1,2*p,-p*p],'A number times itself is positive: '+K.num(p)+' × '+(p<0?'('+K.num(p)+')':p)+' = '+p*p+'.'), P([1,0,2*p],'(x'+K.sgn(p)+')² means (x'+K.sgn(p)+')(x'+K.sgn(p)+'). Multiply it out.') ]
+      : [ P([a,0,p*q],'Use FOIL: the outside and inside terms make the middle term.'), P([a,-(a*q+p),p*q],'Check the middle term: '+plus(K.poly([a*q,0]),K.poly([p,0]))+' = '+K.poly([a*q+p,0])+'.'),
+        P([a,a*q+p,-p*q],'Check the sign of the last term: '+K.num(p)+' × '+(q<0?'('+K.num(q)+')':q)+' = '+K.num(p*q)+'.'), a===1? P([a,p*q,a*q+p],'Swapped: multiply '+K.num(p)+' and '+K.num(q)+' for the last term, add them for the middle.') : null,
+        a>1? P([a,q+p,p*q],'The outside term is '+a+'x × '+K.num(q)+' = '+K.poly([a*q,0])+'.') : null ];
+    return { topic:'Multiplying binomials', prompt:'Multiply. '+eq(lhs), data:{}, check:checker(r), choices:K.out(P(r),cand),
+      explain:'Multiply every term by every term, then add like terms: '+ans(eq(K.poly(r))) }; }
+  };
+  return { build:K.builder(GEN) }; }
+
+function makeLit(PFX){
+  /* ================= QUESTION GENERATOR: literal equations (2026-12-13, TEKS A.12E) =================
+     Solve a formula for one letter: one step (d = rt, A = lw, I = Prt, ...), two steps (P = 2l + 2w, y = mx + b, v = u + at, A = ½bh), and
+     standard form to y = (Ax + By = C with numbers). Each choice is checked by plugging random numbers back into the formula. Wrong choices:
+     multiplying instead of dividing, the fraction upside down, subtracting instead of dividing, undoing the steps in the wrong order, the
+     sign not changed when a term moves across. */
+  var K=algKit(PFX), eq=K.eq, ans=K.ans, C=K.C, pick=K.pick, ri=K.ri, nz=K.nz, num=K.num, fr=K.frac, MINUS=K.MINUS;
+  function L(target,html,fn,why){ return C(eq(target+' = '+html),{fn:fn},why); }
+  /* a choice is right when, for random values of the other letters, the target it gives makes the formula true */
+  function litCheck(holds,vars,target){ return function(v){ for(var i=0;i<4;i++){ var s={}; vars.forEach(function(k){ s[k]=ri(2,9)+ri(1,9)/10; }); s[target]=v.fn(s);
+      if(!isFinite(s[target])||!holds(s)) return false; } return true; }; }
+  var ONE=[
+    { f:'d = rt', t:'t', vars:['d','r'], holds:function(s){ return Math.abs(s.d-s.r*s.t)<1e-6; }, right:[fr('d','r'),function(s){ return s.d/s.r; }],
+      wrong:[['dr',function(s){ return s.d*s.r; },'r multiplies t, so divide by r.'],[fr('r','d'),function(s){ return s.r/s.d; },'The fraction is upside down: d goes on top.'],['d − r',function(s){ return s.d-s.r; },'r multiplies t, so undo it by dividing, not subtracting.']] },
+    { f:'A = lw', t:'w', vars:['A','l'], holds:function(s){ return Math.abs(s.A-s.l*s.w)<1e-6; }, right:[fr('A','l'),function(s){ return s.A/s.l; }],
+      wrong:[['Al',function(s){ return s.A*s.l; },'l multiplies w, so divide by l.'],[fr('l','A'),function(s){ return s.l/s.A; },'The fraction is upside down: A goes on top.'],['A − l',function(s){ return s.A-s.l; },'l multiplies w, so divide, don’t subtract.']] },
+    { f:'I = Prt', t:'P', vars:['I','r','t'], holds:function(s){ return Math.abs(s.I-s.P*s.r*s.t)<1e-6; }, right:[fr('I','rt'),function(s){ return s.I/(s.r*s.t); }],
+      wrong:[['Irt',function(s){ return s.I*s.r*s.t; },'r and t multiply P, so divide by both.'],[fr('rt','I'),function(s){ return s.r*s.t/s.I; },'The fraction is upside down: I goes on top.'],['I − rt',function(s){ return s.I-s.r*s.t; },'rt multiplies P, so divide, don’t subtract.'],[fr('Ir','t'),function(s){ return s.I*s.r/s.t; },'Divide by both r and t.']] },
+    { f:'P = 4s', t:'s', vars:['P'], holds:function(s){ return Math.abs(s.P-4*s.s)<1e-6; }, right:[fr('P','4'),function(s){ return s.P/4; }],
+      wrong:[['4P',function(s){ return 4*s.P; },'4 multiplies s, so divide by 4.'],[fr('4','P'),function(s){ return 4/s.P; },'The fraction is upside down: P goes on top.'],['P − 4',function(s){ return s.P-4; },'4 multiplies s, so divide, don’t subtract.']] },
+    { f:'y = x + b', t:'b', vars:['y','x'], holds:function(s){ return Math.abs(s.y-s.x-s.b)<1e-6; }, right:['y − x',function(s){ return s.y-s.x; }],
+      wrong:[['y + x',function(s){ return s.y+s.x; },'x is added to b, so subtract it from both sides.'],['x − y',function(s){ return s.x-s.y; },'Subtract x from y: y − x.'],[fr('y','x'),function(s){ return s.y/s.x; },'x is added, not multiplied. Subtract it.']] },
+    { f:'V = Bh', t:'h', vars:['V','B'], holds:function(s){ return Math.abs(s.V-s.B*s.h)<1e-6; }, right:[fr('V','B'),function(s){ return s.V/s.B; }],
+      wrong:[['VB',function(s){ return s.V*s.B; },'B multiplies h, so divide by B.'],[fr('B','V'),function(s){ return s.B/s.V; },'The fraction is upside down: V goes on top.'],['V − B',function(s){ return s.V-s.B; },'B multiplies h, so divide, don’t subtract.']] },
+    { f:'C = 2πr', t:'r', vars:['C'], holds:function(s){ return Math.abs(s.C-2*Math.PI*s.r)<1e-6; }, right:[fr('C','2π'),function(s){ return s.C/(2*Math.PI); }],
+      wrong:[['2πC',function(s){ return 2*Math.PI*s.C; },'2π multiplies r, so divide by 2π.'],[fr('2π','C'),function(s){ return 2*Math.PI/s.C; },'The fraction is upside down: C goes on top.'],['C − 2π',function(s){ return s.C-2*Math.PI; },'2π multiplies r, so divide, don’t subtract.']] } ];
+  var TWO=[
+    { f:'P = 2l + 2w', t:'l', vars:['P','w'], holds:function(s){ return Math.abs(s.P-2*s.l-2*s.w)<1e-6; }, right:[fr('P − 2w','2'),function(s){ return (s.P-2*s.w)/2; }],
+      wrong:[['P − 2w',function(s){ return s.P-2*s.w; },'That’s 2l. Divide by 2 too.'],[fr('P + 2w','2'),function(s){ return (s.P+2*s.w)/2; },'Subtract 2w to move it across.'],[fr('P','2')+' − 2w',function(s){ return s.P/2-2*s.w; },'Divide every term by 2: the 2w becomes w.'],[fr('P − w','2'),function(s){ return (s.P-s.w)/2; },'Subtract all of 2w, not just w.']] },
+    { f:'y = mx + b', t:'x', vars:['y','m','b'], holds:function(s){ return Math.abs(s.y-s.m*s.x-s.b)<1e-6; }, right:[fr('y − b','m'),function(s){ return (s.y-s.b)/s.m; }],
+      wrong:[[fr('y + b','m'),function(s){ return (s.y+s.b)/s.m; },'Subtract b to move it across.'],[fr('y','m')+' − b',function(s){ return s.y/s.m-s.b; },'Subtract b first, then divide all of y − b by m.'],['m(y − b)',function(s){ return s.m*(s.y-s.b); },'m multiplies x, so divide by m.'],[fr('m','y − b'),function(s){ return s.m/(s.y-s.b); },'The fraction is upside down.']] },
+    { f:'y = mx + b', t:'m', vars:['y','x','b'], holds:function(s){ return Math.abs(s.y-s.m*s.x-s.b)<1e-6; }, right:[fr('y − b','x'),function(s){ return (s.y-s.b)/s.x; }],
+      wrong:[[fr('y + b','x'),function(s){ return (s.y+s.b)/s.x; },'Subtract b to move it across.'],[fr('y','x')+' − b',function(s){ return s.y/s.x-s.b; },'Subtract b first, then divide all of y − b by x.'],['x(y − b)',function(s){ return s.x*(s.y-s.b); },'x multiplies m, so divide by x.']] },
+    { f:'v = u + at', t:'a', vars:['v','u','t'], holds:function(s){ return Math.abs(s.v-s.u-s.a*s.t)<1e-6; }, right:[fr('v − u','t'),function(s){ return (s.v-s.u)/s.t; }],
+      wrong:[[fr('v + u','t'),function(s){ return (s.v+s.u)/s.t; },'Subtract u to move it across.'],[fr('v','t')+' − u',function(s){ return s.v/s.t-s.u; },'Subtract u first, then divide all of v − u by t.'],['t(v − u)',function(s){ return s.t*(s.v-s.u); },'t multiplies a, so divide by t.']] },
+    { f:'A = '+fr('1','2')+'bh', t:'h', vars:['A','b'], holds:function(s){ return Math.abs(s.A-0.5*s.b*s.h)<1e-6; }, right:[fr('2A','b'),function(s){ return 2*s.A/s.b; }],
+      wrong:[[fr('A','2b'),function(s){ return s.A/(2*s.b); },'Undo ½ by multiplying by 2, not dividing.'],[fr('A','b'),function(s){ return s.A/s.b; },'Don’t forget the ½: multiply A by 2.'],['2Ab',function(s){ return 2*s.A*s.b; },'b multiplies h, so divide by b.']] },
+    { f:'y = mx + b', t:'b', vars:['y','m','x'], holds:function(s){ return Math.abs(s.y-s.m*s.x-s.b)<1e-6; }, right:['y − mx',function(s){ return s.y-s.m*s.x; }],
+      wrong:[['y + mx',function(s){ return s.y+s.m*s.x; },'mx is added to b, so subtract it.'],['mx − y',function(s){ return s.m*s.x-s.y; },'Subtract mx from y: y − mx.'],[fr('y','mx'),function(s){ return s.y/(s.m*s.x); },'mx is added, not multiplied. Subtract it.']] } ];
+  function fromBank(bank,topic){ var F=pick(bank), right=L(F.t,F.right[0],F.right[1]);
+    return { topic:topic, prompt:'Solve for '+F.t+'. '+eq(F.f), data:{}, check:litCheck(F.holds,F.vars,F.t),
+      choices:K.out(right,F.wrong.map(function(w){ return L(F.t,w[0],w[1],w[2]); })),
+      explain:'Undo what is done to '+F.t+', in reverse order: '+ans(right.html) }; }
+  function line(m,k){ return 'y = '+(m===1?'':m===-1?MINUS:num(m))+'x'+K.sgn(k); }
+  var GEN={
+  ltOne:function(){ return fromBank(ONE,'One step'); },
+  ltTwo:function(){ return fromBank(TWO,'Two steps'); },
+  ltStd:function(){ var B=nz(-5,5), m=nz(-4,4), k=ri(-6,6); if(B===1&&Math.random()<0.6) B=pick([2,3,4,-2,-3]); var A=-m*B, Cc=k*B; if(!A) return null;
+    function Y(mm,kk,why){ return C(eq(line(mm,kk)),{m:mm,k:kk},why); }
+    var lhs=K.poly([A,0]).replace(' + 0','')+(B>0?' + ':' '+MINUS+' ')+(Math.abs(B)===1?'':Math.abs(B))+'y';
+    return { topic:'Solve for y', prompt:'Solve for y. '+eq(lhs+' = '+num(Cc)), data:{},
+      check:function(v){ return [0,1,2,-3].every(function(x){ return Math.abs(A*x+B*(v.m*x+v.k)-Cc)<1e-9; }); },
+      choices:K.out(Y(m,k),[ Y(-m,k,'Moving '+K.poly([A,0]).replace(' + 0','')+' across changes its sign.'), Math.abs(B)!==1? Y(-A,k,'Divide every term by '+num(B)+', the x term too.') : Y(m,-k,'Check the sign: '+num(Cc)+' ÷ '+num(B)+' = '+num(k)+'.'),
+        Math.abs(B)!==1&&Cc!==k? Y(m,Cc,'Divide every term by '+num(B)+', the number too.') : Y(-m,-k,'Move the x term across, then divide everything by '+num(B)+'.'), k? Y(m,-k,'Check the sign: '+num(Cc)+' ÷ '+num(B)+' = '+num(k)+'.') : null ]),
+      explain:'Move the x term across, then divide every term by '+num(B)+': '+ans(eq(line(m,k))) }; }
+  };
+  return { build:K.builder(GEN) }; }
+
 var SETS={
   /* whole: one mixed set of facts 0–12; links can't pick single fact groups (Kody, 2026-10-30). The groups stay so the end screen shows which tables need work */
   mult:{ name:'Multiplication facts', make:makeMult, big:true, whole:true, topics:[['f03','Facts 0–3',['Facts 0–3'],1],['f46','Facts 4–6',['Facts 4–6'],2],['f79','Facts 7–9',['Facts 7–9'],3],['f1012','Facts 10–12',['Facts 10–12'],2]] },
@@ -2968,7 +3369,15 @@ var SETS={
   quad:{ name:'Solving quadratics', make:makeQuad, topics:[['zero','Zero product',['qdZero']],['root','Square roots',['qdRoot']],['fact','Factor and solve',['qdFact']],['graph','From a graph',['qdGraph']]] },
   /* added 2026-12-05 (Kody): exponential growth and decay (A.9B, A.9C), then the features of exponential graphs (A.9D) */
   expgd:{ name:'Exponential growth & decay', make:makeExpGD, topics:[['eq','From the equation',['egEq']],['story','Word problems',['egStory']],['write','Write the function',['egWrite']],['table','From a table',['egTable']]] },
-  expft:{ name:'Exponential features', make:makeExpFeat, topics:[['inc','Increasing or decreasing',['efInc']],['yint','y-intercept',['efYint']],['asym','Asymptote',['efAsym']]] }
+  expft:{ name:'Exponential features', make:makeExpFeat, topics:[['inc','Increasing or decreasing',['efInc']],['yint','y-intercept',['efYint']],['asym','Asymptote',['efAsym']]] },
+  /* added 2026-12-13 (the rest of the Algebra 1 TEKS gap list): parabola features (A.7A, A.6A), quadratic transformations (A.7C),
+     linear inequalities (A.5B, A.2H, A.3D), sequences (A.12C/D), polynomials (A.10A/B), literal equations (A.12E) */
+  parab:{ name:'Parabola features', make:makeParab, topics:[['vertex','Vertex',['pbVertex']],['axis','Axis of symmetry',['pbAxis']],['max','Maximum or minimum',['pbMax']],['yint','y-intercept',['pbYint']],['dr','Domain & range',['pbRange']]] },
+  qshift:{ name:'Quadratic transformations', make:makeQShift, topics:[['vs','Up and down',['qsVert']],['hs','Left and right',['qsHoriz']],['st','Stretches & flips',['qsStretch']],['write','Write the equation',['qsWrite']],['graph','From a graph',['qsGraph']]] },
+  ineq:{ name:'Linear inequalities', make:makeIneq, topics:[['solve','Solve',['inSolve']],['flip','Flip the sign',['inFlip']],['story','Word problems',['inStory']],['graph','From a graph',['inGraph']],['point','Solution points',['inPoint']]] },
+  seq:{ name:'Sequences', make:makeSeq, topics:[['next','What comes next',['sqNext']],['rule','Find the rule',['sqRule']],['term','Find a term',['sqTerm']],['write','Write the formula',['sqWrite']]] },
+  poly:{ name:'Polynomials', make:makePoly, topics:[['add','Adding',['pyAdd']],['sub','Subtracting',['pySub']],['mono','Monomial × polynomial',['pyMono']],['binom','Multiplying binomials',['pyBinom']]] },
+  lit:{ name:'Literal equations', make:makeLit, topics:[['one','One step',['ltOne']],['two','Two steps',['ltTwo']],['std','Solve for y',['ltStd']]] }
 };
 
 /* Teacher settings: Mr. Spitz changes these on topics.html (the teacher control panel), which saves data/topics.json in the repo.

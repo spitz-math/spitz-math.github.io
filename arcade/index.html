@@ -316,6 +316,11 @@ h1{font-family:var(--display);font-weight:400;margin:0;line-height:1;text-align:
 <script src="../games/catalog.js"></script>
 <script>
 var GAMES=window.SpitzGames;
+/* Grade levels (Kody, 2026-12-13): the hub and the teacher panel list sets under these headers, in this order. A set not named here is
+   Algebra 1. 6th and 7th grade sets come next; an empty level doesn't show. */
+var LEVELS=[['basics','Math basics'],['g6','6th grade'],['g7','7th grade'],['g8','8th grade'],['a1','Algebra 1']];
+var LEVEL_OF={ mult:'basics', div:'basics', int:'basics', sq:'basics', plot0:'g8', fslope:'g8', xform:'g8', prop:'g8' };
+function byLevel(list){ return LEVELS.map(function(L){ return [L[1],list.filter(function(s){ return (LEVEL_OF[s.id]||'a1')===L[0]; })]; }).filter(function(g){ return g[1].length; }); }
 var SETS=[
   {id:'mult',name:'Multiplication facts',unit:'Times tables 0–12',whole:'All facts 0–12, mixed together',topics:[['f03','Facts 0–3'],['f46','Facts 4–6'],['f79','Facts 7–9'],['f1012','Facts 10–12']]},
   {id:'slope',name:'Slope-intercept form',unit:'y = mx + b',topics:[['write','Write the equation'],['slope','Find slope or y-intercept'],['graph','Read a graph']]},
@@ -346,7 +351,13 @@ var SETS=[
   {id:'factor',name:'Factoring',unit:'Trinomials, GCF, difference of squares',topics:[['tri','x² + bx + c'],['gcf','Greatest common factor'],['dos','Difference of squares'],['lead','ax² + bx + c']]},
   {id:'quad',name:'Solving quadratics',unit:'Zero product, square roots, graphs',topics:[['zero','Zero product'],['root','Square roots'],['fact','Factor and solve'],['graph','From a graph']]},
   {id:'expgd',name:'Exponential growth & decay',unit:'y = a·bˣ: growth, decay, percent rate',topics:[['eq','From the equation'],['story','Word problems'],['write','Write the function'],['table','From a table']]},
-  {id:'expft',name:'Exponential features',unit:'Increasing, y-intercept, asymptote',topics:[['inc','Increasing or decreasing'],['yint','y-intercept'],['asym','Asymptote']]}
+  {id:'expft',name:'Exponential features',unit:'Increasing, y-intercept, asymptote',topics:[['inc','Increasing or decreasing'],['yint','y-intercept'],['asym','Asymptote']]},
+  {id:'parab',name:'Parabola features',unit:'Vertex, axis, max or min, intercept',topics:[['vertex','Vertex'],['axis','Axis of symmetry'],['max','Maximum or minimum'],['yint','y-intercept'],['dr','Domain & range']]},
+  {id:'qshift',name:'Quadratic transformations',unit:'Shifts, stretches and flips of y = x²',topics:[['vs','Up and down'],['hs','Left and right'],['st','Stretches & flips'],['write','Write the equation'],['graph','From a graph']]},
+  {id:'ineq',name:'Linear inequalities',unit:'Solve, write and graph inequalities',topics:[['solve','Solve'],['flip','Flip the sign'],['story','Word problems'],['graph','From a graph'],['point','Solution points']]},
+  {id:'seq',name:'Sequences',unit:'Arithmetic and geometric',topics:[['next','What comes next'],['rule','Find the rule'],['term','Find a term'],['write','Write the formula']]},
+  {id:'poly',name:'Polynomials',unit:'Add, subtract and multiply',topics:[['add','Adding'],['sub','Subtracting'],['mono','Monomial × polynomial'],['binom','Multiplying binomials']]},
+  {id:'lit',name:'Literal equations',unit:'Solve a formula for one letter',topics:[['one','One step'],['two','Two steps'],['std','Solve for y']]}
 ];
 /* Teacher settings (data/topics.json): Mr. Spitz changes them on topics.html, the teacher control panel; games/questions.js reads the same
    file. hidden sets go away, topics that are off go away, and while assign lists sets students can only pick those sets and topics
@@ -390,7 +401,7 @@ function setup(raw){ var t=null; try{ t=JSON.parse(raw); }catch(e){} TOPICS=norm
     if(LEAD.length){ var anyAs=LEAD.some(function(k){ return k.as; }), anySug=LEAD.some(function(k){ return !k.as; });
       h+='<p class="grp gold">'+(anyAs?'📌 Assigned':'')+(anyAs&&anySug?' and ':'')+(anySug?(anyAs?'suggested':'⭐ Suggested')+' by Mr. Spitz':' by Mr. Spitz')+(TOPICS.bonus?' · +'+TOPICS.bonus+'% score bonus':'')+'</p>'+
         (note?'<p class="note">'+esc(note)+'</p>':'')+'<div class="rows lead">'+LEAD.map(function(k,i){ return rowHtml(k.s,k,i); }).join('')+'</div>'; }
-    if(rest.length) h+='<p class="grp">'+(LEAD.length?'All question sets':'Question sets')+'</p><div class="rows">'+rest.map(function(s){ return rowHtml(s,null); }).join('')+'</div>';
+    byLevel(rest).forEach(function(g){ h+='<p class="grp">'+esc(g[0])+'</p><div class="rows">'+g[1].map(function(s){ return rowHtml(s,null); }).join('')+'</div>'; });
     $('qlist').innerHTML=h;
 }
 function $(i){ return document.getElementById(i); }
