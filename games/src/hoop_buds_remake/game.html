@@ -893,9 +893,9 @@ function paintStreet(T3,canvasTex,toon){ var g=new T3.Group(), INK=toon?'#140b20
   var neon=canvasTex(FW,FH,function(c,w,h){ signs.forEach(function(s){ c.font='400 44px Righteous, Inter, sans-serif'; c.textAlign='center'; c.textBaseline='middle';
       c.shadowColor=s.col; c.shadowBlur=toon?10:22; c.fillStyle=s.col; c.fillText(s.t,s.x,s.y); c.shadowBlur=0; c.fillStyle=toon?'#ffffff':'#fff6ea'; c.globalAlpha=0.85; c.fillText(s.t,s.x,s.y); c.globalAlpha=1; }); });
   var neonM=plane(fw,fh,neon,0,fh/2,fz+0.05,{ blending:T3.AdditiveBlending }); neonM.rotation.x=-CAM_PITCH*0.6; anim.push(function(t){ neonM.material.opacity=REDUCE?0.9:0.78+0.22*Math.sin(t*1.7); });
-  /* look C: the painted block (Sprite Drop 5f81ca77, approved) replaces the code-drawn one: 10 m tall, repeated 3 times side by side */
-  if(LK.streetArt){ var sim=new Image(); sim.onload=function(){ var tx=new T3.Texture(sim); tx.colorSpace=T3.SRGBColorSpace; tx.wrapS=T3.RepeatWrapping; tx.anisotropy=8; tx.repeat.set(3,1); tx.needsUpdate=true;
-      var ph=STREET_ART.h, tw=ph*sim.width/sim.height, pm=plane(tw*3,ph,tx,0,ph/2-STREET_ART.sink,fz,{ color:STREET_ART.tint }); pm.rotation.x=-CAM_PITCH*0.6; fm.visible=false; neonM.visible=false; }; sim.src=STREET_ART.src; }
+  /* look C: the painted block replaces the code-drawn one */
+  if(LK.streetArt){ var sim=new Image(); sim.onload=function(){ var tx=new T3.Texture(sim); tx.colorSpace=T3.SRGBColorSpace; tx.anisotropy=8; tx.needsUpdate=true;
+      var A=STREET_ART, pw=A.w, ph=pw*sim.height/sim.width, pm=plane(pw,ph,tx,0,ph/2-(A.sign*ph-A.signY),fz,{ color:A.tint }); pm.rotation.x=-CAM_PITCH*0.6; fm.visible=false; neonM.visible=false; }; sim.src=STREET_ART.src; }
   /* 2. street lights on the near sidewalk: painted poles with a soft glow and a pool of light on the ground */
   var lampTex=canvasTex(128,512,function(c,w,h){ c.beginPath(); c.moveTo(60,h); c.lineTo(60,70); c.quadraticCurveTo(60,30,96,30); c.strokeStyle=INK; c.lineWidth=16; c.stroke(); c.strokeStyle=toon?'#4b5a8a':'#3b4260'; c.lineWidth=9; c.stroke();
       c.beginPath(); c.ellipse(98,40,26,12,0,0,Math.PI*2); c.fillStyle=toon?'#fff1b8':'#ffe7a8'; c.fill(); ol(c,5); c.fillStyle=INK; c.fillRect(48,h-30,24,30); });
@@ -998,7 +998,8 @@ var ART={ src:'art/hero_bobble.webp', k:1.95/329,
      are drawn again IN FRONT of the ball (a hand mask), so the middle of the ball always shows (about 70-80% visible) */
   grip:0.72, gripPoses:[8,9,12,13,15] };
 var BALL_ART={ src:'art/ball_v3.webp' };   /* painted ball, Sprite Drop d94c9e29 (task 0bbe883b, approved) */
-var STREET_ART={ src:'art/street_v3.webp', h:12, sink:1.2, tint:'#77729c' };   /* tint: dims and cools the block so it sits back behind the play (Kody: too busy) */   /* painted block across the road, Sprite Drop 5f81ca77 (task 0788ca69, approved) */
+var STREET_ART={ src:'art/street_v3.webp', w:44, sign:0.264, signY:2.64, tint:'#b3afd2' };   /* tint: dims and cools the block so it sits back behind the play (Kody: too busy) */   /* painted block across the road, Sprite Drop ca6e41ec (task 050fd54b, approved; v1 5f81ca77 repeated too much): one long panorama shown once, w metres wide,
+   sunk so its sign row (sign = fraction from the bottom) sits signY m up, above the fence; sky cut out so the game sky shows; tint dims it */
 /* painted hoop set, Sprite Drop cebed64c (task 471169e5, approved): one atlas, [x, y, w, h] per piece. rim/swish: the rim's centre line is row 60,
    the rim's outer edge spans x 11-349 of the piece. pole: shaft centre x 110, arm tip centre (419, 34), base bottom row 997. */
 var HOOP_ART={ src:'art/hoop_v3.webp', board:[0,0,587,419], rim:[0,422,360,391], swish:[362,422,394,296], pole:[766,0,424,1002] };
