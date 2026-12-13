@@ -2,8 +2,8 @@ import { newDoc, normalize, check, previewStrip, warnKey } from '/home/user/spit
 import { decodePng } from '/home/user/spitz-arcade/studio/sprite-drop/supabase/functions/sprite-drop/proof.ts'
 import { decode, encode } from 'npm:fast-png@6.3.0'
 const meta = JSON.parse(await Deno.readTextFile('/tmp/p5/sheet.json'))
-const sheet = { id: 'd3789ee1-c0a0-42ad-9b4c-05745a679121', sha256: 'bfa5bc6dbf14de67671e015fbb069b34ebce4c35007a5a420964e20e8681feb0', width: 1440, height: 1200, anim: { frame_w: 360, frame_h: 400, frame_ms: 120 } }
-const px = decodePng(await Deno.readFile('/tmp/p5/hoop_bud_hero_jump_shot_sheet.png'), decode) as any
+const sheet = { id: '8abc3da3-4506-4958-adc1-d3f5ef482a3a', sha256: '8faea5fcc305e62f2fae51b2f53e9818baa6e2084ffb08f2e3c521ec683ff151', width: 1440, height: 1200, anim: { frame_w: 360, frame_h: 400, frame_ms: 120 } }
+const px = decodePng(await Deno.readFile('/tmp/p5/hoop_bud_hero_jump_shot_sheet_v2.png'), decode) as any
 const ballPx = decodePng(await Deno.readFile('/tmp/p5/hoop_bud_ball_96.png'), decode) as any
 const d = newDoc(sheet)
 d.groundY = meta.foot; d.pivot = { x: 180, y: meta.foot }
