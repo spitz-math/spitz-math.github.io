@@ -2942,7 +2942,7 @@ function algKit(PFX){
   K.ans=function(h){ return '<span class="c-ans">'+h+'</span>'; };
   K.frac=function(n,d){ return '<span class="'+PFX+'-fr"><span>'+n+'</span><span>'+d+'</span></span>'; };
   K.pt=function(x,y){ return '('+K.num(x)+', '+K.num(y)+')'; };
-  K.C=function(html,val,why){ return {html:html,val:val,why:why||'',key:html.replace(/<[^>]+>/g,'')}; };
+  K.C=function(html,val,why){ return {html:html,val:val,why:why||'',key:html.replace(/<span class="[^"]*-fr"><span>([^<]*)<\/span><span>([^<]*)<\/span><\/span>/g,'$1/$2').replace(/<[^>]+>/g,'')}; };
   K.out=function(right,cand){ var o=[right], seen={}; seen[right.key]=1; K.shuffle(cand.slice()).forEach(function(c){ if(c&&o.length<4&&!seen[c.key]){ seen[c.key]=1; o.push(c); } }); return o; };
   /* polynomial from coefficients, highest power first: [3,-4,5] → 3x² − 4x + 5 */
   var POW=['','x','x²','x³','x⁴'];
@@ -3208,7 +3208,7 @@ function makeSeq(PFX){
     if(geo){ a=ri(1,5); d=pick([2,3]); n=ri(3,5); f=function(k){ return a*Math.pow(d,k-1); }; }
     else { a=ri(-10,20); d=nz(-9,9); n=ri(6,20); if(Math.abs(d)<2) return null; f=function(k){ return a+d*(k-1); }; }
     var right=f(n); function V(v,why){ return C(num(v),{v:v},why); }
-    var cand= geo? [ V(a*Math.pow(d,n),'Use n − 1 = '+(n-1)+' as the exponent, not '+n+'.'), V(Math.pow(a*d,n-1),'Do the power first: '+d+sup(n-1)+', then multiply by '+a+'.'), V(a*d*(n-1),'(n − 1) is an exponent here, not something to multiply by.'), V(right*d,'Use n − 1 = '+(n-1)+' as the exponent.') ]
+    var cand= geo? [ V(a*Math.pow(d,n),'Use n − 1 = '+(n-1)+' as the exponent, not '+n+'.'), V(Math.pow(a*d,n-1),'Do the power first: '+d+sup(n-1)+', then multiply by '+a+'.'), V(a*d*(n-1),'(n − 1) is an exponent here, not something to multiply by.'), V(a*Math.pow(d,n-2),'One step short: the exponent is n − 1 = '+(n-1)+'.'), V(a+Math.pow(d,n-1),'Multiply '+a+' by '+d+sup(n-1)+'. Don’t add.') ]
       : [ V(a+d*n,'Use n − 1 = '+(n-1)+', not n.'), V(d+a*(n-1),'a = '+num(a)+' is the first term. d = '+num(d)+' multiplies (n − 1).'), V((a+d)*(n-1),'Multiply d by (n − 1) first, then add a.'), V(a-d*(n-1),'Check the sign of d.') ];
     return { topic:'Find a term', prompt:eq(fTxt(geo,a,d))+'. What is '+eq('f('+n+')')+'?', data:{}, check:function(v){ return v.v===right; },
       choices:K.out(V(right),cand),
@@ -3218,9 +3218,9 @@ function makeSeq(PFX){
     function val(v,n){ return v.g? v.a*Math.pow(v.d,n-1) : v.l? v.a+v.d*n : v.a+v.d*(n-1); }
     return { topic:'Write the formula', prompt:'Which formula fits '+eq(S.list)+'?', data:{},
       check:function(v){ for(var n=1;n<=4;n++) if(Math.abs(val(v,n)-t[n-1])>1e-9) return false; return true; },
-      choices:K.out(F(S.geo,a,d),[ S.geo? F(false,a,d,0,'It multiplies each time, so it’s geometric: a·r'+sup('n − 1')+'.') : F(true,a,Math.abs(d)<=3?Math.abs(d)+1:2,0,'It adds the same amount each time, so it’s arithmetic: a + d(n − 1).'),
-        S.geo? (d!==0.5&&a!==d&&a!==1? F(true,d,a,0,'The first term is '+num(a)+'. It multiplies by '+num(d)+'.') : F(true,a,2,0,'Each term is half the one before: r = ½.')) : (a!==d? F(false,d,a,0,'The first term is '+num(a)+'. It '+(d>0?'adds '+d:'subtracts '+(-d))+' each time.') : null),
-        S.geo? (d!==0.5? F(true,a*d,d,0,'At n = 1 this gives '+num(a*d)+'. The first term is '+num(a)+'.') : null) : F(false,a,d,1,'At n = 1 this gives '+num(a+d)+'. Use (n − 1) so n = 1 gives '+num(a)+'.'),
+      choices:K.out(F(S.geo,a,d),[ S.geo? F(false,a,d===0.5?t[1]-t[0]:d,0,'It multiplies each time, so it’s geometric: a·r'+sup('n − 1')+'.') : F(true,a,Math.abs(d)<=3?Math.abs(d)+1:2,0,'It adds the same amount each time, so it’s arithmetic: a + d(n − 1).'),
+        S.geo? (d===0.5? F(true,a,2,0,'Each term is half the one before: r = ½.') : a!==d&&a!==1? F(true,d,a,0,'The first term is '+num(a)+'. It multiplies by '+num(d)+'.') : F(true,a,d===3?2:3,0,'Divide a term by the one before it: '+num(t[1])+' ÷ '+num(t[0])+' = '+num(d)+'.')) : (a!==d? F(false,d,a,0,'The first term is '+num(a)+'. It '+(d>0?'adds '+d:'subtracts '+(-d))+' each time.') : null),
+        S.geo? F(true,a*d,d,0,'At n = 1 this gives '+num(a*d)+'. The first term is '+num(a)+'.') : F(false,a,d,1,'At n = 1 this gives '+num(a+d)+'. Use (n − 1) so n = 1 gives '+num(a)+'.'),
         !S.geo? F(false,a+d,d,0,'At n = 1 this gives '+num(a+d)+'. The first term is '+num(a)+'.') : null, !S.geo? F(false,a,-d,0,'Check the direction: it '+(d>0?'goes up':'goes down')+'.') : null ]),
       explain:(S.geo? 'It multiplies by '+(d===0.5?'½':num(d))+' each time, starting at '+num(a)+': ' : 'It '+(d>0?'adds ':'subtracts ')+Math.abs(d)+' each time, starting at '+num(a)+': ')+ans(eq(fTxt(S.geo,a,d))) }; }
   };
