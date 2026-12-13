@@ -316,7 +316,8 @@ function steer(b,dt){ var g=S.g, k=b.k; if(k!=='magnet'&&k!=='phantom'||b.vy>0&&
 
 function sting(){ var g=S.g; for(var i=0;i<T.stingRows;i++) pushRow(); g.shortT=T.shortSecs; fx('sting'); }
 function afterCard(r){ RES.push(r); S.cards++; var g=S.g; g.offer=null;
-  if(r.right>=2){ g.offer=r.spare?1:2; dropRows(r.spare?Math.max(0,T.winRows-1):T.winRows); } else if(r.right===0) sting();   /* 2 right = 1 of 3, saved by the spare = 1 of 2, 1 right = nothing, 0 = sting */
+  if(r.right>=2){ g.offer=r.spare?1:2; dropRows(r.spare?Math.max(0,T.winRows-1):T.winRows); } else if(r.right===0) sting();
+  else { g.half=(g.half||0)+1; if(g.half>=2){ g.half=0; g.offer=1; g.halfPick=1; } fx('half',{done:g.offer===1}); }   /* 12-13 play test: 1 right banks half a ball; two halves = pick 1 of 2 */   /* 2 right = 1 of 3, saved by the spare = 1 of 2, 1 right = nothing, 0 = sting */
   serve(true); }
 var KIT=SpitzKit.game({ ac:function(){ return RK?RK.ac():null; }, muted:function(){ return RK?RK.muted():true; }, voice:function(){}, confetti:'bb-confetti', toast:'bb-toast' });
 /* sound pass 12-13: game sounds come from bb_sound.js through RK.snd (120 ms no-stack gap, M mute, effects volume) */
@@ -341,8 +342,8 @@ window.__BBM=BBM;   /* test hook */
 var hud=RK.hud({ left:[ {id:'time',type:'num',label:'Time left',size:'big'}, {id:'mega',type:'bar',label:'Mega Ball',text:true} ],
                  right:[ {id:'score',type:'num',label:'Score',size:'big'}, {id:'combo',type:'num',label:'Combo',size:'big'}, {id:'card',type:'bar',label:'Level up',text:true} ], cols:true });
 var card=RK.card({ fast:!!(QS&&QS.set==='mult')||!QS, kinds:{
-  wall:{ title:'LEVEL UP!', safe:'The wall waits while you answer.', icon:'⚡', rewards:['The wall drops '+T.stingRows+' rows and your paddle shrinks for '+T.shortSecs+' s.','no reward this time','a new ball for your squad'],
-    done:function(r){ afterCard(r); if(S.g.offer) pick.open(1,S.g.offer===2?'Both right! Pick a ball for your squad.':'Saved by the spare! Pick 1 of 2.'); } } } });
+  wall:{ title:'LEVEL UP!', safe:'The wall waits while you answer.', icon:'⚡', rewards:['The wall drops '+T.stingRows+' rows and your paddle shrinks for '+T.shortSecs+' s.','half a squad ball (two halves = a pick)','a new ball for your squad'],
+    done:function(r){ afterCard(r); if(S.g.offer) pick.open(1,S.g.offer===2?'Both right! Pick a ball for your squad.':S.g.halfPick?'Two halves make a ball! Pick 1 of 2.':'Saved by the spare! Pick 1 of 2.'); S.g.halfPick=0; } } } });
 var pick=RK.pick({ title:'Ball squad', options:function(){ return upOptions(S.g&&S.g.offer===1?2:3).map(function(u){ var col=u.rgb?'rgb('+u.rgb+')':'#00F0FF'; return { id:u.id, name:u.name, desc:u.desc, icon:'<b style="display:inline-grid;place-items:center;width:84px;height:84px;border-radius:50%;border:5px solid '+col+';box-shadow:0 0 22px '+col+',inset 0 0 18px '+col+';font:400 46px/1 Russo One,Inter;color:#fff">'+u.icon+'</b>' }; }); },
   onPick:function(id){ applyUp(id); fx('pick',{id:id}); }, done:function(){ S.g.offer=null; save(); } });
 function openCard(){ save(); if(window.__BOT&&__BOT.card){ __BOT.card(); return; } card.open('wall'); }
@@ -390,6 +391,7 @@ function fx(kind,o){ o=o||{}; if(window.__BOT&&__BOT.fast) return; if(BB_FXSND[k
   else if(kind==='miss'){ RK.fx.pop(S.g.px,PADY-80,'Missed! Wall +1','bad'); RK.snd('miss'); }
   else if(kind==='overdrive'){ RK.fx.banner('OVERDRIVE!','double points, faster wall',{ms:1600}); }
   else if(kind==='height') RK.fx.pop(BX+BW+300,520,'+'+o.p+' wall held','good',{merge:false});
+  else if(kind==='half'){ RK.fx.banner(o.done?'Two halves = a new ball!':'Half a ball banked','',{kind:'good',ms:1100}); RK.snd(o.done?'capsule':'pick'); }
   else if(kind==='sting'){ RK.fx.banner('Wall +'+T.stingRows+', short paddle',T.shortSecs+' seconds',{kind:'bad',ms:1200}); }
   else if(kind==='pushback'){ RK.fx.banner('Wall pushed back!',o.n?o.n+' rows':'',{kind:'good',ms:1000}); }
   else if(kind==='capsule'){ RK.fx.pop(S.g.px,PADY-70,o.k==='split'?'Split!':o.k==='wide'?'Wide!':'Fire!','gold'); RK.snd('capsule'); }
@@ -530,7 +532,7 @@ function draw(){ var c=cv.begin(), now=performance.now()/1000;
   if(g.combo>J.combo&&!g.lvlT){ RK.fx.pop(g.px,PADY-110,'COMBO x'+g.combo+'!',g.combo>=4?'gold':'good'); RK.snd('combo'); RK.fx.shake(0.12+0.06*g.combo); if(g.combo>=5) burst(g.px,PADY-60,'255,230,0',14,380); } J.combo=g.combo;
   /* HUD */
   var m=Math.max(0,Math.ceil(g.left)), mega=g.megaReady?{f:1,text:'READY: Smash to fire'}:{f:g.mega,text:'glowing bricks fill it'};
-  hud.set({ time:Math.floor(m/60)+':'+('0'+m%60).slice(-2), mega:mega, score:S.score, combo:(g.dazeT>0?'x1 ('+Math.ceil(g.dazeT)+' s)':'x'+g.combo)+(g.od?' ×2':''), card:{f:g.lvlT>0?1:S.cards>=T.maxCards?1:xpNow(),text:g.lvlT>0?'LEVEL UP!':S.cards>=T.maxCards?'MAX':'Lv '+(S.cards+1)} });
+  hud.set({ time:Math.floor(m/60)+':'+('0'+m%60).slice(-2), mega:mega, score:S.score, combo:(g.dazeT>0?'x1 ('+Math.ceil(g.dazeT)+' s)':'x'+g.combo)+(g.od?' ×2':''), card:{f:g.lvlT>0?1:S.cards>=T.maxCards?1:xpNow(),text:g.lvlT>0?'LEVEL UP!':S.cards>=T.maxCards?'MAX':'Lv '+(S.cards+1)+(g.half?' · ½ ball':'')} });
   hud.flag('time','warn',g.od); hud.flag('card','hot',xpNow()>0.85||g.lvlT>0); hud.flag('combo','hot',g.combo>=4||g.od); hud.flag('combo','warn',g.dazeT>0); hud.flag('mega','hot',!!g.megaReady); }
 
 var acc=0, loop=RK.loop({ update:function(dt){ if(window.__AUTO&&S&&S.g) liveBits=__AUTO(S.g)|0; step(dt); if(S&&S.started&&!S.over&&S.g){ acc+=dt; if(acc>3){ acc=0; save(); } } }, draw:draw });
