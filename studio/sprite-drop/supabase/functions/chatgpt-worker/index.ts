@@ -17,7 +17,7 @@ import { pixelize, verifyGrid } from './pixel.ts'
 import { OpenAIError, classify, candidates, imageCost, textCost, type Priority, type Rates } from './models.ts'
 
 const OPENAI_KEY = Deno.env.get('OPENAI_API_KEY') || ''
-const MODEL = Deno.env.get('OPENAI_MODEL') || 'gpt-5'
+const MODEL = Deno.env.get('OPENAI_MODEL') || 'gpt-6.2-sol' // gpt-5 was shut down 2026-12-11; OpenAI's listed replacement
 const IMAGE_MODEL_ENV = Deno.env.get('OPENAI_IMAGE_MODEL') || '' // optional override; normally the settings row picks
 const MAX_IMAGE_ATTEMPTS = 3 // per picture, all models together; a paid generation is never retried in a loop
 const MAX_IMAGES = 3 // pictures per turn
