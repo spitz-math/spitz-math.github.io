@@ -14,6 +14,7 @@ It sits on top of `games/kit.js` and does not replace or change it. kit.js still
 | `new_game.py` | Starts a remake: copies the starter with your name, prefix and save key. |
 | `build_mult.py` | Builds Kody's self-contained `_mult` test copy from a kit game page. |
 | `look.html`, `look_sheet.js`, `looks/example.json` | The look test: the kit's screens in a game's colours and fonts, before any gameplay code. |
+| `animkit.js`, `animkit_demo.html`, `animkit.test.js` | Plays an Animation Studio animation (approved on spitz.dev's Art page) in a game: sequences, events (ball_release, land...), points and gear that rides a point until the release frame, then hands its launch to the game. Swap gear with `setGear` (no new sheet). `node games/new/remake_kit/animkit.test.js` (8 tests on the approved Hoop Buds jump shot). |
 | `devkit.js` | Test copies only: T opens a tuning panel, G flags a moment with an exact replay. Switches itself off on spitzmath.com. |
 | `tools/qa/adapters/remake_kit.js` | The Gameplay checks for it (13 tests). |
 | `tools/qa/adapters/_mathrule.js` | The math rule as a ready test: six bots, five promises. Any game's adapter plugs in. |
