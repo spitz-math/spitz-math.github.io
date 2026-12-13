@@ -895,15 +895,15 @@ function paintStreet(T3,canvasTex,toon){ var g=new T3.Group(), INK=toon?'#140b20
   var neonM=plane(fw,fh,neon,0,fh/2,fz+0.05,{ blending:T3.AdditiveBlending }); neonM.rotation.x=-CAM_PITCH*0.6; anim.push(function(t){ neonM.material.opacity=REDUCE?0.9:0.78+0.22*Math.sin(t*1.7); });
   /* look C: the painted block (Sprite Drop 5f81ca77, approved) replaces the code-drawn one: 10 m tall, repeated 3 times side by side */
   if(LK.streetArt){ var sim=new Image(); sim.onload=function(){ var tx=new T3.Texture(sim); tx.colorSpace=T3.SRGBColorSpace; tx.wrapS=T3.RepeatWrapping; tx.anisotropy=8; tx.repeat.set(3,1); tx.needsUpdate=true;
-      var ph=STREET_ART.h, tw=ph*sim.width/sim.height, pm=plane(tw*3,ph,tx,0,ph/2,fz); pm.rotation.x=-CAM_PITCH*0.6; fm.visible=false; neonM.visible=false; }; sim.src=STREET_ART.src; }
+      var ph=STREET_ART.h, tw=ph*sim.width/sim.height, pm=plane(tw*3,ph,tx,0,ph/2,fz,{ color:STREET_ART.tint }); pm.rotation.x=-CAM_PITCH*0.6; fm.visible=false; neonM.visible=false; }; sim.src=STREET_ART.src; }
   /* 2. street lights on the near sidewalk: painted poles with a soft glow and a pool of light on the ground */
   var lampTex=canvasTex(128,512,function(c,w,h){ c.beginPath(); c.moveTo(60,h); c.lineTo(60,70); c.quadraticCurveTo(60,30,96,30); c.strokeStyle=INK; c.lineWidth=16; c.stroke(); c.strokeStyle=toon?'#4b5a8a':'#3b4260'; c.lineWidth=9; c.stroke();
       c.beginPath(); c.ellipse(98,40,26,12,0,0,Math.PI*2); c.fillStyle=toon?'#fff1b8':'#ffe7a8'; c.fill(); ol(c,5); c.fillStyle=INK; c.fillRect(48,h-30,24,30); });
   var glowTex=canvasTex(256,256,function(c,w,h){ var gr=c.createRadialGradient(w/2,h/2,0,w/2,h/2,w/2); gr.addColorStop(0,'rgba(255,220,150,.75)'); gr.addColorStop(0.35,'rgba(255,190,110,.22)'); gr.addColorStop(1,'rgba(255,170,90,0)'); c.fillStyle=gr; c.fillRect(0,0,w,h); });
   for(var lx=-30;lx<=30;lx+=15){ plane(1.6,6.4,lampTex,lx,3.2,-HW-4.6); var gl=plane(4.2,4.2,glowTex,lx+0.55,6.0,-HW-4.5,{ blending:T3.AdditiveBlending });
-    var pool=new T3.Mesh(new T3.CircleGeometry(4.5,32),mat(glowTex,{ blending:T3.AdditiveBlending, opacity:toon?0.35:0.5 })); pool.rotation.x=-Math.PI/2; pool.position.set(lx+0.6,0.02,-HW-3.2); g.add(pool); }
+    var pool=new T3.Mesh(new T3.CircleGeometry(4.5,32),mat(glowTex,{ blending:T3.AdditiveBlending, opacity:toon?(LK.streetArt?0.16:0.35):0.5 })); pool.rotation.x=-Math.PI/2; pool.position.set(lx+0.6,0.02,-HW-3.2); g.add(pool); }
   /* 3. the fence: painted chain-link, posts and top rail with ink outlines, a banner tied on, a few torn spots */
-  var fenceTex=canvasTex(2048,240,function(c,w,h){ c.strokeStyle=toon?'rgba(225,230,245,.75)':'rgba(200,206,220,.42)'; c.lineWidth=toon?2.5:2;
+  var fenceTex=canvasTex(2048,240,function(c,w,h){ c.strokeStyle=toon?(LK.streetArt?'rgba(205,212,235,.38)':'rgba(225,230,245,.75)'):'rgba(200,206,220,.42)'; c.lineWidth=toon?2.5:2;
       for(var i=-h;i<w;i+=22){ c.beginPath(); c.moveTo(i,10); c.lineTo(i+h,h); c.stroke(); c.beginPath(); c.moveTo(i+h,10); c.lineTo(i,h); c.stroke(); }
       c.globalCompositeOperation='destination-out'; for(var t=0;t<3;t++){ c.beginPath(); c.ellipse(R(100,w-100),R(80,200),R(20,40),R(30,60),R(0,3),0,Math.PI*2); c.fill(); } c.globalCompositeOperation='source-over';
       for(var p=0;p<=w;p+=w/8){ c.beginPath(); c.rect(p-6,4,12,h-4); c.fillStyle=toon?'#5b6a9a':'#454c66'; c.fill(); ol(c,toon?4:2.5); }
@@ -914,8 +914,8 @@ function paintStreet(T3,canvasTex,toon){ var g=new T3.Group(), INK=toon?'#140b20
   plane(36,4.2,fenceTex,0,2.1,-HW-2.2);
   [-1,1].forEach(function(sd){ var m=plane(19,4.2,fenceTex,sd*(HL+3.2),2.1,-1.5); m.rotation.y=Math.PI/2; });
   /* 4. near sidewalk painted, the road painted (cracks, patches, crosswalk) */
-  var walkTex=canvasTex(2048,96,function(c,w,h){ c.fillStyle=toon?'#c9c2da':'#7f7a88'; c.fillRect(0,0,w,h); c.strokeStyle=toon?'#8f88a8':'rgba(0,0,0,.25)'; c.lineWidth=3; for(var x=0;x<w;x+=64){ c.beginPath(); c.moveTo(x,0); c.lineTo(x,h); c.stroke(); }
-      c.fillStyle=toon?'#e8e2f2':'rgba(255,255,255,.18)'; c.fillRect(0,h-10,w,10); });
+  var walkTex=canvasTex(2048,96,function(c,w,h){ var calm=LK.streetArt; c.fillStyle=toon?(calm?'#7c7796':'#c9c2da'):'#7f7a88'; c.fillRect(0,0,w,h); c.strokeStyle=toon?(calm?'#5f5a7a':'#8f88a8'):'rgba(0,0,0,.25)'; c.lineWidth=3; for(var x=0;x<w;x+=64){ c.beginPath(); c.moveTo(x,0); c.lineTo(x,h); c.stroke(); }
+      c.fillStyle=toon?(calm?'#9d98b6':'#e8e2f2'):'rgba(255,255,255,.18)'; c.fillRect(0,h-10,w,10); });
   var walk=new T3.Mesh(new T3.PlaneGeometry(120,3),mat(walkTex,{ transparent:false, depthWrite:true })); walk.rotation.x=-Math.PI/2; walk.position.set(0,0.006,-HW-3.8); g.add(walk);
   var roadTex=canvasTex(2048,160,function(c,w,h){ c.fillStyle=toon?'#3a3550':'#2a2830'; c.fillRect(0,0,w,h);
       for(var i=0;i<30;i++){ c.fillStyle=rr()<0.5?'rgba(255,255,255,.04)':'rgba(0,0,0,.12)'; c.beginPath(); c.ellipse(R(0,w),R(0,h),R(30,120),R(6,20),0,0,Math.PI*2); c.fill(); }
@@ -998,7 +998,7 @@ var ART={ src:'art/hero_bobble.webp', k:1.95/329,
      are drawn again IN FRONT of the ball (a hand mask), so the middle of the ball always shows (about 70-80% visible) */
   grip:0.72, gripPoses:[8,9,12,13,15] };
 var BALL_ART={ src:'art/ball_v3.webp' };   /* painted ball, Sprite Drop d94c9e29 (task 0bbe883b, approved) */
-var STREET_ART={ src:'art/street_v3.webp', h:8.5 };   /* painted block across the road, Sprite Drop 5f81ca77 (task 0788ca69, approved) */
+var STREET_ART={ src:'art/street_v3.webp', h:8.5, tint:'#8d88b4' };   /* tint: dims and cools the block so it sits back behind the play (Kody: too busy) */   /* painted block across the road, Sprite Drop 5f81ca77 (task 0788ca69, approved) */
 /* painted hoop set, Sprite Drop cebed64c (task 471169e5, approved): one atlas, [x, y, w, h] per piece. rim/swish: the rim's centre line is row 60,
    the rim's outer edge spans x 11-349 of the piece. pole: shaft centre x 110, arm tip centre (419, 34), base bottom row 997. */
 var HOOP_ART={ src:'art/hoop_v3.webp', board:[0,0,587,419], rim:[0,422,360,391], swish:[362,422,394,296], pole:[766,0,424,1002] };
