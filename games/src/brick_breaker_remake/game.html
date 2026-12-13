@@ -238,7 +238,7 @@ function moveBall(b,dt){ var g=S.g;
     b.vx=Math.sin(ang)*sp; b.vy=-Math.cos(ang)*sp; b.y=PADY-BR; }
   /* never let the ball run flat */
   var s=Math.hypot(b.vx,b.vy)||1; if(Math.abs(b.vy)<s*0.3){ b.vy=(b.vy<0?-1:1)*s*0.3; b.vx=(b.vx<0?-1:1)*Math.sqrt(s*s-b.vy*b.vy); } }
-function capsule(k){ var g=S.g; fx('capsule',{k:k});
+function capsule(k){ var g=S.g; fx('capsule',{k:k}); if(k==='split'&&!g.splitTold){ g.splitTold=1; RK.fx.banner('Keep ANY white ball alive!','',{kind:'good',ms:1600}); }
   if(k==='wide') g.wideT=10; else if(k==='fire') g.balls.forEach(function(b){ b.hot=5; });
   else if(k==='split'){ var src=g.balls.filter(function(b){ return !b.held; })[0]; if(src&&g.balls.length<5){ [-0.5,0.5].forEach(function(a){ var nb=JSON.parse(JSON.stringify(src)), sp=Math.hypot(src.vx,src.vy), an=Math.atan2(src.vx,-src.vy)+a; nb.vx=Math.sin(an)*sp; nb.vy=-Math.abs(Math.cos(an)*sp); g.balls.push(nb); }); } } }
 
@@ -317,7 +317,9 @@ function steer(b,dt){ var g=S.g, k=b.k; if(k!=='magnet'&&k!=='phantom'||b.vy>0&&
 function sting(){ var g=S.g; for(var i=0;i<T.stingRows;i++) pushRow(); g.shortT=T.shortSecs; fx('sting'); }
 function afterCard(r){ RES.push(r); S.cards++; var g=S.g; g.offer=null;
   if(r.right>=2){ g.offer=r.spare?1:2; dropRows(r.spare?Math.max(0,T.winRows-1):T.winRows); } else if(r.right===0) sting();
-  else { g.half=(g.half||0)+1; if(g.half>=2){ g.half=0; g.offer=1; g.halfPick=1; } fx('half',{done:g.offer===1}); }   /* 12-13 play test: 1 right banks half a ball; two halves = pick 1 of 2 */   /* 2 right = 1 of 3, saved by the spare = 1 of 2, 1 right = nothing, 0 = sting */
+  else { g.half=(g.half||0)+1; if(g.half>=2){ g.half=0; g.offer=1; g.halfPick=1; fx('half',{done:1}); }
+    else if(S.cards>=T.maxCards){ g.half=0; g.mega=1; if(!g.megaReady){ g.megaReady=1; } fx('halflast'); }   /* 12-13 retest: a half ball on the last card can't be finished, so it fills the Mega Ball instead */
+    else fx('half',{done:0}); }   /* 12-13 play test: 1 right banks half a ball; two halves = pick 1 of 2 */   /* 2 right = 1 of 3, saved by the spare = 1 of 2, 1 right = nothing, 0 = sting */
   serve(true); }
 var KIT=SpitzKit.game({ ac:function(){ return RK?RK.ac():null; }, muted:function(){ return RK?RK.muted():true; }, voice:function(){}, confetti:'bb-confetti', toast:'bb-toast' });
 /* sound pass 12-13: game sounds come from bb_sound.js through RK.snd (120 ms no-stack gap, M mute, effects volume) */
@@ -388,10 +390,11 @@ function fx(kind,o){ o=o||{}; if(window.__BOT&&__BOT.fast) return; if(BB_FXSND[k
   else if(kind==='megaready') RK.fx.banner('Mega Ball ready','Smash to fire it',{limit:3,ms:1100});
   else if(kind==='push'){ RK.fx.shake(0.12); }
   else if(kind==='crush'){ RK.fx.banner('CRUSHED!',(S.g.lostPts?'−'+S.g.lostPts.toLocaleString('en-US')+' points, ':'')+'combo stuck at x1 for '+T.crushDaze+' s',{kind:'bad',ms:1100}); RK.fx.shake(0.7); RK.fx.stop(90); RK.snd('crush'); }
-  else if(kind==='miss'){ RK.fx.pop(S.g.px,PADY-80,'Missed! Wall +1','bad'); RK.snd('miss'); }
+  else if(kind==='miss'){ RK.fx.pop(BX+BW/2,PADY-80,S.g.safeT>0?'Missed! Wall protected':'Missed! Wall +1','bad'); RK.snd('miss'); }
   else if(kind==='overdrive'){ RK.fx.banner('OVERDRIVE!','double points, faster wall',{ms:1600}); }
   else if(kind==='height') RK.fx.pop(BX+BW+300,520,'+'+o.p+' wall held','good',{merge:false});
-  else if(kind==='half'){ RK.fx.banner(o.done?'Two halves = a new ball!':'Half a ball banked','',{kind:'good',ms:1100}); RK.snd(o.done?'capsule':'pick'); }
+  else if(kind==='half'){ RK.fx.banner(o.done?'Two halves = a new ball!':'Half a ball!','One more half = a new squad ball',{kind:'good',ms:o.done?1100:1500}); RK.snd(o.done?'capsule':'pick'); }
+  else if(kind==='halflast'){ RK.fx.banner('Last half ball','Mega Ball charged!',{kind:'good',ms:1400}); RK.snd('megaready'); }
   else if(kind==='sting'){ RK.fx.banner('Wall +'+T.stingRows+', short paddle',T.shortSecs+' seconds',{kind:'bad',ms:1200}); }
   else if(kind==='pushback'){ RK.fx.banner('Wall pushed back!',o.n?o.n+' rows':'',{kind:'good',ms:1000}); }
   else if(kind==='capsule'){ RK.fx.pop(S.g.px,PADY-70,o.k==='split'?'Split!':o.k==='wide'?'Wide!':'Fire!','gold'); RK.snd('capsule'); }
@@ -411,7 +414,8 @@ function fx(kind,o){ o=o||{}; if(window.__BOT&&__BOT.fast) return; if(BB_FXSND[k
 /* ======================= DRAW ======================= */
 var bolts=[];
 function drawSquad(c,g){ var ks=Object.keys(g.up).filter(function(k){ return KINDS[k]; }), x=BX+BW+70, y=690; if(!ks.length) return;
-  c.save(); c.font='30px "Russo One"'; c.textAlign='left'; c.textBaseline='middle'; c.fillStyle='#C9D9FF'; c.fillText('Your balls',x,y-50);
+  c.save(); c.fillStyle='rgba(4,3,12,0.62)'; rr(c,x-22,y-90,500,ks.length*72+118,18); c.fill();   /* 12-13 retest: dark backing so the grid doesn't run through the list */
+  c.font='30px "Russo One"'; c.textAlign='left'; c.textBaseline='middle'; c.fillStyle='#C9D9FF'; c.fillText('Your balls',x,y-50);
   ks.forEach(function(k,i){ var K=KINDS[k], yy=y+i*72, lv=g.up[k], docked=g.dock.some(function(d){ return d.k===k; });
     c.fillStyle='rgba('+K.rgb+','+(docked?0.35:1)+')'; c.shadowColor='rgb('+K.rgb+')'; c.shadowBlur=docked?0:12; c.beginPath(); c.arc(x+22,yy,20,0,7); c.fill(); c.shadowBlur=0;
     c.fillStyle='#fff'; c.font='30px "Russo One"'; c.fillText(K.name,x+56,yy-8);
@@ -420,6 +424,7 @@ function drawSquad(c,g){ var ks=Object.keys(g.up).filter(function(k){ return KIN
   var ev=EVO.filter(function(e){ return g.up[e.a]&&g.up[e.b]; })[0], half=EVO.filter(function(e){ return (g.up[e.a]||g.up[e.b])&&!(g.up[e.a]&&g.up[e.b]); })[0], line='';
   if(ev) line=(g.up[ev.a]>=2&&g.up[ev.b]>=2)?(S.cards>=T.maxCards?'Evolving now!':'Ready to evolve at the next level-up!'):KINDS[ev.a].name+' + '+KINDS[ev.b].name+': both Lv 2 = '+KINDS[ev.k].name;
   else if(half){ var have=g.up[half.a]?half.a:half.b, need=have===half.a?half.b:half.a; line='Find '+KINDS[need].name+' to make '+KINDS[half.k].name+'!'; }
+  if(S.cards>=T.maxCards&&!S.pick&&!(ev&&g.up[ev.a]>=2&&g.up[ev.b]>=2)) line='Squad complete!';   /* 12-13 retest: no more cards, so no more "find X" hints */
   if(line){ c.font='24px Inter, sans-serif'; c.fillStyle='#FFE600'; c.fillText(line,x,y+ks.length*72+4); }
   c.restore(); }
 function cellC(ri,ci){ var g=S.g, r=g.rows[ri]; return r?[cellX(r,ci)+BRW/2,rowY(ri)+BRH/2]:null; }
@@ -525,7 +530,11 @@ function draw(){ var c=cv.begin(), now=performance.now()/1000;
   if(rd.length){ rd.forEach(function(d,i){ var K=KINDS[d.k], bx=g.px+(i-(rd.length-1)/2)*30; c.fillStyle='rgb('+K.rgb+')'; c.beginPath(); c.arc(bx,PADY-BR-2,BR*0.9,0,7); c.fill(); });
     if(!g.balls.some(function(b){ return b.held; })){ var bl=reduce?1:0.6+0.4*Math.sin(now*6); c.font='26px "Russo One"'; c.textAlign='center'; c.fillStyle='rgba(255,230,0,'+bl+')'; c.fillText('Space: send your squad back out!',BX+BW/2,DANGER+50); } }
   if(S.smashes<2&&(g.teachN||0)<6&&!g.lock){ var cb=g.balls.filter(function(b){ return !b.k&&!b.mini&&!b.held&&b.vy>0; })[0];
-    if(cb){ var tt=(PADY-BR-cb.y)/cb.vy; if(tt<=0.45){ var on=tt<=T.smashWin; c.font=(on?'40px':'28px')+' "Russo One"'; c.textAlign='center'; c.fillStyle=on?'#FFE600':'rgba(201,217,255,0.8)'; c.fillText(on?'SPACE NOW!':'Get ready to SMASH...',g.px,PADY-70); } } }
+    if(cb){ var tt=(PADY-BR-cb.y)/cb.vy, hx=cb.x+cb.vx*Math.max(0,tt), far=Math.abs(hx-g.px)-paddleW()/2-BR;
+      /* 12-13 retest: only when the ball is still coming and the paddle is under it (or can get there); text kept inside the board, below CRUSH LINE */
+      if(tt>0&&tt<=0.45&&hx>BX&&hx<BX+BW&&far<=T.paddleV*tt){ var on=tt<=T.smashWin&&far<=6, msg=on?'SPACE NOW!':far>6?'Get under the ball!':'Get ready to SMASH...';
+        c.font=(on?'40px':'28px')+' "Russo One"'; c.textAlign='center'; c.textBaseline='alphabetic'; var hw=c.measureText(msg).width/2+16, tx=Math.max(BX+hw,Math.min(BX+BW-hw,g.px));
+        c.fillStyle=on?'#FFE600':'rgba(201,217,255,0.85)'; c.fillText(msg,tx,PADY-36); } } }
   if(g.balls.some(function(b){ return b.held; })){ c.font='26px "Russo One"'; c.textAlign='center'; c.fillStyle='rgba(201,217,255,0.9)'; c.fillText('Space to launch',BX+BW/2,DANGER+50); }
   c.restore();
   drawSquad(c,g);
