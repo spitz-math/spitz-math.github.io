@@ -782,6 +782,13 @@ function initGfx(){ if(GX||!window.THREE) return; var T3=window.THREE;
       c.fillStyle='rgba(255,246,220,0.92)'; c.beginPath(); c.ellipse(cx-R*0.42,cy-R*0.46,R*0.2,R*0.11,-Math.PI/4,0,Math.PI*2); c.fill();
       c.strokeStyle='#141018'; c.lineWidth=9; c.beginPath(); c.arc(cx,cy,R,0,Math.PI*2); c.stroke(); } });
   ballAtlas.repeat.set(1/8,1/2); ballAtlas.magFilter=T3.LinearFilter;
+  /* V3 looks: the painted ball (ChatGPT, art/ball_v3.webp = shading | seams | squash, 256 px cells). The light layer stays put;
+     only the seam layer turns between the 16 frames, clipped inside the outline. Until it loads the code ball shows. */
+  if(LK.ballArt){ var bim=new Image(); bim.onload=function(){ var cv=ballAtlas.image, c=cv.getContext('2d'), s=58.5/121, d=256*s;
+      for(var f=0;f<BALL_FR;f++){ var cx=(f%8)*128+64, cy=Math.floor(f/8)*128+64; c.clearRect(cx-64,cy-64,128,128);
+        c.drawImage(bim,0,0,256,256,cx-d/2,cy-d/2,d,d);
+        c.save(); c.beginPath(); c.arc(cx,cy,54.5,0,Math.PI*2); c.clip(); c.translate(cx,cy); c.rotate(f/BALL_FR*Math.PI*2); c.drawImage(bim,256,0,256,256,-d/2,-d/2,d,d); c.restore(); }
+      ballAtlas.needsUpdate=true; }; bim.src=BALL_ART.src; }
   var BALL_MAT=new T3.MeshBasicMaterial({ map:ballAtlas, alphaTest:0.5, side:T3.DoubleSide });
   var ballMesh=new T3.Mesh(new T3.PlaneGeometry(1,1),BALL_MAT); ballMesh.renderOrder=2; scene.add(ballMesh);
   var ballBlob=new T3.Mesh(new T3.CircleGeometry(0.5,20),new T3.MeshBasicMaterial({ color:'#000', transparent:true, opacity:0.3, depthWrite:false })); ballBlob.rotation.x=-Math.PI/2; scene.add(ballBlob);
@@ -967,6 +974,7 @@ var ART={ src:'art/hero_bobble.webp', k:1.95/329,
   /* poses where the fingertips wrap over the ball's edge: the painted pixels in a ring from grip x ball radius out to the rim of the ball
      are drawn again IN FRONT of the ball (a hand mask), so the middle of the ball always shows (about 70-80% visible) */
   grip:0.72, gripPoses:[8,9,12,13,15] };
+var BALL_ART={ src:'art/ball_v3.webp' };   /* painted ball, Sprite Drop b676306b (stand-in until the redraw 0bbe883b) */
 var POSE={ ready:0, run:1, reach:2, drib:7, shoot:8, dunk:9, block:10, down:11, gather:12, load:13, follow:14, windup:15, slam:16 };
 /* the pictures face the camera, which looks down about 20 degrees: "up the picture" is up and a little away from the camera */
 var CAM_UP={ y:Math.cos(CAM_PITCH), z:-Math.sin(CAM_PITCH) };
