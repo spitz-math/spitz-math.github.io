@@ -3342,6 +3342,268 @@ function makeLit(PFX){
   };
   return { build:K.builder(GEN) }; }
 
+function g8Kit(PFX){
+  /* Shared picture helpers for the 8th grade sets added 2026-12-13 (pyth, vol, real, angle). Pictures are drawn white (data-light). */
+  var K=algKit(PFX), FONT=' font-family="Inter,sans-serif" font-weight="800"';
+  K.card=function(body,label){ return '<svg class="'+PFX+'-graph" width="380" height="380" viewBox="0 0 380 380" data-light="1" role="img" aria-label="'+label+'"><rect x="0" y="0" width="380" height="380" rx="14" fill="#FFFFFF"/>'+body+'</svg>'; };
+  K.txt=function(x,y,s,size,fill,anchor){ return '<text x="'+(+x).toFixed(1)+'" y="'+(+y).toFixed(1)+'" text-anchor="'+(anchor||'middle')+'" font-size="'+(size||28)+'" fill="'+(fill||'#1C2130')+'"'+FONT+'>'+s+'</text>'; };
+  K.ln=function(a,b,stroke,w,dash){ return '<line x1="'+a[0].toFixed(1)+'" y1="'+a[1].toFixed(1)+'" x2="'+b[0].toFixed(1)+'" y2="'+b[1].toFixed(1)+'" stroke="'+(stroke||'#1C2130')+'" stroke-width="'+(w||4)+'"'+(dash?' stroke-dasharray="10 8"':'')+' stroke-linecap="round"/>'; };
+  K.poly2=function(pts,fill,stroke){ return '<polygon points="'+pts.map(function(p){ return p[0].toFixed(1)+','+p[1].toFixed(1); }).join(' ')+'" fill="'+(fill||'#DCEBFF')+'" stroke="'+(stroke||'#1C2130')+'" stroke-width="4" stroke-linejoin="round"/>'; };
+  K.unit=function(v){ var l=Math.hypot(v[0],v[1])||1; return [v[0]/l,v[1]/l]; };
+  K.deg=function(n){ return n+'°'; };
+  return K; }
+
+function makePyth(PFX){
+/* ================= QUESTION GENERATOR: the Pythagorean theorem (2026-12-13, TEKS 8.7C, 8.7D, 8.6C) =================
+Find the hypotenuse, find a leg, pick the side lengths that make a right triangle, and the distance between two points on a grid.
+Wrong choices: adding the legs, stopping at c² (no square root), adding when it should subtract, a miscounted leg. */
+var K=g8Kit(PFX), C=K.C, pick=K.pick, ri=K.ri, sup=K.sup, ans=K.ans;
+var TRIPLES=[[3,4,5],[6,8,10],[5,12,13],[8,15,17],[9,12,15],[7,24,25],[12,16,20],[15,20,25],[10,24,26],[20,21,29],[12,35,37],[9,40,41]];
+function V(n,why){ return C(''+n,{n:n},why); }
+/* right triangle picture: right angle bottom left, labels on each side */
+function tri(h,v,labH,labV,labC){ var s=Math.min(270/h,250/v), W=h*s, H=v*s, x0=(380-W)/2+10, y0=(380+H)/2;
+  var A=[x0,y0], B=[x0+W,y0], Cc=[x0,y0-H], b='';
+  b+=K.poly2([A,B,Cc]);
+  b+='<path d="M'+(x0+20)+' '+y0+' V'+(y0-20)+' H'+x0+'" fill="none" stroke="#1C2130" stroke-width="3"/>';
+  b+=K.txt(x0+W/2,y0+34,labH,28);
+  b+=K.txt(x0-12,y0-H/2+10,labV,28,null,'end');
+  var n=K.unit([H,-W]); b+=K.txt(x0+W/2+n[0]*22,y0-H/2+n[1]*22+10,labC,28,'#C81E1E','start');
+  return K.card(b,'Right triangle with legs '+labH+' and '+labV+' and hypotenuse '+labC); }
+function sides(){ var t=pick(TRIPLES), flip=Math.random()<0.5; return { a:flip?t[1]:t[0], b:flip?t[0]:t[1], c:t[2] }; }
+function sqrtTxt(n){ var r=Math.round(Math.sqrt(n)); return r*r===n? ''+r : '√'+n; }
+var GEN={
+pyHyp:function(){ var T=sides(), a=T.a, b=T.b, c=T.c;
+  return { topic:'Find the hypotenuse', prompt:'Find the hypotenuse.', visual:tri(a,b,''+a,''+b,'x'), data:{}, check:function(v){ return v.n===c; },
+    choices:K.out(V(c),[ V(a+b,'Don’t add the legs. Square them: '+a+sup(2)+' + '+b+sup(2)+' = '+(c*c)+', then √'+(c*c)+' = '+c+'.'),
+      V(c*c,'That’s x'+sup(2)+'. Take the square root: √'+(c*c)+' = '+c+'.'),
+      V(Math.abs(b-a)||c+1,'The hypotenuse is the longest side: '+a+sup(2)+' + '+b+sup(2)+' = '+(c*c)+'.'),
+      V(c+1,'Check: '+a+sup(2)+' + '+b+sup(2)+' = '+(c*c)+', and √'+(c*c)+' = '+c+'.') ]),
+    explain:a+sup(2)+' + '+b+sup(2)+' = '+(a*a)+' + '+(b*b)+' = '+(c*c)+', so x = √'+(c*c)+' = '+ans(''+c)+'.' }; },
+pyLeg:function(){ var T=sides(), a=T.a, b=T.b, c=T.c, plusRoot=Math.round(Math.sqrt(c*c+a*a));
+  return { topic:'Find a leg', prompt:'Find the missing leg.', visual:tri(a,b,''+a,'x',''+c), data:{}, check:function(v){ return v.n===b; },
+    choices:K.out(V(b),[ V(c-a,'Don’t subtract the sides. Subtract the squares: '+c+sup(2)+' − '+a+sup(2)+' = '+(b*b)+'.'),
+      V(b*b,'That’s x'+sup(2)+'. Take the square root: √'+(b*b)+' = '+b+'.'),
+      V(plusRoot,'The hypotenuse is the longest side, so subtract: '+c+sup(2)+' − '+a+sup(2)+' = '+(b*b)+'.'),
+      V(c+a,'The leg is shorter than the hypotenuse: '+c+sup(2)+' − '+a+sup(2)+' = '+(b*b)+'.') ]),
+    explain:c+sup(2)+' − '+a+sup(2)+' = '+(c*c)+' − '+(a*a)+' = '+(b*b)+', so x = √'+(b*b)+' = '+ans(''+b)+'.' }; },
+pyRight:function(){ var t=pick(TRIPLES), a=t[0], b=t[1], c=t[2];
+  function S(x,y,z,why){ return C(x+', '+y+', '+z,{s:[x,y,z]},why); }
+  function chk(x,y,z){ return x+sup(2)+' + '+y+sup(2)+' = '+(x*x+y*y)+', but '+z+sup(2)+' = '+(z*z)+'.'; }
+  var u=pick(TRIPLES.filter(function(q){ return q!==t; }));
+  return { topic:'Is it a right triangle?', prompt:'Which side lengths make a right triangle?', data:{},
+    check:function(v){ var s=v.s; return s[0]*s[0]+s[1]*s[1]===s[2]*s[2]; },
+    choices:K.out(S(a,b,c),[ S(a,b,c+1,chk(a,b,c+1)), S(a,b,a+b,'Add the squares, not the sides: '+chk(a,b,a+b)), S(u[0]+1,u[1],u[2],chk(u[0]+1,u[1],u[2])),
+      S(u[0],u[1]+1,u[2]+1,chk(u[0],u[1]+1,u[2]+1)) ]),
+    explain:'Check a'+sup(2)+' + b'+sup(2)+' = c'+sup(2)+' with the longest side as c: '+a+sup(2)+' + '+b+sup(2)+' = '+(c*c)+' = '+c+sup(2)+'. '+ans(a+', '+b+', '+c) }; },
+pyDist:function(){ var dx, dy;
+  if(Math.random()<0.5){ var t=pick([[3,4],[4,3],[6,8],[8,6]]); dx=t[0]; dy=t[1]; } else { dx=ri(1,7); dy=ri(1,7); if(dx===dy) return null; }
+  if(dx>10||dy>10) return null;
+  var x1=ri(-6,6-dx), y1=ri(-6,6-dy), sx=Math.random()<0.5, x2=x1+dx, y2=y1+dy; if(sx){ var tmp=y1; y1=y2; y2=tmp; }
+  var d2=dx*dx+dy*dy;
+  function D(txt,sq,why){ return C(txt,{d2:sq},why); }
+  var vis=K.grid(function(X,Y){ var h='<line x1="'+X(x1)+'" y1="'+Y(y1)+'" x2="'+X(x2)+'" y2="'+Y(y1)+'" stroke="#9BA5B8" stroke-width="3" stroke-dasharray="8 6"/>'+
+      '<line x1="'+X(x2)+'" y1="'+Y(y1)+'" x2="'+X(x2)+'" y2="'+Y(y2)+'" stroke="#9BA5B8" stroke-width="3" stroke-dasharray="8 6"/>'+
+      '<line x1="'+X(x1)+'" y1="'+Y(y1)+'" x2="'+X(x2)+'" y2="'+Y(y2)+'" stroke="#FF4B4B" stroke-width="5"/>';
+    [[x1,y1],[x2,y2]].forEach(function(p){ h+='<circle cx="'+X(p[0])+'" cy="'+Y(p[1])+'" r="9" fill="#FF4B4B" stroke="#fff" stroke-width="3"/>'; });
+    return h; },'Two points on a grid joined by a red segment');
+  return { topic:'Distance on a grid', prompt:'How long is the red segment?', visual:vis, data:{}, check:function(v){ return v.d2===d2; },
+    choices:K.out(D(sqrtTxt(d2),d2),[ D(''+(dx+dy),(dx+dy)*(dx+dy),'Use a'+sup(2)+' + b'+sup(2)+' = c'+sup(2)+': '+dx+sup(2)+' + '+dy+sup(2)+' = '+d2+'.'),
+      D(''+d2,d2*d2,'That’s c'+sup(2)+'. Take the square root of '+d2+'.'),
+      D(sqrtTxt((dx+1)*(dx+1)+dy*dy),(dx+1)*(dx+1)+dy*dy,'Count the squares again: the legs are '+dx+' and '+dy+'.'),
+      D(sqrtTxt(Math.abs(dx*dx-dy*dy)),Math.abs(dx*dx-dy*dy),'Add the squares, don’t subtract: '+dx+sup(2)+' + '+dy+sup(2)+' = '+d2+'.') ]),
+    explain:'The legs are '+dx+' and '+dy+': '+dx+sup(2)+' + '+dy+sup(2)+' = '+d2+', so the length is '+ans(sqrtTxt(d2))+'.' }; }
+};
+return { build:K.builder(GEN) }; }
+
+function makeVol(PFX){
+/* ================= QUESTION GENERATOR: volume of cylinders, cones and spheres (2026-12-13, TEKS 8.6A, 8.6B, 8.7A) =================
+Answers stay in terms of π. Wrong choices: 2r instead of r², forgetting the ⅓ for a cone, using 4 instead of 4/3, squaring instead of cubing,
+using the diameter as the radius. */
+var K=g8Kit(PFX), C=K.C, pick=K.pick, ri=K.ri, sup=K.sup, ans=K.ans, frac=K.frac;
+function P(n,why){ return n>0&&n===Math.round(n)? C(n+'π',{n:n},why) : null; }
+var BLUE='#DCEBFF', INK='#1C2130';
+function lbl(r,useD){ return useD? 'd = '+(2*r) : 'r = '+r; }
+function cylPic(r,h,useD){ var w=Math.min(90,36+r*10), H=Math.min(220,60+h*16), cx=160, top=190-H/2, bot=190+H/2, ry=w*0.32, b='';
+  b+='<path d="M'+(cx-w)+' '+top+' V'+bot+' A'+w+' '+ry+' 0 0 0 '+(cx+w)+' '+bot+' V'+top+'" fill="'+BLUE+'" stroke="'+INK+'" stroke-width="4"/>';
+  b+='<ellipse cx="'+cx+'" cy="'+top+'" rx="'+w+'" ry="'+ry+'" fill="#EEF5FF" stroke="'+INK+'" stroke-width="4"/>';
+  b+='<path d="M'+(cx-w)+' '+bot+' A'+w+' '+ry+' 0 0 1 '+(cx+w)+' '+bot+'" fill="none" stroke="'+INK+'" stroke-width="3" stroke-dasharray="8 7"/>';
+  b+=useD? K.ln([cx-w,top],[cx+w,top],'#C81E1E',4) : K.ln([cx,top],[cx+w,top],'#C81E1E',4);
+  b+=K.txt(useD?cx:cx+w/2,top-ry-10,lbl(r,useD),26,'#C81E1E');
+  b+=K.ln([cx+w+22,top],[cx+w+22,bot],'#3B4252',3)+K.txt(cx+w+30,190+9,'h = '+h,26,null,'start');
+  return K.card(b,'Cylinder with '+lbl(r,useD)+' and height '+h); }
+function conePic(r,h,useD){ var w=Math.min(120,44+r*12), H=Math.min(230,70+h*14), cx=170, apex=190-H/2, bot=190+H/2, ry=w*0.3, b='';
+  b+='<path d="M'+(cx-w)+' '+bot+' L'+cx+' '+apex+' L'+(cx+w)+' '+bot+' A'+w+' '+ry+' 0 0 1 '+(cx-w)+' '+bot+'" fill="'+BLUE+'" stroke="'+INK+'" stroke-width="4" stroke-linejoin="round"/>';
+  b+='<path d="M'+(cx-w)+' '+bot+' A'+w+' '+ry+' 0 0 1 '+(cx+w)+' '+bot+'" fill="none" stroke="'+INK+'" stroke-width="3" stroke-dasharray="8 7"/>';
+  b+=K.ln([cx,apex],[cx,bot],'#3B4252',3,true)+'<path d="M'+cx+' '+(bot-16)+' H'+(cx+16)+' V'+bot+'" fill="none" stroke="#3B4252" stroke-width="2"/>';
+  b+=useD? K.ln([cx-w,bot],[cx+w,bot],'#C81E1E',4) : K.ln([cx,bot],[cx+w,bot],'#C81E1E',4);
+  b+=K.txt(useD?cx:cx+w/2,bot+ry+32,lbl(r,useD),26,'#C81E1E');
+  b+=K.txt(cx+w*0.55+14,190-10,'h = '+h,26,null,'start');
+  return K.card(b,'Cone with '+lbl(r,useD)+' and height '+h); }
+function spherePic(r,useD){ var R=120, cx=190, cy=190, b='';
+  b+='<circle cx="'+cx+'" cy="'+cy+'" r="'+R+'" fill="'+BLUE+'" stroke="'+INK+'" stroke-width="4"/>';
+  b+='<path d="M'+(cx-R)+' '+cy+' A'+R+' '+(R*0.28)+' 0 0 0 '+(cx+R)+' '+cy+'" fill="none" stroke="'+INK+'" stroke-width="3"/>';
+  b+='<path d="M'+(cx-R)+' '+cy+' A'+R+' '+(R*0.28)+' 0 0 1 '+(cx+R)+' '+cy+'" fill="none" stroke="'+INK+'" stroke-width="3" stroke-dasharray="8 7"/>';
+  b+=useD? K.ln([cx-R,cy],[cx+R,cy],'#C81E1E',4) : K.ln([cx,cy],[cx+R,cy],'#C81E1E',4);
+  b+='<circle cx="'+cx+'" cy="'+cy+'" r="5" fill="'+INK+'"/>'+K.txt(useD?cx:cx+R/2,cy-46,lbl(r,useD),26,'#C81E1E');
+  return K.card(b,'Sphere with '+lbl(r,useD)); }
+var PROMPT='Find the volume. Leave π in it.';
+function cyl(useD){ var r=ri(2,6), h=ri(2,10), v=r*r*h;
+  var cand=[ P(2*r*h,'r'+sup(2)+' means r × r, not 2 × r: '+r+' × '+r+' = '+(r*r)+'.'), P(r*h,'Square the radius: V = πr'+sup(2)+'h.'),
+    P(v/3,'That’s a cone. A cylinder is V = πr'+sup(2)+'h, with no ⅓.'), P(r*h*h,'Square r, not h: V = πr'+sup(2)+'h.') ];
+  if(useD) cand.push(P(4*v,'Use the radius: half of '+(2*r)+' is '+r+'.'));
+  return { topic:'Cylinders', prompt:PROMPT, visual:cylPic(r,h,useD), data:{}, check:function(o){ return o.n===v; }, choices:K.out(P(v),cand),
+    explain:(useD?'r = '+(2*r)+' ÷ 2 = '+r+'. ':'')+'V = πr'+sup(2)+'h = π × '+(r*r)+' × '+h+' = '+ans(v+'π') }; }
+function cone(useD){ var r=ri(2,6), h=ri(2,12); if((r*r*h)%3) return null; var v=r*r*h/3;
+  var cand=[ P(r*r*h,'A cone is ⅓ of a cylinder: V = ⅓πr'+sup(2)+'h.'), P(r*h/3,'Square the radius: '+r+' × '+r+' = '+(r*r)+'.'),
+    P(2*r*h/3,'r'+sup(2)+' means r × r, not 2 × r.'), P(r*r*h/2,'Use ⅓, not ½: V = ⅓πr'+sup(2)+'h.'), P(r*h*h/3,'Square r, not h.') ];
+  if(useD) cand.push(P(4*v,'Use the radius: half of '+(2*r)+' is '+r+'.'));
+  return { topic:'Cones', prompt:PROMPT, visual:conePic(r,h,useD), data:{}, check:function(o){ return o.n===v; }, choices:K.out(P(v),cand),
+    explain:(useD?'r = '+(2*r)+' ÷ 2 = '+r+'. ':'')+'V = ⅓πr'+sup(2)+'h = ⅓ × '+(r*r)+' × '+h+' × π = '+ans(v+'π') }; }
+function sphere(useD){ var r=pick([3,6,9]); if(useD&&r===9) return null; var v=4*r*r*r/3;
+  var cand=[ P(4*r*r*r,'Multiply by 4/3, not 4: V = (4/3)πr'+sup(3)+'.'), P(4*r*r/3,'Cube the radius: '+r+sup(3)+' = '+(r*r*r)+'.'),
+    P(r*r*r,'Don’t forget the 4/3: V = (4/3)πr'+sup(3)+'.'), P(4*r*r,'That’s the surface area. Volume is (4/3)πr'+sup(3)+'.') ];
+  if(useD) cand.push(P(4*8*r*r*r/3,'Use the radius: half of '+(2*r)+' is '+r+'.'));
+  return { topic:'Spheres', prompt:PROMPT, visual:spherePic(r,useD), data:{}, check:function(o){ return o.n===v; }, choices:K.out(P(v),cand),
+    explain:(useD?'r = '+(2*r)+' ÷ 2 = '+r+'. ':'')+'V = (4/3)πr'+sup(3)+' = (4/3) × '+(r*r*r)+' × π = '+ans(v+'π') }; }
+var GEN={
+  vlCyl:function(){ return cyl(false); },
+  vlCone:function(){ return cone(false); },
+  vlSphere:function(){ return sphere(false); },
+  vlDiam:function(){ var q=pick([cyl,cone,sphere])(true); if(q) q.topic='Given the diameter'; return q; }
+};
+return { build:K.builder(GEN) }; }
+
+function makeReal(PFX){
+/* ================= QUESTION GENERATOR: real numbers and scientific notation (2026-12-13, TEKS 8.2A, 8.2B, 8.2C, 8.2D) =================
+Pick the irrational (or rational) number, order three numbers, write a number in scientific notation and back to standard form.
+Wrong choices: a repeating decimal called irrational, √ of a perfect square called irrational, a first number of 10 or more,
+the exponent off by one, the wrong sign on the exponent. */
+var K=g8Kit(PFX), C=K.C, pick=K.pick, ri=K.ri, sup=K.sup, ans=K.ans, frac=K.frac, num=K.num, shuffle=K.shuffle, MINUS=K.MINUS;
+function nonSquare(lo,hi){ var n; do{ n=ri(lo,hi); }while(Math.round(Math.sqrt(n))*Math.round(Math.sqrt(n))===n); return n; }
+var RAT=[
+  function(){ var r=ri(2,12); return { h:'√'+(r*r), why:'√'+(r*r)+' = '+r+', a whole number, so it’s rational.' }; },
+  function(){ var q=pick([3,4,5,8]), p=ri(1,q-1); return { h:frac(p,q), why:'A fraction of two integers is rational.' }; },
+  function(){ return { h:pick(['0.25','0.6','1.75','3.2']), why:'A decimal that ends is rational.' }; },
+  function(){ var d=pick(['1','3','6']); return { h:'0.'+d+d+d+'…', why:'A repeating decimal is rational.' }; },
+  function(){ return { h:MINUS+ri(2,15), why:'Integers are rational.' }; } ];
+var IRR=[
+  function(){ var n=nonSquare(2,99); return { h:'√'+n, why:n+' isn’t a perfect square, so √'+n+' is irrational.' }; },
+  function(){ return { h:'π', why:'π never ends or repeats, so it’s irrational.' }; } ];
+/* order: digits for one decimal place */
+function fmt1(x){ return (Math.round(x*10)/10).toFixed(1); }
+/* scientific notation: value = D × 10^s with D an integer of 1 or 2 digits */
+function sciTxt(m,e){ return m+' × 10'+sup(num(e)); }
+function stdTxt(D,s){ var d=''+D;
+  if(s>=0){ d=d+new Array(s+1).join('0'); return d.replace(/\B(?=(\d{3})+(?!\d))/g,','); }
+  var k=d.length+s; return k>0? d.slice(0,k)+'.'+d.slice(k) : '0.'+new Array(-k+1).join('0')+d; }
+function mant(D){ var d=''+D; return d.length>1? d[0]+'.'+d.slice(1) : d; }
+function pickNum(){ var D= Math.random()<0.3? ri(2,9) : ri(1,9)*10+ri(1,9), big=Math.random()<0.55, e= big? ri(3,7) : -ri(2,5);
+  return { D:D, len:(''+D).length, e:e, s:e-(''+D).length+1 }; }
+var GEN={
+rlIrr:function(){ var irr=Math.random()<0.6, R=[], seen={};
+  var right= irr? pick(IRR)() : pick(RAT)(), pool= irr? RAT : IRR;
+  var cands=[]; for(var i=0;i<8;i++){ var o=pool[i%pool.length](); cands.push(C(o.h,{irr:!irr},irr? o.why : o.why)); }
+  var rc=C(right.h,{irr:irr},'');
+  return { topic:'Rational or irrational', prompt:irr? 'Which number is irrational?' : 'Which number is rational?', data:{}, check:function(v){ return v.irr===irr; },
+    choices:K.out(rc,cands), explain:right.why+' '+ans(right.h) }; },
+rlOrder:function(){ var n=ri(2,9), m=nonSquare(n*n+1,(n+1)*(n+1)-1), q=pick([2,3,4,5]), p=n*q+ri(1,q-1), dec=n+ri(1,9)/10;
+  var items=[ {h:'√'+m, v:Math.sqrt(m), w:'√'+m+' ≈ '+Math.sqrt(m).toFixed(2)}, {h:frac(p,q), v:p/q, w:p+'/'+q+' ≈ '+(p/q).toFixed(2)}, {h:fmt1(dec), v:dec, w:fmt1(dec)} ];
+  if(n===3&&Math.random()<0.5) items[2]={h:'π', v:Math.PI, w:'π ≈ 3.14'};
+  for(var i=0;i<3;i++) for(var j=i+1;j<3;j++) if(Math.abs(items[i].v-items[j].v)<0.04) return null;
+  var sorted=items.slice().sort(function(a,b){ return a.v-b.v; }), est='Estimate each: '+items.map(function(o){ return o.w; }).join(', ')+'.';
+  function O(arr,why){ return C(arr.map(function(o){ return o.h; }).join(', '),{o:arr.map(function(o){ return o.v; })},why); }
+  var perms=[[0,2,1],[1,0,2],[1,2,0],[2,0,1],[2,1,0]].map(function(p){ return O(p.map(function(k){ return sorted[k]; }),est); });
+  return { topic:'Order numbers', prompt:'Order from least to greatest.', data:{},
+    check:function(v){ return v.o[0]<v.o[1]&&v.o[1]<v.o[2]; }, choices:K.out(O(sorted),perms),
+    explain:est+' '+ans(sorted.map(function(o){ return o.h; }).join(', ')) }; },
+rlSci:function(){ var N=pickNum(), m=mant(N.D), e=N.e, std=stdTxt(N.D,N.s);
+  function S(mm,ee,DD,ok,why){ return C(sciTxt(mm,ee),{k:DD+'|'+ee+'|'+ok},why); }
+  var right=N.D+'|'+e+'|1', move=Math.abs(e);
+  var cand=[ S(m,e>0?e-1:e+1,N.D,1,'Count the places the decimal point moves: '+move+'.'), S(m,-e,N.D,1,e>0?'A big number has a positive exponent.':'A small number has a negative exponent.'),
+    S(m,e>0?e+1:e-1,N.D,1,'Count the places the decimal point moves: '+move+'.') ];
+  if(N.len>1) cand.push(S(''+N.D,e-1,N.D,0,'The first number must be at least 1 and less than 10: '+m+'.'));
+  return { topic:'Scientific notation', prompt:'Write '+std+' in scientific notation.', data:{}, check:function(v){ return v.k===right; },
+    choices:K.out(S(m,e,N.D,1),cand), explain:'Move the decimal point '+move+' place'+(move>1?'s':'')+(e>0?' left':' right')+' to get '+m+': '+ans(sciTxt(m,e)) }; },
+rlStd:function(){ var N=pickNum(), m=mant(N.D), e=N.e, move=Math.abs(e);
+  function S(s,why){ return C(stdTxt(N.D,s),{s:s},why); }
+  return { topic:'Standard form', prompt:'Write '+sciTxt(m,e)+' in standard form.', data:{}, check:function(v){ return v.s===N.s; },
+    choices:K.out(S(N.s),[ S(N.s-1,'Move the decimal point '+move+' places, not '+Math.abs(e-1)+'.'), S(N.s+1,'Move the decimal point '+move+' places, not '+Math.abs(e+1)+'.'),
+      S(-N.s-2*(N.len-1),e>0?'A positive exponent makes a big number. Move the point right.':'A negative exponent makes a small number. Move the point left.') ]),
+    explain:'Move the decimal point '+move+' place'+(move>1?'s':'')+(e>0?' right':' left')+': '+ans(stdTxt(N.D,N.s)) }; }
+};
+return { build:K.builder(GEN) }; }
+
+function makeAngle(PFX){
+/* ================= QUESTION GENERATOR: angle relationships (2026-12-13, TEKS 8.8D) =================
+Triangle sum, exterior angle of a triangle, parallel lines cut by a transversal (find the angle, name the pair).
+Pictures are drawn to scale on a white card. Wrong choices: 360° instead of 180°, the adjacent interior angle, equal when it's supplementary. */
+var K=g8Kit(PFX), C=K.C, pick=K.pick, ri=K.ri, ans=K.ans, deg=K.deg;
+function V(n,why){ return n>0&&n<360? C(deg(n),{n:n},why) : null; }
+/* triangle with base angles A (left) and B (right), scaled into the card */
+function triPts(A,B){ var ta=Math.tan(A*Math.PI/180), tb=Math.tan(B*Math.PI/180), hx=tb/(ta+tb), hy=ta*tb/(ta+tb);
+  var p=[[0,0],[1,0],[hx,hy]], xs=p.map(function(q){ return q[0]; }), ys=p.map(function(q){ return q[1]; }),
+    minx=Math.min.apply(0,xs), maxx=Math.max.apply(0,xs), maxy=Math.max.apply(0,ys), s=Math.min(260/(maxx-minx),240/maxy), ox=190-(minx+maxx)/2*s, oy=190+maxy*s/2+10;
+  return p.map(function(q){ return [ox+q[0]*s, oy-q[1]*s]; }); }
+function far(u,v,cap){ var a=Math.acos(Math.max(-1,Math.min(1,u[0]*v[0]+u[1]*v[1]))); return Math.max(40,Math.min(cap||90,34/Math.sin(a/2)+6)); }
+function inLabel(P,Q,R,s,col){ var u=K.unit([Q[0]-P[0],Q[1]-P[1]]), v=K.unit([R[0]-P[0],R[1]-P[1]]), b=K.unit([u[0]+v[0],u[1]+v[1]]), d=far(u,v);
+  return K.txt(P[0]+b[0]*d,P[1]+b[1]*d+9,s,26,col||'#1C2130'); }
+function arc(P,Q,R,r){ var a1=Math.atan2(Q[1]-P[1],Q[0]-P[0]), a2=Math.atan2(R[1]-P[1],R[0]-P[0]), d=a2-a1; while(d<=-Math.PI) d+=2*Math.PI; while(d>Math.PI) d-=2*Math.PI;
+  var s=[P[0]+r*Math.cos(a1),P[1]+r*Math.sin(a1)], e=[P[0]+r*Math.cos(a2),P[1]+r*Math.sin(a2)];
+  return '<path d="M'+s[0].toFixed(1)+' '+s[1].toFixed(1)+' A'+r+' '+r+' 0 0 '+(d>0?1:0)+' '+e[0].toFixed(1)+' '+e[1].toFixed(1)+'" fill="none" stroke="#3B4252" stroke-width="3"/>'; }
+/* parallel lines: angle t (degrees, acute) between the transversal and the lines; lean right or left */
+function parPic(t,lean,marks){ var yT=135, yB=255, dx=(yB-yT)/Math.tan(t*Math.PI/180)*(lean?1:-1), xT=190+dx/2, xB=190-dx/2, b='';
+  b+=K.ln([24,yT],[356,yT],'#1C2130',4)+K.ln([24,yB],[356,yB],'#1C2130',4);
+  b+='<path d="M330 '+(yT-9)+' l12 9 l-12 9 M330 '+(yB-9)+' l12 9 l-12 9" fill="none" stroke="#1C2130" stroke-width="3"/>';
+  var up=K.unit([xT-xB,yT-yB]), ext=110;
+  b+=K.ln([xB-up[0]*ext,yB-up[1]*ext],[xT+up[0]*ext,yT+up[1]*ext],'#2F6FE0',4);
+  /* angle k: 1 above-left, 2 above-right, 3 below-left, 4 below-right at the top; 5-8 the same at the bottom */
+  Object.keys(marks).forEach(function(k){ var n=+k, P= n<=4? [xT,yT] : [xB,yB], i=(n-1)%4, h= i%2? [1,0] : [-1,0], v= i<2? up : [-up[0],-up[1]],
+    bis=K.unit([h[0]+v[0],h[1]+v[1]]), d=Math.max(far(h,v,62),marks[k].length>2?52:40);
+    b+=K.txt(P[0]+bis[0]*d,P[1]+bis[1]*d+9,marks[k],marks[k].length>2?26:24,marks[k]==='x'?'#C81E1E':'#1C2130'); });
+  return K.card(b,'Two parallel lines cut by a transversal'); }
+/* acute angles: with a right lean, 2 3 6 7 are acute */
+function isAcute(n,lean){ var i=(n-1)%4; return lean? (i===1||i===2) : (i===0||i===3); }
+var PAIRS={ corr:{name:'Corresponding',l:[[1,5],[2,6],[3,7],[4,8]],eq:true}, ai:{name:'Alt. interior',l:[[3,6],[4,5]],eq:true}, ae:{name:'Alt. exterior',l:[[1,8],[2,7]],eq:true},
+  vert:{name:'Vertical',l:[[1,4],[2,3],[5,8],[6,7]],eq:true}, ss:{name:'Same-side int.',l:[[3,5],[4,6]],eq:false}, lin:{name:'Linear pair',l:[[1,2],[3,4],[5,6],[7,8],[1,3],[2,4],[5,7],[6,8]],eq:false} };
+var GEN={
+agTri:function(){ var A=ri(40,80), B=ri(40,85), X=180-A-B; if(X<40) return null;
+  var p=triPts(A,B), order=[[0,1,2,A],[1,0,2,B],[2,0,1,X]], b=K.poly2(p);
+  b+=inLabel(p[0],p[1],p[2],deg(A))+inLabel(p[1],p[0],p[2],deg(B))+inLabel(p[2],p[0],p[1],'x','#C81E1E');
+  return { topic:'Triangle sum', prompt:'Find x.', visual:K.card(b,'Triangle with angles '+A+'°, '+B+'° and x'), data:{}, check:function(v){ return v.n===X; },
+    choices:K.out(V(X),[ V(360-A-B,'A triangle’s angles add to 180°, not 360°.'), V(180-A,'Subtract both angles: 180° − '+A+'° − '+B+'°.'), V(180-B,'Subtract both angles: 180° − '+A+'° − '+B+'°.'), V(A+B,'The three angles add to 180°, so subtract: 180° − '+(A+B)+'°.') ]),
+    explain:'The angles of a triangle add to 180°: 180° − '+A+'° − '+B+'° = '+ans(deg(X)) }; },
+agExt:function(){ var A=ri(35,75), B=ri(45,100), Cc=180-A-B; if(Cc<35) return null; var E=180-B, back=Math.random()<0.4;
+  var p=triPts(A,B), b=K.poly2(p), xe=[p[1][0]+90,p[1][1]];
+  b+=K.ln(p[1],xe,'#1C2130',4)+arc(p[1],xe,p[2],30);
+  var u=K.unit([p[2][0]-p[1][0],p[2][1]-p[1][1]]), bis=K.unit([u[0]+1,u[1]]);
+  var extLab= back? deg(E) : 'x', cLab= back? 'x' : deg(Cc);
+  b+=K.txt(p[1][0]+bis[0]*52,p[1][1]+bis[1]*52+9,extLab,26,back?'#1C2130':'#C81E1E');
+  b+=inLabel(p[0],p[1],p[2],deg(A))+inLabel(p[2],p[0],p[1],cLab,back?'#C81E1E':'#1C2130');
+  var vis=K.card(b,'Triangle with one side extended to make an exterior angle');
+  if(!back) return { topic:'Exterior angles', prompt:'Find the exterior angle x.', visual:vis, data:{}, check:function(v){ return v.n===E; },
+    choices:K.out(V(E),[ V(B,'That’s the inside angle next to x. The exterior angle equals the two far angles added.'), V(Math.abs(A-Cc),'Add the two far angles: '+A+'° + '+Cc+'°.'),
+      V(180-A,'Use both far angles: '+A+'° + '+Cc+'°.'), V(360-E,'The exterior angle equals the two far angles added: '+A+'° + '+Cc+'°.') ]),
+    explain:'An exterior angle equals the two far inside angles added: '+A+'° + '+Cc+'° = '+ans(deg(E)) };
+  return { topic:'Exterior angles', prompt:'Find x.', visual:vis, data:{}, check:function(v){ return v.n===Cc; },
+    choices:K.out(V(Cc),[ V(E+A,'The exterior angle is the sum: '+E+'° = '+A+'° + x, so subtract.'), V(180-E,'That’s the inside angle next to the exterior angle.'), V(180-A,'Use the exterior angle: '+E+'° − '+A+'°.'), V(180-E-A,'The exterior angle '+E+'° equals '+A+'° + x.') ]),
+    explain:'The exterior angle equals the two far inside angles added: '+E+'° − '+A+'° = '+ans(deg(Cc)) }; },
+agPar:function(){ var t=ri(9,16)*5, lean=Math.random()<0.5, g=ri(1,8), m; do{ m=ri(1,8); }while(m===g);
+  var gv= isAcute(g,lean)? t : 180-t, xv= isAcute(m,lean)? t : 180-t, same= gv===xv, marks={}; marks[g]=deg(gv); marks[m]='x';
+  var kind=null; Object.keys(PAIRS).forEach(function(k){ PAIRS[k].l.forEach(function(pr){ if((pr[0]===g&&pr[1]===m)||(pr[0]===m&&pr[1]===g)) kind=PAIRS[k].name; }); });
+  if(!kind) kind= same? 'equal angles' : 'angles that add to 180°';
+  var why= same? 'These angles are equal ('+kind.toLowerCase()+').' : 'These angles add to 180°, so subtract: 180° − '+gv+'°.';
+  return { topic:'Parallel lines', prompt:'The black lines are parallel. Find x.', visual:parPic(t,lean,marks), data:{}, check:function(v){ return v.n===xv; },
+    choices:K.out(V(xv),[ V(same?180-gv:gv,why), V(360-gv,'Angles on a straight line add to 180°, not 360°.'), V(Math.abs(90-gv),why), V(same?gv+10:180-gv+10,why) ]),
+    explain:(same? 'x matches '+gv+'° ('+kind.toLowerCase()+').' : 'x and '+gv+'° add to 180°.')+' x = '+ans(deg(xv)) }; },
+agName:function(){ var keys=['corr','ai','ae','vert','ss'], k=pick(keys), pr=pick(PAIRS[k].l), t=ri(10,15)*5, lean=Math.random()<0.5, marks={}; for(var n=1;n<=8;n++) marks[n]=''+n;
+  var HINT={ corr:'Corresponding angles sit in the same spot at each crossing.', ai:'Alternate interior angles are between the lines, on opposite sides of the transversal.',
+    ae:'Alternate exterior angles are outside the lines, on opposite sides of the transversal.', vert:'Vertical angles are across from each other at the same crossing.', ss:'Same-side interior angles are between the lines, on the same side of the transversal.' };
+  function N(kk){ return C(PAIRS[kk].name,{k:kk},HINT[k]+' Angles '+pr[0]+' and '+pr[1]+' are '+PAIRS[k].name.toLowerCase()+'.'); }
+  return { topic:'Name the angle pair', prompt:'Angles '+pr[0]+' and '+pr[1]+' are…', visual:parPic(t,lean,marks), data:{}, check:function(v){ return v.k===k; },
+    choices:K.out(N(k),keys.filter(function(kk){ return kk!==k; }).map(N)), explain:HINT[k]+' '+ans(PAIRS[k].name) }; }
+};
+return { build:K.builder(GEN) }; }
+
 var SETS={
   /* whole: one mixed set of facts 0–12; links can't pick single fact groups (Kody, 2026-10-30). The groups stay so the end screen shows which tables need work */
   mult:{ name:'Multiplication facts', make:makeMult, big:true, whole:true, topics:[['f03','Facts 0–3',['Facts 0–3'],1],['f46','Facts 4–6',['Facts 4–6'],2],['f79','Facts 7–9',['Facts 7–9'],3],['f1012','Facts 10–12',['Facts 10–12'],2]] },
@@ -3390,7 +3652,11 @@ var SETS={
   ineq:{ name:'Linear inequalities', make:makeIneq, topics:[['solve','Solve',['inSolve']],['flip','Flip the sign',['inFlip']],['story','Word problems',['inStory']],['graph','From a graph',['inGraph']],['point','Solution points',['inPoint']]] },
   seq:{ name:'Sequences', make:makeSeq, topics:[['next','What comes next',['sqNext']],['rule','Find the rule',['sqRule']],['term','Find a term',['sqTerm']],['write','Write the formula',['sqWrite']]] },
   poly:{ name:'Polynomials', make:makePoly, topics:[['add','Adding',['pyAdd']],['sub','Subtracting',['pySub']],['mono','Monomial × polynomial',['pyMono']],['binom','Multiplying binomials',['pyBinom']]] },
-  lit:{ name:'Literal equations', make:makeLit, topics:[['one','One step',['ltOne']],['two','Two steps',['ltTwo']],['std','Solve for y',['ltStd']]] }
+  lit:{ name:'Literal equations', make:makeLit, topics:[['one','One step',['ltOne']],['two','Two steps',['ltTwo']],['std','Solve for y',['ltStd']]] },
+  pyth:{ name:'Pythagorean theorem', make:makePyth, topics:[['hyp','Find the hypotenuse',['pyHyp']],['leg','Find a leg',['pyLeg']],['right','Is it a right triangle?',['pyRight']],['dist','Distance on a grid',['pyDist']]] },
+  vol:{ name:'Volume', make:makeVol, topics:[['cyl','Cylinders',['vlCyl']],['cone','Cones',['vlCone']],['sphere','Spheres',['vlSphere']],['diam','Given the diameter',['vlDiam']]] },
+  real:{ name:'Real numbers', make:makeReal, topics:[['irr','Rational or irrational',['rlIrr']],['order','Order numbers',['rlOrder']],['sci','Scientific notation',['rlSci']],['std','Standard form',['rlStd']]] },
+  angle:{ name:'Angle relationships', make:makeAngle, topics:[['tri','Triangle sum',['agTri']],['ext','Exterior angles',['agExt']],['par','Parallel lines',['agPar']],['name','Name the angle pair',['agName']]] }
 };
 
 /* Teacher settings: Mr. Spitz changes these on topics.html (the teacher control panel), which saves data/topics.json in the repo.
