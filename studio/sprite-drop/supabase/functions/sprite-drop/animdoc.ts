@@ -243,6 +243,10 @@ export function check(d: Doc, sheet: Sheet, pixels?: Img | null): Report {
 
   const names = new Set<string>()
   if (!Array.isArray(d.sequences) || !d.sequences.length) { F('no_sequences', 'sequences', 'There must be at least one sequence.'); return done() }
+  // a held object that leaves on release needs a release frame somewhere (idle or run without one is normal)
+  const releases = d.sequences.some((s: Doc) => s?.release != null && Array.isArray(s?.frames) && s.frames.some((f: Doc) => f?.id === s.release))
+  if (!releases) for (const t of atts) if (t?.leaveOnRelease)
+    W('never_released', `attachments (${t.name ?? 'attachment'})`, 'Set to leave on release, but no sequence has a release frame, so it never leaves the hand.')
   for (const [si, s] of d.sequences.entries()) {
     const w = `sequences[${si}]${typeof s?.name === 'string' ? ` (${s.name})` : ''}`
     if (typeof s?.name !== 'string' || slug(s.name) !== s.name || !s.name) F('bad_sequence_name', w, 'Sequence names are lowercase letters, numbers and _.')
@@ -312,7 +316,6 @@ export function check(d: Doc, sheet: Sheet, pixels?: Img | null): Report {
         if (p && q && Math.hypot(q.x - p.x, q.y - p.y) > Math.max(fw, fh) * LIMITS.attachJump)
           W('attachment_jump', `${tag} frames ${before[k - 1].i + 1}-${before[k].i + 1}`, `It jumps ${Math.round(Math.hypot(q.x - p.x, q.y - p.y))} px between frames.`)
       }
-      if (t.leaveOnRelease && rel < 0) W('never_released', tag, 'Set to leave on release, but this sequence has no release frame.')
       if (t.leaveOnRelease && rel >= 0 && !t.launch.vx && !t.launch.vy && !t.launch.g) W('no_launch', tag, 'It leaves on release with no launch speed, so it hangs in the air.')
     }
 

@@ -79,6 +79,9 @@ async function fakeDb(opts: { human?: boolean } = {}) {
       const p = proj(a.p_project_id)!; if (a.p_rev !== p.head_rev) return err('Only the newest revision')
       Object.assign(p, { status: 'in_review', review_rev: a.p_rev, review_note: a.p_note }); return { data: { status: 'in_review', rev: a.p_rev }, error: null }
     },
+    async studio_create_task(a) {
+      (T.tasks ??= []).push(a); return { data: { duplicate: false, task: { id: 't' + T.tasks.length, turn: a.p_turn, title: a.p_title } }, error: null }
+    },
     studio_anim_decide: async () => opts.human ? { data: {}, error: null } : err('Only Kody, signed in to spitz.dev, can decide.'),
   }
   const db = {
@@ -99,7 +102,7 @@ async function call(h: { fetch: (r: Request) => Promise<Response> }, name: strin
 }
 const out = (r: { isError?: boolean; content: { text?: string }[] }) => { assert(!r.isError, r.content[0].text); return JSON.parse(r.content[0].text!) }
 
-Deno.test('the seven animation tools are listed, and none of them can approve', async () => {
+Deno.test('the animation tools are listed, and none of them can approve', async () => {
   const { db } = await fakeDb()
   const h = handlerFor(db as never, 'user-1')
   const res = await h.fetch(new Request('http://x/sprite-drop', { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream', 'mcp-protocol-version': '2025-06-18' },
@@ -107,7 +110,7 @@ Deno.test('the seven animation tools are listed, and none of them can approve', 
   const body = await res.text()
   const json = body.startsWith('{') ? JSON.parse(body) : JSON.parse(body.split('\n').find((l) => l.startsWith('data:'))!.slice(5))
   const names = json.result.tools.map((t: Row) => t.name)
-  for (const n of ['list_animations', 'create_animation', 'get_animation', 'update_animation', 'validate_animation', 'get_animation_preview', 'request_animation_review'])
+  for (const n of ['list_animations', 'create_animation', 'get_animation', 'update_animation', 'validate_animation', 'get_animation_preview', 'request_animation_review', 'list_art_providers', 'plan_animation_art'])
     assert(names.includes(n), n)
   assert(!names.some((n: string) => /approve|decide/.test(n)), 'no approval tool')
 })
@@ -230,4 +233,38 @@ Deno.test('bad input: rejected sheet, wrong sheet, held attachment rules stay wi
   assert(g.isError); assertMatch(g.content[0].text!, /does not divide/)
   const v = out(await call(h, 'validate_animation', { asset_id: 'sheet', doc: { cols: 4, rows: 1, cells: [], sequences: [] } }))
   assertEquals(v.report.failures.map((f: Row) => f.code), ['bad_cells'])
+})
+
+Deno.test('P6: art makers are listed with costs; paid ones wait on Kody, off ones are refused, nothing calls an image service', async () => {
+  const { db, T, calls } = await fakeDb()
+  const h = handlerFor(db as never, 'user-1')
+  const L = out(await call(h, 'list_art_providers', {}))
+  const by = Object.fromEntries(L.providers.map((p: Row) => [p.id, p]))
+  assertEquals([by.chatgpt_chat.route.turn, by.claude_code.route.turn, by.openai_worker.route.turn], ['chatgpt_chat', 'claude', 'spitz'])
+  assertEquals([by.fal.on, by.fal.route.ok, by.pixellab.route.ok], [false, false, false])
+
+  const c = out(await call(h, 'create_animation', { asset_id: 'sheet', character: 'hoop_bud', name: 'jump_shot' }))
+  calls()
+  // a plan without create_task writes nothing
+  const plan = out(await call(h, 'plan_animation_art', { project_id: c.project_id, what: 'redraw', provider: 'chatgpt_chat', character: 'king', hands: '3 fingers and a thumb' }))
+  assertEquals(plan.request.format, 'spitz.artrequest')
+  assertEquals([plan.request.layout.cols, plan.request.layout.rows, plan.request.cells.length], [4, 1, 4])
+  assertMatch(plan.brief, /new character, king/); assertMatch(plan.brief, /3 fingers and a thumb/)
+  assertEquals(calls(), [])
+  // free maker: the task goes straight to it, with the sheet as a reference
+  const t1 = out(await call(h, 'plan_animation_art', { project_id: c.project_id, what: 'poses', provider: 'chatgpt_chat', poses: [{ name: 'Crossover' }, { name: 'spin move' }],
+    create_task: true, project: 'hoop-buds', request_key: 'p6-test-poses-1' }))
+  assertEquals([t1.task.turn, T.tasks[0].p_refs, T.tasks[0].p_title], ['chatgpt_chat', [{ type: 'asset', id: 'sheet' }], 'New poses for hoop_bud: crossover, spin_move'])
+  assertMatch(T.tasks[0].p_brief, /spitz\.artrequest v1/)
+  // paid maker: waits on Kody's turn
+  const t2 = out(await call(h, 'plan_animation_art', { project_id: c.project_id, what: 'gear', provider: 'openai_worker', gear: { name: 'football', point: 'held_object' },
+    create_task: true, project: 'hoop-buds', request_key: 'p6-test-gear-1' }))
+  assertEquals(t2.task.turn, 'spitz'); assertMatch(T.tasks[1].p_brief, /^Kody: this is for OpenAI API worker, which costs money/)
+  // off maker: refused, no task
+  const t3 = await call(h, 'plan_animation_art', { project_id: c.project_id, what: 'gear', provider: 'pixellab', gear: { name: 'cape', point: 'body_pivot' }, create_task: true, project: 'x', request_key: 'p6-test-off-1' })
+  assert(t3.isError); assertMatch(t3.content[0].text!, /PixelLab is off/)
+  assertEquals(T.tasks.length, 2)
+  // gear must follow a real point
+  const bad = await call(h, 'plan_animation_art', { project_id: c.project_id, what: 'gear', provider: 'claude_code', gear: { name: 'hat', point: 'tail' } })
+  assert(bad.isError); assertMatch(bad.content[0].text!, /gear.point must be one of/)
 })
