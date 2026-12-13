@@ -174,7 +174,7 @@ var LOOK=(function(){ var v=window.__HB_LOOK; if(v==null) v=prm.look||''; if(!v&
 var LK=(function(){ var base={ fov:40, dist:14.5, hgt:6.6, ly:0.9, lz:-1.2, art:1, ball:1, rim:1, board:1 },
   A=Object.assign({},base,{ fov:27, dist:22.5, hgt:9.4, ly:1.05, lz:-0.9, art:1.1, ball:1.13, rim:1.2, board:1.22, ink:1, court:'A', labels:'me', light:'warm' }),
   B=Object.assign({},A,{ env:'paint', ballArt:'ink', court:'B', board:1.24, boardArt:'paint' }),
-  Cc=Object.assign({},B,{ art:1.14, ball:1.18, rim:1.26, board:1.28, court:'C', hoop:'toon', toon:1, hud:'toon' });
+  Cc=Object.assign({},B,{ art:1.14, ball:1.18, rim:1.26, board:1.28, court:'C', hoop:'toon', toon:1, hud:'toon', streetArt:1, hoopArt:1 });
   var o=Object.assign({},{ '':base, A:A, B:B, C:Cc }[LOOK]); if(TESTBOX&&+window.__HB_BALL) o.ball=+window.__HB_BALL; return o; })();   /* __HB_BALL: ball-size comparison shots only */
 var CAM_PITCH=Math.atan2(LK.hgt-LK.ly,LK.dist-LK.lz);
 function gameSecs(){ return TESTBOX&&+prm.secs>=10?+prm.secs:TT.gameSecs; }
@@ -893,6 +893,9 @@ function paintStreet(T3,canvasTex,toon){ var g=new T3.Group(), INK=toon?'#140b20
   var neon=canvasTex(FW,FH,function(c,w,h){ signs.forEach(function(s){ c.font='400 44px Righteous, Inter, sans-serif'; c.textAlign='center'; c.textBaseline='middle';
       c.shadowColor=s.col; c.shadowBlur=toon?10:22; c.fillStyle=s.col; c.fillText(s.t,s.x,s.y); c.shadowBlur=0; c.fillStyle=toon?'#ffffff':'#fff6ea'; c.globalAlpha=0.85; c.fillText(s.t,s.x,s.y); c.globalAlpha=1; }); });
   var neonM=plane(fw,fh,neon,0,fh/2,fz+0.05,{ blending:T3.AdditiveBlending }); neonM.rotation.x=-CAM_PITCH*0.6; anim.push(function(t){ neonM.material.opacity=REDUCE?0.9:0.78+0.22*Math.sin(t*1.7); });
+  /* look C: the painted block (Sprite Drop 5f81ca77, approved) replaces the code-drawn one: 10 m tall, repeated 3 times side by side */
+  if(LK.streetArt){ var sim=new Image(); sim.onload=function(){ var tx=new T3.Texture(sim); tx.colorSpace=T3.SRGBColorSpace; tx.wrapS=T3.RepeatWrapping; tx.anisotropy=8; tx.repeat.set(3,1); tx.needsUpdate=true;
+      var ph=STREET_ART.h, tw=ph*sim.width/sim.height, pm=plane(tw*3,ph,tx,0,ph/2,fz); pm.rotation.x=-CAM_PITCH*0.6; fm.visible=false; neonM.visible=false; }; sim.src=STREET_ART.src; }
   /* 2. street lights on the near sidewalk: painted poles with a soft glow and a pool of light on the ground */
   var lampTex=canvasTex(128,512,function(c,w,h){ c.beginPath(); c.moveTo(60,h); c.lineTo(60,70); c.quadraticCurveTo(60,30,96,30); c.strokeStyle=INK; c.lineWidth=16; c.stroke(); c.strokeStyle=toon?'#4b5a8a':'#3b4260'; c.lineWidth=9; c.stroke();
       c.beginPath(); c.ellipse(98,40,26,12,0,0,Math.PI*2); c.fillStyle=toon?'#fff1b8':'#ffe7a8'; c.fill(); ol(c,5); c.fillStyle=INK; c.fillRect(48,h-30,24,30); });
@@ -960,7 +963,23 @@ function hoopV3(T3,HOOPS,MAT,canvasTex){ var ink=new T3.MeshBasicMaterial({ colo
     var bi=new T3.Mesh(new T3.BoxGeometry(0.05+0.03,1.05+0.05,1.8+0.05),ink); H.board.add(bi);
     if(LK.hoop==='toon'){ H.pole.scale.set(1.7,1,1.7); H.arm.scale.set(1,1.6,1.6); H.base.scale.set(1.15,1.15,1.15); H.base.position.y=0.575; }
     [H.pole,H.arm].forEach(function(m){ var o=new T3.Mesh(m.geometry,ink); o.scale.set(1.25,1.02,1.25); if(m===H.arm) o.scale.set(1.01,1.3,1.3); m.add(o); });
-    var bo=new T3.Mesh(H.base.geometry,ink); bo.scale.setScalar(1.05); H.base.add(bo); }); }
+    var bo=new T3.Mesh(H.base.geometry,ink); bo.scale.setScalar(1.05); H.base.add(bo); });
+  if(LK.hoopArt){ var him=new Image(); him.onload=function(){ var A=HOOP_ART;
+    function sub(r,y0,y1){ return canvasTex(r[2],y1-y0,function(c){ c.drawImage(him,r[0],r[1]+y0,r[2],y1-y0,0,0,r[2],y1-y0); }); }
+    function pm(tex,w,h,ro){ var m=new T3.Mesh(new T3.PlaneGeometry(w,h),new T3.MeshBasicMaterial({ map:tex, transparent:true, depthWrite:false, side:T3.DoubleSide })); m.renderOrder=ro; return m; }
+    var boardTex=sub(A.board,0,A.board[3]), sr=2*(C.rimR+C.tube)*LK.rim/338, ps=(C.rimY+0.75)/963;
+    HOOPS.forEach(function(H){ var sd=H.side;
+      H.board.material=new T3.MeshBasicMaterial({ map:boardTex, transparent:true }); H.board.scale.z=LK.board*(A.board[2]/A.board[3])/(1.8/1.05);
+      /* the pole: one picture that faces the camera, its arm tip on the back of the board; the 3D pole, arm and pad hide */
+      H.pole.visible=H.arm.visible=H.base.visible=false;
+      var boardBack=sd*(C.rimX+C.rimR+0.17+0.05), shaftX=boardBack+sd*309*ps, pg=new T3.Group(); pg.position.set(shaftX,0,0); H.rim.parent.add(pg);
+      var pl=pm(sub(A.pole,0,A.pole[3]),A.pole[2]*ps,A.pole[3]*ps,0); pl.position.set(-sd*(A.pole[2]/2-110)*ps,(A.pole[3]/2-(A.pole[3]-997))*ps,0); if(sd>0) pl.scale.x=-1; pg.add(pl);
+      /* rim + net: the back half of the rim sits behind the ball, the front half and the net in front of it */
+      H.rim.visible=false; H.net.visible=false; var rg=new T3.Group(); rg.position.set(H.rx,C.rimY,0); H.rim.parent.add(rg);
+      function rimPair(r,cx){ var w=r[2]*sr, bk=pm(sub(r,0,60),w,60*sr,0), fr=pm(sub(r,60,r[3]),w,(r[3]-60)*sr,4), ox=(r[2]/2-cx)*sr;
+        bk.position.set(ox,30*sr,-0.3); fr.position.set(ox,-(r[3]-60)/2*sr,0.3); rg.add(bk,fr); return [bk,fr]; }
+      var rest=rimPair(A.rim,180), sw=rimPair(A.swish,180); sw.forEach(function(m){ m.visible=false; });
+      H.pv={ pg:pg, rg:rg, rest:rest, sw:sw }; }); }; him.src=HOOP_ART.src; } }
 /* the players: a painted BLITZ-style bobblehead pose sheet (ChatGPT, approved on spitz.dev: Sprite Drop 70c1f4fe). art/hero_bobble.webp holds 12 poses:
    ready, a 6-frame run, dribble, jump shot, dunk, block, knocked down, each with its own face. Marker green uniform with magenta trim,
    recoloured per team here. Each player is a flat picture that always faces the camera (the camera never spins), flipped to face where he runs.
@@ -979,6 +998,10 @@ var ART={ src:'art/hero_bobble.webp', k:1.95/329,
      are drawn again IN FRONT of the ball (a hand mask), so the middle of the ball always shows (about 70-80% visible) */
   grip:0.72, gripPoses:[8,9,12,13,15] };
 var BALL_ART={ src:'art/ball_v3.webp' };   /* painted ball, Sprite Drop d94c9e29 (task 0bbe883b, approved) */
+var STREET_ART={ src:'art/street_v3.webp', h:8.5 };   /* painted block across the road, Sprite Drop 5f81ca77 (task 0788ca69, approved) */
+/* painted hoop set, Sprite Drop cebed64c (task 471169e5, approved): one atlas, [x, y, w, h] per piece. rim/swish: the rim's centre line is row 60,
+   the rim's outer edge spans x 11-349 of the piece. pole: shaft centre x 110, arm tip centre (419, 34), base bottom row 997. */
+var HOOP_ART={ src:'art/hoop_v3.webp', board:[0,0,587,419], rim:[0,422,360,391], swish:[362,422,394,296], pole:[766,0,424,1002] };
 var POSE={ ready:0, run:1, reach:2, drib:7, shoot:8, dunk:9, block:10, down:11, gather:12, load:13, follow:14, windup:15, slam:16, dribHi:17, dribLo:18, rdA:19, cross:22 };
 /* the pictures face the camera, which looks down about 20 degrees: "up the picture" is up and a little away from the camera */
 var CAM_UP={ y:Math.cos(CAM_PITCH), z:-Math.sin(CAM_PITCH) };
@@ -1151,7 +1174,7 @@ function draw(fdt){ if(!GX||!S||!PL) return; var now=fdt?(lastDraw||performance.
   buildBallers(); var hold=holder();
   /* events from the simulation: rim rattles, baskets, knock-downs */
   PL.ev.forEach(function(e){ if(e.k==='rim'){ var h=GX.HOOPS[e.side>0?1:0]; h.wob=Math.max(h.wob,0.3+0.4*e.v); }
-    else if(e.k==='score'){ var hp=GX.HOOPS[e.team===0?1:0]; hp.wob=e.dunk?1:0.6; GX.hype=Math.min(1.6,GX.hype+(e.dunk?1.4:e.pts>=3?1.1:0.7));
+    else if(e.k==='score'){ var hp=GX.HOOPS[e.team===0?1:0]; hp.wob=e.dunk?1:0.6; hp.swT=now; GX.hype=Math.min(1.6,GX.hype+(e.dunk?1.4:e.pts>=3?1.1:0.7));
       emit(hp.rx,C.rimY-0.2,0,[e.team===0?myCol():RV().col,'#FFC23D','#ffffff'],e.dunk?60:36,e.dunk?4:2.5,3.5,9,1.2); if(e.dunk){ RK.fx.shake(0.5); sfx('slam'); } else sfx('swish'); } });
   PL.ev.length=0;
   /* the ballers */
@@ -1195,7 +1218,9 @@ function draw(fdt){ if(!GX||!S||!PL) return; var now=fdt?(lastDraw||performance.
   if(b.st==='held'&&b.own===0){ var low=p.y<C.ballR+0.08; if(low&&!bv.drib) sfx('dribble',0.35); bv.drib=low; }
   /* hoops wobble after a dunk or a hard rim hit */
   GX.HOOPS.forEach(function(h){ h.wob=Math.max(0,h.wob-dt*1.8); h.rim.position.y=C.rimY-h.wob*0.06+(REDUCE?0:Math.sin(now/30)*h.wob*0.02); h.rim.rotation.y=h.side*h.wob*0.22;
-    h.net.scale.set((1-h.wob*0.15)*LK.rim,(1+(REDUCE?0:Math.sin(now/45))*h.wob*0.3)*LK.rim,(1-h.wob*0.15)*LK.rim); });
+    h.net.scale.set((1-h.wob*0.15)*LK.rim,(1+(REDUCE?0:Math.sin(now/45))*h.wob*0.3)*LK.rim,(1-h.wob*0.15)*LK.rim);
+    if(h.pv){ var q=GX.camera.quaternion, sw=now-(h.swT||-1e9)<420; h.pv.rg.position.y=h.rim.position.y; h.pv.rg.quaternion.copy(q); h.pv.pg.quaternion.copy(q);
+      h.pv.rest.forEach(function(m){ m.visible=!sw; }); h.pv.sw.forEach(function(m){ m.visible=sw; }); } });
   /* the broadcast camera: from the side, following the ball a little ahead toward the rim being attacked */
   var cam=GX.cam, fx=bv.x; if(b.st==='held') fx+=dirOf(b.own<2?0:1)*2.5;
   var dist=LK.dist, hgt=LK.hgt, half=Math.tan((GX.camera.fov*Math.PI)/360)*GX.camera.aspect*Math.hypot(dist,hgt), lim=Math.max(0,HL+2.2-half), target=clamp(fx,-lim,lim);
