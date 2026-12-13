@@ -129,7 +129,9 @@ const CHECKS = {
       let pending = 0;
       window.requestAnimationFrame = function (cb) { pending++; return raf(function (t) { pending--; M.cbs++; return cb(t); }); };
       (function tick() { raf(function () { M.frames++; if (M.mark) M.drawn++; M.mark = false; tick(); }); })();
-      const P = CanvasRenderingContext2D.prototype; ['drawImage', 'fillRect', 'clearRect', 'fill', 'stroke', 'putImageData', 'fillText'].forEach(n => { const f = P[n]; P[n] = function () { M.mark = true; return f.apply(this, arguments); }; }); });
+      const P = CanvasRenderingContext2D.prototype; ['drawImage', 'fillRect', 'clearRect', 'fill', 'stroke', 'putImageData', 'fillText'].forEach(n => { const f = P[n]; P[n] = function () { M.mark = true; return f.apply(this, arguments); }; });
+      /* 3D games (Hoop Buds v2 on three.js) draw through WebGL */
+      [window.WebGLRenderingContext, window.WebGL2RenderingContext].forEach(G => { if (!G) return; ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced'].forEach(n => { const f = G.prototype[n]; if (f) G.prototype[n] = function () { M.mark = true; return f.apply(this, arguments); }; }); }); });
     const measure = async () => { const a = await pg.evaluate(() => Object.assign({}, __qaLoop)); await sleep(2000); const b = await pg.evaluate(() => Object.assign({}, __qaLoop));
       const fr = b.frames - a.frames || 1; return { fps: Math.round(fr / 2), perFrame: Math.round((b.cbs - a.cbs) / fr * 100) / 100, drawn: Math.round((b.drawn - a.drawn) / fr * 100) }; };
     await A.open(pg); await A.start(pg); await clearQ(A, pg); await sleep(500);

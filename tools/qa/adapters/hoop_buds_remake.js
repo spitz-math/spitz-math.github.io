@@ -1,16 +1,16 @@
-/* Hoop Buds remake adapter (tier 2). Plays games/src/hoop_buds_remake/game.html, the 4-Rival ladder rebuilt on the remake kit
+/* Hoop Buds remake adapter (tier 2). Plays games/src/hoop_buds_remake/game.html (v2: 3D 2v2 court ported from Slam Jam), the 4-Rival ladder on the remake kit
    (the kit's own adapter already proves the title, question card, pick, pause and end screen).
    This one checks Hoop Buds' own rules: the huddle is 2 questions plus a spare, both right = pick 1 of 3 moves, 2 right with the spare = 1 of 2, 1 right = nothing,
-   0 right = Cold Hands and no pick, a pick is kept all run, zero right still plays (a real Space shot flies), doing nothing on offense
+   0 right = Cold Hands (2 shots) and no pick, a pick is kept all run, zero right still plays (a real Space shot flies), doing nothing on offense
    loses the ball to the shot clock, and a reload mid-game comes back in the same game with the same score.
    Real input for play and answers (arrow keys, Space, number keys); hooks only set the scene. Whole-run math-rule bots live in the
    thread's balance runs: a full 4-game run is about 6 minutes, too long for this runner. */
 const { sleep } = require('../lib/harness');
 
-const snap = pg => pg.evaluate(() => { const S = __G.state(), P = __G.pl();
+const snap = pg => pg.evaluate(() => { const S = __G.state(), P = __G.pl(), h = P && P.ball ? __G.holder() : -1;
   return { started: !!S.started, over: !!S.over, phase: S.phase, game: S.game, score: S.score, buds: S.buds, rivals: S.rivals, clock: S.clock, cold: S.cold,
     moves: Object.keys(S.mv || {}).length, offer: (S.offer || []).length, answered: S.answered, correct: S.correct,
-    live: !!(P && P.live), owner: P ? P.owner : null, ball: !!(P && P.ball), x: P && P.me ? Math.round(P.me.x) : 0, pcold: P ? P.cold : 0,
+    live: __G.live(), owner: h === 0 ? 'me' : h === 1 ? 'bud' : h >= 2 ? 'rv' : null, ball: !!(P && P.ball && P.ball.st === 'flight'), x: P ? Math.round(P.B[0].x * 100) : 0, pcold: S.cold,
     qOpen: !!(S.q && !S.qDone && __G.card.isOpen()), cardOpen: __G.card.isOpen(), pickOpen: __G.pick.isOpen() }; });
 const waitFor = async (pg, ok, ms = 8000) => { const t0 = Date.now(); let s = await snap(pg); while (!ok(s) && Date.now() - t0 < ms) { await sleep(80); s = await snap(pg); } return s; };
 async function answer(pg, right) { await waitFor(pg, s => s.qOpen, 4000); await sleep(330);
@@ -48,14 +48,14 @@ const A = {
   async restart(pg) { await sleep(2800); await pg.click('#hb-again'); await sleep(300); if (await pg.evaluate(() => !!document.getElementById('hb-nameinput') && !document.getElementById('hb-nameinput').closest('[hidden]'))) await A.start(pg); },
 
   scenarios: [
-    { name: 'huddle: both right = pick 1 of 3 moves (kept), right with the spare = 1 of 2, 0 right = Cold Hands and no pick', async run(r) {
+    { name: 'huddle: both right = pick 1 of 3 moves (kept), right with the spare = 1 of 2, 0 right = Cold Hands (2 shots) and no pick', async run(r) {
       const pg = await r.page('chromebook'); await A.open(pg); await A.start(pg);
       const a = await huddle(pg, 'RR'); r.check('RR: a pick with 3 moves', JSON.stringify([true, 3]), JSON.stringify([a.pickOpen, a.offer]));
       const b = await takePick(pg); r.check('the picked move is kept', 1, b.moves);
       await pg.evaluate(() => { __G.state().phase = 'half'; __G.open('half'); });
       const c = await huddle(pg, 'RWR'); r.check('RWR: a pick with 2 moves', JSON.stringify([true, 2]), JSON.stringify([c.pickOpen, c.offer])); await takePick(pg);
       await pg.evaluate(() => { __G.state().phase = 'half'; __G.open('half'); });
-      const d = await huddle(pg, 'WW'); r.check('WW: no pick, Cold Hands on the next possession', JSON.stringify([false, 1]), JSON.stringify([d.pickOpen, d.cold || d.pcold]));
+      const d = await huddle(pg, 'WW'); r.check('WW: no pick, Cold Hands on the next shots', JSON.stringify([false, true]), JSON.stringify([d.pickOpen, (d.cold || 0) > 0]));
       r.check('moves are still kept after a miss', 2, (await snap(pg)).moves);
       await pg.context().close();
     } },
