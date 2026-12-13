@@ -18,6 +18,7 @@ def put(old, new):
 put('<script src="../../new/remake_kit/remake_kit.js"></script>', '<script>\n' + kit + '\n</script>')
 put('<script src="../../new/remake_kit/devkit.js"></script>', '<script>\n' + dev + '\n</script>')
 put('<script src="bb_sound.js"></script>', '<script>\n' + snd + '\n</script>')
+put('<script src="bb_music.js"></script>', '<script>/* "Vintage Menu" by iamoneabe (CC0), audio/brick_breaker/CREDITS.md */\nvar BB_MUSIC_OGG=\'audio/brick_breaker/vintage_menu_loop.ogg\';</script>')
 put('<link href="../../new/remake_kit/spitz_digits.css" rel="stylesheet">', '<style>' + dig + '</style>')
 s = s.replace('href="../../../fonts/', 'href="../fonts/')
 s = re.sub(r'src="\.\./\.\./(kit|questions|scorecode)\.js"', r'src="\1.js"', s)
