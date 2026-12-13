@@ -212,10 +212,13 @@ export function registerAnimationTools(server: any, db: AnimDb) {
     title: 'Check an animation',
     annotations: { readOnlyHint: true },
     description:
-      'Run the automated checks on an animation (the current draft, a revision, or a document you pass). failures = wrong for certain (bad grid, ' +
-      'frames or markers that do not exist, points outside the frame, empty frames...). warnings = worth a look but can be intended ' +
-      '(a jump in the alignment for a hop, an attachment gap, art touching the frame edge, a release frame without a ball_release event...). ' +
-      'Changes nothing.',
+      'Run the automated checks on an animation (the current draft, a revision, or a document you pass). failures = wrong for certain and block ' +
+      'review (bad grid or frame size, frames or markers that do not exist, points outside the frame, empty frames, a frame with no transparent ' +
+      'pixels, an event listed in a sequence\'s requiredEvents that no frame has). warnings = worth a look but can be intended: art cut off at the ' +
+      'frame edge, halo or stray specks, the character drawn bigger or smaller (scale_change, scale_between_sequences), alignment or body jumps ' +
+      '(pivot_jump, body_jump), a planted foot sliding (foot_slide, needs groundY + foot points), attachment gaps or jumps, a hitch where a loop ' +
+      'wraps (loop_seam), duplicate frames, events a sequence name implies (jump -> jump_start + land, shot -> ball_release, run -> foot_contact). ' +
+      'A warning someone marked as intended (doc.ackWarnings: "code|where") is listed under acknowledged. Changes nothing.',
     inputSchema: z.object({
       project_id: z.string().optional(),
       rev: z.number().int().min(1).optional(),
@@ -234,10 +237,10 @@ export function registerAnimationTools(server: any, db: AnimDb) {
       }
       const sheet = await sheetOf(sheetId)
       let d: Doc
-      try { d = normalize(doc, sheet) } catch (e) { return aText({ checked: from, report: { ok: false, failures: [{ code: 'unreadable', where: 'doc', message: (e as Error).message }], warnings: [] } }) }
+      try { d = normalize(doc, sheet) } catch (e) { return aText({ checked: from, report: { ok: false, failures: [{ code: 'unreadable', where: 'doc', message: (e as Error).message }], warnings: [], acknowledged: [] } }) }
       const px = await pixelsOf(sheet)
       const report = check(d, sheet, typeof px === 'string' ? null : px)
-      return aText({ checked: from, report, pixel_checks: typeof px === 'string' ? `skipped: ${px}` : 'done (empty frames, art at the frame edge)' })
+      return aText({ checked: from, report, pixel_checks: typeof px === 'string' ? `skipped: ${px}` : 'done (empty, opaque and cut-off frames, haze, specks, size changes, loop seam shape)' })
     } catch (e) { return aFail(e) }
   })
 
