@@ -134,7 +134,7 @@ export function briefFor(r: ArtRequest): string {
   } else {
     const verb = r.what === 'redraw' ? `Redraw this sprite sheet${r.new_character ? ' as a new character, ' + r.new_character.replace(/_/g, ' ') + ',' : ' with new art for ' + who + ','} keeping every pose, size and position the same` : `Draw ${r.cells.length} new pose${r.cells.length > 1 ? 's' : ''} for ${who}, matching the reference sheet`
     L.push(`${verb}. Reference: Sprite Drop asset ${r.from.asset_id}.`)
-    L.push(`Sheet: ${r.layout.width} x ${r.layout.height} px, ${r.layout.cols} columns x ${r.layout.rows} rows of ${r.frame.width} x ${r.frame.height} px cells, left to right then down. Fully transparent background, no grid lines, labels or shadows on the ground.`)
+    L.push(`Sheet: ${r.layout.width} x ${r.layout.height} px, ${r.layout.cols} column${r.layout.cols > 1 ? 's' : ''} x ${r.layout.rows} row${r.layout.rows > 1 ? 's' : ''} of ${r.frame.width} x ${r.frame.height} px cells, left to right then down. Fully transparent background, no grid lines, labels or shadows on the ground.`)
     if (r.frame.ground_y !== null) L.push(`In every cell the feet rest on the line ${r.frame.ground_y} px from the top of the cell${r.frame.pivot ? `, with the body centred near x ${r.frame.pivot.x}` : ''}. Same body size in every cell.`)
     L.push(`View: ${r.camera}.`)
     L.push(`Keep the look identical in every cell: same face, hair, outfit, colours and outline thickness.${r.hands ? ' Hands: ' + r.hands + '.' : ' Draw the same number of fingers on every hand.'}`)
