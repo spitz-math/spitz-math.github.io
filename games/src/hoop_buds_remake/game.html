@@ -140,13 +140,13 @@ var RES=[];
 
 /* ======================= THE LADDER: four Rival teams (a Rival + a sidekick) ======================= */
 var RIVALS=[
-  { id:'shooter', name:'The Shooter', short:'SHOOTER', team:'Splash Bros', court:'play', place:'Playground', tip:'They pull up from three. Stay close and jump at shots.', col:'#E5484D', dark:'#7E1A20',
+  { id:'shooter', name:'The Shooter', short:'SHOOTER', team:'Splash Bros', court:'street', place:'Blacktop Avenue', sky:'#3a3f78', tip:'They pull up from three. Stay close and jump at shots.', col:'#E5484D', dark:'#7E1A20',
     three:0.55, mid:0.25, dunk:0.7, pass:0.25, steal:0.08, block:0.3, rel:[0.01,0.13], sk:1.0, speed:0.86, tall:1, shove:0, stealX:1 },
-  { id:'bully', name:'The Bully', short:'BULLY', team:'Wreckers', court:'gym', place:'School Gym', tip:'They drive and dunk, and shove you off the ball.', col:'#8E5CFF', dark:'#3E1F8A',
+  { id:'bully', name:'The Bully', short:'BULLY', team:'Wreckers', court:'street', place:'Blacktop Avenue', sky:'#5a2f52', tip:'They drive and dunk, and shove you off the ball.', col:'#8E5CFF', dark:'#3E1F8A',
     three:0.1, mid:0.2, dunk:0.95, pass:0.2, steal:0.09, block:0.45, rel:[0.03,0.17], sk:0.95, speed:0.9, tall:1.1, shove:0.4, stealX:1 },
-  { id:'pick', name:'The Pickpocket', short:'PICKPOCKET', team:'Quick Hands', court:'roof', place:'Rooftop', tip:'Fast hands. Pass before they get to you.', col:'#1FB58F', dark:'#0B5E49',
+  { id:'pick', name:'The Pickpocket', short:'PICKPOCKET', team:'Quick Hands', court:'street', place:'Blacktop Avenue', sky:'#24204a', tip:'Fast hands. Pass before they get to you.', col:'#1FB58F', dark:'#0B5E49',
     three:0.3, mid:0.25, dunk:0.85, pass:0.3, steal:0.16, block:0.4, rel:[0.02,0.15], sk:1.0, speed:0.95, tall:1, shove:0.1, stealX:1.4 },
-  { id:'king', name:'King of the Court', short:'KING', team:'Royals', court:'street', place:'Blacktop Avenue', tip:'Street ball. Tall, blocks everything, hits from anywhere.', col:'#FFC23D', dark:'#8A5A00',
+  { id:'king', name:'King of the Court', short:'KING', team:'Royals', court:'street', place:'Blacktop Avenue', sky:'#160f30', tip:'Street ball. Tall, blocks everything, hits from anywhere.', col:'#FFC23D', dark:'#8A5A00',
     three:0.35, mid:0.3, dunk:0.9, pass:0.3, steal:0.11, block:0.7, rel:[0.01,0.11], sk:1.14, speed:0.97, tall:1.15, shove:0.2, stealX:1.1 }
 ];
 var BUD={ three:0.2, mid:0.3, dunk:0.85, pass:0.45, steal:0.07, block:0.4, rel:[0.03,0.16], speed:0.92, tall:1, shove:0, stealX:0.8 };
@@ -736,7 +736,7 @@ function fitGL(){ if(!GX) return; var r=$('stage').getBoundingClientRect(), sc=M
 function styleCourt(){ if(!GX||!S) return; var r=RV(), key=r.court+'|'+r.id+'|'+((S&&S.jersey)||0); if(GX.court===key) return; GX.court=key;
   var P=COURTS[r.court], T3=GX.T;
   if(GX.floor.material.map) GX.floor.material.map.dispose(); GX.floor.material.map=GX.floorTex(r.court,r); GX.floor.material.needsUpdate=true;
-  GX.scene.background=new T3.Color(P.bg); GX.scene.fog.color=new T3.Color(P.bg); GX.scene.fog.near=P.fog[0]; GX.scene.fog.far=P.fog[1];
+  var bg=r.sky||P.bg; GX.scene.background=new T3.Color(bg); GX.scene.fog.color=new T3.Color(bg); GX.scene.fog.near=P.fog[0]; GX.scene.fog.far=P.fog[1];
   GX.outerMat.color.set(P.out); GX.MAT.riser.color.set(P.riser); GX.sun.intensity=P.sun; GX.hemi.intensity=P.hemi;
   GX.HOOPS.forEach(function(h){ h.pad.color.set(h.side>0?r.col:myCol()); });
   GX.fans.forEach(function(f){ f.show=f.r<P.fans; }); GX.street.visible=!!P.street; GX.risers.forEach(function(m){ m.visible=!P.street; }); GX.bannerMesh.visible=!P.street;
