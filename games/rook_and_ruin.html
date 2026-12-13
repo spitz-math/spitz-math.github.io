@@ -541,6 +541,35 @@ body.dn-cine .dn-top, body.dn-cine .dn-side{ opacity:0; pointer-events:none; tra
 #dn-buildlist.inv.g4.g5{ grid-template-columns:repeat(5,minmax(0,1fr)); gap:3px 1px; } #dn-buildlist.inv.g4.g5 .dn-bi{ gap:2px; } #dn-buildlist.inv.g4.g5 .dn-bi .ic{ width:27px !important; height:27px !important; font-size:19px !important; }   /* a huge build (20+ powers) */
 #dn-buildlist.inv.g4.g5 .dn-lp{ gap:2px; height:7px; } #dn-buildlist.inv.g4.g5 .dn-lp i{ width:6px; height:6px; } #dn-buildlist.inv.g4.g5 .dn-lp i.s{ width:7px; height:7px; }
 #dn-buildlist.inv .dn-bi.evo .lvl{ display:none; } #dn-buildlist.inv .dn-bi.evo .dn-lp{ display:flex; }   /* a synergy shows a purple diamond: the word "Synergy" at 20 px is wider than its column */
+
+/* THE FINAL FORGE (2026-12-13): the Siege Hall's stack of upgrades before the Warden. Gold box, upgrades-left count, slow embers. */
+#dn-pick.forge .dn-pickbox{ padding:22px 34px 26px; background:linear-gradient(#2A1430,#1A0C22); box-shadow:inset 0 0 0 4px #E3961C, inset 0 0 0 8px #3A1E10, 0 0 0 4px #12081C; }
+#dn-pick.forge .dn-pickbox h2{ color:#FFC23A; text-shadow:0 4px 0 #6B2A08; }
+#dn-pick.forge .dn-pickstep{ color:#FFE07A; font:800 30px/1 var(--body); letter-spacing:.06em; margin-bottom:12px; min-height:30px; }
+#dn-pick.forge .dn-pickstep b{ color:#fff; font-size:40px; }
+.dn-fpips{ display:inline-flex; gap:6px; margin-left:16px; vertical-align:middle; }
+.dn-fpips i{ width:18px; height:18px; background:#3A1E10; box-shadow:inset 0 0 0 3px #6B3A14; }
+.dn-fpips i.done{ background:#FFC23A; box-shadow:inset 0 0 0 3px #E3961C; }
+.dn-fpips i.now{ background:#FFF1B8; box-shadow:inset 0 0 0 3px #FFC23A; }
+#dn-pick.forge::before{ content:''; position:absolute; inset:0; pointer-events:none;
+  background-image:radial-gradient(3px 3px at 12% 90%,#FFB13A,transparent),radial-gradient(3px 3px at 30% 80%,#FF8A2A,transparent),radial-gradient(4px 4px at 55% 95%,#FFC23A,transparent),radial-gradient(3px 3px at 72% 85%,#FF8A2A,transparent),radial-gradient(3px 3px at 88% 92%,#FFB13A,transparent);
+  background-size:100% 100%; animation:dnEmber 3.2s linear infinite; opacity:.8; }
+@keyframes dnEmber{ from{ transform:translateY(0); opacity:.9; } to{ transform:translateY(-70%); opacity:0; } }
+@media (prefers-reduced-motion:reduce){ #dn-pick.forge::before{ animation:none; display:none; } }
+
+/* View full build (2026-12-13): every power with its full name, level and what it does */
+.dn-fullb{ margin-top:10px; padding:8px 16px; font:700 20px/1 var(--body); color:var(--rr-ivory); background:#150C25; border:0; box-shadow:inset 0 0 0 3px #45346A; cursor:pointer; }
+.dn-fullb:hover,.dn-fullb:focus-visible{ box-shadow:inset 0 0 0 3px var(--rr-gold); }
+.dn-fullbuild{ position:absolute; inset:0; z-index:60; display:flex; align-items:center; justify-content:center; background:rgba(7,8,18,.86); }
+.dn-fullbuild[hidden]{ display:none; }
+.dn-fullbox{ width:1760px; max-height:1000px; padding:26px 34px 30px; background:#1E1233; box-shadow:inset 0 0 0 3px #45346A, 0 0 0 3px #12081C; text-align:center; }
+.dn-fullbox h2{ margin:0 0 16px; font:800 52px/1 var(--head); color:var(--rr-gold); }
+.dn-fullbody{ display:grid; grid-template-columns:repeat(4,1fr); grid-auto-rows:min-content; align-items:start; gap:8px 16px; text-align:left; margin-bottom:20px; max-height:780px; overflow:auto; }
+.dn-fbi{ display:flex; gap:10px; align-items:flex-start; padding:8px 10px; background:#150C25; }
+.dn-fbi.syn{ box-shadow:inset 0 0 0 2px #E3961C; }
+.dn-fbi .dn-pi{ font-size:36px; flex:none; }
+.dn-fbi b{ font:800 22px/1.15 var(--body); color:#F3EBDD; margin-right:8px; } .dn-fbi em{ font:700 18px/1 var(--body); font-style:normal; color:var(--rr-gold); }
+.dn-fbi span{ display:block; margin-top:3px; font:500 17px/1.25 var(--body); color:#C9BFD9; }
 </style>
 <script src="kit.js"></script>
 </head>
@@ -611,12 +640,13 @@ body.dn-cine .dn-top, body.dn-cine .dn-side{ opacity:0; pointer-events:none; tra
       </div></details>
   </div><span class="dn-credit sz-credit">Made by Spitz <i class="sz-burger" aria-hidden="true"></i></span></div>
 
-  <div class="dn-over" id="dn-end" hidden><div class="dn-box dn-endbox"><!-- no Spitz Arcade label (Kody 2026-11-14); the empty, hidden marker only tells kit.js where the end screen's lines are, so the score still counts up --><div class="sz-eyebrow" hidden aria-hidden="true"></div>
+  <div class="dn-fullbuild" id="dn-fullbuild" hidden role="dialog" aria-modal="true" aria-label="Full build"><div class="dn-fullbox"><h2>Your full build</h2><div class="dn-fullbody" id="dn-fullbody"></div><button class="dn-next" id="dn-fullclose" type="button">Back to results (B)</button></div></div>
+      <div class="dn-over" id="dn-end" hidden><div class="dn-box dn-endbox"><!-- no Spitz Arcade label (Kody 2026-11-14); the empty, hidden marker only tells kit.js where the end screen's lines are, so the score still counts up --><div class="sz-eyebrow" hidden aria-hidden="true"></div>
     <p class="dn-endtitle" id="dn-endtitle"></p>
     <div class="dn-name" id="dn-endname"></div>
     <div class="dn-final" id="dn-endscore">0<small>points</small></div>
     <div class="dn-endcols">
-      <section class="dn-endcol"><h3>Your run</h3><div class="dn-stats" id="dn-endstats"></div><h4>Build</h4><div class="dn-endbuild" id="dn-endbuild"></div></section>
+      <section class="dn-endcol"><h3>Your run</h3><div class="dn-stats" id="dn-endstats"></div><h4>Build</h4><div class="dn-endbuild" id="dn-endbuild"></div><button class="dn-fullb" id="dn-fullb" type="button" hidden>View full build (B)</button></section>
       <section class="dn-endcol"><h3>Your math</h3><div class="dn-mathbig" id="dn-mathbig"></div><div class="dn-topics" id="dn-endtopics"></div></section>
     </div>
     <button class="dn-again dn-next" id="dn-again">Play again</button>
@@ -2174,11 +2204,12 @@ function hurtE(e,d,fx,fy,kb,opt){ if(e.dead) return; opt=opt||{}; var w=S.w;
   if(opt.melee&&w.fx.length<90) w.fx.push({k:'spark',x:e.x-fx*e.r*0.6,y:e.y-fy*e.r*0.6-6,a:Math.atan2(fy,fx),t:0});
   SND.hit(e,opt); if(e.hp<=0) killE(e,opt); }
 /* score = points. Kills are worth more while your combo is high; getting hit drops it. Rooms pay for speed and for taking no hits. */
+var EXEC_CD=0.6;
 function cMult(){ var c=S.w.combo||0; return Math.min(5,1+0.25*Math.floor(c/5)); }
-function addPts(n,x,y,col){ var w=S.w; n=Math.round(n); S.score+=n; if(x!=null&&w.fx.length<100) w.fx.push({k:'txt',lo:1,x:x,y:y,t:0,v:'+'+n,c:col||'#FFE08A'}); }
+function addPts(n,x,y,col){ var w=S.w; n=Math.round(n); S.score+=n; if(x!=null&&w.fx.length<(w.en.length>40?50:100)) w.fx.push({k:'txt',lo:1,x:x,y:y,t:0,v:'+'+n,c:col||'#FFE08A'}); }
 function killE(e,opt){ var w=S.w, t=ET[e.type]; e.dead=true; w.kills++; SND.die(e);
   if(w.fx.length<130){ var dn=RRE[e.type]; if(dn&&rrReady(dn)&&!e.small){ var dz=enemyFrame(e,w.p); w.fx.push({k:'die',n:rrReady(dz.n)?dz.n:dn,row:rrReady(dz.n)?dz.row:Math.min(1,dz.row),col:dz.col,fl:dz.fl,x:e.x,y:e.y+e.r+2,t:0}); } if(!RM) w.fx.push({k:'pop',x:e.x,y:e.y-8,t:0}); }
-  if(opt&&opt.crit&&HAS('executioner')) w.p.rollCd=0;
+  if(opt&&opt.crit&&HAS('executioner')&&!(w.exT>w.runT)){ w.p.rollCd=0; w.exT=w.runT+EXEC_CD; }   /* play test 2026-12-13: at most one reset per EXEC_CD s, so mashing dodge in a crowd isn't a free loop */
   var late=ROOMS[w.rid].siege||ROOMS[w.rid].boss;
   if(e.el){ addPts(60*cMult()*(w.last>0?2:1),e.x,e.y-40,'#FFC93C'); if(!(w.last>0)){ for(var eg=0;eg<3;eg++) dropGem(e.x+rnd(-14,14),e.y+rnd(-14,14),2); for(var ec=0;ec<(late?0:2);ec++) w.coinsF.push({x:e.x+rnd(-12,12),y:e.y+rnd(-12,12),m:0}); } }
   if(e.type!=='boss'){ var m0=cMult(); w.combo=(w.combo||0)+1; w.comboT=COMBOT; w.comboPop=0.12; w.bestCombo=Math.max(w.bestCombo||0,w.combo); if(cMult()>m0){ w.comboUp=0.9; SND.combo(cMult()); } var bladeK=DSRC==='sword'||DSRC==='wave'||DSRC==='riposte'||DSRC==='return'||DSRC==='bash'||DSRC==='thorns'||DSRC==='spite'||DSRC==='tcharge'; S.score+=Math.round(10*cMult()*(bladeK?1.6:1)*(w.last>0?2:1)); if(w.last>0) w.lsKills=(w.lsKills||0)+1; }  /* blade kills are riskier, so they pay more */
@@ -2205,7 +2236,7 @@ function swingHits(){ var w=S.w, p=w.p, s=stat(), a=p.swA, rng=p.spin?s.range+12
   if(hit&&!p.hitOnce){ p.hitOnce=1; if(!RM){ S.hs=Math.max(S.hs||0,p.crit?0.09:0.04); w.shake=Math.max(w.shake||0,p.crit?0.12:0.05); } }
   potHitsSwing(rng,arc,a);
   /* bat orbs back: a swing that meets an enemy orb sends it flying at the nearest enemy */
-  w.orbs.forEach(function(o){ if(o.fr) return; var dx=o.x-p.x, dy=o.y-(p.y-6), d=Math.hypot(dx,dy); if(d<rng+8&&(d<22||angDiff(Math.atan2(dy,dx),a)<arc/2)){ var tg=nearestFoe(o.x,o.y,600), ta=tg?Math.atan2(tg.y-o.y,tg.x-o.x):a; o.fr=1; o.vx=Math.cos(ta)*420; o.vy=Math.sin(ta)*420; o.t=0; SND.clang(); w.fx.push({k:'txt',x:o.x,y:o.y-14,t:0,v:'Return!',c:'#7DF5FF'}); } });
+  w.orbs.forEach(function(o){ if(o.fr) return; var dx=o.x-p.x, dy=o.y-(p.y-6), d=Math.hypot(dx,dy); if(d<rng+8&&(d<22||angDiff(Math.atan2(dy,dx),a)<arc/2)){ var tg=nearestFoe(o.x,o.y,600), ta=tg?Math.atan2(tg.y-o.y,tg.x-o.x):a; o.fr=1; o.vx=Math.cos(ta)*420; o.vy=Math.sin(ta)*420; o.t=0; SND.clang(); if(!(w.retT>w.runT)){ w.retT=w.runT+0.5; w.fx.push({k:'txt',x:o.x,y:o.y-14,t:0,v:'Return!',c:'#7DF5FF'}); } }   /* play test: one Return! per 0.5 s, not one per orb */ });
   /* secret wall */
   if(w.secretChest&&!w.secretOpen){ (ROOMART?[[0,0]]:w.secL?[[3,4],[4,4]]:[[27,4],[28,4]]).forEach(function(c){ if(!ROOMART&&tget(c[0],c[1])!==8) return; var tx=ROOMART?secretX():c[0]*TS+15, ty=ROOMART?FLR[1]-4:c[1]*TS+15; if(Math.hypot(tx-p.x,ty-p.y)<rng+22&&!p.crackHit){ p.crackHit=1; w.crack++; SND.wall(); if(!RM) w.shake=0.1; for(var k=0;k<8;k++) w.fx.push({k:'bit',x:tx,y:ty+10,vx:rnd(-90,90),vy:rnd(-120,10),t:0,c:'#6E76A4'});
       if(w.crack>=3){ w.secretOpen=1; openSecret(); if(!ROOMART) ROOMC=drawRoom(ROOMS[w.rid].kind); SND.solve(); toast('A secret room!'); } else toast(w.crack===1?'That wall sounds hollow...':'It is cracking!'); } }); } }
@@ -2530,7 +2561,9 @@ function roomTick(dt){ var w=S.w, R=ROOMS[w.rid];
   if(R.siege){ siegeTick(dt); return; }
   var alive=w.en.length+w.spawns.length;
   if(w.wave<w.waves.length){ if(alive<=3&&w.waveT>0.7) w.waveT=0.7; if(R.intro&&w.wave===1&&(alive||w.spawns.length)&&(w.introT=(w.introT||0)+dt)<25) w.waveT=Math.max(w.waveT,1.4); w.waveT-=dt; if(w.waveT<=0){ var last=w.wave===w.waves.length-1&&w.waves.length>3; spawnWave(w.waves[w.wave],R.m||1,w.wave>0); if(last) w.banner={txt:'HERE THEY COME!',sub:'',t:1.1}; if(R.intro&&w.wave===0) (w.bannerQ=w.bannerQ||[]).push({txt:'Shield Knight',sub:'He blocks attacks from the front. Dodge past his swing, then strike from behind.',t:4.5,tip:1}); w.wave++; w.waveT=6; } }
-  else if(!alive) roomClear(); }
+  else if(!alive) roomClear();
+  /* play test 2026-12-13: the last one or two stragglers get a gold marker after 8 s, so nobody wanders the room looking for them */
+  w.fewT=(w.wave>=w.waves.length&&alive&&alive<=2&&!w.spawns.length)?(w.fewT||0)+dt:0; }
 function roomClear(){ var w=S.w, R=ROOMS[w.rid]; var rt=w.runT-(w.roomT0||w.runT), fl=!w.hurtRoom, bonus=150+Math.max(0,450-6*rt)+(fl?300:0); addPts(bonus); if(fl) w.flawless++;
   w.clearMsg='+'+Math.round(bonus)+' room bonus'+(fl?' · FLAWLESS!':'');
   w.cleared=true; w.open=w.door=true; w.resolve=0.9; SND.clear(); w.orbs=[]; w.rings=[]; w.fires=[]; w.p.burn=0;
@@ -2666,6 +2699,7 @@ function drawMerchant(c,w){ var el=w.t-(w.mAt||0), col=Math.floor(w.t/0.8)%2;
   c.fillStyle='rgba(0,0,0,.32)'; c.fillRect(MERCH[0]-14,MERCH[1]-2,28,4); rrDraw(c,'merchant',0,col,MERCH[0],MERCH[1],false); }
 var NEARAT=0;
 function buy(it){ var w=S.w, p=w.p; if(it.id==='max'&&p.max>=MAXH){ toast('Hearts are maxed ('+MAXH+')'); SND.deny(); return; }
+  if(it.id==='heal'&&p.hp>=p.max){ toast('Already at full health!'); SND.deny(); return; }   /* play test 2026-12-13: a potion at full health took 10 coins for nothing */
   if(w.coins<it.cost){ toast('Not enough coins ('+w.coins+' / '+it.cost+')'); SND.deny(); say('poor'); return; }
   w.coins-=it.cost; it.hold=1; if(it.next&&it.next.length) it.cost=it.next.shift(); else it.sold=1; SND.buy(); w.mA='nod'; w.mAt=w.t; say('bought');
   if(it.id==='heal'){ p.hp=p.max; toast('Healed!'); } else if(it.id==='max'){ p.max=Math.min(MAXH,p.max+1); p.hp=p.max; toast('+1 max heart!'); } else if(it.id==='arm'){ p.arm=(p.arm||0)+3; toast('Armor on: blocks the next 3 hits'); } else if(it.id==='rev'){ S.revExtra=1; toast('Second Wind: one more chance if you are knocked out'); } else if(it.id==='card'){ openPick('shop',3,0.25); } else if(it.id==='gold'){ openPick('gold',3,1); } }
@@ -2729,10 +2763,16 @@ function comboHTML(id,to){ var rows=synFor(id).filter(function(u){ return !HAS(u
   return '<div class="dn-combos"><div class="t">Synergy</div>'+r.h+note+'</div>'; }
 function showPick(){ var why=S.pickWhy;
   var w=S.w, b=why==='level'&&w.batch, first=S.cards.length===1&&S.cards[0].first, n=S.cards.length;
-  $('dn-pickstep').textContent=b&&b.tot>1?'Reward '+Math.min(b.i,b.tot)+' of '+b.tot:'';
-  $('dn-picktitle').textContent=first?'Starter relic':why==='chest'?'Treasure':why==='gold'?'Gold treasure':why==='secret'?'Secret treasure':why==='shop'?'Upgrade Scroll':'Earned upgrade';
-  $('dn-picknote').textContent=first?'Assigned by the Keep. No choosing this one: build around it, or fight against it. Press 1 to take it.'
-    :(n>1?'Choose 1 of '+n+'. ':'')+(S.cards.some(function(c){ return c.syn; })?'A synergy is ready to choose! ':S.cards.some(function(c){ return c.pm; })?'Perfect math: one card is gold. ':why==='level'&&n<3?'No right answers this time, so 2 cards. ':'')+'Press '+(n>1?'1'+(n>2?', 2 or 3':' or 2'):'1')+', or click a card.';
+  /* THE FINAL FORGE (ChatGPT play test 2026-12-13): the Siege Hall pays out a big stack of upgrades right before the Warden.
+     Same picks, same odds, same gate; it just looks like the event it is: gold forge box, upgrades-left count, embers. */
+  var forge=!!(b&&b.tot>=2&&ROOMS[w.rid].siege), left=b?Math.max(1,b.tot-b.i+1):0;
+  $('dn-pick').classList.toggle('forge',forge);
+  if(forge){ var pips=''; for(var fi=0;fi<b.tot;fi++) pips+='<i class="'+(fi<b.i-1?'done':fi===b.i-1?'now':'')+'"></i>';
+    $('dn-pickstep').innerHTML='<b>'+left+'</b> UPGRADE'+(left>1?'S':'')+' LEFT<span class="dn-fpips">'+pips+'</span>'; }
+  else $('dn-pickstep').textContent=b&&b.tot>1?'Reward '+Math.min(b.i,b.tot)+' of '+b.tot:'';
+  $('dn-picktitle').textContent=forge?'THE FINAL FORGE':first?'Starter relic':why==='chest'?'Treasure':why==='gold'?'Gold treasure':why==='secret'?'Secret treasure':why==='shop'?'Upgrade Scroll':'Earned upgrade';
+  $('dn-picknote').textContent=(forge&&b.i===1?'You survived the siege. Forge your build for the Iron Warden! ':'')+(first?'Assigned by the Keep. No choosing this one: build around it, or fight against it. Press 1 to take it.'
+    :(n>1?'Choose 1 of '+n+'. ':'')+(S.cards.some(function(c){ return c.syn; })?'A synergy is ready to choose! ':S.cards.some(function(c){ return c.pm; })?'Perfect math: one card is gold. ':why==='level'&&n<3?'No right answers this time, so 2 cards. ':'')+'Press '+(n>1?'1'+(n>2?', 2 or 3':' or 2'):'1')+', or click a card.');
   var anyReady=false;
   $('dn-cards').innerHTML=S.cards.map(function(c,i){ if(c.id==='snack') return '<button class="dn-card" data-i="'+i+'"><span class="k">'+(i+1)+'</span><span class="ic">🍎</span><span class="n">Snack</span><span class="lv">Everything is maxed</span><span class="d">Heal to full</span></button>';
     var u=UPI[c.id];
@@ -2757,7 +2797,8 @@ function pick(i){ if(S.mode!=='pick') return; var c=S.cards[i]; if(!c) return; v
   var card=$('dn-cards').children[i]; if(card){ var r=card.getBoundingClientRect(), pt=stagePoint(card,0,0), k=1920/$('stage').getBoundingClientRect().width; sparks(pt[0]+r.width*k/2,pt[1]+r.height*k/3,c.syn?26:c.gold?20:12,c.syn||c.gold?1:0); }
   if(c.gold||c.syn) SND.gold(); else SND.pick();
   toast(c.id==='snack'?'Healed!':c.syn?'Synergy: '+UPI[c.id].n:(c.first?'Starter relic: ':'')+UPI[c.id].n+(w.b[c.id]>=3?' MAX':' Lv '+w.b[c.id]));
-  var why=S.pickWhy; $('dn-pick').hidden=true; S.cards=[]; S.mode='play'; S.pickWhy=''; w.resolve=0.25; if(w.pend<=0) w.batch=null; renderBuild();
+  var why=S.pickWhy, wasForge=$('dn-pick').classList.contains('forge'); $('dn-pick').hidden=true; S.cards=[]; S.mode='play'; S.pickWhy=''; w.resolve=0.25; if(w.pend<=0) w.batch=null; renderBuild();
+  if(wasForge&&!(w.pend>0)){ $('dn-pick').classList.remove('forge'); SND.gold(); sparks(960,420,40,1); w.banner={txt:'BUILD COMPLETE',sub:'Face the Iron Warden!',t:2.6}; }
   if(why==='level'&&w.batch&&w.pend>0&&(w.cleared||w.preLast)){ levelUp(); return; }   /* more earned upgrades: straight to the next choice, no arena in between (the input gate still applies) */
   save(); }
 
@@ -2968,6 +3009,7 @@ function draw(){ var c=cx, w=S&&S.w; c.setTransform(1,0,0,1,0,0);
     if(e.el&&!(e.st===1&&e.type!=='slime')){ c.imageSmoothingEnabled=false; c.drawImage(RRI.crown||FX.crown,Math.round(e.x-14),Math.round(foot-hh-24),28,20); }
     if(e===openSk) dtx(c,'Open: strike!',e.x,foot-hh-6,13,'#FFE08A',0,'#141026');
     if((e.st===1&&e.type!=='slime'&&e.type!=='boss')) dtx(c,'!',e.x,foot-hh-4,22,'#FF5A6E',0,'#1A0A12');
+    else if(S.w.fewT>8&&e.type!=='boss') dtx(c,'▼',e.x,foot-hh-6-(RM?0:Math.abs(Math.sin(t*3))*6),20,'#FFC93C',0,'#1A0A12');
     if(e.stun>0){ for(var sz=0;sz<2;sz++){ var ab=t*5+sz*3.1; dtx(c,'★',e.x+Math.cos(ab)*12,foot-hh-2+Math.sin(ab)*4,12,'#FFC93C'); } }
     if(e.type==='lance'&&e.st===9){ for(var sl=0;sl<2;sl++){ var al2=t*5+sl*3.1; dtx(c,'★',e.x+Math.cos(al2)*14,foot-hh-2+Math.sin(al2)*4,13,'#FFC93C'); } }
     if(e.type==='boss'&&e.st===9){ for(var st=0;st<3;st++){ var aa=t*4+st*2.1; dtx(c,'★',e.x+Math.cos(aa)*26,foot-hh-4+Math.sin(aa)*6,16,'#FFC93C'); } } });
@@ -3137,7 +3179,9 @@ function perfTick(ft){ if(!S||!S.started||S.over||S.mode!=='play'||document.hidd
 function loop(){ var t=performance.now(), dt=TABLOST?0:Math.min(0.05,(t-lastF)/1000); perfTick(t-lastF); lastF=t; lsTop(S&&S.w);
   /* total session time (classroom length): everything but the pause screen and a hidden tab; real time, not slowed */
   if(S&&S.started&&!S.over&&!document.hidden&&S.mode!=='build') S.sess=(S.sess||0)+Math.min(0.25,(t-(lastF0||t))/1000); lastF0=t; if(S&&S.slow>0){ S.slow-=dt; dt*=0.4; }
-  if(S.started&&!S.over){ if(S.mode==='cut') cutTick(dt); else if(S.mode==='endcut') endTick(dt); else if(S.mode==='trans') transTick(dt); else if(S.mode==='reentry'){ S.reT-=dt; if(S.reT<=0){ S.mode='play'; S.reT=0; } } else if(canPlay()){ if(S.hs>0) S.hs-=dt; else update(dt); } }
+  /* ChatGPT play test 2026-12-13: the Shift+R box blocks your keys, so the game holds still under it (enemies, timers, fire, Last Stand clock) */
+  var askUp=!$('sz-ask').hidden; if(askUp) HELD={};
+  if(S.started&&!S.over&&!askUp){ if(S.mode==='cut') cutTick(dt); else if(S.mode==='endcut') endTick(dt); else if(S.mode==='trans') transTick(dt); else if(S.mode==='reentry'){ S.reT-=dt; if(S.reT<=0){ S.mode='play'; S.reT=0; } } else if(canPlay()){ if(S.hs>0) S.hs-=dt; else update(dt); } }
   draw(); requestAnimationFrame(loop); }
 
 /* ================= GAME STATE ================= */
@@ -3222,11 +3266,16 @@ function showEnd(celebrate){ var w=S.w; endShownAt=performance.now(); $('dn-toas
 ;
   $('dn-endbuild').className='dn-endbuild'+(bl.length>12?' many':'');
   $('dn-endbuild').innerHTML=bl.length?bl.map(function(u){ return '<div class="dn-eb">'+ICON(u)+'<span>'+u.n+'</span><em>'+(u.syn?'Synergy':L(u.id)>=3?'MAX':'Lv '+L(u.id))+'</em></div>'; }).join(''):'<div class="dn-eb"><span>No powers yet</span></div>';
+  /* play test 2026-12-13: a big build cut names short (Executo...), so the end screen offers the whole build in its own panel */
+  $('dn-fullb').hidden=bl.length<7; fullBuild(false);
+  $('dn-fullbody').innerHTML=bl.map(function(u){ var lv=L(u.id); return '<div class="dn-fbi'+(u.syn?' syn':'')+'">'+ICON(u)+'<div><b>'+u.n+'</b><em>'+(u.syn?'Synergy':lv>=3?'MAX':'Lv '+lv)+'</em><span>'+(u.syn?u.d:(INFO[u.id]&&INFO[u.id].how)||u.d||'')+'</span></div></div>'; }).join('');
   $('dn-mathbig').innerHTML=S.answered?S.correct+' of '+S.answered+' right<small>'+acc+'%</small>':'No questions answered';
   $('dn-endtopics').innerHTML=Object.keys(S.topics).map(function(k){ var t=S.topics[k]; return t[1]?row(k,t[0]+' / '+t[1]):row(k,'Not attempted',1); }).join('')
     +(w&&!(w.won&&w.lastDone)?'<p class="dn-tip">'+endTip(w)+'</p>':'');   /* the one combat tip sits under the math column, which has room */
   if(window.SpitzCode&&SpitzCode.show) try{ SpitzCode.show('dn','rook_and_ruin',S); }catch(e){}
   $('dn-end').hidden=false; if(celebrate) auSting(S.win); if(celebrate&&S.win){ [0,350,700,1100].forEach(function(ms,i){ setTimeout(function(){ sparks(360+i*400,1000,18,1); sparks(1560-i*400,1000,18,1); },ms); }); } }
+function fullBuild(o){ $('dn-fullbuild').hidden=!o; if(o) $('dn-fullclose').focus(); else if(document.activeElement===$('dn-fullclose')) $('dn-fullclose').blur(); }
+$('dn-fullb').addEventListener('click',function(){ fullBuild(true); }); $('dn-fullclose').addEventListener('click',function(){ fullBuild(false); });
 function playAgain(){ if(performance.now()-endShownAt<1200) return; var keepName=S.name; S=fresh(); S.name=keepName; startRun(); timerDraw(); }
 $('dn-again').addEventListener('click',playAgain);
 
@@ -3240,6 +3289,8 @@ document.addEventListener('keydown',function(e){ if(TABLOST){ e.preventDefault()
   if(k0(e)==='r'&&e.shiftKey){ e.preventDefault(); if(S.started) askNew(true); return; } var k=k0(e);
   /* Kody 2026-11-26 (overnight check): Space is the attack key, so mashing it at a knockout skipped the end screen in about 1 s and the score code was never seen.
      Now only Enter plays again from the keyboard, and only 2.5 s after the end screen shows. Space does nothing there. */
+  if(S.over&&S.started&&!$('dn-fullbuild').hidden){ e.preventDefault(); if(k==='b'||e.key==='Escape'||e.key==='Enter') fullBuild(false); return; }
+  if(S.over&&S.started&&k==='b'&&!$('dn-fullb').hidden){ e.preventDefault(); fullBuild(true); return; }
   if(S.over&&S.started&&(e.key==='Enter'||k===' ')){ e.preventDefault(); if(e.key==='Enter'&&!e.repeat&&performance.now()-endShownAt>=2500) playAgain(); return; }
   if((S.mode==='cut'||S.mode==='endcut')&&S.started&&!S.over){ if(k!=='f'&&k!=='n'&&k!=='m') EAT[k]=1; if(e.key==='Shift') EAT.shift=1; if(e.key==='Enter'||e.key==='Escape'||k===' '||k==='j'){ e.preventDefault(); if(!e.repeat) skipScene(); } else if(MOVE[k]) e.preventDefault(); if(k!=='f'&&k!=='n'&&k!=='m') return; }
   if(EAT[k]||(e.key==='Shift'&&EAT.shift)){ e.preventDefault(); return; }
@@ -3295,7 +3346,7 @@ tabClaim();
 
 /* test hooks */
 window.__G={ pressE:function(){ BUF.e=performance.now(); }, perf:function(){ return {lite:LITE,ema:PERF.ema}; }, hidden:function(){ return heroHidden(S.w,S.w.p); }, showPick:function(){ showPick(); }, info:function(){ return INFO; }, last:function(){ startLast(); }, frame:function(){ draw(); }, potTick:function(dt){ potTick(dt); }, potSheet:function(){ return potSheet(); }, icons:function(){ return UP.concat(SYN).map(function(u){ return [u.id,ICON(u),typeof RRICON!=='undefined'?RRICON[u.id]:null]; }); }, finish:function(w,k){ finishRun(w,k); }, pose:function(){ return heroPose(S.w.p); }, spawn:function(t,x,y,m,s){ return spawnEnemy(t,x,y,m,s); }, eframe:function(e){ return enemyFrame(e,S.w.p); }, draw:function(){ return rrDraw.apply(null,arguments); }, state:function(){ return S; }, rects:function(){ return ROOMRECTS; }, collide:function(e){ return collide(e); }, answer:answer, pick:pick, save:save, canPlay:canPlay, update:update, swing:swing, roll:roll, held:HELD,
-  hold:function(k,on){ HELD[k]=!!on; }, open:function(w,n,g){ openPick(w,n,g); }, hurt:function(d){ hurtP(null,d||1); }, give:function(id,l){ S.w.b[id]=l; renderBuild(); }, room:function(id,from){ loadRoom(id,from||'s'); }, fast:FAST, stat:stat, ROOMS:ROOMS, playAgain:playAgain, tile:tget, solid:solid, askNext:function(){ NEXTGATE=0; askNext(); }, gate:function(){ return {open:gateOpen(),next:performance.now()>=NEXTGATE,mode:S.mode}; }, step:function(dt){ if(S.slow>0){ S.slow-=dt; dt*=0.4; } if(S.started&&!S.over){ if(S.mode==='cut') cutTick(dt); else if(S.mode==='endcut') endTick(dt); else if(S.mode==='trans') transTick(dt); else if(S.mode==='reentry'){ S.reT-=dt; if(S.reT<=0){ S.mode='play'; S.reT=0; } } else if(canPlay()){ if(S.hs>0) S.hs-=dt; else update(dt); } } }, roomsList:function(){ return ROOMS; }, wallAt:wallAt, endShown:function(){ endShownAt=0; } };
+  hold:function(k,on){ HELD[k]=!!on; }, open:function(w,n,g){ openPick(w,n,g); }, hurt:function(d){ hurtP(null,d||1); }, give:function(id,l){ S.w.b[id]=l; renderBuild(); }, room:function(id,from){ loadRoom(id,from||'s'); }, fast:FAST, stat:stat, ROOMS:ROOMS, playAgain:playAgain, tile:tget, solid:solid, askNext:function(){ NEXTGATE=0; askNext(); }, gate:function(){ return {open:gateOpen(),next:performance.now()>=NEXTGATE,mode:S.mode}; }, step:function(dt){ if(S.slow>0){ S.slow-=dt; dt*=0.4; } if(S.started&&!S.over){ if(S.mode==='cut') cutTick(dt); else if(S.mode==='endcut') endTick(dt); else if(S.mode==='trans') transTick(dt); else if(S.mode==='reentry'){ S.reT-=dt; if(S.reT<=0){ S.mode='play'; S.reT=0; } } else if(canPlay()){ if(S.hs>0) S.hs-=dt; else update(dt); } } }, roomsList:function(){ return ROOMS; }, wallAt:wallAt, buy:buy, killE:killE, roomTick:roomTick, ups:function(){ return [UP,SYN]; }, endShown:function(){ endShownAt=0; } };
 })();
 
 </script>

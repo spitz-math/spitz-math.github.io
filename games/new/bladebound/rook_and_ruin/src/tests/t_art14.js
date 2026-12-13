@@ -26,7 +26,7 @@ const {chromium}=require('playwright'); const D=process.argv[2]||require('path')
    for(let i=0;i<150;i++){ __G.step(1/60); if(i%15===0) out.push(col()); } return out.join(''); });
  await pg.waitForTimeout(100); const cb=await pg.evaluate(()=>{ const r=document.getElementById('dn-canvas').getBoundingClientRect(); return {x:r.left,y:r.top,s:r.width/960}; });
  await pg.screenshot({path:O+'art14_shop.png',clip:{x:cb.x+120*cb.s,y:cb.y+190*cb.s,width:720*cb.s,height:200*cb.s}});
- await pg.evaluate(()=>{ const w=__G.state().w, it=w.shop[0]; w.p.x=it.x; w.p.y=it.y; __G.step(1/60); }); await pg.waitForTimeout(20); await pg.keyboard.press('e');   /* E buys since the playtest handoff */
+ await pg.evaluate(()=>{ const w=__G.state().w, it=w.shop[0]; w.p.hp=Math.max(1,w.p.max-1); w.p.x=it.x; w.p.y=it.y; __G.step(1/60); }); await pg.waitForTimeout(20);   /* hurt first: a potion at full health is refused since 2026-12-13 */ await pg.keyboard.press('e');   /* E buys since the playtest handoff */
  const nod=await pg.evaluate(()=>{ const w=__G.state().w, it=w.shop[0]; for(let i=0;i<3;i++) __G.step(1/60); return [w.mA,!!it.sold]; });
  await pg.waitForTimeout(80); await pg.evaluate(()=>{ const w=__G.state().w; w.p.x=700; w.p.y=420; __G.frame(); });
  await pg.screenshot({path:O+'art14_shop_sold.png',clip:{x:cb.x+120*cb.s,y:cb.y+190*cb.s,width:720*cb.s,height:200*cb.s}});

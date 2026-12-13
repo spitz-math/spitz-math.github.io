@@ -539,6 +539,35 @@ body.dn-cine .dn-top, body.dn-cine .dn-side{ opacity:0; pointer-events:none; tra
 #dn-buildlist.inv.g4.g5{ grid-template-columns:repeat(5,minmax(0,1fr)); gap:3px 1px; } #dn-buildlist.inv.g4.g5 .dn-bi{ gap:2px; } #dn-buildlist.inv.g4.g5 .dn-bi .ic{ width:27px !important; height:27px !important; font-size:19px !important; }   /* a huge build (20+ powers) */
 #dn-buildlist.inv.g4.g5 .dn-lp{ gap:2px; height:7px; } #dn-buildlist.inv.g4.g5 .dn-lp i{ width:6px; height:6px; } #dn-buildlist.inv.g4.g5 .dn-lp i.s{ width:7px; height:7px; }
 #dn-buildlist.inv .dn-bi.evo .lvl{ display:none; } #dn-buildlist.inv .dn-bi.evo .dn-lp{ display:flex; }   /* a synergy shows a purple diamond: the word "Synergy" at 20 px is wider than its column */
+
+/* THE FINAL FORGE (2026-12-13): the Siege Hall's stack of upgrades before the Warden. Gold box, upgrades-left count, slow embers. */
+#dn-pick.forge .dn-pickbox{ padding:22px 34px 26px; background:linear-gradient(#2A1430,#1A0C22); box-shadow:inset 0 0 0 4px #E3961C, inset 0 0 0 8px #3A1E10, 0 0 0 4px #12081C; }
+#dn-pick.forge .dn-pickbox h2{ color:#FFC23A; text-shadow:0 4px 0 #6B2A08; }
+#dn-pick.forge .dn-pickstep{ color:#FFE07A; font:800 30px/1 var(--body); letter-spacing:.06em; margin-bottom:12px; min-height:30px; }
+#dn-pick.forge .dn-pickstep b{ color:#fff; font-size:40px; }
+.dn-fpips{ display:inline-flex; gap:6px; margin-left:16px; vertical-align:middle; }
+.dn-fpips i{ width:18px; height:18px; background:#3A1E10; box-shadow:inset 0 0 0 3px #6B3A14; }
+.dn-fpips i.done{ background:#FFC23A; box-shadow:inset 0 0 0 3px #E3961C; }
+.dn-fpips i.now{ background:#FFF1B8; box-shadow:inset 0 0 0 3px #FFC23A; }
+#dn-pick.forge::before{ content:''; position:absolute; inset:0; pointer-events:none;
+  background-image:radial-gradient(3px 3px at 12% 90%,#FFB13A,transparent),radial-gradient(3px 3px at 30% 80%,#FF8A2A,transparent),radial-gradient(4px 4px at 55% 95%,#FFC23A,transparent),radial-gradient(3px 3px at 72% 85%,#FF8A2A,transparent),radial-gradient(3px 3px at 88% 92%,#FFB13A,transparent);
+  background-size:100% 100%; animation:dnEmber 3.2s linear infinite; opacity:.8; }
+@keyframes dnEmber{ from{ transform:translateY(0); opacity:.9; } to{ transform:translateY(-70%); opacity:0; } }
+@media (prefers-reduced-motion:reduce){ #dn-pick.forge::before{ animation:none; display:none; } }
+
+/* View full build (2026-12-13): every power with its full name, level and what it does */
+.dn-fullb{ margin-top:10px; padding:8px 16px; font:700 20px/1 var(--body); color:var(--rr-ivory); background:#150C25; border:0; box-shadow:inset 0 0 0 3px #45346A; cursor:pointer; }
+.dn-fullb:hover,.dn-fullb:focus-visible{ box-shadow:inset 0 0 0 3px var(--rr-gold); }
+.dn-fullbuild{ position:absolute; inset:0; z-index:60; display:flex; align-items:center; justify-content:center; background:rgba(7,8,18,.86); }
+.dn-fullbuild[hidden]{ display:none; }
+.dn-fullbox{ width:1760px; max-height:1000px; padding:26px 34px 30px; background:#1E1233; box-shadow:inset 0 0 0 3px #45346A, 0 0 0 3px #12081C; text-align:center; }
+.dn-fullbox h2{ margin:0 0 16px; font:800 52px/1 var(--head); color:var(--rr-gold); }
+.dn-fullbody{ display:grid; grid-template-columns:repeat(4,1fr); grid-auto-rows:min-content; align-items:start; gap:8px 16px; text-align:left; margin-bottom:20px; max-height:780px; overflow:auto; }
+.dn-fbi{ display:flex; gap:10px; align-items:flex-start; padding:8px 10px; background:#150C25; }
+.dn-fbi.syn{ box-shadow:inset 0 0 0 2px #E3961C; }
+.dn-fbi .dn-pi{ font-size:36px; flex:none; }
+.dn-fbi b{ font:800 22px/1.15 var(--body); color:#F3EBDD; margin-right:8px; } .dn-fbi em{ font:700 18px/1 var(--body); font-style:normal; color:var(--rr-gold); }
+.dn-fbi span{ display:block; margin-top:3px; font:500 17px/1.25 var(--body); color:#C9BFD9; }
 </style>
 <script src="kit.js"></script>
 </head>
@@ -609,12 +638,13 @@ body.dn-cine .dn-top, body.dn-cine .dn-side{ opacity:0; pointer-events:none; tra
       </div></details>
   </div><span class="dn-credit sz-credit">Made by Spitz <i class="sz-burger" aria-hidden="true"></i></span></div>
 
-  <div class="dn-over" id="dn-end" hidden><div class="dn-box dn-endbox"><!-- no Spitz Arcade label (Kody 2026-11-14); the empty, hidden marker only tells kit.js where the end screen's lines are, so the score still counts up --><div class="sz-eyebrow" hidden aria-hidden="true"></div>
+  <div class="dn-fullbuild" id="dn-fullbuild" hidden role="dialog" aria-modal="true" aria-label="Full build"><div class="dn-fullbox"><h2>Your full build</h2><div class="dn-fullbody" id="dn-fullbody"></div><button class="dn-next" id="dn-fullclose" type="button">Back to results (B)</button></div></div>
+      <div class="dn-over" id="dn-end" hidden><div class="dn-box dn-endbox"><!-- no Spitz Arcade label (Kody 2026-11-14); the empty, hidden marker only tells kit.js where the end screen's lines are, so the score still counts up --><div class="sz-eyebrow" hidden aria-hidden="true"></div>
     <p class="dn-endtitle" id="dn-endtitle"></p>
     <div class="dn-name" id="dn-endname"></div>
     <div class="dn-final" id="dn-endscore">0<small>points</small></div>
     <div class="dn-endcols">
-      <section class="dn-endcol"><h3>Your run</h3><div class="dn-stats" id="dn-endstats"></div><h4>Build</h4><div class="dn-endbuild" id="dn-endbuild"></div></section>
+      <section class="dn-endcol"><h3>Your run</h3><div class="dn-stats" id="dn-endstats"></div><h4>Build</h4><div class="dn-endbuild" id="dn-endbuild"></div><button class="dn-fullb" id="dn-fullb" type="button" hidden>View full build (B)</button></section>
       <section class="dn-endcol"><h3>Your math</h3><div class="dn-mathbig" id="dn-mathbig"></div><div class="dn-topics" id="dn-endtopics"></div></section>
     </div>
     <button class="dn-again dn-next" id="dn-again">Play again</button>
