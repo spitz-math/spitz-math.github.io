@@ -21,7 +21,7 @@ assert im, 'importmap not found'
 s = s[:im.start()] + '<script type="importmap">{ "imports": {' + ','.join('"%s":"%s"' % kv for kv in imap.items()) + '} }</script>' + s[im.end():]
 
 # the painted players as a data URI
-m = re.search(r"src:'(art/hero\.webp)'", s)
+m = re.search(r"src:'(art/hero_parts\.webp)'", s)
 assert m, 'hero art not found'
 s = s[:m.start(1)] + 'data:image/webp;base64,' + base64.b64encode(open(os.path.join(HERE, m.group(1)), 'rb').read()).decode() + s[m.end(1):]
 open(out, 'w', encoding='utf8').write(s)

@@ -18,7 +18,10 @@ async function answer(pg, right) { await waitFor(pg, s => s.qOpen, 4000); await 
   const n0 = (await snap(pg)).answered, key = 'Digit' + ((right ? q.right : (q.right + 1) % q.n) + 1); await pg.keyboard.press(key); await sleep(1100);
   /* a slow software-rendered frame can land on the card's 250 ms key guard: press once more only if the answer did not count */
   if ((await snap(pg)).answered === n0) { await pg.keyboard.press(key); await sleep(1100); } }
-async function goOn(pg) { const s = await snap(pg); if (s.cardOpen && !s.qOpen) { await sleep(1900); await pg.keyboard.press('Enter'); await sleep(300); } }
+async function goOn(pg) { const s = await snap(pg); if (!(s.cardOpen && !s.qOpen)) return;
+  /* a miss holds the Next button 2-4.5 s so the reason gets read: wait until it is really there, then press Enter */
+  await pg.waitForFunction(() => { const b = document.getElementById('hb-next'); return b && !b.disabled; }, null, { timeout: 8000 }).catch(() => {});
+  await sleep(150); await pg.keyboard.press('Enter'); await sleep(300); }
 /* play the open huddle with a pattern like 'RWR'; returns the snapshot with the pick still open (if one opened) */
 async function huddle(pg, pattern) { await waitFor(pg, s => s.cardOpen);
   for (const ch of pattern) { if (!(await snap(pg)).cardOpen) break; await answer(pg, ch === 'R'); if (ch === 'W') await goOn(pg); }
