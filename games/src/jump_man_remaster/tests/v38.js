@@ -15,7 +15,7 @@ const ok=(c,m,v)=>{ if(!c) fails++; console.log(c?'  ok':'  FAIL',m,v===undefine
  await p.waitForFunction(()=>{ const S=__G.state(); return S.way&&S.q&&!S.qDone; },null,{timeout:6000});
  for(let i=0;i<2;i++){ await p.waitForFunction(()=>{ const S=__G.state(); return S.way&&S.q&&!S.qDone; },null,{timeout:6000}); await p.waitForTimeout(450); const w=await p.evaluate(()=>__G.state().q.choices.findIndex(c=>!c.ok)); await p.keyboard.press(String(w+1)); await p.waitForTimeout(2300); await p.keyboard.press('Enter'); await p.waitForTimeout(400); }
  await p.waitForFunction(()=>!!__G.state().offer,null,{timeout:8000}); const txt=await p.$eval('#jmr-offer',e=>e.innerText.replace(/\s+/g,' '));
- ok(/next Waystone in 30 ledges or less/.test(txt),'the "Not this time" card says when the next Waystone comes',txt);
+ ok(/next Waystone comes sooner/.test(txt),'the "Not this time" card says when the next Waystone comes',txt);
  await p.screenshot({path:require('os').tmpdir()+'/v38_miss.png'});
  // end screen at 0 of 2: no "Get 70% right" line
  await p.waitForTimeout(1000); await p.keyboard.press('1'); await p.waitForTimeout(500); await p.evaluate(()=>{ const S=__G.state(); S.answered=6; S.correct=0; __G.end(); }); await p.waitForFunction(()=>__G.state().over); await p.waitForTimeout(2500);

@@ -27,7 +27,7 @@ const ok=(c,m,v)=>{ if(!c) fails++; console.log(c?'  ok':'  FAIL',m,v===undefine
   for(let k=0;k<1;k++){ await p.waitForTimeout(450); await p.keyboard.press(String(await idx(true)+1)); await p.waitForTimeout(1700); }
   s=await st(); ok(s.way&&s.way.n===2&&s.q,'v13: after a miss, 1 right brings the spare question',s);
   await p.waitForTimeout(450); await p.keyboard.press(String(await idx(false)+1)); await p.waitForTimeout(2100); await p.keyboard.press('Enter');   /* a second miss ends the Waystone */
-  await p.waitForTimeout(500); s=await st(); ok(!s.way&&s.ways===1&&s.offer&&s.offer[0]==='wall'&&s.offer[1]===1&&s.nextWay===40,'1 right: the card shows Wall Kick (locked); next Waystone 30 ledges up',s);
+  await p.waitForTimeout(500); s=await st(); ok(!s.way&&s.ways===1&&s.offer&&s.offer[0]==='dbl'&&s.offer[1]===1&&s.nextWay===30,'1 right: the card shows Double Jump (locked); next Waystone 20 ledges up (v49)',s);
   ok(await p.evaluate(()=>!document.getElementById('jmr-offer').hidden),'the pick card shows');
   if(rm==='no-preference') await p.screenshot({path:OUT+'v2_pick.png'});
   await p.waitForTimeout(800); await p.keyboard.press('Enter'); await p.waitForTimeout(150); s=await st(); ok(!s.mv.wall&&!s.offer,'v13: 1 right is not enough; Enter closes the card with no move learned',s);
@@ -118,7 +118,7 @@ const ok=(c,m,v)=>{ if(!c) fails++; console.log(c?'  ok':'  FAIL',m,v===undefine
       G.key('r',want-P.vx>40); G.key('l',want-P.vx<-40); G.step(1/60); t+=1/60;
       if(S.top>lastTop){ lastTop=S.top; stuck=0; } else stuck+=1/60; if(stuck>25) break; }
     G.key('r',false); G.key('l',false); return {hearts:S.hearts,over:S.over,secs:Math.round(t),floors:S.pi,meters:Math.round(S.top/20),waysOpen:!!S.way,ways:S.ways,learned:S.learned,stuck:Math.round(stuck),answered:S.answered,correct:S.correct}; });
-  ok(bot.floors>=40&&bot.learned.slice(0,5).join()==='wall,dbl,glide,dash,triple','bot climbs with Waystones on the way (no dead ends)',bot);
+  ok(bot.floors>=40&&bot.learned.slice(0,5).join()==='dbl,wall,glide,dash,triple','bot climbs with Waystones on the way (no dead ends)',bot);
   await p.waitForTimeout(1500); const s3=await st(); if(rm==='no-preference') await p.screenshot({path:OUT+'v2_play.png'});
   await p.evaluate(()=>{ const S=__G.state(); S.offer=['dbl',2,0]; }); await p.evaluate(()=>__G.end()); await p.waitForTimeout(700);
   const en=await p.evaluate(()=>({offer:!document.getElementById('jmr-offer').hidden, again:document.getElementById('jm-again').disabled})); ok(!en.offer&&en.again,'end: the reward card closes and Play again waits',en);

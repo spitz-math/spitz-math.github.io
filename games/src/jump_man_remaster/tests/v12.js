@@ -10,7 +10,7 @@ const ok=(c,m,v)=>{ if(!c) fails++; console.log(c?'  ok':'  FAIL',m,v===undefine
   o.answered=S.answered; o.offer=S.offer&&S.offer.slice(0,2); return o; });
  ok(a.open,'Waystone opens'); ok(a.slots===3,'a miss adds the spare slot',a.slots); ok(a.openAfter3,'1 miss + 1 right: still open (spare question)'); ok(a.answered===3&&a.offer&&a.offer[1]===2,'the spare question gives 2 right and the move',a);
  ok(await p.evaluate(()=>{ document.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true})); return !!__G.state().offer; }),'card ignores Enter in its first 0.8 s');
- await p.waitForTimeout(900); ok(await p.evaluate(()=>{ document.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true})); const S=__G.state(); return !S.offer&&S.mv.wall===1; }),'card closes after 0.8 s, Wall Kick learned');
+ await p.waitForTimeout(900); ok(await p.evaluate(()=>{ document.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true})); const S=__G.state(); return !S.offer&&S.mv.dbl===1; }),'card closes after 0.8 s, Double Jump learned (first move since v49)');
  const c=await p.evaluate(()=>{ const G=__G,S=G.state(), pick=ok=>S.q.choices.findIndex(c=>!!c.ok===ok); S.nextWay=0; G.step(1/60); G.ans(pick(false)); G.newQ(); G.ans(pick(false)); G.newQ(); const r={closed:!S.way, r:S.offer&&S.offer[1], head:document.getElementById('jmr-offerh').textContent}; G.pick(); return r; });
  ok(c.closed&&c.r===0&&c.head==='Not this time','two misses end the Waystone',c);
  const f=await p.evaluate(()=>{ const G=__G,S=G.state(); S.ways=Math.max(1,S.ways); S.climbT=30; S.fog=G.man().h-600; S.nextWay=0; G.step(1/60); const f0=S.fog; G.ans(S.q.choices.findIndex(c=>c.ok)); return {f0,f1:S.fog}; });

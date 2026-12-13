@@ -168,3 +168,9 @@ Go-live steps: GO_LIVE.md. Gameplay check adapter draft: qa_adapter_jump_man.js.
   tower canvas 0 pixels differ in 5 scenes; side panels differ by at most 1 step in 255 on about 300 edge pixels.
   Question pictures: 270 -> 380 px on the 1920 stage (158 -> 222 px on a 1366x620 Chromebook; axis numbers 9.8 -> 13.9 px, the site's
   bar is 11). Checked with all 30 sets (156 questions): no layout failures; the card is the same height as before.
+- v49 ChatGPT play-test fixes (Kody 2026-12-13 "All"), V49 part + build.py swaps: start card shows "🔒 Air Dash"; a right answer before the
+  fog starts is banked (S.fogBank) and taken off when it starts; after a wrong answer the footer shows dimmed with a 2 s fill bar (.wait49);
+  heart words say "refilled"; slow-climb help (every 15 s of play with keys in use, under 25 m gained = "STEP BACK, THEN RUN!" + 10 s boost
+  jumps); a lost Waystone gives +1 heart and the next one 20 ledges up; Double Jump first, Wall Kick second; end screen leads with zone +
+  metres and Climbed / Moves / Summit lanterns (or Waystones) / Correct, accuracy and points on a small line; routine pop-ups 400 px above the
+  climber (big ones 300), routine ones wait while a rock warning is up. tests/v49.js (window.__G49). v48's pixel test is timing-flaky (1 in 2).

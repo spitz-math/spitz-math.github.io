@@ -351,8 +351,11 @@ function boardLine(gameId,S){ var g=GAMES[gameId]; if(!BOARD||!g||g[2]!=='points
   /* no rank brag for a run that is mostly guesses (2026-11-17 health check: a bot with 18% right was told "#3" on boards with 1-2 names) */
   /* the board only takes runs with at least FLOOR right (Kody, 2026-11-22), so a run under it gets told how to get on instead */
   /* far under the floor, the % reads as a scolding (Burger Blaster and Jump Man checks 2026-11-29): say what helps instead (2026-11-30) */
-  if((+S.answered||0)>=5&&(+S.correct||0)/S.answered<0.3) return '🎯 Right answers power up your run. Take your time on each question: the '+name+' board opens at '+Math.round(FLOOR*100)+'% right.';
-  if((+S.answered||0)>=5&&(+S.correct||0)/S.answered<FLOOR) return '🎯 Get '+Math.round(FLOOR*100)+'% right to make the '+name+' board. You got '+Math.round(100*(+S.correct||0)/S.answered)+'%.';
+  /* a run with no answers, or under the floor with only a few answers, was told "You'd be #5" (ChatGPT play test of Super Jump Man,
+     2026-12-13: 0 of 4 and 0 of 0 both got a rank). The floor now counts from the first answer; no answers = no rank. */
+  if(!((+S.answered||0)>0)) return '🎯 Answer questions to make the '+name+' board: it opens at '+Math.round(FLOOR*100)+'% right.';
+  if((+S.answered||0)>0&&(+S.correct||0)/S.answered<0.3) return '🎯 Right answers power up your run. Take your time on each question: the '+name+' board opens at '+Math.round(FLOOR*100)+'% right.';
+  if((+S.answered||0)>0&&(+S.correct||0)/S.answered<FLOOR) return '🎯 Get '+Math.round(FLOOR*100)+'% right to make the '+name+' board. You got '+Math.round(100*(+S.correct||0)/S.answered)+'%.';
   top.forEach(function(e,i){ if(e.v>=mine) rank++; if(e.n&&e.n===me&&!mineOn) mineOn={ v:e.v, r:i+1 }; });
   if(mineOn&&mineOn.v>=mine) return '🏆 You\'re #'+mineOn.r+' on the '+name+' board with '+mineOn.v.toLocaleString()+(mineOn.r===1?'. Beat your own record!':'. Beat it to move up!');
   if(!top.length) return '🏆 Nobody is on the '+name+' board yet. Send your score to be the first!';
