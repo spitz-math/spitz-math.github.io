@@ -47,6 +47,8 @@ input:focus{ outline:none; border-color:var(--brand); }
 .banner .pill.as{ border-color:var(--pin); }
 .sets{ display:grid; grid-template-columns:repeat(auto-fill,minmax(340px,1fr)); gap:14px; }
 @media (max-width:420px){ .sets{ grid-template-columns:1fr; } }
+.lvl{ grid-column:1/-1; margin:14px 0 0; font:800 15px/1.2 var(--body); letter-spacing:.08em; text-transform:uppercase; color:var(--muted); }
+.lvl:first-child{ margin-top:0; }
 .set{ background:var(--panel); border:2px solid var(--line); border-radius:16px; padding:16px; display:flex; flex-direction:column; gap:12px; }
 .set.assign{ border-color:var(--pin); } .set.sug{ box-shadow:inset 0 0 0 2px var(--brand); }
 .set.hidden{ opacity:.6; }
@@ -171,9 +173,20 @@ var SETS=[
   {id:'factor',name:'Factoring',unit:'Trinomials, GCF, difference of squares',topics:[['tri','x² + bx + c'],['gcf','Greatest common factor'],['dos','Difference of squares'],['lead','ax² + bx + c']]},
   {id:'quad',name:'Solving quadratics',unit:'Zero product, square roots, graphs',topics:[['zero','Zero product'],['root','Square roots'],['fact','Factor and solve'],['graph','From a graph']]},
   {id:'expgd',name:'Exponential growth & decay',unit:'y = a·bˣ: growth, decay, percent rate',topics:[['eq','From the equation'],['story','Word problems'],['write','Write the function'],['table','From a table']]},
-  {id:'expft',name:'Exponential features',unit:'Increasing, y-intercept, asymptote',topics:[['inc','Increasing or decreasing'],['yint','y-intercept'],['asym','Asymptote']]}
+  {id:'expft',name:'Exponential features',unit:'Increasing, y-intercept, asymptote',topics:[['inc','Increasing or decreasing'],['yint','y-intercept'],['asym','Asymptote']]},
+  {id:'parab',name:'Parabola features',unit:'Vertex, axis, max or min, intercept',topics:[['vertex','Vertex'],['axis','Axis of symmetry'],['max','Maximum or minimum'],['yint','y-intercept'],['dr','Domain & range']]},
+  {id:'qshift',name:'Quadratic transformations',unit:'Shifts, stretches and flips of y = x²',topics:[['vs','Up and down'],['hs','Left and right'],['st','Stretches & flips'],['write','Write the equation'],['graph','From a graph']]},
+  {id:'ineq',name:'Linear inequalities',unit:'Solve, write and graph inequalities',topics:[['solve','Solve'],['flip','Flip the sign'],['story','Word problems'],['graph','From a graph'],['point','Solution points']]},
+  {id:'seq',name:'Sequences',unit:'Arithmetic and geometric',topics:[['next','What comes next'],['rule','Find the rule'],['term','Find a term'],['write','Write the formula']]},
+  {id:'poly',name:'Polynomials',unit:'Add, subtract and multiply',topics:[['add','Adding'],['sub','Subtracting'],['mono','Monomial × polynomial'],['binom','Multiplying binomials']]},
+  {id:'lit',name:'Literal equations',unit:'Solve a formula for one letter',topics:[['one','One step'],['two','Two steps'],['std','Solve for y']]}
 ];
 var DEF={ hidden:[], off:{}, assign:[], suggest:{ sets:[], note:'' }, bonus:25 };
+/* Grade levels (Kody, 2026-12-13): the hub and the teacher panel list sets under these headers, in this order. A set not named here is
+   Algebra 1. 6th and 7th grade sets come next; an empty level doesn't show. */
+var LEVELS=[['basics','Math basics'],['g6','6th grade'],['g7','7th grade'],['g8','8th grade'],['a1','Algebra 1']];
+var LEVEL_OF={ mult:'basics', div:'basics', int:'basics', sq:'basics', plot0:'g8', fslope:'g8', xform:'g8', prop:'g8' };
+function byLevel(list){ return LEVELS.map(function(L){ return [L[1],list.filter(function(s){ return (LEVEL_OF[s.id]||'a1')===L[0]; })]; }).filter(function(g){ return g[1].length; }); }
 var TKEY='spitz_gh_key', REPO='spitz-math.github.io';
 var API='https://api.github.com/repos/spitz-math/'+REPO+'/contents/data/topics.json';
 var st={}, note='', bonus=25, sha=null, base='', busy=false, ord={assign:[],sug:[]};
@@ -210,7 +223,7 @@ function dirty(){ return text(data())!==base; }
 
 function name(s,t){ return s.topics.filter(function(y){ return y[0]===t; })[0][1]; }
 function render(){ var d=data(), lock=d.assign.length, open=SETS.length-d.hidden.length;
-  $('sets').innerHTML=SETS.map(function(s){ var r=st[s.id], hid=r.status==='hidden', ts=all(s);
+  $('sets').innerHTML=byLevel(SETS).map(function(g){ return '<h2 class="lvl">'+esc(g[0])+'</h2>'+g[1].map(function(s){ var r=st[s.id], hid=r.status==='hidden', ts=all(s);
     var ignored=r.sug&&!hid&&lock&&r.status!=='assign';
     return '<div class="set '+r.status+(r.sug&&!hid?' sug':'')+'" data-s="'+s.id+'">'+
       '<h3>'+esc(s.name)+'<small>'+esc(s.unit)+'</small></h3>'+
@@ -219,7 +232,7 @@ function render(){ var d=data(), lock=d.assign.length, open=SETS.length-d.hidden
       '<div><p class="lbl">Topics students can play</p><div class="chips">'+ts.map(function(t){ return '<button class="chip" data-a="on" data-t="'+t+'" aria-pressed="'+(r.on.indexOf(t)>=0)+'">'+esc(name(s,t))+'</button>'; }).join('')+'</div></div>'+
       (r.sug?'<div><p class="lbl">Suggested topics (none picked = all)</p><div class="chips sug">'+ts.map(function(t){ var can=r.on.indexOf(t)>=0; return '<button class="chip" data-a="sugT" data-t="'+t+'"'+(can?'':' disabled')+' aria-pressed="'+(can&&r.sugT.indexOf(t)>=0)+'">'+esc(name(s,t))+'</button>'; }).join('')+'</div></div>':'')+
       (ignored?'<p class="warn">The lock is on and this set isn’t assigned, so students won’t see this suggestion.</p>':''))+
-      '</div>'; }).join('');
+      '</div>'; }).join(''); }).join('');
   /* summary + a stand-in for the hub banner */
   var nm=function(k){ var s=SETS.filter(function(x){ return x.id===k.id; })[0]; return esc(s.name)+(k.topics?' ('+k.topics.map(function(t){ return esc(name(s,t)); }).join(', ')+')':''); };
   var sug=d.suggest.sets.filter(function(k){ return !lock||d.assign.some(function(a){ return a.id===k.id; }); });
