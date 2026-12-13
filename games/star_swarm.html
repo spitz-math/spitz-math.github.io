@@ -927,7 +927,7 @@ var SHIP_YB=H-104, SHIP_YT=H-230, SHIP_Y=SHIP_YB, TOP=178,   /* v24 (Kody: up an
   SPX=112, SPY=86;
 /* the gun, by level: single, double, spread, laser. [x offset, sideways speed, laser?] */
 var GUN=[ [[0,0]], [[-15,0],[15,0]], [[-13,0],[13,0],[-26,-250],[26,250]], [[0,0,1],[-28,-250],[28,250]] ];
-var gunDownAt=-9, gt=0, formT=0, paused=false, hitStop=0, trauma=0, lastInput=0, lastShot=-9, lastDrone=0, calmUntil=0, lastHurt=-99, tutMove=0, tutKills=0, grazeAt=0;
+var gunNote=null, gunDownAt=-9, gt=0, formT=0, paused=false, hitStop=0, trauma=0, lastInput=0, lastShot=-9, lastDrone=0, calmUntil=0, lastHurt=-99, tutMove=0, tutKills=0, grazeAt=0;
 var ship={x:W/2,y:H-104,safeUntil:0,dashAt:-9,dashFrom:0,dashTo:0,dashSafe:0,dir:1,phased:0}, keys={l:false,r:false,u:false,dn:false,f:false}, ptr={on:false,x:W/2};
 var enemies=[], shots=[], beams=[], rings=[], pops=[], bolts=[], laters=[], stars=[], lights=[], haz=[], boss=null, rush=null, wv=null, fork=null, F={cols:8,amp:200};
 var REDUCE=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -969,7 +969,7 @@ function light(x,y,name,size,d){ lights.push({x:x,y:y,n:name||'white',s:Math.min
 var SECT={
   rim:  {name:'OUTER RIM',     mix:'even',  boss:'mom',     haz:'rock',      rush:'classic', rushT:'SWARM RUSH', set:{kind:'haul',title:'ROCK HAULERS',sub:'SHOOT THE BIG HAULERS · DODGE THEIR ROCKS',dur:18},   /* v74 (Kody: sector 1 waves felt samey) */
          waves:[{rows:['bee','bee'],title:'SCOUTS',sub:'ZAP THE BUGS · DODGE THE RED DIVERS'},{rows:['fly','bee','bee'],title:'RED FLIES',sub:'THEY ZIGZAG AND SHOOT'},{rows:['cmd','fly','fly','bee'],title:'ESCORT WING',sub:'THE GREEN ONES ARE TOUGH'}]},
-  belt: {name:'ASTEROID BELT', mix:'ships', boss:'crusher', haz:'rock',  rush:'vee',     rushT:'SQUADRON RUSH', set:{kind:'canyon',title:'ROCK CANYON',sub:'STAY IN THE GAP · WALL ROCKS ARE TOUGH',dur:22},
+  belt: {name:'ASTEROID BELT', mix:'ships', boss:'crusher', haz:'rock',  rush:'vee',     rushT:'SQUADRON RUSH', set:{kind:'canyon',title:'ROCK CANYON',sub:'FOLLOW THE GOLD ARROWS · FLY THROUGH THE GAP',dur:22},
          waves:[{rows:['cmd','fly','bee'],title:'MINING FLEET',sub:'SHOOT THE ROCKS OR DODGE THEM'},{rows:['top','fly','bee','bee'],title:'BOMBER WING',sub:'KEEP MOVING'},{rows:['top','cmd','fly','bee','bee'],title:'ROCK STORM',sub:'THE ROCKS COME FASTER'}]},
   hive: {name:'HIVE NEBULA',   mix:'bugs',  boss:'queen',   haz:'pod',   rush:'spiral',  rushT:'BROOD RUSH', set:{kind:'nest',title:'THE NEST',sub:'POP THE PODS BEFORE THEY HATCH',dur:20},
          waves:[{rows:['cmd','fly','bee'],title:'THE HIVE WAKES',sub:'POP THE SPORE PODS BEFORE THEY HATCH'},{rows:['top','fly','bee','bee'],title:'BROOD GUARD',sub:'KEEP MOVING'},{rows:['top','cmd','fly','fly','bee'],title:'QUEEN\'S GUARD',sub:'PODS EVERYWHERE'}]},
@@ -1082,13 +1082,13 @@ function curtain(y,n,sp,minGap){ var gap=clamp(Math.round((clamp(ship.x+(Math.ra
 function rain(b,n,sp){ n=pn(n); var i; for(i=0;i<n;i++){ var x=clamp(b.x+(Math.random()-0.5)*1100,90,W-90); bshot(x,Math.max(60,b.y-200+Math.random()*140),Math.PI/2+(Math.random()-0.5)*0.25,sp); } SND.zip(); }
 function clearGrazePops(){ pops=pops.filter(function(p){ return p.txt.indexOf('GRAZE')!==0; }); }   /* v64: HIT! never shares the spot with GRAZE */
 function hurt(why){ if(S.dead||shipSafe()) return false;   // v72 (overnight #3): a second hit in the same instant can't count as a second death
-  lastHurt=gt; clearGrazePops(); S.hurts++; (S.hlog=S.hlog||[]).push([Math.round(S.wall),why||'?',wv&&wv.def?(wv.def.si||0)+':'+wv.def.k+(wv.sq?'+':''):'']); if(S.hlog.length>12) S.hlog.shift(); if(wv) wv.noHit=false; if(S.wm) S.wm.noHit=false; shake(0.5); stop(60);
+  lastHurt=gt; if(SP) SP.hit=1; clearGrazePops(); S.hurts++; (S.hlog=S.hlog||[]).push([Math.round(S.wall),why||'?',wv&&wv.def?(wv.def.si||0)+':'+wv.def.k+(wv.sq?'+':''):'']); if(S.hlog.length>12) S.hlog.shift(); if(wv) wv.noHit=false; if(S.wm) S.wm.noHit=false; shake(0.5); stop(60);
   if(hp()<=3) S.heat=Math.max(1,Math.min(S.heat,CFG.heatCap[Math.min(2,wv&&wv.def?(wv.def.si||0):0)])-1);   // v37: only a ship on its last 3 hull blocks makes the swarm ease off a step (it used to ease on every heavy hit, so it never got dangerous)
   shots=shots.filter(function(b){ return Math.hypot(b.x-ship.x,b.y-SHIP_Y)>330; });
   if(S.shield){ S.shield=Math.max(0,(+S.shield||1)-1); ship.safeUntil=gt+1.0; pop(ship.x,SHIP_Y-80,'SHIELD!',S.shield?'1 MORE BLOCK':'BLOCKED'); shake(0.25); ring(ship.x,SHIP_Y,'#4ADE80',140,0.35); pfx('cap_S',ship.x,SHIP_Y+40,2.5,0,{follow:1}); SND.hit(); save(); return true; }
   var dmg=CFG.dmg[why]||1; if(why==='dive'&&wv&&wv.def&&(S.wave<=2||wv.def.k==='set')) dmg=1;   if(why==='rock'&&SP&&SP.kind==='haul') dmg=1;   /* v75: Rock Hauler rocks are small: 1 hull each */   /* v59: dives in the first two waves and in set pieces cost 1 */
   hullWas=hp(); hullAt=gt; S.hp=hp()-dmg; if(S.hp<=0){ S.hp=0; S.dead=true; hullAt=-9;   /* v72: the hull bar shows 0, no fading blocks */ S.deadAt=Math.round(S.wall); burst(ship.x,SHIP_Y,'#FF9A2E',40,420,9); pfx('nova',ship.x,SHIP_Y-60,3.5); light(ship.x,SHIP_Y,'orange',700,0.8); shake(1); stopAt=-9; stop(150); SND.bigboom(); pop(W/2,440,'SHIP DESTROYED','',1.6); frozen=true; if(!S.revUsed){ S.revUsed=1; S.pend='revive'; S.q=null; setTimeout(reviveGate,1400); } else setTimeout(endRun,1400); save(); return true; }   // v71: one rebuild question a run   // 3 hearts; the last one ends the run
-  ship.safeUntil=gt+(dmg>1?CFG.hitSafe:CFG.hitSafeLight); breakChain(); var down=''; if((dmg>1||S.gun>=3)&&S.gun>1){ var gWas=GUN_NAME[S.gun]; S.gun--; down=' · GUN: '+GUN_NAME[S.gun]; gunDownAt=gt; later(0.5,function(){ banner(gWas+' DAMAGED → '+GUN_NAME[S.gun],'A SHIELD KEEPS YOUR GUN SAFE','#FF9A2E'); }); }   /* v85 (ChatGPT play test #9): say clearly that the gun took the hit */   // v84 (Kody: lasers too strong; losing one made it more fun): any hit knocks the laser down to spread; a big hit also drops spread/double
+  ship.safeUntil=gt+(dmg>1?CFG.hitSafe:CFG.hitSafeLight); breakChain(); var down=''; if((dmg>1||S.gun>=3)&&S.gun>1){ var gWas=GUN_NAME[S.gun]; S.gun--; down=' · GUN: '+GUN_NAME[S.gun]; gunDownAt=gt; gunNote={t0:gt,big:gWas+' DAMAGED · NOW '+GUN_NAME[S.gun]}; }   /* v85 (ChatGPT play test #9): say clearly that the gun took the hit */   // v84 (Kody: lasers too strong; losing one made it more fun): any hit knocks the laser down to spread; a big hit also drops spread/double
   burst(ship.x,SHIP_Y,'#FF4F6D',14,300); pfx('hurt',ship.x,SHIP_Y+20,3,0,{follow:1}); light(ship.x,SHIP_Y,'red',420,0.35);
   pop(ship.x,SHIP_Y-130,dmg>1?'BIG HIT!':'HIT!',MINUS+dmg+' HULL'+down); SND.hurt(); save(); return true; }
 var chainUntil=0, hullWas=0, hullAt=-9;
@@ -1171,7 +1171,9 @@ function rockslide(gw){ var n=10, step=(W-160)/(n-1), gap=Math.floor(Math.random
 function broodCall(n){ for(var i=0;i<n;i++) (function(i){ later(0.22*i,function(){ if(boss&&!boss.dead&&!frozen) spawnDrone(i%2?W-90:90,150+Math.random()*120,'bee',Math.random()<0.15); }); })(i); pop(W/2,230,'BROOD CALL!','',0.9); }
 function boltGrid(n){ var L=8, lw=(W-80)/L, safe=Math.floor(Math.random()*(L-1)), lanes=[], i; for(i=0;i<L;i++) if(i!==safe&&i!==safe+1) lanes.push(i);
   var sl=Math.floor((ship.x-40)/lw); if(gt-lastHurt<3.5) lanes=lanes.filter(function(i){ return i!==sl; }); lanes.sort(function(a,b){ return (a===sl?-1:0)-(b===sl?-1:0)||Math.random()-0.5; });   /* v85: just after a hit, the ship's own lane stays dark */
-  lanes.slice(0,n).forEach(function(i){ haz.push({k:'bolt',x:40+lw*(i+0.5),w:lw-10,t:0,zap:1}); }); SND.teleLanes(); }
+  lanes.slice(0,n).forEach(function(i){ haz.push({k:'bolt',x:40+lw*(i+0.5),w:lw-10,t:0,zap:1}); }); SND.teleLanes(); dodgeLater(BOLT_T+0.4,150); }
+/* v86 (ChatGPT retest #2: Ion Storm paid less than Dead Moon for more danger): a lightning sweep or storm grid that passes without a hit pays DODGED points */
+function dodgeLater(sec,base){ var g0=gt; later(sec,function(){ if(S.dead||S.over||lastHurt>=g0) return; var p=pts(base); addScore(p); pop(ship.x,SHIP_Y-110,'+'+p,'DODGED!',0.6); hud(); }); }
 function iceWall(){ var n=10, gw=heatNow()<=2?3:2, gap=1+Math.floor(Math.random()*(n-gw-1)), h=heatNow(), i; for(i=0;i<n;i++){ if(i>=gap&&i<gap+gw) continue; haz.push({k:'xtal',x:80+i*160,y:-60,vy:66+h*4,w:150,h:96,r:80,hp:2,row:0,t:0,flash:-9,seed:(i*7)%5}); }
   pop(W/2,230,'ICE WALL!','SHOOT A WAY THROUGH',1.0); SND.teleWall(); }
 function hazHit(o,dmg){ if(o.dead) return; o.hp-=dmg||1; o.flash=gt; S.dmg+=dmg||1;
@@ -1218,17 +1220,17 @@ function updateSet(dt,calm){ var sp=SP, h=heatNow(), i; if(!calm) sp.t+=dt; if(S
       sp.gc=gc; sp.gw=gw; var rowL=null, rowR=null; for(var x=56;x<W;x+=112){ if(Math.abs(x-gc)<gw/2) continue; haz.push({k:'rock',wall:1,x:x+(Math.random()-0.5)*14,y:-60,vx:0,vy:290+h*6,r:44,hp:8,big:true,rot:Math.random()*6,spin:(Math.random()-0.5)*0.8,seed:Math.floor(Math.random()*4),t:0,flash:-9}); var nr=haz[haz.length-1]; if(x<gc) rowL=nr; else if(!rowR) rowR=nr; }
       if(rowL) rowL.edge=1; if(rowR) rowR.edge=1; }   // v59 (audit #2: the gap was brown on brown): the two rocks beside the gap glow
     if(sp.rows) sp.rows=sp.rows.filter(function(r){ r.y+=r.vy*dt; return r.y<H+80; });
-    if(!run&&!haz.some(function(o){ return o.wall&&!o.dead; })) endSet('CANYON CLEARED'); }
+    if(!run&&!haz.some(function(o){ return o.wall&&!o.dead; })) endSet(sp.hit?'CANYON CLEARED':'CANYON CLEARED · NO HITS',!sp.hit); }   /* v86 (ChatGPT retest #2: canyon + alley had no perfect bonus, so the hard route paid less): no hits = PERFECT like the other set pieces */
   else if(sp.kind==='nest'){
     if(run&&sp.t>=sp.next&&sp.n<4){ sp.next=sp.t+5; var n=h<=2?5:6, pat=sp.n%2; for(i=0;i<n;i++){ var px=W/2+(i-(n-1)/2)*230+(pat?((i%2)?60:-60):0), py=-40-(pat?Math.abs(i-(n-1)/2)*55:(i%2)*70);
         haz.push({k:'pod',nest:1,x:clamp(px,100,W-100),y:py,vy:78+h*4,r:30,hp:2,t:0,flash:-9}); sp.total++; } sp.n++; }
     if(sp.n>=4&&!haz.some(function(o){ return o.nest&&!o.dead; })) endSet(sp.popped>=sp.total?'NEST WIPED OUT':'NEST · '+sp.popped+' OF '+sp.total+' POPPED',sp.popped>=sp.total); }
   else if(sp.kind==='alley'){
     if(run&&sp.t>=sp.next){ sp.next=sp.t+(h>=4?2.3:2.6); var lane=clamp(Math.floor(ship.x/200),0,7), off=(1+Math.floor(Math.random()*2))*(Math.random()<0.5?-1:1), safe=clamp(lane+off,0,6), dir=Math.random()<0.5?1:-1;
-      sp.q=[]; [safe,safe+1].forEach(function(L,j){ goldLane(100+L*200,j); });   // v59 (audit #2: nothing to shoot in the alley): a gold bug flies down each dark lane
+      sp.q=[]; [safe,safe+1].forEach(function(L,j){ goldLane(100+L*200,j); }); dodgeLater(BOLT_T+1.0,120);   // v59 (audit #2: nothing to shoot in the alley): a gold bug flies down each dark lane
       for(i=0;i<8;i++){ if(i===safe||i===safe+1) continue; var ord=dir>0?i:7-i; sp.q.push({at:sp.t+ord*0.09,x:100+i*200}); } }
     if(sp.q) sp.q=sp.q.filter(function(b){ if(sp.t<b.at) return true; haz.push({k:'bolt',zap:1,x:b.x,w:200,t:0}); if(b.x===100||b.x===1500) SND.teleLanes(); return false; });
-    if(!run&&!(sp.q&&sp.q.length)&&!haz.some(function(o){ return o.k==='bolt'&&!o.dead; })) endSet('ALLEY CLEARED'); }
+    if(!run&&!(sp.q&&sp.q.length)&&!haz.some(function(o){ return o.k==='bolt'&&!o.dead; })) endSet(sp.hit?'ALLEY CLEARED':'ALLEY CLEARED · NO HITS',!sp.hit); }
   else if(sp.kind==='haul'){   /* v74: four big haulers cross the top in turn, dropping small rocks. Shoot them down (5 hits each) before they fly off */
     if(run&&sp.t>=sp.next&&sp.n<4){ sp.next=sp.t+3.0; var L=sp.n%2===0, hy=175+(sp.n%2)*80;   /* v75 (balance check #3: 8 s empty start, 26-34 s long): they fly in from just off screen, faster and closer together (about 20 s) */
       enemies.push({type:'bomber',sv:true,row:0,col:sp.n,hp:5,gold:false,state:'haul',haul:1,drone:true,t:0,x:L?-50:W+50,y:hy,hy:hy,dirx:L?1:-1,drop:0.5,dead:false,fire:[],flash:-9}); sp.total++; sp.n++; SND.teleHaul(); }
@@ -1247,6 +1249,7 @@ function endSet(label,perfect){ if(!SP||SP.ended) return; SP.ended=true; if(perf
    a right answer fires the charged shot that breaks them. A wrong answer and they get half their armor back; the next time they glow they break
    by force, with no bonus. So math makes the fight shorter and richer, and no boss ever needs a right answer to fall.
    Stand-in art for v11: the hulls are drawn in code (g3) until the big boss paintings are approved. */
+var DANGER={dread:1.6,crusher:1.3};   // v86: boss bonus multiplier for the harder side of each fork (Storm Dreadnought, Rock Crusher)
 var BOSS={
   mom:{ name:'MOTHERSHIP', sub:'SHOOT THE TURRETS UNTIL THEY GLOW', y0:244, sway:430, hw:300, ht:60, hb:70,
     paint:{s:0.8,y0:395,sway:150,fade:72,hw:600,ht:420,hb:93,parts:{l:[152,440,110],r:[1382,440,110],c:[768,500,120]}},   // v18 (Kody: too large, little room to dodge): 80% size, ends near mid-screen. Painting 7d04ccc4 (underside, brain dome core)
@@ -1356,7 +1359,7 @@ function breakStage(struck){ var B=S.bossHp; if(!B||!boss||boss.dead) return; bo
   B.done=(B.done||[]).concat(ps); B.st++;
   if(B.st>=d.stages.length){ bossDeath(); return; }
   armStage(); var o=d.open[B.st]; if(o) later(1.3,function(){ if(boss&&!boss.dead&&S.bossHp&&S.bossHp.st===B.st) banner(o[0],o[1],'#FF4F6D'); });   /* v64 (final check #6): the next-stage banner waits until the strike points have faded */ boss.beamT=3; boss.cool.b=Math.max(boss.cool.b,3); shots=shots.filter(function(q){ return !q.pat; }); save(); hud(); }
-function bossDeath(){ var b=boss, d=BOSS[b.id], si=S.bossHp.si; b.dead=true; b.deadAt=gt; S.bossDown++; S.beat[si]=1; shots=[]; haz=[]; S.bossHp=null; if(wv) wv.done=true; var big=pts(si===2?4000:2000)+Math.round(S.score*0.06); addScore(big);
+function bossDeath(){ var b=boss, d=BOSS[b.id], si=S.bossHp.si; b.dead=true; b.deadAt=gt; S.bossDown++; S.beat[si]=1; shots=[]; haz=[]; S.bossHp=null; if(wv) wv.done=true; var big=pts((si===2?4000:2000)*(DANGER[b.id]||1))+Math.round(S.score*0.06); addScore(big);   /* v86: the harder bosses on each fork pay more (DANGER) */
   enemies.forEach(function(a){ if(!a.dead){ a.state='flee'; a.fire=[]; } }); stopAt=-9; stop(150); shake(0.8); SND.deathRoar(b.id); addChain(); b.flashAll=gt;
   /* v50: the death runs 2.8 s. The painting shakes old-school (g3 drawBoss) while a chain of ~36 explosions speeds up across it, a second growl at 1.2 s,
      then one huge blast at DIE_BLAST and the boss drops away. Explosions land on its weak points and anywhere over the visible body */
@@ -1897,6 +1900,7 @@ function drawFork(){ var f=fork, i; if(!f.gc) f.gc=[gateC(f.opts[0],f.warp),gate
     cx.globalAlpha=al; cx.drawImage(c,x-c.width*k/2,y-c.height*k/2,c.width*k,c.height*k); cx.globalAlpha=1;
     if(!f.rushAt&&e>0.5){ var la=(e-0.5)*2*al; put(lab(SECT[key].name,sel?46:38,sel?(f.warp?'#FFC82E':'#FFFFFF'):'#9DB4D2',8),x,y+208,1,la); put(lab(GATE_HINT[key],28,GATE_COL[key]),x,y+258,1,la);   /* v85: 24 -> 28 */
       if(sel) put(lab('▼  THIS WAY  ▼',26,'#FFF04D'),x,y-196+(REDUCE?0:Math.sin(gt*5)*5),1,la); } }
+  if(!f.rushAt&&gt-bannerT.t0<=(f.warp?2.8:2.0)){ put(lab('ROUTE LOCKS IN '+Math.max(1,Math.ceil(forkLen()-f.t)),30,f.warp?'#FFC82E':'#FFFFFF',8),W/2,230); }   /* v86 (ChatGPT retest #2): the countdown shows from the start, small and above the banner */
   if(!f.rushAt&&gt-bannerT.t0>(f.warp?2.8:2.0)){ var n=Math.max(1,Math.ceil(forkLen()-f.t)); put(lab('ROUTE LOCKS IN',30,'#9DB4D2'),W/2,330); put(lab(''+n,110,f.warp?'#FFC82E':'#FFFFFF',14),W/2,420); }
   if(!f.rushAt&&f.t>1.3){ put(lab('[←][→]',34,'#FFFFFF'),W/2,518); put(lab('FLY TO A SIDE',22,'#FFFFFF'),W/2,562); } }   /* v30: the hint ran into both gate names; keys + words now sit in the gap between them */
 
@@ -2013,6 +2017,8 @@ function render(){ var play=S.started&&!S.over, i, b; cx.setTransform(RS,0,0,RS,
   if(S.chain>=2){ var cm=chainMult(); put(lab('CHAIN '+S.chain+(cm>1?'  ×'+cm:''),30,cm>1?'#FF9A2E':'#9DB4D2'),W-150,cy0); if(chainUntil){ var ck=clamp((chainUntil-gt)/chainSecs(),0,1); cx.fillStyle='#1B2338'; cx.fillRect(W-260,cy0+22,220,8); cx.fillStyle='#FF9A2E'; cx.fillRect(W-260+220*(1-ck),cy0+22,220*ck,8); } }   // v26: chain sits under time + score (top right); the logo owns the top left
   var lc=loadout(), gd=gt-gunDownAt; if(gd>=0&&gd<2){ var gx=W/2+40-lc.lw/2; add(1); stamp('orange',gx+120,H-28,300,0.9*(1-gd/2)); add(0); }   /* v85: the gun readout glows orange for 2 s after it loses a level (one fade, no flashing) */
   cx.drawImage(lc,W/2+40-lc.lw/2,H-50,lc.lw,lc.lh);
+  if(gunNote&&gt-gunNote.t0<2.6){ var gu=(gt-gunNote.t0)/2.6, ga=Math.min(1,(1-gu)*3); put(lab(gunNote.big,34,'#FF9A2E',8),W/2+40,H-128,1,ga); put(lab('A SHIELD KEEPS YOUR GUN SAFE',20,'#FFF04D',6),W/2+40,H-88,1,ga); }   /* v86 (ChatGPT retest #2): the gun-damage note sits just above the gear readout, out of the fight */
+  if(SP&&SP.kind==='canyon'&&SP.t>1&&SP.t<9&&!(bannerT.big&&gt-bannerT.t0<2.4)) put(lab('FOLLOW THE GOLD ARROWS',30,'#FFE27A',8),W/2,170,1,Math.min(1,(9-SP.t)/1.5));   /* v86: the canyon says what to do for its first 9 s, drawn over the rocks */
   if(!(boss&&S.bossHp&&boss.enter>=1&&!boss.dead&&!boss.gone)&&!carded&&TOASTEL.hidden){ var rc=routeStrip(); cx.drawImage(rc,W/2-rc.lw/2,18,rc.lw,rc.lh); }   /* v27 (Kody): sector line moved up to the top edge */
   hullBar(44,H-42);
   if(away) return;   // v41: the Paused screen is a page overlay (markup #sw-pause)
