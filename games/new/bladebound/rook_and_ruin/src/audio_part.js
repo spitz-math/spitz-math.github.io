@@ -103,7 +103,8 @@ function auTick(){ var a=AC; if(!a||!AU.mg) return;
 function auLS(){ var w=S.w, n=MUSF.ls;
   if(AU.cur!=='ls'){ auFadeOut(0.8); AU.cur='ls'; }
   if(S.mode==='endcut') return;
-  if(S.mode!=='play'){ if(AU.src) auFadeOut(0.15); return; }
+  var ask=document.getElementById('sz-ask');   /* the Shift+R box freezes the clock, so the track stops too (ChatGPT retest 2026-12-13: the clock jumped ~1 s to catch the music) */
+  if(S.mode!=='play'||(ask&&!ask.hidden)){ if(AU.src) auFadeOut(0.15); return; }
   var b=AU.buf[n]; if(!b){ if(AU.pend!=='ls'&&!AU.bad[n]){ AU.pend='ls'; auBuf(n).then(function(){ AU.pend=null; auTick(); },function(){ AU.pend=null; }); } return; }
   var want=Math.max(0,LAST-w.last), pos=auPos(), tol=1.5;   /* the clock follows the track (lastTick), so only a deliberate jump of the clock (or a resume) moves the music */
   if(pos!=null&&Math.abs(pos-want)<tol) return;

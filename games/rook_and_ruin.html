@@ -558,7 +558,7 @@ body.dn-cine .dn-top, body.dn-cine .dn-side{ opacity:0; pointer-events:none; tra
 @media (prefers-reduced-motion:reduce){ #dn-pick.forge::before{ animation:none; display:none; } }
 
 /* View full build (2026-12-13): every power with its full name, level and what it does */
-.dn-fullb{ margin-top:10px; padding:8px 16px; font:700 20px/1 var(--body); color:var(--rr-ivory); background:#150C25; border:0; box-shadow:inset 0 0 0 3px #45346A; cursor:pointer; }
+.dn-ebh{ display:flex; align-items:center; justify-content:space-between; } .dn-fullb{ margin:0; padding:6px 14px; font:700 20px/1 var(--body); color:var(--rr-ivory); background:#150C25; border:0; box-shadow:inset 0 0 0 3px #45346A; cursor:pointer; }
 .dn-fullb:hover,.dn-fullb:focus-visible{ box-shadow:inset 0 0 0 3px var(--rr-gold); }
 .dn-fullbuild{ position:absolute; inset:0; z-index:60; display:flex; align-items:center; justify-content:center; background:rgba(7,8,18,.86); }
 .dn-fullbuild[hidden]{ display:none; }
@@ -570,6 +570,10 @@ body.dn-cine .dn-top, body.dn-cine .dn-side{ opacity:0; pointer-events:none; tra
 .dn-fbi .dn-pi{ font-size:36px; flex:none; }
 .dn-fbi b{ font:800 22px/1.15 var(--body); color:#F3EBDD; margin-right:8px; } .dn-fbi em{ font:700 18px/1 var(--body); font-style:normal; color:var(--rr-gold); }
 .dn-fbi span{ display:block; margin-top:3px; font:500 17px/1.25 var(--body); color:#C9BFD9; }
+
+/* a big build (13+) shows icons and levels only on the results; names live in View full build (retest 2026-12-13: the box ran off a 620 px screen) */
+.dn-endbuild.icons{ grid-template-columns:repeat(9,1fr); gap:6px 6px; }
+.dn-endbuild.icons .dn-eb{ flex-direction:column; gap:2px; font-size:16px; } .dn-endbuild.icons .dn-eb span{ display:none; } .dn-endbuild.icons .dn-eb em{ margin:0; padding:0; font-size:16px; } .dn-endbuild.icons .dn-eb .dn-pi{ font-size:34px; }
 </style>
 <script src="kit.js"></script>
 </head>
@@ -646,7 +650,7 @@ body.dn-cine .dn-top, body.dn-cine .dn-side{ opacity:0; pointer-events:none; tra
     <div class="dn-name" id="dn-endname"></div>
     <div class="dn-final" id="dn-endscore">0<small>points</small></div>
     <div class="dn-endcols">
-      <section class="dn-endcol"><h3>Your run</h3><div class="dn-stats" id="dn-endstats"></div><h4>Build</h4><div class="dn-endbuild" id="dn-endbuild"></div><button class="dn-fullb" id="dn-fullb" type="button" hidden>View full build (B)</button></section>
+      <section class="dn-endcol"><h3>Your run</h3><div class="dn-stats" id="dn-endstats"></div><h4 class="dn-ebh">Build<button class="dn-fullb" id="dn-fullb" type="button" hidden>View full build (B)</button></h4><div class="dn-endbuild" id="dn-endbuild"></div></section>
       <section class="dn-endcol"><h3>Your math</h3><div class="dn-mathbig" id="dn-mathbig"></div><div class="dn-topics" id="dn-endtopics"></div></section>
     </div>
     <button class="dn-again dn-next" id="dn-again">Play again</button>
@@ -1944,7 +1948,8 @@ function auTick(){ var a=AC; if(!a||!AU.mg) return;
 function auLS(){ var w=S.w, n=MUSF.ls;
   if(AU.cur!=='ls'){ auFadeOut(0.8); AU.cur='ls'; }
   if(S.mode==='endcut') return;
-  if(S.mode!=='play'){ if(AU.src) auFadeOut(0.15); return; }
+  var ask=document.getElementById('sz-ask');   /* the Shift+R box freezes the clock, so the track stops too (ChatGPT retest 2026-12-13: the clock jumped ~1 s to catch the music) */
+  if(S.mode!=='play'||(ask&&!ask.hidden)){ if(AU.src) auFadeOut(0.15); return; }
   var b=AU.buf[n]; if(!b){ if(AU.pend!=='ls'&&!AU.bad[n]){ AU.pend='ls'; auBuf(n).then(function(){ AU.pend=null; auTick(); },function(){ AU.pend=null; }); } return; }
   var want=Math.max(0,LAST-w.last), pos=auPos(), tol=1.5;   /* the clock follows the track (lastTick), so only a deliberate jump of the clock (or a resume) moves the music */
   if(pos!=null&&Math.abs(pos-want)<tol) return;
@@ -3102,7 +3107,7 @@ function drawVit(t,w,p,low){ var cv=VITC||(VITC=$('dn-vitc')); if(!cv) return;
   /* when the top bar runs out of room (Last Stand + Warden bars, big score, every heart and armor) the hearts draw smaller; re-checked whenever those bars change */
   var lsk=['dn-ls','dn-goal','dn-lsw'].map(function(id){ var e=$(id); return e&&!e.hidden?1:0; }).join(''); var chk=0; if(lsk!==VITLS){ VITLS=lsk; VITSM=0; VITK=''; chk=1; }
   var na=p.arm||0, rv=S.revExtra===1?1:0, beat=low&&!RM?1+0.12*Math.max(0,Math.sin(t*5.5)):1, burn=p.burn>0&&p.hp>0,
-    pend=w.pend>0&&!(w.last>0), k=[p.hp,p.max,na,rv,low?1:0,w.lv,w.xp,w.need,pend?w.pend:0,w.cleared?1:0,VITSM].join();
+    pend=w.pend>0&&!(w.last>0)&&S.mode!=='pick', k=[p.hp,p.max,na,rv,low?1:0,w.lv,w.xp,w.need,pend?w.pend:0,w.cleared?1:0,VITSM].join();
   if(k===VITK) return; VITK=beat>1||burn?'':k;
   var nIc=p.max+na+(S.revExtra===1?1:0), ST=Math.min(VITSM?24:30,Math.floor(336/Math.max(1,nIc))), HS=Math.min(27,ST-3), f=HS/18,   /* every heart and armor always fits (7 hearts + 6 armor + Second Wind) */ i, HE=heartEmpty(), hw=(p.max+na+rv)*ST, lvs='Lv '+w.lv, lvw=tspr(lvs,22,'#FFC93C','#12081C').width, xpw=tspr('XP',20,'#9AF2FF','#12081C').width,
     pts=pend?'⬆ '+w.pend+(w.cleared?' ready':' banked'):'', ptw=pend?tspr(pts,20,'#FFE08A','#12081C').width+8:0, lowOn=low&&hw+120<=340,
@@ -3264,8 +3269,8 @@ function showEnd(celebrate){ var w=S.w; endShownAt=performance.now(); $('dn-toas
     +row('Iron Warden',w&&w.won?'Beaten: you win!':'Not beaten',!(w&&w.won))+row('Last Stand',esc,!(w&&w.won))
     +row('Time',w?clock(S.sess||0)+' total · '+clock(w.runT)+' combat':'0:00')
 ;
-  $('dn-endbuild').className='dn-endbuild'+(bl.length>12?' many':'');
-  $('dn-endbuild').innerHTML=bl.length?bl.map(function(u){ return '<div class="dn-eb">'+ICON(u)+'<span>'+u.n+'</span><em>'+(u.syn?'Synergy':L(u.id)>=3?'MAX':'Lv '+L(u.id))+'</em></div>'; }).join(''):'<div class="dn-eb"><span>No powers yet</span></div>';
+  $('dn-endbuild').className='dn-endbuild'+(bl.length>12?' icons':'');
+  $('dn-endbuild').innerHTML=bl.length?bl.map(function(u){ return '<div class="dn-eb" title="'+u.n+'">'+ICON(u)+'<span>'+u.n+'</span><em>'+(u.syn?(bl.length>12?'Syn':'Synergy'):L(u.id)>=3?'MAX':'Lv '+L(u.id))+'</em></div>'; }).join(''):'<div class="dn-eb"><span>No powers yet</span></div>';
   /* play test 2026-12-13: a big build cut names short (Executo...), so the end screen offers the whole build in its own panel */
   $('dn-fullb').hidden=bl.length<7; fullBuild(false);
   $('dn-fullbody').innerHTML=bl.map(function(u){ var lv=L(u.id); return '<div class="dn-fbi'+(u.syn?' syn':'')+'">'+ICON(u)+'<div><b>'+u.n+'</b><em>'+(u.syn?'Synergy':lv>=3?'MAX':'Lv '+lv)+'</em><span>'+(u.syn?u.d:(INFO[u.id]&&INFO[u.id].how)||u.d||'')+'</span></div></div>'; }).join('');

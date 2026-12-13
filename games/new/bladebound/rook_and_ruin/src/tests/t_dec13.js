@@ -74,5 +74,5 @@ const {chromium}=require('playwright'); const D=require('path').join(__dirname,'
  await pg.screenshot({path:O+'/tour/dec13_fullbuild.png'});
  await pg.keyboard.press('Enter'); await wait(200);
  const after=await pg.evaluate(()=>({panel:!document.getElementById('dn-fullbuild').hidden,end:!document.getElementById('dn-end').hidden}));
- r.after=after; if(after.panel||!after.end) fail('Enter on the panel should only close it '+JSON.stringify(after));
+ await pg.screenshot({path:O+'/tour/dec13_endbig.png'}); r.endFit=await pg.evaluate(()=>{ const bx=document.querySelector('#dn-end .dn-endbox').getBoundingClientRect(); return {top:Math.round(bx.top),bottom:Math.round(bx.bottom),h:innerHeight}; }); if(r.endFit.bottom>r.endFit.h+1||r.endFit.top<-1) fail('end screen box cut off '+JSON.stringify(r.endFit)); r.after=after; if(after.panel||!after.end) fail('Enter on the panel should only close it '+JSON.stringify(after));
  console.log(JSON.stringify(r)); console.log('errors',JSON.stringify(errs)); await b.close(); })();
