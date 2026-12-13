@@ -64,7 +64,7 @@ window.SpitzGames=[
    '<circle cx="114" cy="53" r="4" fill="#FF4B4B"/><path d="M110 53h8" stroke="#EEF6FA" stroke-width="2"/><ellipse cx="114" cy="56" rx="12" ry="2.5" fill="none" stroke="#5EEAD4" stroke-width="1.5" opacity=".7"/>'+
    '<g transform="translate(140 88)"><ellipse rx="20" ry="9" fill="#FFD166"/><path d="M18 0l12-9v18z" fill="#FFD166"/><circle cx="-11" cy="-2" r="2" fill="#0B1A26"/><path d="M-4 -8q4 8 0 16M4 -8q4 8 0 16" stroke="#FF8F6B" stroke-width="2.5" fill="none"/></g>'+
    '<g fill="#FFD166"><path d="M174 70l2 5 5 2-5 2-2 5-2-5-5-2 5-2z"/><path d="M120 92l1.5 3.5 3.5 1.5-3.5 1.5-1.5 3.5-1.5-3.5-3.5-1.5 3.5-1.5z"/></g>'},
-  {id:'brick_breaker',name:'Brick Breaker',d:'Smash the wall',font:"'Rubik Mono One'",paper:'#0D0A13',panel:'#18131F',acc:'#FF7A3D',
+  {id:'brick_breaker',name:'Brick Breaker Overdrive',d:'Build a squad of wild balls',font:"'Rubik Mono One'",paper:'#0D0A13',panel:'#18131F',acc:'#FF7A3D',
    art:'<rect width="200" height="110" fill="#18131F"/><path d="M0 0v110M200 0v110" stroke="#352A42" stroke-width="6"/>'+
    '<rect x="12" y="12" width="20.5" height="8" rx="2" fill="#FF5D73"/><rect x="34.5" y="12" width="20.5" height="8" rx="2" fill="#FF5D73"/><rect x="57" y="12" width="20.5" height="8" rx="2" fill="#FF5D73"/><rect x="102" y="12" width="20.5" height="8" rx="2" fill="#FF5D73"/><rect x="124.5" y="12" width="20.5" height="8" rx="2" fill="#FF5D73"/><rect x="169.5" y="12" width="20.5" height="8" rx="2" fill='+
    '"#FF5D73"/><rect x="12" y="22" width="20.5" height="8" rx="2" fill="#FF7A3D"/><rect x="34.5" y="22" width="20.5" height="8" rx="2" fill="#FF7A3D"/><rect x="57" y="22" width="20.5" height="8" rx="2" fill="#FF7A3D"/><rect x="124.5" y="22" width="20.5" height="8" rx="2" fill="#FF7A3D"/><rect x="147" y="22" width="20.5" height="8" rx="2" fill="#7A6E8C"/><rect x="169.5" y="22" width="20.5" height="8" r'+
@@ -162,7 +162,7 @@ window.SpitzGames=[
    so it has a spot once its NEW badge runs out. */
 (function(){
   var NEW_DAYS=7;
-  var ADDED={ hill_climb:'2026-12-12T23:02' /* Monster Hill Climb replaced Hill Climb (NEW tag, as Shift Racer Turbo had) */, shift_racer:'2026-11-30T16:00' /* Shift Racer Turbo replaced Shift Racer: Kody 2026-11-30 wants the NEW tag */, splat_range:'2026-12-12T23:02' /* Splat Carnival replaced Splat Range (same id, save and leaderboard): Kody 2026-12-12 "Push it", NEW tag like Shift Racer Turbo */, brick_breaker:'2026-10-10T20:16', mini_golf:'2026-10-10T20:30', burger_blaster:'2026-10-11T04:15', rocket_buds:'2026-10-11T04:25', paint_royale:'2026-10-11T04:30', snake_arena:'2026-10-11T19:20', brawl_buds:'2026-10-11T19:25', pinball:'2026-10-11T20:00', fit_check:'2026-10-24T14:30' };
+  var ADDED={ hill_climb:'2026-12-12T23:02' /* Monster Hill Climb replaced Hill Climb (NEW tag, as Shift Racer Turbo had) */, shift_racer:'2026-11-30T16:00' /* Shift Racer Turbo replaced Shift Racer: Kody 2026-11-30 wants the NEW tag */, splat_range:'2026-12-12T23:02' /* Splat Carnival replaced Splat Range (same id, save and leaderboard): Kody 2026-12-12 "Push it", NEW tag like Shift Racer Turbo */, brick_breaker:'2026-12-13T18:30' /* Brick Breaker Overdrive replaced Brick Breaker (same id 11 and leaderboard): Kody 2026-12-13 "Push this live", NEW tag like Splat Carnival */, mini_golf:'2026-10-10T20:30', burger_blaster:'2026-10-11T04:15', rocket_buds:'2026-10-11T04:25', paint_royale:'2026-10-11T04:30', snake_arena:'2026-10-11T19:20', brawl_buds:'2026-10-11T19:25', pinball:'2026-10-11T20:00', fit_check:'2026-10-24T14:30' };
   var BEST=['hoop_buds','football_buds','rocket_buds','paint_royale','snake_arena','brawl_buds','pinball','hill_climb','rook_and_ruin','fit_check','burger_blaster','burger_shop','mini_golf','skate','dash','fishing','brick_breaker','star_swarm','splat_range','shift_racer','jump_man_multiplication'];
   /* Drip release (Kody, 2026-10-11): students start with 10 games and more unlock each week. A game listed in UNLOCK is hidden from the hub
      and leaderboard until its date (UTC); null = locked until Kody says so. To unlock, set the date: the game appears then with a NEW badge.
@@ -171,7 +171,7 @@ window.SpitzGames=[
   var UNLOCK={ football_buds:'2026-11-30T12:00', /* Football Buds BLITZ: Kody 2026-11-30 "make it live" (unlock today; was a secret link since 2026-11-22) */
     star_swarm:'2026-11-30T12:00', /* Star Swarm HD: Kody 2026-11-30 "make it live" (unlock today; was a secret link since 2026-11-25) */
     jump_man_multiplication:'2026-11-30T12:00', /* Super Jump Man: Kody 2026-11-30 "no more secret link make it public and available for all" (unlock today; v47, was a secret link since 2026-11-27) */
-    mini_golf:'2026-10-19T12:00', brick_breaker:'2026-10-19T12:00', snake_arena:'2026-10-19T12:00',
+    mini_golf:'2026-10-19T12:00', brick_breaker:'2026-12-13T18:30', /* Brick Breaker Overdrive went live 2026-12-13: this date overrides ADDED, so it sets the NEW tag */ snake_arena:'2026-10-19T12:00',
     burger_blaster:'2026-11-30T12:00', /* Burger Blaster Deluxe: Kody 2026-11-30 "push it live... make it public" (unlock today; was a secret link) */
     pinball:'2026-10-26T12:00',
     rocket_buds:'2026-11-02T12:00', brawl_buds:'2026-11-02T12:00',

@@ -177,6 +177,21 @@ const A = {
       await r.shot(pg, 'king_card'); await pg.context().close();
     } },
 
+    { name: 'v41: low ammo keeps both specials, and the shot coach shows a shot that feeds a Muncher', async run(r) {
+      const pg = await r.page('chromebook'); await A.open(pg); await A.start(pg);
+      await pg.evaluate(() => { const s = __G.state(); s.burgers = 1; s.spec = []; });
+      for (let i = 0; i < 2; i++) { const t = await tray(pg); if (!t) break; await pg.keyboard.press('Digit' + (t.r + 1)); await sleep(1400); }
+      const s = await A.snapshot(pg);
+      r.check('1 burger + 2 right answers = 2 burgers, both special', JSON.stringify([2, 2]), JSON.stringify([s.burgers, s.spec]));
+      const hit = await pg.evaluate(() => { const S = __G.state(); __G2.fast(true); let ok = 0;
+        for (let seed = 1; seed <= 6; seed++) { S.seed = seed * 7777; S.burgers = 10; __G.goLevel(5); S.tray = null; S.trayDue = 0; __G.settle(600);
+          const n0 = __G.munchList().length, c = __BBF.coach(); if (!c) continue; S.spec = []; __G.lastShot(); if (!__G.fire(c.a, c.pw)) continue;
+          __G.settle(1500); __G.step(30); __G.settle(600); if (__G.munchList().length < n0) ok++; }
+        __G2.fast(false); return ok; });
+      r.check('the coach shot feeds or bonks a Muncher on fort 6 (6 seeds)', true, hit >= 5);
+      await pg.context().close();
+    } },
+
     { name: 'end screen: digits font, kind line and a practice tip after a rough run', async run(r) {
       const pg = await r.page('chromebook'); await A.open(pg); await A.start(pg);
       await pg.evaluate(() => { const s = __G.state(), k = Object.keys(s.topics); s.answered = 12; s.correct = 5; s.topics[k[0]] = [4, 7]; s.topics[k[1]] = [1, 5]; s.tray = null; document.getElementById('bb-tray').hidden = true; __G2.endRun(); });

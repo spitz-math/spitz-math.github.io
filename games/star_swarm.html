@@ -722,7 +722,8 @@ var CFG={
   bodyChip:0.34,                // v15: a body hit wears down the nearest part at this share of a part hit
   aimHint:6,                   // v15: no part hit for this many seconds in a boss fight = point at the part again
   recover:0.25,                 // v40 (was 0.5: all-wrong players never broke bosses 2-3). A wrong strike answer: the part gets this share of its armor back, then breaks by force with no bonus
-  forkSecs:3.5,                 // v81 (balance check #1: 12.7 s with no flying after each boss): was 5.0
+  forkSecs:3.5, forkFirst:5.0,   // v85 (ChatGPT play test #7): the first fork stays up 5 s, new players need the time to read it
+                               // v81 (balance check #1: 12.7 s with no flying after each boss): was 5.0
                   // how long the two gates stay up (v15: 5.5 -> 5.0, Kody: fork + banner about 10 s)
   warpStreak:3,                 // answer streak that turns the gates gold (first wave of the next sector is all gold bugs)
   cardFree:20, pickFree:10      // the run clock stops under a question for up to this many seconds (and under the upgrade pick)
@@ -795,7 +796,7 @@ function markAnswered(i,live){ launchLabel(); var q=S.q, btns=$('sw-choices').qu
   btns.forEach(function(b,j){ b.disabled=true; if(q.choices[j].ok){ b.classList.add('right'); b.querySelector('.m').textContent='✓'; } });
   if(!c.ok){ btns[i].classList.add('wrong'); btns[i].querySelector('.m').textContent='✗'; }
   if(c.ok){ fb.className='sw-fb ok'; fb.innerHTML='<span class="h">✓ Correct!</span>'+(strike?'Charged shot away!':cardKind==='revive'?'Ship rebuilt. Back in the fight!':!S.hq?(S.fixed?'Hull repaired. ':'')+'One more: get it right for '+(CFG.bothPicks>1?'a second upgrade.':'bonus points.'):S.hok>1?(CFG.bothPicks>1?'Both right: pick <b>two</b> upgrades!':'Both right: +'+CFG.bothPts.toLocaleString()+' points and an upgrade!'):(S.fixed?'Hull repaired. ':'')+'Pick your upgrade.')+(S.streak>=3?' · streak '+S.streak+' = ×'+streakMult()+' points':''); $('sw-launch').disabled=false; }
-  else { fb.className='sw-fb bad'; fb.innerHTML='<span class="h">✗ Not quite.</span>'+(c.why||'')+' '+(function(ex){ ex=ex||''; var tx=function(h){ return String(h||'').replace(/<[^>]*>/g,'').replace(/\s+/g,' ').replace(/[.!?:\s]+$/,'').trim(); }; if(tx(ex)&&tx(c.why).indexOf(tx(ex))>=0) return ''; if(c.why){ var wy=tx(c.why).toLowerCase(); ex=ex.split(/(?<=[.!?])\s+(?![^<]*>)/).filter(function(st){ var t=tx(st).toLowerCase(), u=t.replace(/^[a-z]{2,6}:\s*/,''); if(!t||(st.match(/<[a-z]/gi)||[]).length!==(st.match(/<\//g)||[]).length) return true; return wy.indexOf(t)<0&&(u.length<12||wy.indexOf(u)<0); }).join(' '); }   /* v68: some sets repeat the rule in both lines (hoy, int); say it once */ return /[.!?:]\s*$/.test(ex.replace(/<[^>]*>/g,''))||!ex?ex:ex+'.'; })(q.explain)+' <b>'+(strike?'The shot fizzled: weaken it again.':cardKind==='revive'?'Your ship is lost. The run is over.':!S.hq?'One more question: get it right to repair and pick an upgrade.':S.hok?'You still get your upgrade from the first one.':'No upgrade this time.')+'</b>';   /* v72 (overnight check #1, #2): the miss line says what really happens next */
+  else { fb.className='sw-fb bad'; fb.innerHTML='<span class="h">✗ Not quite.</span>'+(c.why||'')+' '+(function(ex){ ex=ex||''; var tx=function(h){ return String(h||'').replace(/<[^>]*>/g,'').replace(/\s+/g,' ').replace(/[.!?:\s]+$/,'').trim(); }; if(tx(ex)&&tx(c.why).indexOf(tx(ex))>=0) return ''; if(c.why){ var wy=tx(c.why).toLowerCase(); ex=ex.split(/(?<=[.!?])\s+(?![^<]*>)/).filter(function(st){ var t=tx(st).toLowerCase(), u=t.replace(/^[a-z]{2,6}:\s*/,''); if(!t||(st.match(/<[a-z]/gi)||[]).length!==(st.match(/<\//g)||[]).length) return true; return wy.indexOf(t)<0&&(u.length<12||wy.indexOf(u)<0); }).join(' '); }   /* v68: some sets repeat the rule in both lines (hoy, int); say it once */ return /[.!?:]\s*$/.test(ex.replace(/<[^>]*>/g,''))||!ex?ex:ex+'.'; })(q.explain)+' <b>'+(strike?'Missed! The part gets 25% armor back. Shoot it down and it breaks for good.':cardKind==='revive'?'Your ship is lost. The run is over.':!S.hq?'One more question: get it right to repair and pick an upgrade.':S.hok?'You still get your upgrade from the first one.':'No upgrade this time.')+'</b>';   /* v72 (overnight check #1, #2): the miss line says what really happens next */
     $('sw-launch').disabled=!!live; if(live){ clearTimeout(lockT); lockT=setTimeout(function(){ $('sw-launch').disabled=false; },wrongRun>=2?2500:2000); } } }
 function answer(i){ if(!S.started||S.over||!cardOpen()||S.qDone||!S.q||now()-cardAt<(cardKind==='revive'?1500:250)) return;   /* v75 (balance check #4: mashing answered the revive in 0.4 s): the one revive waits 1.5 s, the choices show dimmed until then */ var c=S.q.choices[i]; if(!c) return;
   S.qDone=true; S.picked=i; S.answered++; if(S.topics[S.q.topic]) S.topics[S.q.topic][1]++;
@@ -926,7 +927,7 @@ var SHIP_YB=H-104, SHIP_YT=H-230, SHIP_Y=SHIP_YB, TOP=178,   /* v24 (Kody: up an
   SPX=112, SPY=86;
 /* the gun, by level: single, double, spread, laser. [x offset, sideways speed, laser?] */
 var GUN=[ [[0,0]], [[-15,0],[15,0]], [[-13,0],[13,0],[-26,-250],[26,250]], [[0,0,1],[-28,-250],[28,250]] ];
-var gt=0, formT=0, paused=false, hitStop=0, trauma=0, lastInput=0, lastShot=-9, lastDrone=0, calmUntil=0, lastHurt=-99, tutMove=0, tutKills=0, grazeAt=0;
+var gunDownAt=-9, gt=0, formT=0, paused=false, hitStop=0, trauma=0, lastInput=0, lastShot=-9, lastDrone=0, calmUntil=0, lastHurt=-99, tutMove=0, tutKills=0, grazeAt=0;
 var ship={x:W/2,y:H-104,safeUntil:0,dashAt:-9,dashFrom:0,dashTo:0,dashSafe:0,dir:1,phased:0}, keys={l:false,r:false,u:false,dn:false,f:false}, ptr={on:false,x:W/2};
 var enemies=[], shots=[], beams=[], rings=[], pops=[], bolts=[], laters=[], stars=[], lights=[], haz=[], boss=null, rush=null, wv=null, fork=null, F={cols:8,amp:200};
 var REDUCE=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -979,6 +980,7 @@ var SECT={
 };
 var FORKS=[['belt','hive'],['storm','moon']];
 var STG=null;
+function forkLen(){ return fork&&!fork.si?CFG.forkFirst:CFG.forkSecs; }
 function stages(){ if(STG) return STG; var out=[];
   for(var si=0;si<3;si++){ var key=S.route[si]; if(!key) break; var sc=SECT[key];
     out.push({k:'swarm',si:si,sec:key,rows:sc.waves[0].rows,title:sc.waves[0].title,sub:sc.waves[0].sub,first:true,haz:si>0?sc.haz:''});
@@ -1086,7 +1088,7 @@ function hurt(why){ if(S.dead||shipSafe()) return false;   // v72 (overnight #3)
   if(S.shield){ S.shield=Math.max(0,(+S.shield||1)-1); ship.safeUntil=gt+1.0; pop(ship.x,SHIP_Y-80,'SHIELD!',S.shield?'1 MORE BLOCK':'BLOCKED'); shake(0.25); ring(ship.x,SHIP_Y,'#4ADE80',140,0.35); pfx('cap_S',ship.x,SHIP_Y+40,2.5,0,{follow:1}); SND.hit(); save(); return true; }
   var dmg=CFG.dmg[why]||1; if(why==='dive'&&wv&&wv.def&&(S.wave<=2||wv.def.k==='set')) dmg=1;   if(why==='rock'&&SP&&SP.kind==='haul') dmg=1;   /* v75: Rock Hauler rocks are small: 1 hull each */   /* v59: dives in the first two waves and in set pieces cost 1 */
   hullWas=hp(); hullAt=gt; S.hp=hp()-dmg; if(S.hp<=0){ S.hp=0; S.dead=true; hullAt=-9;   /* v72: the hull bar shows 0, no fading blocks */ S.deadAt=Math.round(S.wall); burst(ship.x,SHIP_Y,'#FF9A2E',40,420,9); pfx('nova',ship.x,SHIP_Y-60,3.5); light(ship.x,SHIP_Y,'orange',700,0.8); shake(1); stopAt=-9; stop(150); SND.bigboom(); pop(W/2,440,'SHIP DESTROYED','',1.6); frozen=true; if(!S.revUsed){ S.revUsed=1; S.pend='revive'; S.q=null; setTimeout(reviveGate,1400); } else setTimeout(endRun,1400); save(); return true; }   // v71: one rebuild question a run   // 3 hearts; the last one ends the run
-  ship.safeUntil=gt+(dmg>1?CFG.hitSafe:CFG.hitSafeLight); breakChain(); var down=''; if((dmg>1||S.gun>=3)&&S.gun>1){ S.gun--; down=' · GUN: '+GUN_NAME[S.gun]; }   // v84 (Kody: lasers too strong; losing one made it more fun): any hit knocks the laser down to spread; a big hit also drops spread/double
+  ship.safeUntil=gt+(dmg>1?CFG.hitSafe:CFG.hitSafeLight); breakChain(); var down=''; if((dmg>1||S.gun>=3)&&S.gun>1){ var gWas=GUN_NAME[S.gun]; S.gun--; down=' · GUN: '+GUN_NAME[S.gun]; gunDownAt=gt; later(0.5,function(){ banner(gWas+' DAMAGED → '+GUN_NAME[S.gun],'A SHIELD KEEPS YOUR GUN SAFE','#FF9A2E'); }); }   /* v85 (ChatGPT play test #9): say clearly that the gun took the hit */   // v84 (Kody: lasers too strong; losing one made it more fun): any hit knocks the laser down to spread; a big hit also drops spread/double
   burst(ship.x,SHIP_Y,'#FF4F6D',14,300); pfx('hurt',ship.x,SHIP_Y+20,3,0,{follow:1}); light(ship.x,SHIP_Y,'red',420,0.35);
   pop(ship.x,SHIP_Y-130,dmg>1?'BIG HIT!':'HIT!',MINUS+dmg+' HULL'+down); SND.hurt(); save(); return true; }
 var chainUntil=0, hullWas=0, hullAt=-9;
@@ -1140,13 +1142,13 @@ function spawnDrone(x,y,type,gold){ if(enemies.length>12) return; var d={type:ty
    All of them show before they can hurt and none of them slows or freezes the ship. */
 function addRock(x,y,vx,vy,big){ if(haz.length>14) return; haz.push({k:'rock',x:x,y:y,vx:vx,vy:vy,r:big?44:22,hp:big?4:1,big:!!big,rot:Math.random()*6,spin:(Math.random()-0.5)*1.6,seed:Math.floor(Math.random()*4),t:0,flash:-9}); }
 function addPod(x,y){ if(haz.length>14) return; haz.push({k:'pod',x:clamp(x,90,W-90),y:y==null?-40:y,vy:95,r:30,hp:2,t:0,flash:-9}); }
-var BOLT_T=1.15, thunderAt=-9;                                           // seconds a lane glows before the lightning strikes it
+var BOLT_T=1.4, thunderAt=-9;   /* v85 (ChatGPT play test #5): lanes glow 1.4 s before they strike (was 1.15) */                                           // seconds a lane glows before the lightning strikes it
 function addBolt(x,w){ if(haz.length>14) return; haz.push({k:'bolt',x:clamp(x,90,W-90),w:w||136,t:0}); SND.teleBolt(); }
 function addShard(x){ if(haz.length>34) return; haz.push({k:'shard',x:clamp(x,60,W-60),y:-70,t:0,r:22,hp:1,flash:-9}); SND.teleShard(); }
 function spawnHaz(kind){ var h=heatNow(), side=Math.random()<0.5?-1:1;
   if(kind==='rock') addRock(140+Math.random()*(W-280),-60,(Math.random()-0.5)*100,115+Math.random()*40+h*6,Math.random()<0.6);
   else if(kind==='pod'){ addPod(160+Math.random()*(W-320)); if(h>=3) addPod(160+Math.random()*(W-320)); }
-  else if(kind==='bolt'){ addBolt(ship.x); if(h>=3) addBolt(ship.x+side*(280+Math.random()*120)); }
+  else if(kind==='bolt'){ if(gt-lastHurt<3.5) addBolt(ship.x+side*(300+Math.random()*120)); else addBolt(ship.x); if(h>=3) addBolt(ship.x+side*(280+Math.random()*120)); }   /* v85: just after a hit, the storm doesn't aim at the ship */
   else if(kind==='shard'){ addShard(ship.x); if(h>=3) later(0.45,function(){ if(!frozen) addShard(ship.x+side*(120+Math.random()*160)); }); }
   if(kind==='rock'&&h>=3) addRock(140+Math.random()*(W-280),-60,(Math.random()-0.5)*100,120+Math.random()*40,false); }   /* v61: a second hazard from heat 3 (was 4) */
 /* v61 (Kody: "worried about score variance. maybe include some other rings or collectables to get during a pass"): RING RUNS. In swarm waves and the
@@ -1168,7 +1170,7 @@ function rockslide(gw){ var n=10, step=(W-160)/(n-1), gap=Math.floor(Math.random
   pop(W/2,230,'ROCKSLIDE!','FIND THE GAP',1.0); SND.thunk(); }
 function broodCall(n){ for(var i=0;i<n;i++) (function(i){ later(0.22*i,function(){ if(boss&&!boss.dead&&!frozen) spawnDrone(i%2?W-90:90,150+Math.random()*120,'bee',Math.random()<0.15); }); })(i); pop(W/2,230,'BROOD CALL!','',0.9); }
 function boltGrid(n){ var L=8, lw=(W-80)/L, safe=Math.floor(Math.random()*(L-1)), lanes=[], i; for(i=0;i<L;i++) if(i!==safe&&i!==safe+1) lanes.push(i);
-  var sl=Math.floor((ship.x-40)/lw); lanes.sort(function(a,b){ return (a===sl?-1:0)-(b===sl?-1:0)||Math.random()-0.5; });
+  var sl=Math.floor((ship.x-40)/lw); if(gt-lastHurt<3.5) lanes=lanes.filter(function(i){ return i!==sl; }); lanes.sort(function(a,b){ return (a===sl?-1:0)-(b===sl?-1:0)||Math.random()-0.5; });   /* v85: just after a hit, the ship's own lane stays dark */
   lanes.slice(0,n).forEach(function(i){ haz.push({k:'bolt',x:40+lw*(i+0.5),w:lw-10,t:0,zap:1}); }); SND.teleLanes(); }
 function iceWall(){ var n=10, gw=heatNow()<=2?3:2, gap=1+Math.floor(Math.random()*(n-gw-1)), h=heatNow(), i; for(i=0;i<n;i++){ if(i>=gap&&i<gap+gw) continue; haz.push({k:'xtal',x:80+i*160,y:-60,vy:66+h*4,w:150,h:96,r:80,hp:2,row:0,t:0,flash:-9,seed:(i*7)%5}); }
   pop(W/2,230,'ICE WALL!','SHOOT A WAY THROUGH',1.0); SND.teleWall(); }
@@ -1211,9 +1213,11 @@ function startSet(d){ SP={kind:d.kind,dur:d.dur,t:-1.4,next:0,n:0,popped:0,total
 function updateSet(dt,calm){ var sp=SP, h=heatNow(), i; if(!calm) sp.t+=dt; if(S.wm) S.wm.set={t:sp.t,next:sp.next,n:sp.n,popped:sp.popped,total:sp.total,broke:sp.broke}; if(sp.t<0) return; var run=sp.t<sp.dur;
   if(sp.kind!=='nest'&&sp.kind!=='alley'&&run&&h>=(sp.kind==='haul'?3:2)&&(sp.drone-=dt)<=0){ sp.drone=4.2-h*0.15; spawnDrone(200+Math.random()*(W-400),150,Math.random()<0.5?'bee':'fly',Math.random()<0.25); }
   if(sp.kind==='canyon'){
-    if(run&&sp.t>=sp.next){ sp.next=sp.t+0.62; var k=Math.min(1,sp.t/4), gc=W/2+Math.sin(sp.t*0.5)*380*k+Math.sin(sp.t*1.3)*60*k, gw=560-170*Math.min(1,sp.t/sp.dur);
+    if(run&&sp.t>=sp.next){ sp.next=sp.t+0.62; var k=Math.min(1,sp.t/9), gc=W/2+Math.sin(sp.t*0.5)*380*k+Math.sin(sp.t*1.3)*60*k, gw=(sp.t<5?720:620)-140*Math.min(1,sp.t/sp.dur);   /* v85 (ChatGPT play test #2, the canyon was a cliff): gap 620 -> 480 (was 560 -> 390), the first 5 s even wider, and it starts to wind over 9 s (was 4) */
+      (sp.rows=sp.rows||[]).push({y:-60,vy:290+h*6,gc:gc,gw:gw});
       sp.gc=gc; sp.gw=gw; var rowL=null, rowR=null; for(var x=56;x<W;x+=112){ if(Math.abs(x-gc)<gw/2) continue; haz.push({k:'rock',wall:1,x:x+(Math.random()-0.5)*14,y:-60,vx:0,vy:290+h*6,r:44,hp:8,big:true,rot:Math.random()*6,spin:(Math.random()-0.5)*0.8,seed:Math.floor(Math.random()*4),t:0,flash:-9}); var nr=haz[haz.length-1]; if(x<gc) rowL=nr; else if(!rowR) rowR=nr; }
       if(rowL) rowL.edge=1; if(rowR) rowR.edge=1; }   // v59 (audit #2: the gap was brown on brown): the two rocks beside the gap glow
+    if(sp.rows) sp.rows=sp.rows.filter(function(r){ r.y+=r.vy*dt; return r.y<H+80; });
     if(!run&&!haz.some(function(o){ return o.wall&&!o.dead; })) endSet('CANYON CLEARED'); }
   else if(sp.kind==='nest'){
     if(run&&sp.t>=sp.next&&sp.n<4){ sp.next=sp.t+5; var n=h<=2?5:6, pat=sp.n%2; for(i=0;i<n;i++){ var px=W/2+(i-(n-1)/2)*230+(pat?((i%2)?60:-60):0), py=-40-(pat?Math.abs(i-(n-1)/2)*55:(i%2)*70);
@@ -1295,7 +1299,7 @@ var BOSS={
          generator fans, cannon curtains and a core spray fill the air, and a squadron of escorts keeps coming. Curtains never fire while a grid is charging */
       var charging=haz.some(function(o){ return o.k==='bolt'&&o.t<BOLT_T; });
       b.cool.a-=dt; if(b.cool.a<=0){ b.cool.a=[3.8,3.2,2.8][st]*pc; boltGrid([3,4,4][st]); b.cool.e=Math.max(b.cool.e||0,BOLT_T+0.6); }
-      b.cool.e=(b.cool.e==null?2:b.cool.e)-dt; if(b.cool.e<=0){ b.cool.e=[2.6,2.2,1.9][st]*pc; addBolt(ship.x,150); }
+      b.cool.e=(b.cool.e==null?2:b.cool.e)-dt; if(b.cool.e<=0){ b.cool.e=[3.0,2.6,2.2][st]*pc; addBolt(gt-lastHurt<3.5?clamp(ship.x+(ship.x<W/2?1:-1)*320,90,W-90):ship.x,150); }   /* v85 (ChatGPT play test #5): chase bolts a little less often ([2.6,2.2,1.9] before) and never at the ship for 3.5 s after a hit */
       b.cool.b-=dt; if(b.cool.b<=0){
         if(st===0){ b.cool.b=2.3*pc; b.vk=(b.vk||0)+1; var gk=b.vk%2?'gl':'gr', g=bpos(B.hp[gk]>0?gk:(gk==='gl'?'gr':'gl')); fanAt(g[0],g[1]+40,4,0.6,240); }
         else if(st===1){ if(charging){ b.cool.b=0.3; } else { b.cool.b=3.0*pc; curtain(b.y+40,11,185,2); later(0.9,function(){ if(boss&&!boss.dead){ var t=bpos('tl'); fanAt(t[0],t[1]+40,3,0.4,250); } }); } }
@@ -1346,7 +1350,7 @@ function strikeGate(){ if(S.pend==='strikeOk') strikeHit(); else if(S.pend==='st
 function strikeHit(){ var B=S.bossHp; if(!B||!boss||boss.dead) return; S.strikes++; S.pend=''; boss.busy=true; var ps=stageParts();
   ps.forEach(function(p,i){ later(0.3+i*0.25,function(){ if(!boss||boss.dead) return; var q=bpos(p); bolts.push({x:ship.x,y:SHIP_Y-40,tx:q[0],ty:q[1],t0:gt}); burst(q[0],q[1],'#A6FF4D',22,380,9); pfx('nova',q[0],q[1],3.2); ring(q[0],q[1],'#A6FF4D',220,0.45); light(q[0],q[1],'lime',560,0.45); SND.bull(); SND.thunk(); SND.crack(); shake(0.6); stop(80); boss.kick=gt; boss.flashAll=gt; }); });
   later(0.35+ps.length*0.25,function(){ if(!boss||boss.dead) return; var b=pts(600); addScore(b); pop(W/2,580,'BOSS STRIKE! +'+b,'RIGHT ANSWER',1.4);   /* v58: below the boss, clear of its blasts */ breakStage(true); }); save(); }
-function strikeMiss(){ var B=S.bossHp; if(!B||!boss||boss.dead) return; S.pend=''; B.brute=true; stageParts().forEach(function(p){ B.hp[p]=Math.max(1,Math.ceil(B.max[p]*CFG.recover)); }); pop(W/2,400,'THE SHOT FIZZLED','WEAKEN IT AGAIN',1.5); SND.lost(); save(); }
+function strikeMiss(){ var B=S.bossHp; if(!B||!boss||boss.dead) return; S.pend=''; B.brute=true; stageParts().forEach(function(p){ B.hp[p]=Math.max(1,Math.ceil(B.max[p]*CFG.recover)); }); pop(W/2,400,'MISSED! 25% ARMOR BACK','SHOOT IT DOWN TO BREAK IT',1.8); SND.lost(); save(); }
 function breakStage(struck){ var B=S.bossHp; if(!B||!boss||boss.dead) return; boss.busy=false; var ps=stageParts(), d=BOSS[B.id];
   if(!struck){ var b=pts(150); addScore(b); ps.forEach(function(p){ var q=bpos(p); burst(q[0],q[1],'#FF9A2E',20,340,9); pfx('k_bomb',q[0],q[1],3); light(q[0],q[1],'orange',420,0.4); }); pop(W/2,580,'+'+b,'BROKEN BY FORCE',1.2); SND.thunk(); SND.rock(); shake(0.4); }
   B.done=(B.done||[]).concat(ps); B.st++;
@@ -1422,7 +1426,7 @@ var warpAt=-9;
 function startFork(d){ fork={si:d.si,t:0,opts:FORKS[d.si],warp:S.streak>=CFG.warpStreak,side:ship.x<W/2?0:1,done:false}; calmUntil=gt+99; haz=[]; shots=[];
   bannerT={t0:gt,big:'',small:''};   /* v63 (Kody: "a ton of text on the screen" after a boss death): no CHOOSE YOUR ROUTE banner; the gates, their names, THIS WAY and FLY TO A SIDE already say it */ if(fork.warp) later(0.6,function(){ if(fork) pop(W/2,300,'WARP GATES!','ANSWER STREAK '+S.streak+' · GOLD BUGS AHEAD',2.0); }); }   // v54 (Kody): no chime on the route banner, the drone is playing
 function updateFork(dt){ var f=fork; f.t+=dt; if(f.done) return; if(!f.rushAt) f.side=ship.x<W/2?0:1;
-  if(!f.rushAt&&f.t>=CFG.forkSecs) f.rushAt=gt;   /* v60 (Kody: the swoosh started before anything moved): the route locks at 0, the gate rushes at the ship while portal_warp swooshes, and the ship goes through on its boom */
+  if(!f.rushAt&&f.t>=forkLen()) f.rushAt=gt;   /* v60 (Kody: the swoosh started before anything moved): the route locks at 0, the gate rushes at the ship while portal_warp swooshes, and the ship goes through on its boom */
   if(f.rushAt&&(MZ.boomAt?(AC&&AC.currentTime>=MZ.boomAt-0.02)||gt-f.rushAt>=MZ_BOOM+0.5:gt-f.rushAt>=MZ_BOOM)){ f.done=true;   /* v56 (Kody: swoosh timing off): with the warp sting playing, the ship goes through on its boom */
     var key=f.opts[f.side]; S.route[f.si+1]=key; if(f.warp) S.warp=f.si+1; STG=null; S.wave++; warpAt=gt; shake(0.4);   /* v53: the soundtrack's portal_warp is the gate sound now (its boom lands here); the code launch + chime are gone */ pfx('warp',ship.x,SHIP_Y+46,3.5,0,{back:1,follow:1}); light(ship.x,SHIP_Y,'white',900,0.6);
     later(0.5,function(){ setSector(key); }); later(1.0,function(){ fork=null; calmUntil=0; startWave(); }); save(); } }
@@ -1788,7 +1792,7 @@ function drawBoss(){ var b=boss, d=BOSS[b.id], B=S.bossHp, al=1, sink=0, i, s;
       add(1); stamp('white',b.x,oy,90*wk+30,0.8*wk); stamp('red',b.x,oy,220*wk,0.6*wk);
       if(grow>=1){ stamp('red',b.x,H-16,260*wk,0.7*wk); stamp('white',b.x,H-12,120*wk,0.6*wk); } add(0); } } }
 function drawBossBar(){ var b=boss, B=S.bossHp; if(!b||!B||b.enter<1||b.dead||b.gone) return; var d=BOSS[b.id], n=d.stages.length, bw=540, x0=W/2-bw/2, k=1-bossFrac(), i, BY=56;   /* v31 art pass: bar + name moved up into the top bar (the sector line hides during a boss), off the boss's face */
-  cx.fillStyle='#05070F'; cx.fillRect(x0-6,BY-6,bw+12,26); cx.fillStyle='#2A3A62'; cx.fillRect(x0-3,BY-3,bw+6,20); cx.fillStyle='#141C33'; cx.fillRect(x0,BY,bw,14); cx.fillStyle=bossTarget()?'#FF4F6D':'#FFF04D'; cx.fillRect(x0,BY,bw*k,14);
+  cx.fillStyle='#05070F'; cx.fillRect(x0-6,BY-6,bw+12,26); cx.fillStyle='#2A3A62'; cx.fillRect(x0-3,BY-3,bw+6,20); cx.fillStyle='#141C33'; cx.fillRect(x0,BY,bw,14); cx.fillStyle=bossTarget()?'#FF4F6D':B.brute?'#FF9A2E':'#FFF04D'; cx.fillRect(x0,BY,bw*k,14);   /* v85: after a missed strike the armor that came back is orange (it breaks by force) */
   cx.globalAlpha=0.4; cx.fillStyle='#FFFFFF'; cx.fillRect(x0,BY,bw*k,4); cx.globalAlpha=1;
   cx.fillStyle='#05070F'; for(i=1;i<n;i++) cx.fillRect(x0+bw*i/n-2,BY,4,14);
   var tl=timeLeft(), leaving=wv&&wv.def.k==='boss'&&tl<20&&tl>0;   // v38: the hidden boss limit shows only in its last 20 s
@@ -1819,6 +1823,8 @@ function crackle(x,w,u){ var out=[], k, n=1+Math.floor(u*3); for(k=0;k<n;k++){ v
 function laneGlow(x,w,a,top,lite){ var y0=H*(1-top); if(!lite){ cx.globalAlpha=a*0.5; cx.drawImage(LGT.cyan,x-w*0.9,y0-H*0.2,w*1.8,H*1.4); } cx.globalAlpha=a; cx.drawImage(LGT.cyan,x-w*0.45,y0,w*0.9,H); cx.globalAlpha=1; }   // a soft column, brightest in the middle
 /* ---------- sector hazards ---------- */
 function drawHazBack(){ var i, o, y;
+  if(SP&&SP.kind==='canyon'&&SP.rows){ add(1); SP.rows.forEach(function(r){ if(r.y<120||r.y>SHIP_YB+40) return; stamp('gold',r.gc,r.y,Math.min(260,r.gw*0.5),0.5); }); add(0);   /* v85 (ChatGPT play test #2): a glowing trail runs down the safe gap, row by row */
+    SP.rows.forEach(function(r){ if(r.y<120||r.y>SHIP_YB-60) return; put(lab('▼',30,'#FFE27A',6),r.gc,r.y,1,0.8); }); }
   for(i=0;i<haz.length;i++){ o=haz[i]; if(o.dead) continue;
     if(o.k==='bolt'){   /* v56 (Kody: the Ion Storm lightning "looks terrible"): a storm cloud gathers over the lane and crackles, the lane glows softly from below,
          then a thin forked bolt with a wide glow strikes and splashes light at the bottom. No boxes, no blocks */
@@ -1889,10 +1895,10 @@ function drawFork(){ var f=fork, i; if(!f.gc) f.gc=[gateC(f.opts[0],f.warp),gate
     if(f.rushAt){ if(sel){ k*=1+out*out*5; x+=(ship.x-x)*out; y+=(SHIP_Y-160-y)*out; al=1-clamp((out-0.7)/0.3,0,1); } else al=0.6*(1-Math.min(1,r*2.5)); if(al<=0.01) continue; }
     if(sel&&!f.rushAt){ add(1); cx.globalAlpha=0.45; cx.drawImage(LGT[f.warp?'gold':'cyan'],x-330*k,y-300*k,660*k,600*k); cx.globalAlpha=1; add(0); }
     cx.globalAlpha=al; cx.drawImage(c,x-c.width*k/2,y-c.height*k/2,c.width*k,c.height*k); cx.globalAlpha=1;
-    if(!f.rushAt&&e>0.5){ var la=(e-0.5)*2*al; put(lab(SECT[key].name,sel?46:38,sel?(f.warp?'#FFC82E':'#FFFFFF'):'#9DB4D2',8),x,y+208,1,la); put(lab(GATE_HINT[key],24,GATE_COL[key]),x,y+254,1,la);
+    if(!f.rushAt&&e>0.5){ var la=(e-0.5)*2*al; put(lab(SECT[key].name,sel?46:38,sel?(f.warp?'#FFC82E':'#FFFFFF'):'#9DB4D2',8),x,y+208,1,la); put(lab(GATE_HINT[key],28,GATE_COL[key]),x,y+258,1,la);   /* v85: 24 -> 28 */
       if(sel) put(lab('▼  THIS WAY  ▼',26,'#FFF04D'),x,y-196+(REDUCE?0:Math.sin(gt*5)*5),1,la); } }
-  if(!f.rushAt&&gt-bannerT.t0>(f.warp?2.8:2.0)){ var n=Math.max(1,Math.ceil(CFG.forkSecs-f.t)); put(lab('ROUTE LOCKS IN',30,'#9DB4D2'),W/2,330); put(lab(''+n,110,f.warp?'#FFC82E':'#FFFFFF',14),W/2,420); }
-  if(!f.rushAt&&f.t>1.3){ put(lab('[←][→]',34,'#FFFFFF'),W/2,548); put(lab('FLY TO A SIDE',22,'#FFFFFF'),W/2,598); } }   /* v30: the hint ran into both gate names; keys + words now sit in the gap between them */
+  if(!f.rushAt&&gt-bannerT.t0>(f.warp?2.8:2.0)){ var n=Math.max(1,Math.ceil(forkLen()-f.t)); put(lab('ROUTE LOCKS IN',30,'#9DB4D2'),W/2,330); put(lab(''+n,110,f.warp?'#FFC82E':'#FFFFFF',14),W/2,420); }
+  if(!f.rushAt&&f.t>1.3){ put(lab('[←][→]',34,'#FFFFFF'),W/2,518); put(lab('FLY TO A SIDE',22,'#FFFFFF'),W/2,562); } }   /* v30: the hint ran into both gate names; keys + words now sit in the gap between them */
 
 /* ---------- the loadout strip (gun, wingmen, shield) and the route strip: redrawn only when something changes ---------- */
 var loadKey='', loadC=null, routeKey='', routeC=null;
@@ -2005,7 +2011,8 @@ function render(){ var play=S.started&&!S.over, i, b; cx.setTransform(RS,0,0,RS,
   /* v33 (balance check: the answer-streak bonus was in the score but nowhere on screen): STREAK line (right answers in a row) top right, gold once it multiplies; chain under it */
   var sm=streakMult(), sy=$('sw-bestchip').hidden?96:142, cy0=sy; if(S.streak>=1){ put(lab('STREAK '+S.streak+(sm>1?'  ×'+sm:''),30,sm>1?'#FFC82E':'#9DB4D2'),W-150,sy); cy0=sy+40; }   /* v60: below Best today when it shows */
   if(S.chain>=2){ var cm=chainMult(); put(lab('CHAIN '+S.chain+(cm>1?'  ×'+cm:''),30,cm>1?'#FF9A2E':'#9DB4D2'),W-150,cy0); if(chainUntil){ var ck=clamp((chainUntil-gt)/chainSecs(),0,1); cx.fillStyle='#1B2338'; cx.fillRect(W-260,cy0+22,220,8); cx.fillStyle='#FF9A2E'; cx.fillRect(W-260+220*(1-ck),cy0+22,220*ck,8); } }   // v26: chain sits under time + score (top right); the logo owns the top left
-  var lc=loadout(); cx.drawImage(lc,W/2+40-lc.lw/2,H-50,lc.lw,lc.lh);
+  var lc=loadout(), gd=gt-gunDownAt; if(gd>=0&&gd<2){ var gx=W/2+40-lc.lw/2; add(1); stamp('orange',gx+120,H-28,300,0.9*(1-gd/2)); add(0); }   /* v85: the gun readout glows orange for 2 s after it loses a level (one fade, no flashing) */
+  cx.drawImage(lc,W/2+40-lc.lw/2,H-50,lc.lw,lc.lh);
   if(!(boss&&S.bossHp&&boss.enter>=1&&!boss.dead&&!boss.gone)&&!carded&&TOASTEL.hidden){ var rc=routeStrip(); cx.drawImage(rc,W/2-rc.lw/2,18,rc.lw,rc.lh); }   /* v27 (Kody): sector line moved up to the top edge */
   hullBar(44,H-42);
   if(away) return;   // v41: the Paused screen is a page overlay (markup #sw-pause)
@@ -2392,7 +2399,7 @@ function musicTick(){ var a=AC; if(!a||a.state!=='running') return;             
       var last=!!(S.beat&&S.beat[2]); if(last) MZ.winPlayed=true; MZ.blastDone=false;
       mzLoad(last?'win_sting':'boss_clear_sting'); mzLoad('gate_drone_loop');
       if(!(boss&&boss.dead)) mzBlast(); }                   // reached the fork without seeing the blast (a reload): go straight to the drone
-    if(fork&&!fork.done&&!MZ.boomAt&&MZ.buf.portal_warp){ var left=CFG.forkSecs-fork.t; if(left<=0.05){ var pn=t+Math.max(0.02,left); if(!fork.rushAt) fork.rushAt=gt+(pn-t);   /* v60: the swoosh starts with the gate's rush, the boom lands as the ship goes through */   // v53 (Kody: the swoosh came late): start the warp early so its boom lands as the ship flies through the gate
+    if(fork&&!fork.done&&!MZ.boomAt&&MZ.buf.portal_warp){ var left=forkLen()-fork.t; if(left<=0.05){ var pn=t+Math.max(0.02,left); if(!fork.rushAt) fork.rushAt=gt+(pn-t);   /* v60: the swoosh starts with the gate's rush, the boom lands as the ship goes through */   // v53 (Kody: the swoosh came late): start the warp early so its boom lands as the ship flies through the gate
         mzPlay('portal_warp',pn); mzStop(MZ.cur,MZ_BOOM,pn); MZ.cur=null; MZ.boomAt=pn+MZ_BOOM; } }
     mzNext().forEach(function(k){ mzLoad(k); }); return; }
   if(w==='END'){ if(!MZ.endDone){ MZ.endDone=true; mzStop(MZ.cur,0.5); MZ.cur=null; var k=S.beat&&S.beat[2]?'win_sting':'lose_sting'; if(k==='win_sting'&&MZ.winPlayed) return;
@@ -2447,7 +2454,7 @@ function loop(){ var t=now(), raw=(t-lastF)/1000, dt=Math.min(0.05,raw); lastF=t
   requestAnimationFrame(loop); }
 /* the run clock (v38: it only times the run for the speed bonus and the hidden boss limit). It stops while a question is up, for at most CFG.cardFree seconds a question (and CFG.pickFree for the
    upgrade pick), so reading a question never eats the fight, and sitting on a card is no way to stall. */
-function held(){ return !!CUT||(cardOpen()&&now()-holdAt<CFG.cardFree*1000)||(draftOpen()&&now()-holdAt<CFG.pickFree*1000); }
+function held(){ return !!CUT||cardOpen()||draftOpen(); }   /* v85 (ChatGPT play test #1: after 20 s on a hard question the boss's escape clock and the speed bonus ran on, so a student working a system on paper could lose the boss): the run clock now waits for the whole question. Nothing moves under a card, so waiting gains nothing */
 /* v81 (balance check #2): a question or revive card left alone for 8 s pulses its answers and says how to answer */
 var cutAt=now(); document.addEventListener('pointerdown',function(){ lastInput=now(); },true);
 var nudgeFb=null; function cardNudge(){ var el=$('sw-q'), fb=$('sw-fb'), on=cardOpen()&&!!S.q&&!S.qDone&&now()-Math.max(cardAt,lastInput)>8000;
@@ -2512,11 +2519,12 @@ function showEnd(celebrate){ playUI(false); if(window.SpitzCode) setTimeout(func
   var goal=S.score>was&&was>0?'New best today!':was>S.score?(was-S.score).toLocaleString()+' short of your best today.':'';
   if(!goal) goal=S.best<3?'Next run: get 3 right in a row for ×1.5 points.':S.best<6?'Best streak '+S.best+': get 6 in a row for ×2 points.':S.best<10?'Best streak '+S.best+': get 10 in a row for ×3 points.':S.route[1]?'Next run: try the '+other+'.':'';
   /* v40 (balance check: an early death left a weak kid nothing to hold on to): say what hit the ship last and what the run did get */
-  var HITBY={shot:'an enemy shot',dive:'a diving bug',rock:'a rock',bolt:'lightning',shard:'an ice shard',beam:'the Mothership beam'}, lh=S.hlog&&S.hlog.length?S.hlog[S.hlog.length-1][1]:'';
+  var HITBY={shot:'an enemy shot',dive:'a diving bug',rock:'a rock',bolt:'lightning',shard:'an ice shard',beam:'the Mothership beam',wall:'the wall',zap:'a lightning lane'}, TIPBY={wall:'Follow the glowing gap.',zap:'Fly to the dark lanes.',bolt:'Move off a lane when it glows.'}, lh=S.hlog&&S.hlog.length?S.hlog[S.hlog.length-1][1]:'';
   if(S.answered&&!S.correct) goal='After a miss, the right answer shows on the card. Read it, and the next question is yours.';   // v74 (Kody: tip that fits a 0-right run)
-  if(S.dead&&HITBY[lh]) goal='Last hit: '+HITBY[lh]+'. '+goal;
+  if(S.dead&&HITBY[lh]) goal='Last hit: '+HITBY[lh]+'. '+(TIPBY[lh]?TIPBY[lh]+' ':'')+goal;
   if(!S.score) goal='Every run counts. Next time, hold Space to fire and answer the hangar questions to upgrade your ship.';   // v72 (overnight): a kind word on a 0-point run
-  $('sw-endmedal').textContent=S.dead?'Ship destroyed in sector '+Math.min(3,(waveDef().si||0)+1)+' · '+(beat===1?'1 boss':beat+' bosses')+' beaten':beat===3?'All three bosses destroyed in '+clockOf(S.doneAt||S.wall)+'!':beat?beat+' of 3 bosses destroyed':'No bosses destroyed yet';
+  var near=S.dead&&S.bossHp&&BOSS[S.bossHp.id]?Math.floor(bossFrac()*100):0;   /* v85 (ChatGPT play test): a death in a boss fight says how close it was */
+  $('sw-endmedal').textContent=S.dead?'Ship destroyed in sector '+Math.min(3,(waveDef().si||0)+1)+' · '+(beat===1?'1 boss':beat+' bosses')+' beaten'+(near>0?' · '+nice(BOSS[S.bossHp.id].name)+' '+near+'% destroyed':''):beat===3?'All three bosses destroyed in '+clockOf(S.doneAt||S.wall)+'!':beat?beat+' of 3 bosses destroyed':'No bosses destroyed yet';
   $('sw-endgoal').textContent=goal;
   $('sw-endroute').textContent='Route: '+S.route.map(function(k){ return nice(SECT[k].name); }).join(' → ')+(S.bothN?' · Both-right bonus ×'+S.bothN:'')+(S.revived?' · Ship rebuilt once':'');   // v72 (overnight #6)
   $('sw-endstats').innerHTML=[['Correct',S.correct+' / '+S.answered],['Best streak',S.best],['Bugs zapped',S.kills]].map(function(a){ return '<div class="sw-stat"><div class="l">'+a[0]+'</div><div class="v">'+a[1]+'</div></div>'; }).join('');
