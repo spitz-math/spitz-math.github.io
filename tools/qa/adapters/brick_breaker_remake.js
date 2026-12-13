@@ -115,7 +115,7 @@ const A = {
     } },
     { name: 'a reload mid-run comes back in the run with the same score and upgrades', async run(r) {
       const pg = await r.page('chromebook'); await A.open(pg); await A.start(pg); await pg.keyboard.press('Space');
-      for (let i = 0; i < 40; i++) await drive(pg); await pg.evaluate(() => { __G.state().g.up.long = 1; }); await sleep(3300); const a = await snap(pg);
+      for (let i = 0; i < 40; i++) await drive(pg); await pg.evaluate(() => { __G.state().g.up.fire = 1; }); await sleep(3300); const a = await snap(pg);
       await pg.reload({ waitUntil: 'load' }); await pg.waitForFunction(() => window.__G && __G.state().started, null, { timeout: 8000 }); await sleep(300); const b = await snap(pg);
       r.check('same run: score kept (within the last 3 s), upgrades kept', true, b.started && !b.over && b.score <= a.score && b.score >= a.score - 3000 && b.up === a.up);
       await pg.context().close();
