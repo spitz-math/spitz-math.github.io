@@ -1032,7 +1032,7 @@ var BS_KIT = {
     for (var k = 0; k < 4; k++) bsTone(o, { at: k * .16, f0: N[k], dur: k == 3 ? .6 : .2, vol: .9, d: k == 3 ? .2 : .07, h: [1, .3, .1] }); return bsDone(bsEcho(o, .14, .22), this.lv, 1.1); } }
 };
 var BS_JINGLE = { levelup: 1, evolve: 1, overdrive: 1, go: 1, over: 1 };   /* rare moments, up to 1.6 s; everything else is a short sound, up to 0.6 s */
-var BS_GAIN = .32;   /* ears 12-13: at .6 the busy wall mix sat -19 LUFS, ~13 dB over the answer chimes; Splat Carnival sits -26 */
+var BS_GAIN = .2;   /* 12-13 Kody: effects "way too loud" next to the music; was .32 (effects -25 LUFS vs music -33) */
 var BS_BUFS = null, BS_AB = {}, BS_ACX = null, bsLastJ = null;
 function bsBuild() { if (BS_BUFS) return BS_BUFS; BS_SEED = 11; var B = {}; for (var k in BS_KIT) B[k] = BS_KIT[k].mk(); BS_BUFS = B; return B; }
 function bsPlay(ac, name, vol) { if (!ac || !BS_KIT[name]) return false; if (BS_ACX !== ac) { BS_ACX = ac; BS_AB = {}; } var B = bsBuild();
@@ -1330,7 +1330,7 @@ var title=RK.title({ name:NAME, logo:LOGO, tagline:TAGLINE, controls:CONTROLS, o
 $('sz-mus').addEventListener('click',function(){ KIT.musicToggle(); }); KIT.musBtn();
 /* music (Kody picked "Vintage Menu", synthwave, 2026-12-13): one recorded loop. Plays during a run, backs off while a card, pick or pause is up,
    speeds up a touch in Overdrive (last 60 s), fades out at the end. N = music off, M = mute all. */
-var BBM={ buf:null, src:null, dk:null, BASE:0.12, tried:false };
+var BBM={ buf:null, src:null, dk:null, BASE:0.2, tried:false };   /* 12-13 Kody: music up (was 0.12), effects down */
 function bbmLoad(a){ if(BBM.tried||!window.fetch||typeof BB_MUSIC_OGG==='undefined') return; BBM.tried=true;
   fetch(BB_MUSIC_OGG).then(function(r){ return r.arrayBuffer(); }).then(function(b){ return new Promise(function(res,rej){ a.decodeAudioData(b,res,rej); }); }).then(function(d){ BBM.buf=d; }).catch(function(){}); }
 function bbmStop(a,fade){ if(!BBM.src) return; var s=BBM.src, g=BBM.dk; BBM.src=null; try{ g.gain.cancelScheduledValues(a.currentTime); g.gain.setTargetAtTime(0.0001,a.currentTime,fade/3); s.stop(a.currentTime+fade+0.05); }catch(e){} }
