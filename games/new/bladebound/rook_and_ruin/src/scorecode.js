@@ -18,7 +18,7 @@ var GAMES={                     /* id: [number in the code, display name, how it
   splat_range:[1,'Splat Range','points'],
   star_swarm_v1:[2,'Star Swarm (before HD)','points',1,'star_swarm_v2'],   /* codes from before 2026-11-17: points capped at 1,048,575 and the #1 run hit it. A 5th entry = the board it joins (teacher.html), so both kinds of old Star Swarm code share one board */
   shift_racer:[3,'Shift Racer','points'],
-  jump_man_multiplication:[4,'Jump Man','points'],
+  jump_man_v1:[4,'Jump Man (before Super)','points'],   /* codes from before Super Jump Man went live */
   football_buds_v1:[5,'Football Buds (classic)','versus'],   /* codes from before 2026-10-30, when Football Buds scored Buds vs Rivals */
   hoop_buds_v1:[6,'Hoop Buds (classic)','versus'],   /* codes from before 2026-10-30, when Hoop Buds scored Buds vs Rivals */
   dash:[7,'Dash','points'],
@@ -27,13 +27,13 @@ var GAMES={                     /* id: [number in the code, display name, how it
   fishing:[10,'Go Fish','points'],
   brick_breaker:[11,'Brick Breaker','points'],
   burger_shop:[12,'Burger Shop','points'],
-  burger_blaster:[13,'Burger Blaster','points'],
+  burger_blaster:[13,'Burger Blaster','points'],   /* the 2026-11 remake keeps id 13: the code holds the game in 5 bits (1 to 31) and every id is taken, so old and new Burger Blaster codes share one board. A new game id needs a wider code layout first. */
   rocket_buds_v1:[14,'Rocket Buds (classic)','versus'],   /* codes from before 2026-11-02, when Rocket Buds scored Buds vs Rivals */
   paint_royale:[15,'Paint Royale','points'],
   snake_arena:[16,'Snake Arena','points'],
   brawl_buds_v1:[17,'Brawl Buds (classic)','versus'],   /* codes from before 2026-11-02, when Brawl Buds scored Buds vs Rivals */
   pinball_v1:[18,'Pinball (classic)','points'],   /* codes from before 2026-11-07: points capped at 1,048,575 and top runs hit it */
-  hill_climb:[19,'Hill Climb','points'],
+  hill_climb:[19,'Hill Climb','points'],   /* Monster Hill Climb (2026-12 remake) keeps id 19, like Burger Blaster and Shift Racer: old and new codes share one board */
   fit_check:[20,'Fit Check','points'],
   football_buds_v2:[21,'Football Buds (before BLITZ)','points'],   /* codes from 2026-10-30 until Football Buds BLITZ went live (top scores ~30,000); id 5 was the Buds vs Rivals score */
   hoop_buds:[22,'Hoop Buds','points'],   /* points since 2026-10-30 (id 6 was the Buds vs Rivals score) */
@@ -44,12 +44,13 @@ var GAMES={                     /* id: [number in the code, display name, how it
   dig_buds:[28,'Dig Buds','points'],
   football_buds:[29,'Football Buds BLITZ','points',10],   /* Football Buds BLITZ (2026-11): bot runs score about 100,000 to 450,000; the code holds the score in tens, so runs up to 10,485,750 fit (id 21 is the older Football Buds) */
   star_swarm_v2:[27,'Star Swarm (before HD)','points',10],   /* codes from 2026-11-17 until Star Swarm HD went live: the score in tens, so runs up to 10,485,750 fit (id 2 capped at 1,048,575) */
-  star_swarm:[30,'Star Swarm HD','points',10]   /* Star Swarm HD (2026-11-25): bot runs score about 10,000 to 130,000; the code holds the score in tens (ids 2 and 27 are the older Star Swarm) */
+  star_swarm:[30,'Star Swarm HD','points',10],   /* Star Swarm HD (2026-11-25): bot runs score about 10,000 to 130,000; the code holds the score in tens (ids 2 and 27 are the older Star Swarm) */
+  jump_man_multiplication:[31,'Super Jump Man','points']   /* Super Jump Man (2026-11): bot runs score about 1,300 to 11,400, well under the 1,048,575 cap (id 4 is the older Jump Man) */
 };
 /* question sets in the order questions.js lists them; 0 means the game's own questions. Add new sets at the end.
    New codes (layout C, since Oct 21 2026) have 6 bits for the set and 5 for topics, so up to 63 sets with up to 5 topics each fit. */
-var SETS=[null,'mult','slope','point','hoy','shift','func','int','sq','plot0','plot','fam','fslope','stdform','slide','perp','solve','evalf','dr','rate','icpt'];
-var SET_NAMES={ mult:'Multiplication facts', slope:'Slope-intercept form', point:'Point-slope form', hoy:'HOY & VUX', shift:'Linear transformations', func:'Functions', int:'Integers', sq:'Squares & roots', plot0:'Graphing y = mx', plot:'Graphing y = mx + b', fam:'Function families', fslope:'Finding slope', stdform:'Standard form', slide:'Slide and Slice', perp:'Parallel & perpendicular', solve:'Solving equations', evalf:'Evaluating functions', dr:'Domain & range', rate:'Rate of change', icpt:'Intercepts' };
+var SETS=[null,'mult','slope','point','hoy','shift','func','int','sq','plot0','plot','fam','fslope','stdform','slide','perp','solve','evalf','dr','rate','icpt','sys','xform','prop','div','fb','expo','factor','quad','expgd','expft','parab','qshift','ineq','seq','poly','lit','pyth','vol','real','angle'];
+var SET_NAMES={ mult:'Multiplication facts', slope:'Slope-intercept form', point:'Point-slope form', hoy:'HOY & VUX', shift:'Linear transformations', func:'Functions', int:'Integers', sq:'Squares & roots', plot0:'Graphing y = mx', plot:'Graphing y = mx + b', fam:'Function families', fslope:'Finding slope', stdform:'Standard form', slide:'Slide and Slice', perp:'Parallel & perpendicular', solve:'Solving equations', evalf:'Evaluating functions', dr:'Domain & range', rate:'Rate of change', icpt:'Intercepts', sys:'Systems of equations', xform:'Transformations', prop:'Proportional or not', div:'Division facts', fb:'Find b', expo:'Exponent rules', factor:'Factoring', quad:'Solving quadratics', expgd:'Exponential growth & decay', expft:'Exponential features', parab:'Parabola features', qshift:'Quadratic transformations', ineq:'Linear inequalities', seq:'Sequences', poly:'Polynomials', lit:'Literal equations', pyth:'Pythagorean theorem', vol:'Volume', real:'Real numbers', angle:'Angle relationships' };
 /* SET_TOPICS = topics on offer now. A topic's bit is its position, so never reorder; a dropped topic keeps its slot in TOPIC_NAMES
    (graphing's 'Plot it' and 'Points on the line', dropped Oct 10 2026) so older codes still name it. A dropped topic in the middle is null in
    SET_TOPICS (slope's 'yint', merged into 'slope' Oct 19 2026: bit 1 is now "Find slope or y-intercept", bit 2 only appears in older codes).
@@ -59,15 +60,37 @@ var SET_NAMES={ mult:'Multiplication facts', slope:'Slope-intercept form', point
 var TOPIC_ALIAS={ slope:{ yint:'slope' } };
 var TOPIC_SHARE={ shift:{ fl:'st', af:'st' } };
 /* codes made before a topic change read with the names and topics on offer then */
-var TOPIC_BEFORE={ slope:{ until:'2026-10-19', names:['Write the equation','Find the slope','Find the y-intercept','Read a graph'], topics:['write','slope','yint','graph'] } };
-var SET_TOPICS={ mult:['f03','f46','f79','f1012'], slope:['write','slope',null,'graph'], point:['write','point','slope'], hoy:['describe','graph','slope'], shift:['vs','hs','gr','ne','st'], func:['points','table','map','graph'], int:['add','sub','mult'], sq:['square','root','neg','est'], plot0:['match','eq'], plot:['match','eq'], fam:['eq','graph'], fslope:['pts','graph','table','eq'], stdform:['x','y'], slide:['slide','slice','both','slope'], perp:['par','perp','pair'], solve:['two','dist','both','comb'], evalf:['eq','sq','graph','table'], dr:['pts','graph','story'], rate:['table','graph','story','compare'], icpt:['graph','table','eq','mean'] };
+var TOPIC_BEFORE={ slope:{ until:'2026-10-19', names:['Write the equation','Find the slope','Find the y-intercept','Read a graph'], topics:['write','slope','yint','graph'] },
+  /* Domain & range and Systems got 2 topics each on 2026-12-05 (first built for Saturday School): an all-topics code from before then named only the first 3 */
+  dr:{ until:'2026-12-05', names:['Pairs and tables','From a graph','Word problems'], topics:['pts','graph','story'] },
+  sys:{ until:'2026-12-05', names:['Point of intersection','Solutions from a graph','Solutions from equations'], topics:['point','graph','eq'] } };
+var SET_TOPICS={ mult:['f03','f46','f79','f1012'], slope:['write','slope',null,'graph'], point:['write','point','slope'], hoy:['describe','graph','slope'], shift:['vs','hs','gr','ne','st'], func:['points','table','map','graph'], int:['add','sub','mult'], sq:['square','root','neg','est'], plot0:['match','eq'], plot:['match','eq'], fam:['eq','graph'], fslope:['pts','graph','table','eq'], stdform:['x','y'], slide:['slide','slice','both','slope'], perp:['par','perp','pair'], solve:['two','dist','both','comb'], evalf:['eq','sq','graph','table'], dr:['pts','graph','story','ends','stop'], rate:['table','graph','story','compare'], icpt:['graph','table','eq','mean'], sys:['point','graph','eq','std','write'], xform:['trans','refl','rot','dil','rule'], prop:['table','graph','eq','story'], div:['d13','d46','d79','d1012'], fb:['point','table','par','perp'], expo:['prod','quot','pow','zero'], factor:['tri','gcf','dos','lead'], quad:['zero','root','fact','graph'], expgd:['eq','story','write','table'], expft:['inc','yint','asym'], parab:['vertex','axis','max','yint','dr'], qshift:['vs','hs','st','write','graph'], ineq:['solve','flip','story','graph','point'], seq:['next','rule','term','write'], poly:['add','sub','mono','binom'], lit:['one','two','std'], pyth:['hyp','leg','right','dist'], vol:['cyl','cone','sphere','diam'], real:['irr','order','sci','std'], angle:['tri','ext','par','name'] };
 var TOPIC_NAMES={ mult:['Facts 0–3','Facts 4–6','Facts 7–9','Facts 10–12'], slope:['Write the equation','Find slope or y-intercept','Find the y-intercept','Read a graph'],
   point:['Write the equation','Find the point','Find the slope'], hoy:['Describe the line','Match the graph','Find the slope'], shift:['Vertical shifts','Horizontal shifts','Graphs','New equations','Stretches & reflections'],
   func:['Ordered pairs','Tables','Mapping diagrams','Graphs'], int:['Adding','Subtracting','Multiplying'],
   sq:['Squaring','Square roots','Negatives','Estimating roots'],
   plot0:['Pick the line','Write the equation','Plot it','Points on the line'], plot:['Pick the line','Write the equation','Plot it','Points on the line'],
   fam:['From the equation','From the graph'], fslope:['From two points','From a graph','From a table','From an equation'], stdform:['x-intercept','y-intercept'], slide:['Slide','Slice','Both steps','Find the slope'], perp:['Parallel slopes','Perpendicular slopes','Spot the pair'], solve:['Two-step','Distributing','Both sides','Combine like terms'], evalf:['From an equation','With x²','From a graph','From a table'],
-  dr:['Pairs and tables','From a graph','Word problems'], rate:['From a table','From a graph','Word problems','Compare rates'], icpt:['From a graph','From a table','From y = mx + b','What it means'] };
+  dr:['Pairs and tables','From a graph','Word problems','Open & closed ends','Graphs that stop'], rate:['From a table','From a graph','Word problems','Compare rates'], icpt:['From a graph','From a table','From y = mx + b','What it means'],
+  sys:['Point of intersection','Solutions from a graph','Solutions from equations','Standard form first','Write the system'],
+  xform:['Translations','Reflections','Rotations','Dilations','Transformation rules'], prop:['From a table','From a graph','From an equation','Word problems'],
+  div:['Divide by 1–3','Divide by 4–6','Divide by 7–9','Divide by 10–12'],
+  fb:['Slope and a point','From a table','Parallel through a point','Perpendicular through a point'],
+  expo:['Multiplying powers','Dividing powers','Power of a power','Zero & negative exponents'],
+  factor:['x² + bx + c','Greatest common factor','Difference of squares','ax² + bx + c'],
+  quad:['Zero product','Square roots','Factor and solve','From a graph'],
+  expgd:['From the equation','Word problems','Write the function','From a table'],
+  expft:['Increasing or decreasing','y-intercept','Asymptote'],
+  parab:['Vertex','Axis of symmetry','Maximum or minimum','y-intercept','Domain & range'],
+  qshift:['Up and down','Left and right','Stretches & flips','Write the equation','From a graph'],
+  ineq:['Solve','Flip the sign','Word problems','From a graph','Solution points'],
+  seq:['What comes next','Find the rule','Find a term','Write the formula'],
+  poly:['Adding','Subtracting','Monomial × polynomial','Multiplying binomials'],
+  lit:['One step','Two steps','Solve for y'],
+  pyth:['Find the hypotenuse','Find a leg','Is it a right triangle?','Distance on a grid'],
+  vol:['Cylinders','Cones','Spheres','Given the diameter'],
+  real:['Rational or irrational','Order numbers','Scientific notation','Standard form'],
+  angle:['Triangle sum','Exterior angles','Parallel lines','Name the angle pair'] };
 
 /* Google Form for score submissions. With only url, the button copies the code and opens the form.
    Add the entry.NNNN ids of the Name and Score code questions (from a pre-filled link) to fill both in for the student. */
@@ -182,18 +205,49 @@ function button(link,code){ return prefilled()? '<a href="'+link+'" target="_bla
    with the time; on load, any run (finished or not) older than 20 minutes is cleared so the game opens
    at its start screen. Saves from before this change have no stamp and are cleared too. Add each new game's KEY here (the part before any set/topics suffix). */
 (function(){
-  var K={ splat_range:'splat_range_v5', star_swarm:'star_swarm_v2', shift_racer:'shift_racer_v1', jump_man_multiplication:'jump_man_facts_v1',
+  var K={ splat_range:'splat_range_v5', star_swarm:'star_swarm_v2', shift_racer:'shift_racer_v3', jump_man_multiplication:'super_jump_man_v1',
     football_buds:'football_buds_game_v3', hoop_buds:'hoop_buds_game_v1', dash:'dash_facts_game_v3', skate:'skate_game_v1', mini_golf:'mini_golf_v1',
-    fishing:'go_fish_v1', brick_breaker:'brick_breaker_v1', burger_shop:'burger_shop_v1', burger_blaster:'burger_blaster_v1', rocket_buds:'rocket_buds_v1',
-    paint_royale:'paint_royale_v1', snake_arena:'snake_arena_v1', brawl_buds:'brawl_buds_v1', pinball:'pinball_v1', hill_climb:'hill_climb_v1', fit_check:'fit_check_v1', dig_buds:'dig_buds_v10', rook_and_ruin:'bladebound_v3' };
-  var f=(location.pathname.split('/').pop()||'').replace(/\.html?$/,'').replace(/_(mult|v\d|test)$/,''), key=K[f]; if(!key) return;
-  var run=function(k){ return k.indexOf(key)===0&&!/_(mute|t)$/.test(k); };   /* KEY may carry the set and topics after it */
+    fishing:'go_fish_v1', brick_breaker:'brick_breaker_v1', burger_shop:'burger_shop_v1', burger_blaster:'burger_blaster_v2', rocket_buds:'rocket_buds_v1',
+    paint_royale:'paint_royale_v1', snake_arena:'snake_arena_v1', brawl_buds:'brawl_buds_v1', pinball:'pinball_v1', hill_climb:'hill_climb_v2', fit_check:'fit_check_v1', dig_buds:'dig_buds_v10', rook_and_ruin:'bladebound_v3' };
+  var f=(location.pathname.split('/').pop()||'').replace(/\.html?$/,'').replace(/_(mult|v\d|test)$/,''), key=K[f];
+  /* a new game can name its KEY on this file's script tag instead of in K: <script src="scorecode.js" data-save="my_game_v1"> (2026-11-30) */
+  try{ var me0=document.currentScript; if(me0&&me0.getAttribute('data-save')) key=me0.getAttribute('data-save'); }catch(e){}
+  if(!key) return;
+  /* A setting saved next to the run (KEY_vol, KEY_mute, KEY_settings ...) is not a run, so the 20-minute cleanup leaves it alone
+     (2026-11-30: Star Swarm's volume key star_swarm_v2_vol was wiped with the run). Only a saved JSON object counts as a run.
+     New games: keep settings under their own name (spitz_set_<game>_...), never under the run's KEY. */
+  var SETTING=/_(t|mute|muted|vol|volume|music|sfx|fx|settings|setting|prefs|opts|options|best|seen|tut|tutorial|help|owner)$/;
+  var run=function(k){ return k.indexOf(key)===0&&!SETTING.test(k); };   /* KEY may carry the set and topics after it */
+  /* a plain number, true/false or a list saved under the KEY is a setting or a best, not a run; anything else (an object, or text that
+     isn't JSON) is treated as a run, gets a time stamp and expires like before (ChatGPT review 2026-11-30) */
+  var isRun=function(v){ if(v==null) return true; try{ var o=JSON.parse(v); return !!o&&typeof o==='object'&&!Array.isArray(o); }catch(e){ return true; } };
   try{ var ls=window.localStorage;
-    Object.keys(ls).filter(run).forEach(function(k){ var st={}; try{ st=JSON.parse(ls.getItem(k))||{}; }catch(e){}
+    Object.keys(ls).filter(run).forEach(function(k){ if(!isRun(ls.getItem(k))) return;
       var t=+ls.getItem(k+'_t')||0, limit=20*60e3;
       if(!t||Date.now()-t>limit){ ls.removeItem(k); ls.removeItem(k+'_t'); } });
-    var set=Storage.prototype.setItem;
-    Storage.prototype.setItem=function(k,v){ set.call(this,k,v); if(this===ls&&run(k)) try{ set.call(this,k+'_t',String(Date.now())); watch(k,v); }catch(e){} };
+    if(Storage.prototype.setItem.__spitz) return;   /* this file loaded twice: the first copy already guards the run */
+    var set=Storage.prototype.setItem, del=Storage.prototype.removeItem;
+    /* One tab plays the run (2026-11-30: a second open tab saved its old copy over the real game every second in BLITZ, bringing back a
+       missed question or erasing points). The newest tab to open the game owns the run. An older tab's saves are dropped and it says
+       "This game is open in another tab", with a button that reloads it onto the newest save. */
+    var TAB=Math.random().toString(36).slice(2,10), SETQ=(String((/[?&]set=([^&#]*)/.exec(location.search)||['',''])[1]).toLowerCase().match(/[a-z0-9_-]+/g)||[]).join('_'), OWN='spitz_tab_'+key+(SETQ?'_'+SETQ:''), note=null;   /* one owner per game and question set */
+    function mine(){ try{ var v=ls.getItem(OWN); return !v||v.split('|')[0]===TAB; }catch(e){ return true; } }
+    function claim(){ try{ set.call(ls,OWN,TAB+'|'+Date.now()); }catch(e){} }
+    function other(){ if(note){ note.hidden=false; return; } if(!document.body){ document.addEventListener('DOMContentLoaded',other); return; }
+      note=document.createElement('div'); note.id='sz-tabnote'; note.setAttribute('role','alertdialog'); note.setAttribute('aria-modal','true'); note.setAttribute('aria-label','This game is open in another tab');
+      note.style.cssText='position:fixed;inset:0;z-index:2147483646;display:flex;align-items:center;justify-content:center;background:rgba(8,10,20,.94);font:700 22px/1.4 Inter,system-ui,sans-serif;color:#fff;text-align:center;padding:24px';
+      note.innerHTML='<div style="max-width:620px"><div style="font-size:34px;font-weight:800;margin-bottom:12px">This game is open in another tab</div>'+
+        '<div style="color:#D6DAE8;margin-bottom:22px">Your run keeps going there. Close this tab, or play here instead and this tab picks up from the newest save.</div>'+
+        '<button type="button" style="font:800 24px/1 Inter,system-ui,sans-serif;padding:16px 30px;border-radius:14px;border:0;background:#FFB020;color:#111;cursor:pointer">Play here instead</button></div>';
+      note.querySelector('button').addEventListener('click',function(){ location.reload(); });
+      document.body.appendChild(note); try{ note.querySelector('button').focus({preventScroll:true}); }catch(e){} }
+    claim();
+    addEventListener('storage',function(e){ if(e.key===OWN&&!mine()) other(); });
+    addEventListener('pageshow',function(e){ if(e.persisted&&!mine()) other(); });
+    Storage.prototype.setItem=function(k,v){ if(this===ls&&run(k)&&!mine()){ other(); return; }
+      set.call(this,k,v); if(this===ls&&run(k)&&isRun(v)) try{ set.call(this,k+'_t',String(Date.now())); watch(k,v); }catch(e){} };
+    Storage.prototype.setItem.__spitz=1;
+    Storage.prototype.removeItem=function(k){ if(this===ls&&run(k)&&!mine()){ other(); return; } return del.call(this,k); };
   }catch(e){}
 
   /* Answer log for Kody's Class Stats page (2026-10-16). Every game saves its run right after an answer, so when a save shows
@@ -296,6 +350,8 @@ function boardLine(gameId,S){ var g=GAMES[gameId]; if(!BOARD||!g||g[2]!=='points
   if(!(mine>0)) return '';
   /* no rank brag for a run that is mostly guesses (2026-11-17 health check: a bot with 18% right was told "#3" on boards with 1-2 names) */
   /* the board only takes runs with at least FLOOR right (Kody, 2026-11-22), so a run under it gets told how to get on instead */
+  /* far under the floor, the % reads as a scolding (Burger Blaster and Jump Man checks 2026-11-29): say what helps instead (2026-11-30) */
+  if((+S.answered||0)>=5&&(+S.correct||0)/S.answered<0.3) return '🎯 Right answers power up your run. Take your time on each question: the '+name+' board opens at '+Math.round(FLOOR*100)+'% right.';
   if((+S.answered||0)>=5&&(+S.correct||0)/S.answered<FLOOR) return '🎯 Get '+Math.round(FLOOR*100)+'% right to make the '+name+' board. You got '+Math.round(100*(+S.correct||0)/S.answered)+'%.';
   top.forEach(function(e,i){ if(e.v>=mine) rank++; if(e.n&&e.n===me&&!mineOn) mineOn={ v:e.v, r:i+1 }; });
   if(mineOn&&mineOn.v>=mine) return '🏆 You\'re #'+mineOn.r+' on the '+name+' board with '+mineOn.v.toLocaleString()+(mineOn.r===1?'. Beat your own record!':'. Beat it to move up!');

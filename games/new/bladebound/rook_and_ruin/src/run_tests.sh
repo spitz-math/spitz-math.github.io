@@ -6,7 +6,7 @@
 cd "$(dirname "$0")"; python3 build.py >/dev/null || exit 1; O=$PWD/out; mkdir -p $O/tour $O/gal $O/stress; fail=0
 run(){ r=$(timeout ${2:-400} node tests/$1.js $O 2>&1); e=$(echo "$r" | grep -o 'errors \[.*\]' | tail -1)
   if [ "$e" = "errors []" ]; then echo "PASS $1"; else echo "FAIL $1"; echo "$r" | tail -5; fail=1; fi; }
-for t in t9 t_rapid t_chest t_v17b t_endskip t_q21 t_up18 t_art14 t_pots t_lsw t_layout t_final t_golive t_sets t_flow t_read t_sys t_audio; do run $t; done
+for t in t9 t_rapid t_chest t_v17b t_endskip t_q21 t_up18 t_art14 t_pots t_lsw t_layout t_final t_golive t_sets t_flow t_read t_sys t_audio t_dec13; do run $t; done
 if [ "$1" = "full" ] || [ "$1" = "stress" ]; then run t_perf; run t_soak 900
   for a in "storm e 1" "blade w 1" "bulwark e 1"; do set -- $a "$1"
     timeout 600 node tests/t7.js $O $1 $2 $3 0.85 2>/dev/null | python3 -c "
