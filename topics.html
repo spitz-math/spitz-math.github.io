@@ -189,8 +189,9 @@ var DEF={ hidden:[], off:{}, assign:[], suggest:{ sets:[], note:'' }, bonus:25 }
 /* Grade levels (Kody, 2026-12-13): the hub and the teacher panel list sets under these headers, in this order. A set not named here is
    Algebra 1. 6th and 7th grade sets come next; an empty level doesn't show. */
 var LEVELS=[['basics','Math basics'],['g6','6th grade'],['g7','7th grade'],['g8','8th grade'],['a1','Algebra 1']];
-var LEVEL_OF={ mult:'basics', div:'basics', int:'basics', sq:'basics', plot0:'g8', fslope:'g8', xform:'g8', prop:'g8', pyth:'g8', vol:'g8', real:'g8', angle:'g8' };
-function byLevel(list){ return LEVELS.map(function(L){ return [L[1],list.filter(function(s){ return (LEVEL_OF[s.id]||'a1')===L[0]; })]; }).filter(function(g){ return g[1].length; }); }
+var LEVEL_OF={ mult:'basics', div:'basics', int:'basics', sq:'basics', plot0:'g8', fslope:'g8', xform:'g8', prop:'g8', pyth:'g8', vol:'g8', real:'g8', angle:'g8',
+  slope:['g8','a1'], solve:['g8','a1'], rate:['g8','a1'] };   /* a list = shown under each of those levels (Kody, 2026-12-13) */
+function byLevel(list){ return LEVELS.map(function(L){ return [L[1],list.filter(function(s){ return [].concat(LEVEL_OF[s.id]||'a1').indexOf(L[0])>=0; }),L[0]]; }).filter(function(g){ return g[1].length; }); }
 var TKEY='spitz_gh_key', REPO='spitz-math.github.io';
 var API='https://api.github.com/repos/spitz-math/'+REPO+'/contents/data/topics.json';
 var st={}, note='', bonus=25, sha=null, base='', busy=false, ord={assign:[],sug:[]};
@@ -227,9 +228,9 @@ function dirty(){ return text(data())!==base; }
 
 function name(s,t){ return s.topics.filter(function(y){ return y[0]===t; })[0][1]; }
 function render(){ var d=data(), lock=d.assign.length, open=SETS.length-d.hidden.length;
-  $('sets').innerHTML=byLevel(SETS).map(function(g){ return '<h2 class="lvl">'+esc(g[0])+'</h2>'+g[1].map(function(s){ var r=st[s.id], hid=r.status==='hidden', ts=all(s);
+  $('sets').innerHTML=byLevel(SETS).map(function(g){ return '<h2 class="lvl">'+esc(g[0])+'</h2>'+g[1].map(function(s){ var lv=g[2]; var r=st[s.id], hid=r.status==='hidden', ts=all(s);
     var ignored=r.sug&&!hid&&lock&&r.status!=='assign';
-    return '<div class="set '+r.status+(r.sug&&!hid?' sug':'')+'" data-s="'+s.id+'">'+
+    return '<div class="set '+r.status+(r.sug&&!hid?' sug':'')+'" data-s="'+s.id+'" data-lv="'+lv+'">'+
       '<h3>'+esc(s.name)+'<small>'+esc(s.unit)+'</small></h3>'+
       '<div class="seg" role="group" aria-label="'+esc(s.name)+'">'+[['hidden','Hidden'],['open','Open'],['assign','📌 Assigned']].map(function(o){ return '<button data-a="status" data-v="'+o[0]+'" aria-pressed="'+(r.status===o[0])+'">'+o[1]+'</button>'; }).join('')+'</div>'+
       (hid?'':'<button class="star" data-a="sug" aria-pressed="'+r.sug+'">'+(r.sug?'⭐ Suggested (click to stop suggesting)':'☆ Suggest this set')+'</button>'+
@@ -250,7 +251,7 @@ function render(){ var d=data(), lock=d.assign.length, open=SETS.length-d.hidden
 function say(t,cls){ var o=$('status'); o.className='status'+(cls?' '+cls:''); o.textContent=t; }
 
 $('sets').addEventListener('click',function(e){ var b=e.target.closest('button[data-a]'); if(!b||b.disabled) return;
-  var id=b.closest('.set').dataset.s, r=st[id], a=b.dataset.a, t=b.dataset.t;
+  var id=b.closest('.set').dataset.s, lv=b.closest('.set').dataset.lv, r=st[id], a=b.dataset.a, t=b.dataset.t;
   if(a==='status'){ if(b.dataset.v==='hidden'&&SETS.filter(function(s){ return st[s.id].status!=='hidden'; }).length===1&&r.status!=='hidden'){ say('Keep at least one set open for students.','bad'); return; }
     r.status=b.dataset.v; }
   else if(a==='sug'){ r.sug=!r.sug; if(!r.sug) r.sugT=[]; }
@@ -258,7 +259,7 @@ $('sets').addEventListener('click',function(e){ var b=e.target.closest('button[d
   else if(a==='sugT'){ r.sugT=r.sugT.indexOf(t)>=0?r.sugT.filter(function(x){ return x!==t; }):r.sugT.concat(t); }
   if(/bad/.test($('status').className)) say('');
   var y=b.getBoundingClientRect().top; render();   /* keep the clicked card still */
-  var nb=document.querySelector('.set[data-s="'+id+'"] button[data-a="'+a+'"]'+(t?'[data-t="'+t+'"]':'')+(a==='status'?'[data-v="'+b.dataset.v+'"]':''));
+  var nb=document.querySelector('.set[data-s="'+id+'"][data-lv="'+lv+'"] button[data-a="'+a+'"]'+(t?'[data-t="'+t+'"]':'')+(a==='status'?'[data-v="'+b.dataset.v+'"]':''));
   if(nb){ window.scrollBy(0,nb.getBoundingClientRect().top-y); nb.focus({preventScroll:true}); } });
 $('note').addEventListener('input',function(){ note=this.value; render(); });
 $('bonus').addEventListener('input',function(){ var v=Math.round(+this.value); bonus=isFinite(v)?Math.max(0,Math.min(100,v)):0; render(); });
