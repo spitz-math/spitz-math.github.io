@@ -63,6 +63,7 @@ Some files were pasted in the SQL Editor (no history row). History timestamps ar
 | 20261121000000_push_names_owner | not in history | pasted |
 | 20261213000000_worker_text_model_gpt62sol | not in history | rate row for gpt-6.2-sol |
 | 20261213200000_animation_projects | 20261213201318 animation_projects | applied with apply_migration |
+| 20261214010000_wake_one_thread_only | NOT APPLIED | L2 draft: removes the old-routine fallback. Until applied, drift shows studio_wake_claude_now as different. Apply needs Kody's "push it". |
 
 Proof that the files equal production (2026-12-13): replaying main + the 20261118 files + the animation
 migration reproduces all 68 live `studio_*`/`void_*` function bodies and 17 triggers (md5 after stripping
