@@ -900,7 +900,7 @@ function paintStreet(T3,canvasTex,toon){ var g=new T3.Group(), INK=toon?'#140b20
   var lampTex=canvasTex(128,512,function(c,w,h){ c.beginPath(); c.moveTo(60,h); c.lineTo(60,70); c.quadraticCurveTo(60,30,96,30); c.strokeStyle=INK; c.lineWidth=16; c.stroke(); c.strokeStyle=toon?'#4b5a8a':'#3b4260'; c.lineWidth=9; c.stroke();
       c.beginPath(); c.ellipse(98,40,26,12,0,0,Math.PI*2); c.fillStyle=toon?'#fff1b8':'#ffe7a8'; c.fill(); ol(c,5); c.fillStyle=INK; c.fillRect(48,h-30,24,30); });
   var glowTex=canvasTex(256,256,function(c,w,h){ var gr=c.createRadialGradient(w/2,h/2,0,w/2,h/2,w/2); gr.addColorStop(0,'rgba(255,220,150,.75)'); gr.addColorStop(0.35,'rgba(255,190,110,.22)'); gr.addColorStop(1,'rgba(255,170,90,0)'); c.fillStyle=gr; c.fillRect(0,0,w,h); });
-  for(var lx=-30;lx<=30;lx+=15){ plane(1.6,6.4,lampTex,lx,3.2,-HW-4.6); var gl=plane(4.2,4.2,glowTex,lx+0.55,6.0,-HW-4.5,{ blending:T3.AdditiveBlending });
+  if(!LK.streetArt) for(var lx=-30;lx<=30;lx+=15){ plane(1.6,6.4,lampTex,lx,3.2,-HW-4.6); var gl=plane(4.2,4.2,glowTex,lx+0.55,6.0,-HW-4.5,{ blending:T3.AdditiveBlending });
     var pool=new T3.Mesh(new T3.CircleGeometry(4.5,32),mat(glowTex,{ blending:T3.AdditiveBlending, opacity:toon?(LK.streetArt?0.16:0.35):0.5 })); pool.rotation.x=-Math.PI/2; pool.position.set(lx+0.6,0.02,-HW-3.2); g.add(pool); }
   /* 3. the fence: painted chain-link, posts and top rail with ink outlines, a banner tied on, a few torn spots */
   var fenceTex=canvasTex(2048,240,function(c,w,h){ c.strokeStyle=toon?(LK.streetArt?'rgba(205,212,235,.38)':'rgba(225,230,245,.75)'):'rgba(200,206,220,.42)'; c.lineWidth=toon?2.5:2;
@@ -909,8 +909,8 @@ function paintStreet(T3,canvasTex,toon){ var g=new T3.Group(), INK=toon?'#140b20
       for(var p=0;p<=w;p+=w/8){ c.beginPath(); c.rect(p-6,4,12,h-4); c.fillStyle=toon?'#5b6a9a':'#454c66'; c.fill(); ol(c,toon?4:2.5); }
       c.beginPath(); c.rect(0,4,w,10); c.fillStyle=toon?'#5b6a9a':'#454c66'; c.fill(); ol(c,toon?4:2.5);
       /* banner */
-      c.save(); c.translate(w*0.62,70); c.rotate(-0.02); c.beginPath(); c.rect(-105,-18,210,40); c.fillStyle=toon?'#FFC23D':'#c99a3a'; c.fill(); ol(c,toon?5:3);
-      c.font='400 24px Righteous, Inter, sans-serif'; c.textAlign='center'; c.textBaseline='middle'; c.fillStyle=INK; c.fillText('BLACKTOP AVE',0,3); c.restore(); });
+      if(!LK.streetArt){ c.save(); c.translate(w*0.62,70); c.rotate(-0.02); c.beginPath(); c.rect(-105,-18,210,40); c.fillStyle=toon?'#FFC23D':'#c99a3a'; c.fill(); ol(c,toon?5:3);
+      c.font='400 24px Righteous, Inter, sans-serif'; c.textAlign='center'; c.textBaseline='middle'; c.fillStyle=INK; c.fillText('BLACKTOP AVE',0,3); c.restore(); } });   /* look C: no banner, no lamp posts (Kody: back too busy) */
   plane(36,4.2,fenceTex,0,2.1,-HW-2.2);
   [-1,1].forEach(function(sd){ var m=plane(19,4.2,fenceTex,sd*(HL+3.2),2.1,-1.5); m.rotation.y=Math.PI/2; });
   /* 4. near sidewalk painted, the road painted (cracks, patches, crosswalk) */
