@@ -967,7 +967,11 @@ function hoopV3(T3,HOOPS,MAT,canvasTex){ var ink=new T3.MeshBasicMaterial({ colo
    fr = [x, y, w, h, chest x (0-1), feet lift px]; hand = [x, y] of the ball hand from the picture's top left (0-1). Until it loads, code players stand in. */
 var ART={ src:'art/hero_bobble.webp', k:1.95/329,
   fr:[[0,0,273,329,0.502,0],[275,0,261,334,0.562,0],[538,0,264,335,0.516,0],[804,0,255,309,0.503,38],[1061,0,256,330,0.543,0],[1319,0,273,323,0.527,0],[0,337,259,307,0.525,32],[261,337,311,312,0.531,0],[574,337,224,334,0.496,0],[800,337,281,330,0.464,0],[1083,337,235,348,0.471,0],[1320,337,342,301,0.488,0],
-    [0,687,212,332,0.54,0],[214,687,198,324,0.502,0],[414,687,227,333,0.417,0],[643,687,246,312,0.429,0],[891,687,243,328,0.51,0]],
+    [0,687,212,332,0.54,0],[214,687,198,324,0.502,0],[414,687,227,333,0.417,0],[643,687,246,312,0.429,0],[891,687,243,328,0.51,0],
+    [0,1022,203,368,0.52,0],[205,1022,205,368,0.518,0],[412,1022,224,369,0.53,0],[638,1022,214,369,0.532,0],[854,1022,197,370,0.482,0],[1053,1022,250,359,0.552,0]],
+  /* V3 dribble poses (Sprite Drop 3f089a54, approved): 17 standing hand high, 18 standing push low, 19-21 running dribble A/B/C, 22 crossover.
+     palm = where the palm meets the ball [x, y] (0-1), taken from the cyan dots on the painted sheet. */
+  palm:{ 17:[0.492,0.618], 18:[0.546,0.789], 19:[0.519,0.615], 20:[0.61,0.778], 21:[0.479,0.613], 22:[0.592,0.826] },
   /* where the BALL CENTRE sits in a pose, measured on the painted sheets: [x, y] from the picture's top left (0-1), then +1 = in front of
      the picture, -1 = just behind it so the painted fingers overlap the ball (a grip). */
   ball:{ 0:[0.62,0.56], 7:[0.40,0.86], 8:[0.78,0.02], 9:[0.88,0.05], 12:[0.86,0.45], 13:[0.86,0.14], 15:[0.13,0.05] },
@@ -975,7 +979,7 @@ var ART={ src:'art/hero_bobble.webp', k:1.95/329,
      are drawn again IN FRONT of the ball (a hand mask), so the middle of the ball always shows (about 70-80% visible) */
   grip:0.72, gripPoses:[8,9,12,13,15] };
 var BALL_ART={ src:'art/ball_v3.webp' };   /* painted ball, Sprite Drop d94c9e29 (task 0bbe883b, approved) */
-var POSE={ ready:0, run:1, reach:2, drib:7, shoot:8, dunk:9, block:10, down:11, gather:12, load:13, follow:14, windup:15, slam:16 };
+var POSE={ ready:0, run:1, reach:2, drib:7, shoot:8, dunk:9, block:10, down:11, gather:12, load:13, follow:14, windup:15, slam:16, dribHi:17, dribLo:18, rdA:19, cross:22 };
 /* the pictures face the camera, which looks down about 20 degrees: "up the picture" is up and a little away from the camera */
 var CAM_UP={ y:Math.cos(CAM_PITCH), z:-Math.sin(CAM_PITCH) };
 /* one hand-mask picture per gripping pose (sprite pixels in the ball's outer ring), for one team colour and one body size */
@@ -1024,8 +1028,10 @@ function artPose(g,d,s,dt,hold,dk,now){ var u=g.userData, o=PL.B[s], sp=Math.hyp
   else if(s===hold&&(air||d.a===3)){ var tj=o.shooting&&o.j>0?(PL.t-o.jumpAt)/PEAK:1; pose=tj<0.18?POSE.gather:tj<0.42?POSE.load:POSE.shoot; }
   else if(air&&u.relT&&now-u.relT<700) pose=POSE.follow;
   else if(air||d.a===3) pose=POSE.block; else if(d.a===2) pose=POSE.reach;
+  else if(sp>0.8&&s===hold){ u.drun=((u.drun||0)+dt*(5+sp*1.1)*TT.artRun*0.8)%3; pose=POSE.rdA+Math.floor(u.drun); u.dph=u.drun/3; }   /* running dribble A (hip) -> B (push) -> C (rising) */
   else if(sp>0.8){ u.run=(u.run+dt*(5+sp*1.1)*TT.artRun)%6; pose=POSE.run+Math.floor(u.run); }
-  else pose=s===hold?POSE.drib:POSE.ready;
+  else if(s===hold){ var tt=(now/1000)*8.5+s, ph=(tt%Math.PI)/Math.PI; u.dph=ph; pose=ph<0.3?POSE.dribLo:POSE.dribHi; }   /* standing: push down as the ball leaves, hand back up for the catch */
+  else pose=POSE.ready;
   var fr=ART.fr[pose], k=ART.k*(TT.artSize*LK.art)*u.scale, m=u.spr, prevPose=u.pose; if(pose!==u.pose){ m.material=u.set[pose]; u.pose=pose; }
   if(!GX.camR){ GX.camR=new GX.T.Vector3(); GX.camU=new GX.T.Vector3(); GX.camF=new GX.T.Vector3(); }
   GX.camR.set(1,0,0).applyQuaternion(GX.camera.quaternion); GX.camU.set(0,1,0).applyQuaternion(GX.camera.quaternion); GX.camF.set(0,0,-1).applyQuaternion(GX.camera.quaternion);
@@ -1058,6 +1064,10 @@ function artPose(g,d,s,dt,hold,dk,now){ var u=g.userData, o=PL.B[s], sp=Math.hyp
     var BR=ballVisR(), P, q2=ART.ball[pose];
     if(q2&&pose!==POSE.drib&&pose!==POSE.ready){ P=pic(q2[0],q2[1],bx,bj,bz);
       if(lean){ var c0=m.position, dx0=P.x-c0.x, dy0=P.y-c0.y, cl=Math.cos(lean), sl=Math.sin(lean); P={ x:c0.x+dx0*cl-dy0*sl, y:c0.y+dx0*sl+dy0*cl, z:P.z }; } }
+    else if(ART.palm[pose]){ /* dribble: the ball leaves the palm, hits the floor half way through the beat and comes back up to the palm */
+      var pa=ART.palm[pose], tp=pic(pa[0],pa[1],bx,bj,bz), bb=Math.sin(Math.PI*(u.dph||0)), py=BR+(Math.max(BR,tp.y-BR*0.9)-BR)*(1-bb), dr=(tp.y-py)*Math.tan(CAM_PITCH)+0.1, Fh=GX.camF, fl=Math.hypot(Fh.x,Fh.z)||1;
+      /* the picture leans back with the camera, so a ball dropping straight down would slip behind his legs: bring it toward the camera as it drops */
+      P={ x:tp.x-Fh.x/fl*dr, y:py, z:tp.z-Fh.z/fl*dr }; }
     else if(pose===POSE.drib){ var tp=pic(ART.ball[7][0],ART.ball[7][1],bx,bj,bz), bb=Math.abs(Math.sin((now/1000)*8.5+s)); P={ x:tp.x, y:BR+(Math.max(BR,tp.y-BR*0.55)-BR)*(1-bb), z:tp.z }; }
     else { var bb2=Math.abs(Math.sin((now/1000)*8.5+s)), sc=k/ART.k; P={ x:bx+u.dir*0.42*sc, y:BR+(0.85*sc-BR)*(1-bb2), z:bz }; }
     if(prevPose!==pose&&u.lastBall&&q2&&ART.ball[prevPose]) u.tw={ x:u.lastBall.x, y:u.lastBall.y, z:u.lastBall.z, t:now };
