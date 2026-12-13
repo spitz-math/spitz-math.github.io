@@ -516,6 +516,14 @@ for old49, new49 in [
   ("n>1?'HEARTS FULL':'+1 HEART'", "'HEARTS REFILLED'"),
 ]:
     t = swap(t, old49, new49)
+# ---- v50: ChatGPT retest polish (end screen fits, pinned help, heart needs 1 right): see the V50 part of remaster.js
+t = swap(t, "/* ================= START / END", parts['V50'] + "\n/* ================= START / END")
+for old50, new50 in [
+  ("otext(c,'Waystones cleared',R,630,", "otext(c,'Waystones visited',R,630,"),
+  ("otext(c,mv.name,L,y,'800 24px Inter, sans-serif','#7E78AC',null,6,150); otext(c,'?',L+246,y,'800 24px Inter, sans-serif','#7E78AC','right',6);",
+   "var nx50=!rows.nx50; rows.nx50=1; otext(c,mv.name,L,y,'800 24px Inter, sans-serif',nx50?'#7CF0FF':'#7E78AC',null,6,150); otext(c,nx50?'NEXT':'?',L+246,y,'800 24px Inter, sans-serif',nx50?'#7CF0FF':'#7E78AC','right',6);"),
+]:
+    t = swap(t, old50, new50)
 t = swap(t, "  cx.drawImage(skyStrip(sk),0,0,W,H);", "  if(!skyFull48(m)) cx.drawImage(skyStrip(sk),0,0,W,H);")
 t = swap(t, "var a=S.score.toLocaleString(), e=$('jm-score');", "var a=fmt48(S.score), e=$('jm-score');")
 # v48: the Waystone card's picture was 270 px on the 1920 stage = 158 px on a 1366x620 Chromebook, with 9.8 px axis numbers (every other

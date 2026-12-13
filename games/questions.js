@@ -54,7 +54,7 @@ function makeMult(PFX){
     var cand=(special||Math.random()<0.5)? [[a+b,addWhy]].concat(near) : near.concat([[a+b,addWhy]]), skip=(a===0||b===0)? addWhy : 'Skip-count by '+Math.max(a,b)+', '+Math.min(a,b)+' times.';
     cand=cand.concat([[ans+10,skip],[ans-10,skip],[ans+2,skip],[ans-2,skip],[ans+1,skip],[ans-1,skip]]);
     var ch=[C(''+ans,ans)].concat(spread(ans,cand).map(function(c){ return C(''+c[0],c[0],c[1]); }));
-    return { topic:topic, prompt:eq(fact(a,b)+' = ?'), data:{a:a,b:b}, choices:ch, explain:eq(fact(a,b)+' = <span class="c-ans">'+ans+'</span>')+' '+tip(a,b),
+    return { topic:topic, prompt:eq(fact(a,b)+' = ?'), data:{a:a,b:b}, choices:ch, explain:eq(fact(a,b)+' = <span class="c-ans">'+ans+'</span>')+'. <br>'+tip(a,b),   /* v50: the answer and the tip on two lines (ChatGPT play test 2026-12-13: they ran together) */
       check:function(v){ var t=0; for(var i=0;i<a;i++) t+=b; return v===t; } }; }                      /* repeated addition, separate from a*b */
   /* 2026-12-13 (ChatGPT playtest: "Answer: 66 · 11 × 6 = 66" gives no way to work it out next time): one short strategy per fact */
   function tip(a,b){ var has=function(k){ return a===k||b===k; }, oth=function(k){ return a===k?b:a; }, n, t=a*b;
