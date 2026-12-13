@@ -104,7 +104,7 @@ const A = {
       r.check('3 of 4 right opens an upgrade pick', true, e.pickOpen);
       await pg.context().close();
     } },
-    { name: 'stage 1 is practice; after that a missed quota costs a ticket, and the last ticket ends the run on the end screen', async run(r) {
+    { name: 'stage 1 is practice; after that a missed quota costs a ticket, and the last ticket brings a pointless bonus canvas, then the end screen', async run(r) {
       const pg = await r.page('chromebook'); await A.open(pg, 'mult', { stageSecs: 15 }); await A.start(pg); await waitFor(pg, x => x.phase === 'play');
       const miss = async () => { await waitFor(pg, x => x.phase === 'play', 8000); await pg.evaluate(() => { __G.stage().got = 0; __G.stage().t = __G.tune.stageSecs - 1; }); };
       await pg.evaluate(() => { __G.state().tickets = 2; __G.stage().got = 0; __G.stage().t = __G.tune.stageSecs - 1; }); const p = await waitFor(pg, x => x.phase === 'outro', 4000);
@@ -113,7 +113,14 @@ const A = {
       await miss(); const a = await waitFor(pg, x => x.phase === 'outro', 4000);
       r.check('time up well under the quota: one ticket lost', 1, a.tickets);
       await waitFor(pg, x => x.phase === 'play' && x.stage === 3, 6000); await miss();
-      const e = await waitFor(pg, x => x.over, 6000);
+      /* 12-12: the last ticket brings a 12 s Bonus Canvas that paints but scores nothing (so losing early never pays) */
+      const bc = await waitFor(pg, x => x.phase === 'play' && x.id === 'canvas', 8000);
+      r.check('out of tickets: a bonus canvas on the same stage', JSON.stringify(['canvas', 3, true]), JSON.stringify([bc.id, bc.stage, await pg.evaluate(() => !!__G.stage().consol)]));
+      const box = await pg.locator('#sr-canvas').boundingBox(); await pg.mouse.move(box.x + box.width * 0.4, box.y + box.height * 0.5); await pg.mouse.down();
+      for (let i = 0; i < 12; i++) { await pg.mouse.move(box.x + box.width * (0.2 + 0.05 * i), box.y + box.height * (0.35 + 0.02 * i)); await sleep(120); } await pg.mouse.up();
+      const bp = await snap(pg); r.check('the bonus canvas paints but adds no points', JSON.stringify([true, bc.score]), JSON.stringify([bp.got > 0, bp.score]));
+      await pg.evaluate(() => { __G.stage().t = 11.9; });
+      const e = await waitFor(pg, x => x.over, 8000);
       r.check('out of tickets ends the run', true, e.over && !e.won && await A.endShown(pg));
       r.check('the headline says where the run ended', true, /made it to stage 3/.test(await pg.evaluate(() => document.getElementById('sr-end').textContent)));
       await r.shot(pg, 'out_of_tickets');
