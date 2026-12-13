@@ -321,7 +321,8 @@ var GAMES=window.SpitzGames;
 var LEVELS=[['basics','Math basics'],['g6','6th grade'],['g7','7th grade'],['g8','8th grade'],['a1','Algebra 1']];
 var LEVEL_OF={ mult:'basics', div:'basics', int:'basics', sq:'basics', plot0:'g8', fslope:'g8', xform:'g8', prop:'g8', pyth:'g8', vol:'g8', real:'g8', angle:'g8',
   slope:['g8','a1'], solve:['g8','a1'], rate:['g8','a1'] };   /* a list = shown under each of those levels (Kody, 2026-12-13) */
-function byLevel(list){ return LEVELS.map(function(L){ return [L[1],list.filter(function(s){ return [].concat(LEVEL_OF[s.id]||'a1').indexOf(L[0])>=0; }),L[0]]; }).filter(function(g){ return g[1].length; }); }
+var BY_LEVEL=false;   /* Kody, 2026-12-13: one big list for now. true = grade headers come back */
+function byLevel(list){ if(!BY_LEVEL) return [[null,list,'all']]; return LEVELS.map(function(L){ return [L[1],list.filter(function(s){ return [].concat(LEVEL_OF[s.id]||'a1').indexOf(L[0])>=0; }),L[0]]; }).filter(function(g){ return g[1].length; }); }
 var SETS=[
   {id:'mult',name:'Multiplication facts',unit:'Times tables 0–12',whole:'All facts 0–12, mixed together',topics:[['f03','Facts 0–3'],['f46','Facts 4–6'],['f79','Facts 7–9'],['f1012','Facts 10–12']]},
   {id:'slope',name:'Slope-intercept form',unit:'y = mx + b',topics:[['write','Write the equation'],['slope','Find slope or y-intercept'],['graph','Read a graph']]},
@@ -406,7 +407,7 @@ function setup(raw){ var t=null; try{ t=JSON.parse(raw); }catch(e){} TOPICS=norm
     if(LEAD.length){ var anyAs=LEAD.some(function(k){ return k.as; }), anySug=LEAD.some(function(k){ return !k.as; });
       h+='<p class="grp gold">'+(anyAs?'📌 Assigned':'')+(anyAs&&anySug?' and ':'')+(anySug?(anyAs?'suggested':'⭐ Suggested')+' by Mr. Spitz':' by Mr. Spitz')+(TOPICS.bonus?' · +'+TOPICS.bonus+'% score bonus':'')+'</p>'+
         (note?'<p class="note">'+esc(note)+'</p>':'')+'<div class="rows lead">'+LEAD.map(function(k,i){ return rowHtml(k.s,k,i); }).join('')+'</div>'; }
-    byLevel(rest).forEach(function(g){ h+='<p class="grp">'+esc(g[0])+'</p><div class="rows">'+g[1].map(function(s){ return rowHtml(s,null).replace('<div class="row" ','<div class="row" data-lv="'+g[2]+'" '); }).join('')+'</div>'; });
+    byLevel(rest).forEach(function(g){ h+='<p class="grp">'+(g[0]?esc(g[0]):LEAD.length?'All question sets':'Question sets')+'</p><div class="rows">'+g[1].map(function(s){ return rowHtml(s,null).replace('<div class="row" ','<div class="row" data-lv="'+g[2]+'" '); }).join('')+'</div>'; });
     $('qlist').innerHTML=h;
 }
 function $(i){ return document.getElementById(i); }
