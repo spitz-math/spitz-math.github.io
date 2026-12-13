@@ -6,7 +6,7 @@
 // OAuth 2.1 server, so every query runs under the owner's row-level security.
 // The server key is used for one thing only: recording pixel proofs (studio_record_proof), see below.
 //
-// Tools: drop_asset, list_assets, get_asset, whoami, and Task Drop's create_task, list_tasks, get_task, post_message
+// Tools: drop_asset, list_assets, get_asset, whoami, Task Drop's task tools, and Animation Studio's list/create/get/update/validate_animation, get_animation_preview, request_animation_review
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts'
 import { pipeline } from 'npm:@supabase/middleware@1'
 import { withOAuthProtectedResource, withSupabase } from 'npm:@supabase/server@^1.9.0'

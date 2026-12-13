@@ -1,11 +1,11 @@
 // Sprite Drop, ONE-FILE copy for pasting into the Supabase dashboard editor.
-// Generated from index.ts + tools.ts + tasks.ts + proof.ts + image.ts in spitz-arcade/studio/sprite-drop by make_bundle.py. Edit those, not this.
+// Generated from index.ts + tools.ts + tasks.ts + animations.ts + animdoc.ts + proof.ts + image.ts in spitz-arcade/studio/sprite-drop by make_bundle.py. Edit those, not this.
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts'
 import { pipeline } from 'npm:@supabase/middleware@1'
 import { withOAuthProtectedResource, withSupabase } from 'npm:@supabase/server@^1.9.0'
 import { createMcpHandler, McpServer } from 'npm:@modelcontextprotocol/server@^2.4.0'
 import { z } from 'npm:zod@^4.3.6'
-import { decode as decodePngLib } from 'npm:fast-png@6.3.0'
+import { decode as decodePngLib, encode as encodePngLib } from 'npm:fast-png@6.3.0'
 import { createClient } from 'npm:@supabase/supabase-js@2.119.0'
 
 // ---------- image.ts ----------
@@ -246,6 +246,300 @@ export function decodePng(bytes: Uint8Array, decode: (b: Uint8Array) => any): Im
   return fromRgba(w, h, out)
 }
 
+// ---------- animdoc.ts ----------
+// Animation Studio documents (version 2) for the Sprite Drop tools: a fresh document for a sheet, the checks
+// behind validate_animation, and the preview strip behind get_animation_preview.
+// Pure code (no Deno or Supabase imports): deno test animdoc.test.ts
+// The editor (spitz-dev approve/animation.js) owns the format. This file follows its header comment:
+//   cells[]       one per grid cell: points (raw cell pixels) + offset (alignment)
+//   sequences[]   named animations: frames {id, cell, ms, excluded, events[]}, mode, loop + release markers by frame id
+//   attachments[] extra images (ball, helmet...) that follow a point and can leave it on the release frame
+
+export const DEFAULT_POINTS: [string, string, string][] = [['left_hand', 'Left hand', '#5DE4A1'], ['right_hand', 'Right hand', '#59CFFF'],
+  ['head', 'Head', '#FFE368'], ['left_foot', 'Left foot', '#FF9947'], ['right_foot', 'Right foot', '#FF5E75'],
+  ['body_pivot', 'Body pivot', '#B789FF'], ['held_object', 'Held object', '#FF892E']]
+export const EVENT_PRESETS = ['ball_release', 'foot_contact', 'jump_start', 'land', 'impact', 'sound_trigger']
+export const MODES = ['loop', 'once', 'reverse', 'pingpong']
+export const MAX_CELLS = 256, MAX_SEQ_FRAMES = 512, MAX_DOC_BYTES = 512 * 1024
+const COORDS = 'frame pixels from the top-left; cell points are raw art pixels, add the cell offset for the aligned position'
+
+// deno-lint-ignore no-explicit-any
+export type Doc = Record<string, any>
+export type Sheet = { id: string; sha256: string; width: number; height: number; anim?: { frame_w: number; frame_h: number; frame_ms: number } | null }
+export type Finding = { code: string; where: string; message: string }
+export type Report = { ok: boolean; failures: Finding[]; warnings: Finding[]; summary: string }
+
+const isInt = (n: unknown): n is number => Number.isInteger(n) && Math.abs(n as number) <= 100000
+const slug = (s: unknown) => String(s ?? '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 40)
+let n = 0
+export const uid = () => (Date.now().toString(36) + (n++).toString(36) + Math.random().toString(36).slice(2, 6)).slice(-8)
+
+/** A fresh document for a sheet: the stored frame size if it has one, otherwise the given grid, every frame in one loop. */
+export function newDoc(sheet: Sheet, grid?: { cols: number; rows: number; ms?: number }): Doc {
+  const cols = grid?.cols ?? (sheet.anim ? sheet.width / sheet.anim.frame_w : 1)
+  const rows = grid?.rows ?? (sheet.anim ? sheet.height / sheet.anim.frame_h : 1)
+  if (!Number.isInteger(cols) || !Number.isInteger(rows) || cols < 1 || rows < 1 || cols * rows > MAX_CELLS || sheet.width % cols || sheet.height % rows)
+    throw new Error(`A ${cols}x${rows} grid does not divide the ${sheet.width}x${sheet.height} sheet evenly (or has over ${MAX_CELLS} cells).`)
+  const ms = grid?.ms ?? sheet.anim?.frame_ms ?? 120
+  return {
+    kind: 'spitz.animation', version: 2, assetId: sheet.id, sha256: sheet.sha256, width: sheet.width, height: sheet.height, cols, rows,
+    frameWidth: sheet.width / cols, frameHeight: sheet.height / rows, order: 'row-major', coordinates: COORDS,
+    pointTypes: DEFAULT_POINTS.map(([id, label, color]) => ({ id, label, color })), pivot: null, groundY: null,
+    cells: Array.from({ length: cols * rows }, () => ({ points: {}, offset: { x: 0, y: 0 } })),
+    sequences: [{ id: uid(), name: 'main', mode: 'loop', loopStart: null, loopEnd: null, release: null,
+      frames: Array.from({ length: cols * rows }, (_, i) => ({ id: uid(), cell: i, ms, excluded: false, events: [] })) }],
+    attachments: [],
+  }
+}
+
+/**
+ * Fills in what an agent may leave out and turns the editor's EXPORT form (releaseFrame etc. as frame positions)
+ * back into the stored form (frame ids). Never invents frames or points. Throws on input it cannot read.
+ */
+export function normalize(d0: Doc, sheet: Sheet): Doc {
+  if (!d0 || typeof d0 !== 'object' || Array.isArray(d0)) throw new Error('doc must be a JSON object (an Animation Studio document).')
+  const d: Doc = JSON.parse(JSON.stringify(d0))
+  if (d.sha256 !== undefined && d.sha256 !== sheet.sha256) throw new Error(`This document is for a different sheet (sha256 ${String(d.sha256).slice(0, 12)}, the stored file is ${sheet.sha256.slice(0, 12)}).`)
+  Object.assign(d, { kind: 'spitz.animation', version: 2, sha256: sheet.sha256, assetId: sheet.id, width: sheet.width, height: sheet.height, order: 'row-major' })
+  if (Number.isInteger(d.cols) && Number.isInteger(d.rows) && d.cols > 0 && d.rows > 0) { d.frameWidth = sheet.width / d.cols; d.frameHeight = sheet.height / d.rows }
+  d.coordinates ||= COORDS
+  if (!Array.isArray(d.pointTypes) || !d.pointTypes.length) d.pointTypes = DEFAULT_POINTS.map(([id, label, color]) => ({ id, label, color }))
+  d.pointTypes = d.pointTypes.map((t: Doc) => ({ ...t, id: typeof t?.id === 'string' ? t.id : slug(t?.label), label: String(t?.label ?? t?.id ?? ''), color: t?.color || '#F2F0F8' }))
+  d.pivot ??= null; d.groundY ??= null
+  if (Array.isArray(d.cells)) d.cells = d.cells.map((c: Doc) => ({ points: c?.points ?? {}, offset: c?.offset ?? { x: 0, y: 0 } }))
+  if (Array.isArray(d.sequences)) d.sequences = d.sequences.map((s: Doc) => {
+    const frames = (Array.isArray(s?.frames) ? s.frames : []).map((f: Doc) => ({ id: typeof f?.id === 'string' ? f.id : uid(), cell: f?.cell, ms: f?.ms ?? 120,
+      excluded: !!f?.excluded, events: Array.isArray(f?.events) ? f.events : [] }))
+    const at = (k: string, i: string) => typeof s[k] === 'string' ? s[k] : s[k] === null ? null : Number.isInteger(s[i]) && frames[s[i]] ? frames[s[i]].id : null
+    return { id: typeof s?.id === 'string' ? s.id : uid(), name: s?.name, mode: s?.mode ?? 'loop', frames,
+      release: at('release', 'releaseFrame'), loopStart: at('loopStart', 'loopStartFrame'), loopEnd: at('loopEnd', 'loopEndFrame') }
+  })
+  d.attachments = (Array.isArray(d.attachments) ? d.attachments : []).map((t: Doc) => ({ id: typeof t?.id === 'string' ? t.id : uid(), name: t?.name ?? 'attachment',
+    sha256: t?.sha256, assetId: t?.assetId ?? null, width: t?.width, height: t?.height, point: t?.point, anchor: t?.anchor ?? { x: 0, y: 0 },
+    scale: t?.scale ?? 1, behind: !!t?.behind, visible: t?.visible !== false, leaveOnRelease: !!t?.leaveOnRelease,
+    launch: { vx: +t?.launch?.vx || 0, vy: +t?.launch?.vy || 0, g: +t?.launch?.g || 0 } }))
+  delete d.exportedAt; delete d.howToUse
+  return d
+}
+
+const aligned = (d: Doc, f: Doc, id: string) => { const c = d.cells[f.cell], p = c?.points?.[id]; return p ? { x: p.x + c.offset.x, y: p.y + c.offset.y } : null }
+
+/** Where an attachment is on frame `pos` of sequence `s`: on its point, or flying after the release frame (same rule as the editor). */
+export function attachmentAt(d: Doc, s: Doc, pos: number, t: Doc): { x: number; y: number; flying: boolean } | null {
+  const pointAt = (p: number) => { for (let i = p; i >= 0; i--) { const q = aligned(d, s.frames[i], t.point); if (q) return q } return null }
+  const rel = s.release === null ? -1 : s.frames.findIndex((f: Doc) => f.id === s.release)
+  if (t.leaveOnRelease && rel >= 0 && pos >= rel) {
+    const p0 = pointAt(rel); if (!p0) return null
+    let ms = 0; for (let i = rel; i < pos; i++) if (!s.frames[i].excluded) ms += s.frames[i].ms
+    const sec = ms / 1000
+    return { x: p0.x + t.launch.vx * sec, y: p0.y + t.launch.vy * sec + 0.5 * t.launch.g * sec * sec, flying: true }
+  }
+  const p = pointAt(pos); return p ? { ...p, flying: false } : null
+}
+
+/**
+ * The checks behind validate_animation. Failures are things that are wrong for certain (the editor or a game would
+ * break or show something other than intended). Warnings are judgement calls a person should look at: a big jump
+ * can be an intended hop, so warnings never block saving or review.
+ * `pixels` (the decoded sheet) is optional; with it, empty and cut-off frames are checked too.
+ */
+export function check(d: Doc, sheet: Sheet, pixels?: Img | null): Report {
+  const failures: Finding[] = [], warnings: Finding[] = []
+  const F = (code: string, where: string, message: string) => failures.push({ code, where, message })
+  const W = (code: string, where: string, message: string) => warnings.push({ code, where, message })
+  const done = (): Report => ({ ok: !failures.length, failures, warnings,
+    summary: failures.length ? `${failures.length} failure${failures.length > 1 ? 's' : ''} to fix, ${warnings.length} warning${warnings.length === 1 ? '' : 's'} to look at.`
+      : warnings.length ? `No failures. ${warnings.length} warning${warnings.length > 1 ? 's' : ''} to look at (they can be intended).` : 'No failures and no warnings.' })
+
+  if (!d || typeof d !== 'object') { F('not_a_doc', 'doc', 'Not a JSON object.'); return done() }
+  if (d.kind !== 'spitz.animation' || d.version !== 2) F('wrong_kind', 'doc', 'kind must be "spitz.animation" and version 2.')
+  if (d.sha256 !== sheet.sha256) F('wrong_sheet', 'doc.sha256', 'The document is for a different sheet than the stored file.')
+  if (d.width !== sheet.width || d.height !== sheet.height) F('wrong_dimensions', 'doc.width/height', `The sheet is ${sheet.width}x${sheet.height}, the document says ${d.width}x${d.height}.`)
+  if (JSON.stringify(d).length > MAX_DOC_BYTES) F('too_big', 'doc', 'The document is over 512 KB.')
+  const { cols, rows } = d
+  if (!Number.isInteger(cols) || !Number.isInteger(rows) || cols < 1 || rows < 1 || cols * rows > MAX_CELLS || sheet.width % cols || sheet.height % rows) {
+    F('bad_grid', 'doc.cols/rows', `A ${cols}x${rows} grid does not divide the ${sheet.width}x${sheet.height} sheet into whole frames (max ${MAX_CELLS}).`); return done()
+  }
+  const fw = sheet.width / cols, fh = sheet.height / rows, nCells = cols * rows
+  if (d.frameWidth !== fw || d.frameHeight !== fh) F('wrong_dimensions', 'doc.frameWidth/frameHeight', `Frames are ${fw}x${fh} for this grid.`)
+  if (sheet.anim && (sheet.anim.frame_w !== fw || sheet.anim.frame_h !== fh))
+    W('grid_differs', 'doc.cols/rows', `The sheet was dropped as ${sheet.anim.frame_w}x${sheet.anim.frame_h} frames; this document cuts ${fw}x${fh}.`)
+
+  const types = new Set<string>()
+  if (!Array.isArray(d.pointTypes)) F('bad_points', 'pointTypes', 'pointTypes must be a list.')
+  else for (const [i, t] of d.pointTypes.entries()) {
+    if (!t || typeof t.id !== 'string' || slug(t.id) !== t.id) F('bad_point_id', `pointTypes[${i}]`, 'Point ids are lowercase letters, numbers and _.')
+    else if (types.has(t.id)) F('duplicate_point_id', `pointTypes[${i}]`, `Point "${t.id}" is listed twice.`)
+    else types.add(t.id)
+  }
+  const inFrame = (p: Doc) => p && isInt(p.x) && isInt(p.y) && p.x >= 0 && p.y >= 0 && p.x < fw && p.y < fh
+  if (!Array.isArray(d.cells) || d.cells.length !== nCells) { F('bad_cells', 'cells', `There must be exactly ${nCells} cells (one per grid cell).`); return done() }
+  for (const [i, c] of d.cells.entries()) {
+    if (!c?.offset || !isInt(c.offset.x) || !isInt(c.offset.y)) F('bad_offset', `cells[${i}].offset`, 'Offsets are whole pixels {x, y}.')
+    if (!c?.points || typeof c.points !== 'object' || Array.isArray(c.points)) { F('bad_points', `cells[${i}].points`, 'points must be an object {point_id: {x, y}}.'); continue }
+    for (const [k, p] of Object.entries(c.points)) {
+      if (!types.has(k)) F('unknown_point', `cells[${i}].points.${k}`, `"${k}" is not in pointTypes.`)
+      if (!inFrame(p as Doc)) F('point_outside_frame', `cells[${i}].points.${k}`, `Points are whole raw cell pixels inside the ${fw}x${fh} frame.`)
+    }
+  }
+  if (d.pivot !== null && !(d.pivot && isInt(d.pivot.x) && isInt(d.pivot.y))) F('bad_pivot', 'pivot', 'pivot is null or whole pixels {x, y}.')
+  if (d.groundY !== null && !isInt(d.groundY)) F('bad_ground', 'groundY', 'groundY is null or a whole pixel row.')
+  if (d.pivot === null) W('no_pivot', 'pivot', 'No pivot set: a game will not know which point to place on the ground spot.')
+  if (d.groundY === null) W('no_ground', 'groundY', 'No ground line set: feet and landings cannot be checked.')
+
+  const atts: Doc[] = Array.isArray(d.attachments) ? d.attachments : (F('bad_attachments', 'attachments', 'attachments must be a list.'), [])
+  const attIds = new Set<string>()
+  for (const [i, t] of atts.entries()) {
+    const w = `attachments[${i}]${t?.name ? ` (${t.name})` : ''}`
+    if (!t || typeof t.id !== 'string' || attIds.has(t.id)) F('bad_attachment_id', w, 'Each attachment needs its own id.'); else attIds.add(t.id)
+    if (!/^[0-9a-f]{64}$/.test(t?.sha256 ?? '')) F('bad_attachment_sha', w, 'sha256 must be the attached image\'s 64-character checksum.')
+    if (!types.has(t?.point)) F('unknown_point', w, `Attachment point "${t?.point}" is not in pointTypes.`)
+    if (!(t?.scale > 0 && t.scale <= 20)) F('bad_scale', w, 'scale must be above 0 and at most 20.')
+    if (!t?.anchor || !isInt(t.anchor.x) || !isInt(t.anchor.y) || (t.width > 0 && (t.anchor.x < 0 || t.anchor.x > t.width)) || (t.height > 0 && (t.anchor.y < 0 || t.anchor.y > t.height)))
+      F('bad_anchor', w, 'anchor (the grip) is whole pixels inside the attached image.')
+    if (!t?.assetId) W('attachment_not_stored', w, 'This image is not a Sprite Drop file (no assetId), so it only shows on the device that added it.')
+  }
+
+  const names = new Set<string>()
+  if (!Array.isArray(d.sequences) || !d.sequences.length) { F('no_sequences', 'sequences', 'There must be at least one sequence.'); return done() }
+  for (const [si, s] of d.sequences.entries()) {
+    const w = `sequences[${si}]${typeof s?.name === 'string' ? ` (${s.name})` : ''}`
+    if (typeof s?.name !== 'string' || slug(s.name) !== s.name || !s.name) F('bad_sequence_name', w, 'Sequence names are lowercase letters, numbers and _.')
+    else if (names.has(s.name)) F('duplicate_sequence', w, `Two sequences are called "${s.name}".`); else names.add(s.name)
+    if (!MODES.includes(s?.mode)) F('bad_mode', w, `mode is one of ${MODES.join(', ')}.`)
+    const frames: Doc[] = Array.isArray(s?.frames) ? s.frames : []
+    if (!frames.length || frames.length > MAX_SEQ_FRAMES) { F('bad_frames', w, `A sequence has 1 to ${MAX_SEQ_FRAMES} frames.`); continue }
+    const ids = new Set<string>()
+    let frameOk = true
+    for (const [fi, f] of frames.entries()) {
+      const fw2 = `${w} frame ${fi + 1}`
+      if (typeof f?.id !== 'string' || ids.has(f.id)) { F('bad_frame_id', fw2, 'Each frame needs its own id within the sequence.'); frameOk = false } else ids.add(f.id)
+      if (!Number.isInteger(f?.cell) || f.cell < 0 || f.cell >= nCells) { F('bad_cell', fw2, `cell must be 0 to ${nCells - 1}.`); frameOk = false }
+      if (!Number.isInteger(f?.ms) || f.ms < 10 || f.ms > 60000) F('bad_duration', fw2, 'ms is a whole number from 10 to 60000.')
+      if (!Array.isArray(f?.events) || !f.events.every((e: unknown) => typeof e === 'string' && slug(e) === e)) F('bad_events', fw2, 'events are names like ball_release.')
+      else for (const e of f.events) if (!EVENT_PRESETS.includes(e)) W('custom_event', fw2, `"${e}" is a custom event name (the usual ones: ${EVENT_PRESETS.join(', ')}).`)
+    }
+    const pos = (id: unknown) => id === null || id === undefined ? -1 : frames.findIndex((f) => f.id === id)
+    for (const k of ['release', 'loopStart', 'loopEnd']) if (s[k] !== null && s[k] !== undefined && pos(s[k]) < 0) F('bad_marker', w, `${k} must name a frame id in this sequence (or be null).`)
+    if (!frameOk) continue
+    const play = frames.map((f, i) => ({ f, i })).filter((x) => !x.f.excluded)
+    if (!play.length) { F('nothing_plays', w, 'Every frame is excluded.'); continue }
+    const ls = pos(s.loopStart), le = pos(s.loopEnd)
+    if (ls >= 0 && le >= 0 && ls > le) F('loop_backwards', w, 'loopStart comes after loopEnd.')
+    const rel = pos(s.release)
+    if (rel >= 0 && frames[rel].excluded) F('release_excluded', w, 'The release frame is excluded, so it never plays.')
+    if (rel >= 0 && !frames[rel].events.some((e: string) => /release/.test(e))) W('missing_event', w, `Frame ${rel + 1} is the release frame but has no ball_release (or other *_release) event.`)
+    const relEvents = frames.flatMap((f, i) => f.events.includes('ball_release') ? [i] : [])
+    if (relEvents.length && rel < 0) W('missing_marker', w, `Frame ${relEvents[0] + 1} has ball_release but the sequence has no release frame, so attachments never leave.`)
+    if (relEvents.length && rel >= 0 && !relEvents.includes(rel)) W('event_marker_mismatch', w, `ball_release is on frame ${relEvents[0] + 1} but the release frame is ${rel + 1}.`)
+
+    // motion: duplicates, pivot jumps, attachments that blink or jump
+    for (let k = 1; k < play.length; k++) {
+      const a = play[k - 1], b = play[k]
+      if (a.f.cell === b.f.cell) W('duplicate_frame', `${w} frames ${a.i + 1}-${b.i + 1}`, 'The same cell plays twice in a row: a longer ms on one frame does the same.')
+      const oa = d.cells[a.f.cell].offset, ob = d.cells[b.f.cell].offset
+      if (Math.abs(ob.x - oa.x) > fw * 0.25 || Math.abs(ob.y - oa.y) > fh * 0.25)
+        W('pivot_jump', `${w} frames ${a.i + 1}-${b.i + 1}`, `The alignment offset jumps by (${ob.x - oa.x}, ${ob.y - oa.y}) px. Fine for a hop; otherwise check the alignment.`)
+    }
+    if ((s.mode === 'loop' || s.mode === 'pingpong') && play.length > 2 && play[0].f.cell === play[play.length - 1].f.cell && s.mode === 'loop')
+      W('loop_repeat', w, 'The loop starts and ends on the same cell, so that pose shows twice each lap.')
+    for (const t of atts) {
+      if (!types.has(t?.point)) continue
+      const before = play.filter((x) => rel < 0 || x.i < rel || !t.leaveOnRelease)
+      const missing = before.filter((x) => !aligned(d, x.f, t.point)).map((x) => x.i + 1)
+      const tag = `${w} · ${t.name ?? 'attachment'}`
+      if (missing.length === before.length && before.length) W('attachment_unplaced', tag, `"${t.point}" is not placed on any frame, so ${t.name ?? 'the attachment'} does not show.`)
+      else if (missing.length) W('attachment_gap', tag, `"${t.point}" is missing on frame${missing.length > 1 ? 's' : ''} ${missing.slice(0, 12).join(', ')}: the attachment holds its last spot there.`)
+      for (let k = 1; k < before.length; k++) {
+        const p = attachmentAt(d, s, before[k - 1].i, t), q = attachmentAt(d, s, before[k].i, t)
+        if (p && q && Math.hypot(q.x - p.x, q.y - p.y) > Math.max(fw, fh) * 0.4)
+          W('attachment_jump', `${tag} frames ${before[k - 1].i + 1}-${before[k].i + 1}`, `It jumps ${Math.round(Math.hypot(q.x - p.x, q.y - p.y))} px between frames.`)
+      }
+      if (t.leaveOnRelease && rel < 0) W('never_released', tag, 'Set to leave on release, but this sequence has no release frame.')
+      if (t.leaveOnRelease && rel >= 0 && !t.launch.vx && !t.launch.vy && !t.launch.g) W('no_launch', tag, 'It leaves on release with no launch speed, so it hangs in the air.')
+    }
+
+    // pixels: frames that show nothing, art touching the frame edge (possibly cut off)
+    if (pixels && pixels.w === sheet.width && pixels.h === sheet.height) {
+      const seen = new Set<number>()
+      for (const { f, i } of play) {
+        if (seen.has(f.cell)) continue; seen.add(f.cell)
+        const cx = (f.cell % cols) * fw, cy = Math.floor(f.cell / cols) * fh
+        let any = false, l = false, r = false, t = false, b = false
+        for (let y = 0; y < fh; y++) for (let x = 0; x < fw; x++) if (pixels.px[(cy + y) * pixels.w + cx + x]) {
+          any = true; if (x === 0) l = true; if (x === fw - 1) r = true; if (y === 0) t = true; if (y === fh - 1) b = true
+        }
+        if (!any) F('empty_frame', `${w} frame ${i + 1}`, `Cell ${f.cell} is completely transparent.`)
+        else if (l || r || t) W('cropped', `${w} frame ${i + 1}`, `Cell ${f.cell}'s art touches the ${[l && 'left', r && 'right', t && 'top'].filter(Boolean).join(' and ')} edge: a hand, foot or hair may be cut off.`)
+        void b // feet on the bottom edge are normal
+      }
+    }
+  }
+  return done()
+}
+
+/**
+ * A contact strip of one sequence as RGBA pixels: each playable frame aligned in its own tile, with the ground line,
+ * pivot, placed points and attachments (where the editor would draw them, including flight after release).
+ * The release frame's tile has an orange border; excluded frames are left out.
+ */
+export function previewStrip(d: Doc, seqName: string | undefined, sheet: Img, attImgs: Record<string, Img> = {}, opts: { maxWidth?: number; perRow?: number } = {}) {
+  const s = (seqName ? d.sequences.find((x: Doc) => x.name === seqName) : d.sequences[0])
+  if (!s) throw new Error(`No sequence "${seqName}". Sequences: ${d.sequences.map((x: Doc) => x.name).join(', ')}.`)
+  const fw = d.frameWidth, fh = d.frameHeight, cols = d.cols
+  const play = s.frames.map((f: Doc, i: number) => ({ f, i })).filter((x: Doc) => !x.f.excluded)
+  const perRow = Math.max(1, Math.min(opts.perRow ?? 8, play.length))
+  const gap = 4, maxW = opts.maxWidth ?? 1600
+  const scale = Math.max(1, Math.min(4, Math.floor((maxW - gap * (perRow + 1)) / perRow / fw), Math.floor(256 / fh) || 1))
+  const tw = fw * scale, th = fh * scale, rowsN = Math.ceil(play.length / perRow)
+  const W = gap + perRow * (tw + gap), H = gap + rowsN * (th + gap)
+  const out = new Uint8Array(W * H * 4)
+  const put = (x: number, y: number, rgb: number, a = 255) => {
+    if (x < 0 || y < 0 || x >= W || y >= H) return
+    const o = (y * W + x) * 4, k = a / 255
+    out[o] = Math.round(((rgb >> 16) & 255) * k + out[o] * (1 - k)); out[o + 1] = Math.round(((rgb >> 8) & 255) * k + out[o + 1] * (1 - k))
+    out[o + 2] = Math.round((rgb & 255) * k + out[o + 2] * (1 - k)); out[o + 3] = 255
+  }
+  for (let i = 0; i < W * H; i++) out.set([11, 12, 20, 255], i * 4) // page background #0B0C14
+  const rel = s.release === null ? -1 : s.frames.findIndex((f: Doc) => f.id === s.release)
+  const hex = (c: string) => parseInt(String(c).replace('#', '').slice(0, 6), 16) || 0xf2f0f8
+  const blit = (img: Img, sx: number, sy: number, sw: number, sh: number, dx: number, dy: number, sc: number, clip: [number, number, number, number]) => {
+    for (let y = 0; y < sh * sc; y++) for (let x = 0; x < sw * sc; x++) {
+      const X = Math.floor(dx + x), Y = Math.floor(dy + y)
+      if (X < clip[0] || Y < clip[1] || X >= clip[2] || Y >= clip[3]) continue
+      const px = img.px[(sy + Math.floor(y / sc)) * img.w + sx + Math.floor(x / sc)]
+      if (px) put(X, Y, px >>> 8, px & 255)
+    }
+  }
+  play.forEach(({ f, i }: Doc, k: number) => {
+    const ox = gap + (k % perRow) * (tw + gap), oy = gap + Math.floor(k / perRow) * (th + gap)
+    const clip: [number, number, number, number] = [ox, oy, ox + tw, oy + th]
+    for (let y = 0; y < th; y++) for (let x = 0; x < tw; x++) put(ox + x, oy + y, ((x >> 3) + (y >> 3)) & 1 ? 0x1d202e : 0x161822) // checkerboard
+    const c = d.cells[f.cell], cx = (f.cell % cols) * fw, cy = Math.floor(f.cell / cols) * fh
+    const drawAtt = (behind: boolean) => {
+      for (const t of d.attachments) {
+        if (!t.visible || !!t.behind !== behind || !attImgs[t.sha256]) continue
+        const p = attachmentAt(d, s, i, t); if (!p) continue
+        const im = attImgs[t.sha256], sc = t.scale * scale
+        blit(im, 0, 0, im.w, im.h, ox + (p.x + 0.5) * scale - t.anchor.x * sc, oy + (p.y + 0.5) * scale - t.anchor.y * sc, sc, clip)
+      }
+    }
+    drawAtt(true)
+    blit(sheet, cx, cy, fw, fh, ox + c.offset.x * scale, oy + c.offset.y * scale, scale, clip)
+    drawAtt(false)
+    if (d.groundY !== null) for (let x = 0; x < tw; x++) put(ox + x, oy + d.groundY * scale + Math.floor(scale / 2), 0xff892e, 200)
+    if (d.pivot) for (let q = -3; q <= 3; q++) { put(ox + d.pivot.x * scale + q, oy + d.pivot.y * scale, 0xb789ff); put(ox + d.pivot.x * scale, oy + d.pivot.y * scale + q, 0xb789ff) }
+    for (const t of d.pointTypes) {
+      const p = c.points[t.id]; if (!p) continue
+      const x0 = ox + (p.x + c.offset.x) * scale + Math.floor(scale / 2), y0 = oy + (p.y + c.offset.y) * scale + Math.floor(scale / 2)
+      for (let yy = -2; yy <= 2; yy++) for (let xx = -2; xx <= 2; xx++) put(x0 + xx, y0 + yy, Math.abs(xx) === 2 || Math.abs(yy) === 2 ? 0x0b0c14 : hex(t.color))
+    }
+    if (i === rel) for (let q = 0; q < 2; q++) for (let x = -2; x < tw + 2; x++) { put(ox + x, oy - 2 + q, 0xff892e); put(ox + x, oy + th + q, 0xff892e) }
+    if (i === rel) for (let q = 0; q < 2; q++) for (let y = -2; y < th + 2; y++) { put(ox - 2 + q, oy + y, 0xff892e); put(ox + tw + q, oy + y, 0xff892e) }
+  })
+  return { width: W, height: H, rgba: out, scale, frames: play.map((x: Doc) => x.i + 1), sequence: s.name, release: rel >= 0 ? rel + 1 : null }
+}
+
 // ---------- tasks.ts ----------
 // Task Drop tools (Spitz.dev experiment 2): a shared task list and message history for ChatGPT and Claude.
 // The database does the enforcing (see migrations/20261115120000_task_drop.sql): the author comes from the
@@ -475,6 +769,321 @@ export function registerTaskTools(server: any, db: TaskDb) {
       if (error) throw tdErr(error)
       return tdText(data)
     } catch (e) { return tdFail(e) }
+  })
+}
+
+// ---------- animations.ts ----------
+// Animation Studio tools (P3): ChatGPT and Claude can create, read, change, check, preview and send animations for review.
+// The database does the enforcing (migrations/20261213200000_animation_projects.sql): projects belong to the signed-in
+// owner, revisions are permanent, autosaves and versions are guarded against overwriting each other, and only Kody's
+// own spitz.dev sign-in can approve. No tool here can approve, and nothing here changes or copies the artwork.
+
+// deno-lint-ignore no-explicit-any
+export type AnimDb = { from: (t: string) => any; storage: { from: (b: string) => any }; rpc: (fn: string, args?: Record<string, unknown>) => any }
+
+const aText = (v: unknown) => ({ content: [{ type: 'text' as const, text: typeof v === 'string' ? v : JSON.stringify(v, null, 2) }] })
+const aFail = (e: unknown) => ({ isError: true, content: [{ type: 'text' as const, text: e instanceof Error ? e.message : String(e) }] })
+const aErr = (e: { message?: string } | null | undefined) => new Error(e?.message || 'Animation database error')
+const aSha = async (b: Uint8Array) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', b as BufferSource))].map((x) => x.toString(16).padStart(2, '0')).join('')
+
+export const ANIM_RULE = 'Only Kody approves animations, on spitz.dev in his own sign-in. ChatGPT and Claude can create, change, check and send for review; ' +
+  'nobody else can approve, and approving an animation never approves the artwork. Revisions are permanent: a mistake is fixed by a new version or a restore.'
+const EDITOR = (assetId: string, projectId: string) => `https://dev.spitzmath.com/approve/?id=${assetId}&studio=1&project=${projectId}`
+const PROJECT_COLS = 'id, asset_id, source_sha256, character, name, status, head_rev, approved_rev, review_rev, review_note, review_by, review_at, draft_version, draft_by, draft_at, created_by, created_at, updated_at'
+const AsAnim = z.enum(['claude', 'claude_thread']).optional().describe(
+  'Claude only: "claude" for the automated Claude worker, "claude_thread" for a Claude project thread. ChatGPT leaves it out.')
+const Json = (schema: z.ZodTypeAny) => z.preprocess((v) => { if (typeof v !== 'string') return v; try { return JSON.parse(v) } catch { return v } }, schema)
+const DocArg = Json(z.record(z.string(), z.any())).describe(
+  'The whole Animation Studio document (version 2), as get_animation returns it. Change what you need and send all of it back. ' +
+  'The editor\'s exported JSON (releaseFrame etc. as positions) is accepted too. Coordinates: points are raw cell pixels; aligned = point + cell offset.')
+
+const STATUS_WORDS: Record<string, string> = { draft: 'draft', in_review: 'waiting for Kody', approved: 'approved by Kody', changes: 'Kody asked for changes', rejected: 'rejected by Kody' }
+
+// deno-lint-ignore no-explicit-any
+export function registerAnimationTools(server: any, db: AnimDb) {
+  async function sheetOf(assetId: string): Promise<Sheet & { status: string; path: string; mime_type: string; size_bytes: number; name: string }> {
+    const { data, error } = await db.from('studio_assets').select('id, sha256, width, height, anim, status, path, mime_type, size_bytes, file_name, original_name').eq('id', assetId).maybeSingle()
+    if (error) throw aErr(error)
+    if (!data) throw new Error(`No picture with id ${assetId}. Use list_assets.`)
+    if (!data.width || !data.height) throw new Error('That file has no pixel size on record, so it cannot be cut into frames.')
+    return { id: data.id, sha256: data.sha256, width: data.width, height: data.height, anim: data.anim ?? null, status: data.status, path: data.path,
+      mime_type: data.mime_type, size_bytes: data.size_bytes, name: data.original_name || data.file_name }
+  }
+  // the stored bytes, decoded, after checking them against the stored checksum
+  async function pixelsOf(a: { path: string; sha256: string; mime_type: string }): Promise<Img | string> {
+    if (a.mime_type !== 'image/png') return 'pixel checks only read PNG files'
+    const dl = await db.storage.from(BUCKET).download(a.path)
+    if (dl.error || !dl.data) return 'the stored file could not be opened'
+    const bytes = new Uint8Array(await dl.data.arrayBuffer())
+    if (await aSha(bytes) !== a.sha256) return 'the stored file does not match its checksum'
+    return decodePng(bytes, decodePngLib)
+  }
+  async function project(id: string) {
+    const { data, error } = await db.from('studio_anim_projects').select(PROJECT_COLS + ', draft').eq('id', id).maybeSingle()
+    if (error) throw aErr(error)
+    if (!data) throw new Error(`No animation with id ${id}. Use list_animations.`)
+    return data
+  }
+  async function revision(projectId: string, rev: number) {
+    const { data, error } = await db.from('studio_anim_revisions').select('rev, doc, doc_sha256, summary, by_agent, at, restored_from').eq('project_id', projectId).eq('rev', rev).maybeSingle()
+    if (error) throw aErr(error)
+    if (!data) throw new Error(`Revision ${rev} does not exist.`)
+    return data
+  }
+  // the document a tool works on: a stored revision, or the shared draft (else the newest revision)
+  async function docFor(p: Doc, rev?: number) {
+    if (rev !== undefined) { const r = await revision(p.id, rev); return { doc: r.doc, from: `revision ${rev}`, rev } }
+    if (p.draft) return { doc: p.draft, from: `draft (unsaved changes after revision ${p.head_rev})`, rev: null }
+    const r = await revision(p.id, p.head_rev); return { doc: r.doc, from: `revision ${p.head_rev} (newest)`, rev: p.head_rev }
+  }
+  const brief = (p: Doc) => ({ ...p, draft: undefined, has_draft: !!p.draft, status_words: STATUS_WORDS[p.status] ?? p.status, editor_url: EDITOR(p.asset_id, p.id) })
+
+  server.registerTool('list_animations', {
+    title: 'List animations',
+    annotations: { readOnlyHint: true },
+    description: 'Animation Studio projects (one per character animation, e.g. hoop_bud / jump_shot), newest change first. Filter by sprite sheet, character or status.',
+    inputSchema: z.object({
+      asset_id: z.string().optional().describe('Only animations of this Sprite Drop sheet'),
+      character: z.string().optional(),
+      status: z.enum(['draft', 'in_review', 'approved', 'changes', 'rejected']).optional(),
+      limit: z.number().int().min(1).max(50).optional(),
+    }),
+  }, async (a: Doc) => {
+    try {
+      let q = db.from('studio_anim_projects').select(PROJECT_COLS).order('updated_at', { ascending: false }).limit(a.limit ?? 20)
+      if (a.asset_id) q = q.eq('asset_id', a.asset_id)
+      if (a.character) q = q.eq('character', a.character)
+      if (a.status) q = q.eq('status', a.status)
+      const { data, error } = await q
+      if (error) throw aErr(error)
+      const list = (data ?? []).map((p: Doc) => ({ id: p.id, character: p.character, name: p.name, asset_id: p.asset_id, status: p.status,
+        status_words: STATUS_WORDS[p.status], head_rev: p.head_rev, approved_rev: p.approved_rev, updated_at: p.updated_at, editor_url: EDITOR(p.asset_id, p.id) }))
+      return aText({ animations: list, next: list.length ? 'get_animation reads one (its document, history and decisions).' : 'None yet. create_animation starts one for an approved sprite sheet.' })
+    } catch (e) { return aFail(e) }
+  })
+
+  server.registerTool('create_animation', {
+    title: 'Start an animation for a sprite sheet',
+    description:
+      'Start an Animation Studio project for one stored sprite sheet (Sprite Drop asset). Without doc, it is set up from the sheet: the stored frame size ' +
+      '(or grid), every frame in one looping sequence "main", the standard points (left_hand, right_hand, head, left_foot, right_foot, body_pivot, held_object). ' +
+      'Saved as revision 1. The artwork is never copied or changed. ' + ANIM_RULE,
+    inputSchema: z.object({
+      asset_id: z.string().describe('The sprite sheet\'s Sprite Drop id'),
+      character: z.string().describe('Lowercase id like hoop_bud'),
+      name: z.string().describe('Lowercase id like jump_shot'),
+      grid: Json(z.object({ cols: z.number().int().min(1), rows: z.number().int().min(1), ms: z.number().int().min(10).max(60000).optional() })).optional()
+        .describe('How to cut the sheet when it was not dropped with a frame size'),
+      doc: DocArg.optional(),
+      summary: z.string().max(500).optional(),
+      as: AsAnim,
+    }),
+  }, async (a: Doc) => {
+    try {
+      const sheet = await sheetOf(a.asset_id)
+      if (sheet.status === 'rejected' || sheet.status === 'failed') throw new Error(`That picture is ${sheet.status}; animate an approved sheet.`)
+      const doc = a.doc ? normalize(a.doc, sheet) : newDoc(sheet, a.grid)
+      const report = check(doc, sheet)
+      if (!report.ok) return aText({ saved: false, report, next: 'Nothing was saved. Fix the failures and call create_animation again.' })
+      const { data, error } = await db.rpc('studio_anim_create', { p_asset_id: sheet.id, p_character: a.character, p_name: a.name, p_doc: doc,
+        p_summary: a.summary ?? null, p_as: a.as ?? null })
+      if (error) throw aErr(error)
+      return aText({ saved: true, ...data, frames: `${doc.cols}x${doc.rows} grid of ${doc.frameWidth}x${doc.frameHeight} frames`,
+        sheet_status: sheet.status, warnings: report.warnings, editor_url: EDITOR(sheet.id, data.project_id),
+        next: (sheet.status === 'held' ? 'The sheet itself is still waiting for Kody: he must approve the art before he can approve any animation of it. ' : '') +
+          'Use get_animation to read the document, update_animation to change it, get_animation_preview to see it.' })
+    } catch (e) { return aFail(e) }
+  })
+
+  server.registerTool('get_animation', {
+    title: 'Read an animation',
+    annotations: { readOnlyHint: true },
+    description: 'One animation: its document (the shared draft if there are unsaved changes, else the newest revision, or the revision you ask for), ' +
+      'the numbers you need to save changes (draft_version, head_rev), its revision history and Kody\'s decisions.',
+    inputSchema: z.object({
+      project_id: z.string().optional(),
+      character: z.string().optional(), name: z.string().optional(),
+      rev: z.number().int().min(1).optional().describe('A stored revision instead of the current work'),
+      include_doc: z.boolean().optional().describe('Default true'),
+    }),
+  }, async (a: Doc) => {
+    try {
+      let id = a.project_id
+      if (!id) {
+        if (!a.character || !a.name) throw new Error('Pass project_id, or character and name.')
+        const r = await db.from('studio_anim_projects').select('id').eq('character', a.character).eq('name', a.name).maybeSingle()
+        if (r.error) throw aErr(r.error)
+        if (!r.data) throw new Error(`No animation ${a.character}/${a.name}. Use list_animations.`)
+        id = r.data.id
+      }
+      const p = await project(id)
+      const cur = await docFor(p, a.rev)
+      const [revs, aps] = await Promise.all([
+        db.from('studio_anim_revisions').select('rev, doc_sha256, summary, by_agent, at, restored_from').eq('project_id', p.id).order('rev', { ascending: false }).limit(20),
+        db.from('studio_anim_approvals').select('rev, verdict, note, at').eq('project_id', p.id).order('id', { ascending: false }).limit(20)])
+      if (revs.error) throw aErr(revs.error)
+      return aText({ rule: ANIM_RULE, animation: brief(p), document_from: cur.from, doc: a.include_doc === false ? undefined : cur.doc,
+        revisions: revs.data ?? [], decisions: aps.data ?? [],
+        next: `To change it: update_animation with the whole doc and save "draft" (draft_version ${p.draft_version}) or "version" (base_rev ${p.head_rev}).` })
+    } catch (e) { return aFail(e) }
+  })
+
+  server.registerTool('update_animation', {
+    title: 'Change an animation',
+    description:
+      'Save a changed document. save "draft" updates the shared working draft (what the editor opens; pass draft_version from get_animation). ' +
+      'save "version" makes a new permanent revision (pass base_rev = the newest revision you read). If someone saved first, nothing is written ' +
+      'and you get conflict: read it again with get_animation, merge, and retry. The document is checked first; failures are not saved. ' +
+      'restore_rev makes an old revision the newest again (a new revision; nothing is deleted).',
+    inputSchema: z.object({
+      project_id: z.string(),
+      save: z.enum(['draft', 'version']),
+      doc: DocArg.optional(),
+      draft_version: z.number().int().optional().describe('With save "draft"'),
+      base_rev: z.number().int().optional().describe('With save "version" or restore_rev'),
+      restore_rev: z.number().int().min(1).optional().describe('With save "version" and no doc: bring this revision back as the newest'),
+      summary: z.string().max(500).optional().describe('What changed, for the history'),
+      as: AsAnim,
+    }),
+  }, async (a: Doc) => {
+    try {
+      const p = await project(a.project_id)
+      if (a.restore_rev !== undefined) {
+        if (a.save !== 'version' || a.doc) throw new Error('restore_rev goes with save "version" and no doc.')
+        if (a.base_rev === undefined) throw new Error(`Pass base_rev (the newest revision is ${p.head_rev}).`)
+        const { data, error } = await db.rpc('studio_anim_restore', { p_project_id: p.id, p_rev: a.restore_rev, p_base_rev: a.base_rev, p_as: a.as ?? null })
+        if (error) throw aErr(error)
+        if (data.conflict) return aText({ saved: false, ...data, next: `Someone saved revision ${data.head_rev} after the one you read. Read it again, then retry with base_rev ${data.head_rev}.` })
+        return aText({ saved: true, ...data, next: `Revision ${a.restore_rev} is now revision ${data.rev}.` })
+      }
+      if (!a.doc) throw new Error('Pass doc (the whole document).')
+      const sheet = await sheetOf(p.asset_id)
+      if (sheet.sha256 !== p.source_sha256) throw new Error('The sheet\'s stored checksum changed; this animation cannot be saved.')
+      const doc = normalize(a.doc, sheet)
+      const report = check(doc, sheet)
+      if (!report.ok) return aText({ saved: false, report, next: 'Nothing was saved. Fix the failures and try again.' })
+      if (a.save === 'draft') {
+        if (a.draft_version === undefined) throw new Error(`Pass draft_version (it is ${p.draft_version} now; read get_animation first so you do not overwrite newer work).`)
+        const { data, error } = await db.rpc('studio_anim_autosave', { p_project_id: p.id, p_doc: doc, p_draft_version: a.draft_version, p_as: a.as ?? null })
+        if (error) throw aErr(error)
+        if (data.conflict) return aText({ saved: false, ...data, next: `${data.draft_by ?? 'Someone'} saved the draft after you read it. get_animation, merge your change into the newest doc, and retry with draft_version ${data.draft_version}.` })
+        return aText({ saved: true, ...data, warnings: report.warnings, next: 'Saved to the shared draft (the editor shows it). save "version" makes it a permanent revision.' })
+      }
+      if (a.base_rev === undefined) throw new Error(`Pass base_rev (the newest revision is ${p.head_rev}).`)
+      const { data, error } = await db.rpc('studio_anim_commit', { p_project_id: p.id, p_doc: doc, p_base_rev: a.base_rev, p_summary: a.summary ?? null, p_as: a.as ?? null })
+      if (error) throw aErr(error)
+      if (data.conflict) return aText({ saved: false, ...data, next: `Someone saved revision ${data.head_rev} after the one you read. get_animation, merge, and retry with base_rev ${data.head_rev}.` })
+      return aText({ saved: true, ...data, warnings: report.warnings,
+        next: data.unchanged ? `Same as revision ${data.rev}; no new revision.` : `Saved as revision ${data.rev}. request_animation_review sends it to Kody.` })
+    } catch (e) { return aFail(e) }
+  })
+
+  server.registerTool('validate_animation', {
+    title: 'Check an animation',
+    annotations: { readOnlyHint: true },
+    description:
+      'Run the automated checks on an animation (the current draft, a revision, or a document you pass). failures = wrong for certain (bad grid, ' +
+      'frames or markers that do not exist, points outside the frame, empty frames...). warnings = worth a look but can be intended ' +
+      '(a jump in the alignment for a hop, an attachment gap, art touching the frame edge, a release frame without a ball_release event...). ' +
+      'Changes nothing.',
+    inputSchema: z.object({
+      project_id: z.string().optional(),
+      rev: z.number().int().min(1).optional(),
+      asset_id: z.string().optional().describe('With doc and no project_id: the sheet the document is for'),
+      doc: DocArg.optional(),
+    }),
+  }, async (a: Doc) => {
+    try {
+      let doc: Doc, sheetId: string, from: string
+      if (a.project_id) {
+        const p = await project(a.project_id); sheetId = p.asset_id
+        if (a.doc) { doc = a.doc; from = 'the document you passed' } else { const c = await docFor(p, a.rev); doc = c.doc; from = c.from }
+      } else {
+        if (!a.doc || !a.asset_id) throw new Error('Pass project_id, or doc with asset_id.')
+        doc = a.doc; sheetId = a.asset_id; from = 'the document you passed'
+      }
+      const sheet = await sheetOf(sheetId)
+      let d: Doc
+      try { d = normalize(doc, sheet) } catch (e) { return aText({ checked: from, report: { ok: false, failures: [{ code: 'unreadable', where: 'doc', message: (e as Error).message }], warnings: [] } }) }
+      const px = await pixelsOf(sheet)
+      const report = check(d, sheet, typeof px === 'string' ? null : px)
+      return aText({ checked: from, report, pixel_checks: typeof px === 'string' ? `skipped: ${px}` : 'done (empty frames, art at the frame edge)' })
+    } catch (e) { return aFail(e) }
+  })
+
+  server.registerTool('get_animation_preview', {
+    title: 'See an animation',
+    annotations: { readOnlyHint: true },
+    description:
+      'A picture of one sequence: every playing frame side by side, aligned, with the ground line, pivot, placed points and attachments where the game ' +
+      'would draw them (a released ball keeps flying). The release frame has an orange border. Show it to Kody; the editor link plays it for real.',
+    inputSchema: z.object({
+      project_id: z.string(),
+      rev: z.number().int().min(1).optional(),
+      sequence: z.string().optional().describe('Sequence name (default: the first)'),
+    }),
+  }, async (a: Doc) => {
+    try {
+      const p = await project(a.project_id)
+      const cur = await docFor(p, a.rev)
+      const sheet = await sheetOf(p.asset_id)
+      const doc = normalize(cur.doc, sheet)
+      const px = await pixelsOf(sheet)
+      if (typeof px === 'string') throw new Error(`No preview: ${px}.`)
+      const atts: Record<string, Img> = {}, skipped: string[] = []
+      for (const t of doc.attachments) {
+        if (!t.visible || atts[t.sha256]) continue
+        if (!t.assetId) { skipped.push(`${t.name} (not a Sprite Drop file)`); continue }
+        const ar = await db.from('studio_assets').select('id, sha256, path, mime_type, status').eq('id', t.assetId).maybeSingle()
+        if (!ar.data || ar.data.sha256 !== t.sha256) { skipped.push(`${t.name} (file not found or different checksum)`); continue }
+        if (ar.data.status === 'rejected' || ar.data.status === 'failed') { skipped.push(`${t.name} (${ar.data.status})`); continue }
+        const img = await pixelsOf(ar.data)
+        if (typeof img === 'string') { skipped.push(`${t.name} (${img})`); continue }
+        atts[t.sha256] = img
+      }
+      const strip = previewStrip(doc, a.sequence, px, atts)
+      const png = encodePngLib({ width: strip.width, height: strip.height, data: strip.rgba, channels: 4, depth: 8 })
+      const info = { animation: `${p.character} / ${p.name}`, shows: cur.from, sequence: strip.sequence, frames: strip.frames, release_frame: strip.release,
+        scale: strip.scale, size: `${strip.width}x${strip.height}`, attachments_not_drawn: skipped.length ? skipped : undefined,
+        status: STATUS_WORDS[p.status] ?? p.status, editor_url: EDITOR(p.asset_id, p.id) }
+      return { content: [{ type: 'text' as const, text: JSON.stringify(info, null, 2) }, { type: 'image' as const, data: toBase64(png), mimeType: 'image/png' }] }
+    } catch (e) { return aFail(e) }
+  })
+
+  server.registerTool('request_animation_review', {
+    title: 'Send an animation to Kody',
+    description:
+      'Ask Kody to review the newest revision (it appears at the top of his Art page and his phone gets a notice). If the shared draft has unsaved changes, ' +
+      'pass save_draft_first true to save them as a version first, or the request is refused so Kody never reviews something other than what is stored. ' +
+      ANIM_RULE,
+    inputSchema: z.object({
+      project_id: z.string(),
+      note: z.string().max(1000).optional().describe('What Kody should look at'),
+      save_draft_first: z.boolean().optional(),
+      as: AsAnim,
+    }),
+  }, async (a: Doc) => {
+    try {
+      const p = await project(a.project_id)
+      let rev = p.head_rev
+      if (p.draft) {
+        if (!a.save_draft_first) throw new Error(`The shared draft has changes after revision ${p.head_rev}. Save it as a version (update_animation save "version") or pass save_draft_first true.`)
+        const { data, error } = await db.rpc('studio_anim_commit', { p_project_id: p.id, p_doc: p.draft, p_base_rev: p.head_rev, p_summary: 'Sent for review', p_as: a.as ?? null })
+        if (error) throw aErr(error)
+        if (data.conflict) throw new Error('Someone saved a newer revision while this ran. Read it again with get_animation.')
+        rev = data.rev
+      }
+      const r = await revision(p.id, rev)
+      const sheet = await sheetOf(p.asset_id)
+      const px = await pixelsOf(sheet)
+      const report = check(normalize(r.doc, sheet), sheet, typeof px === 'string' ? null : px)
+      if (!report.ok) throw new Error(`Revision ${rev} has ${report.failures.length} failure(s): ${report.failures.slice(0, 3).map((f) => f.message).join(' ')} Fix them before review.`)
+      const { data, error } = await db.rpc('studio_anim_request_review', { p_project_id: p.id, p_rev: rev, p_note: a.note ?? null, p_as: a.as ?? null })
+      if (error) throw aErr(error)
+      return aText({ ...data, rev, doc_sha256: r.doc_sha256, warnings: report.warnings, review_url: EDITOR(p.asset_id, p.id),
+        next: data.already ? `Kody already approved revision ${rev}.` : `Sent. Give Kody the review_url. You cannot approve it; wait for his decision (get_animation shows it).` +
+          (sheet.status === 'held' ? ' Note: the sprite sheet itself is not approved yet, so he must approve the art first.' : '') })
+    } catch (e) { return aFail(e) }
   })
 }
 
@@ -733,6 +1342,8 @@ export function handlerFor(supabase: Db, userId: string, who?: Who, opts: { reco
 
     // Task Drop: create_task, list_tasks, get_task, post_message (tasks.ts).
     registerTaskTools(server, supabase)
+    // Animation Studio: list/create/get/update/validate_animation, get_animation_preview, request_animation_review (animations.ts).
+    registerAnimationTools(server, supabase)
 
     return server
   })
@@ -747,7 +1358,7 @@ export function handlerFor(supabase: Db, userId: string, who?: Who, opts: { reco
 // OAuth 2.1 server, so every query runs under the owner's row-level security.
 // The server key is used for one thing only: recording pixel proofs (studio_record_proof), see below.
 //
-// Tools: drop_asset, list_assets, get_asset, whoami, and Task Drop's create_task, list_tasks, get_task, post_message
+// Tools: drop_asset, list_assets, get_asset, whoami, Task Drop's task tools, and Animation Studio's list/create/get/update/validate_animation, get_animation_preview, request_animation_review
 
 // Optional lock: set SPRITE_DROP_OWNER_EMAIL in the function's secrets and every other account is refused.
 const OWNER = (Deno.env.get('SPRITE_DROP_OWNER_EMAIL') || '').trim().toLowerCase()

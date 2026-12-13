@@ -3,6 +3,7 @@ import { createMcpHandler, McpServer } from 'npm:@modelcontextprotocol/server@^2
 import { z } from 'npm:zod@^4.3.6'
 import { decode as decodePngLib } from 'npm:fast-png@6.3.0'
 import { registerTaskTools } from './tasks.ts'
+import { registerAnimationTools } from './animations.ts'
 import { decodePng, type Frames, prove, type Proof } from './proof.ts'
 import { assetPath, BUCKET, cleanTaskId, describeFile, dimensions, fromBase64, INLINE_LIMIT, MAX_BYTES, sniff, toBase64 } from './image.ts'
 
@@ -258,6 +259,8 @@ export function handlerFor(supabase: Db, userId: string, who?: Who, opts: { reco
 
     // Task Drop: create_task, list_tasks, get_task, post_message (tasks.ts).
     registerTaskTools(server, supabase)
+    // Animation Studio: list/create/get/update/validate_animation, get_animation_preview, request_animation_review (animations.ts).
+    registerAnimationTools(server, supabase)
 
     return server
   })
