@@ -19,7 +19,7 @@ Everything goes through Task Drop: tasks, messages and Sprite Drop assets. Don't
 
 ## Phase 2: Delegate (when Kody's reply approves)
 1. If Kody asked for changes, revise the plan and ask again (Phase 1, step 2).
-2. Create ONE subtask for ChatGPT, or two only if really needed, with create_task, turn openai_worker (the automatic worker; it never takes pixel_edit or composite jobs).
+2. Create ONE subtask for ChatGPT, or two only if really needed, with create_task, turn openai_worker (the automatic worker). It refuses pixel_edit and composite jobs: do those yourself in code (mechanical edits), or set_turn spitz if they need Kody.
    - Title: `<request title>: <part>`.
    - Brief: start with "Part of studio request <request id>." Then give the exact design question or art spec (art pixel size, scale, palette hex colours, outline, frames and layout), a "Studio notes" section with only the notes lines that matter, and what to send back.
    - Mechanical picture work (resizing, palette swaps, frame layout, transparency cleanup) is Claude's job. Don't ask ChatGPT for it.

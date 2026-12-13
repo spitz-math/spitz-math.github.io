@@ -115,7 +115,7 @@ Edge function secrets: `OPENAI_API_KEY`, `OPENAI_MODEL` (default `gpt-6.2-sol`),
 2. New pictures start held. A held picture cannot be referenced, cited, fetched for a task or marked ready.
 3. Proofs may auto-approve only pixel-preserving derivatives of an approved parent (checked in `proof.ts`).
 4. `pixel_edit` and `composite` jobs never go to the API worker.
-5. The worker never spends past `monthly_limit_usd` / `monthly_image_cap` (checked before each image call). If the settings row cannot be read, the run errors instead of spending.
+5. The worker checks `monthly_limit_usd` / `monthly_image_cap` before each image call and stops once either is reached. This is a soft cap: runs on different tasks can overlap (only one run per task), so the month can overshoot by the calls already in flight, a few cents to about $0.25 each. If the settings row cannot be read, the run errors instead of spending. The OpenAI account's own monthly limit is the hard stop.
 6. Merges, deploys, migrations, Vault and routine changes need Kody's "push it".
 7. A check that could not run is reported as "not run", never as a pass.
 
