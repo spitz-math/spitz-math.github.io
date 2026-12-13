@@ -1,0 +1,55 @@
+/* Unit tests for lib/playtest.js (no browser).  node tools/qa/lib/playtest.test.js   Exit 0 only if all pass. */
+const P = require('./playtest'), fs = require('fs'), os = require('os'), path = require('path');
+let n = 0, bad = 0;
+const t = (name, ok, got) => { n++; if (!ok) { bad++; console.log('FAIL ' + name + (got !== undefined ? '  got ' + JSON.stringify(got) : '')); } else console.log('PASS ' + name); };
+const H40 = 'a'.repeat(40), H64 = 'c'.repeat(64);
+const app = { id: 'burger_blaster', name: 'Burger Blaster' };
+const pin = (o = {}) => ({ commit_sha: H40, build_path: 'games/burger_blaster.html', sha_before: H64, sha_after: H64, runner_sha: H40, adapter_sha256: H64, dirty: null, ...o });
+const cfg = { set: 'mult', viewport: '1366x620', cpu_slowdown: 1, lane: 'quick', seed: null };
+const test = (name, status, checks = [{ ok: true }]) => ({ name, status, checks, shots: [] });
+const res = (tests, coverage = []) => ({ tests, coverage });
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pt-'));
+const prof = (name, body) => { const f = path.join(dir, name + '.md'); fs.writeFileSync(f, body); return P.loadProfile(f); };
+const uni = prof('universal', '---\nprofile_version: 3\n---\n# x\n## Checks\n- `t:baseline` (measured) base\n- `u:fps` (measured) fps\n- `r:look` (review) looks ok?\n## Other\n- `t:ignored` (measured) not in Checks\n');
+const R = (o) => P.buildReport({ app, lane: 'quick', res: o.res, pin: pin(o.pin), profiles: o.profiles || [uni], config: o.config || cfg, crash: o.crash });
+
+t('profile: version, measured and review lines from ## Checks only', uni.version === '3' && uni.measured.map(m => m.id).join() === 't:baseline,u:fps' && uni.review.length === 1, uni);
+let threw = null; try { prof('bad', '# no front matter\n## Checks\n'); } catch (e) { threw = e.message; } t('profile without profile_version is refused', /profile_version/.test(threw || ''));
+threw = null; try { prof('dup', '---\nprofile_version: 1\n---\n## Checks\n- `a` (measured) x\n- `a` (measured) y\n'); } catch (e) { threw = e.message; } t('profile listing an id twice is refused', /twice/.test(threw || ''));
+
+let r = R({ res: res([test('Baseline', 'pass')]) });
+t('a profile check the runner never produced is not_run, and the run is incomplete, not no_failures', r.checks.find(c => c.id === 'u:fps').status === 'not_run' && r.outcome === 'incomplete', r.outcome);
+r = R({ res: res([test('Baseline', 'pass')]), profiles: [prof('p2', '---\nprofile_version: 1\n---\n## Checks\n- `t:baseline` (measured) b\n')] });
+t('every measured check ran and passed = no_failures', r.status === 'completed' && r.outcome === 'no_failures', r);
+r = R({ res: res([]), profiles: [prof('p3', '---\nprofile_version: 1\n---\n## Checks\n')] });
+t('completed with zero checks = invalid, did_not_run', r.status === 'invalid' && r.outcome === 'did_not_run', [r.status, r.outcome]);
+r = R({ res: res([test('Baseline', 'pass', [])]) });
+t('a "pass" test with no checks becomes not_run (it proved nothing)', r.checks.find(c => c.id === 't:baseline').status === 'not_run' && r.outcome === 'did_not_run', r.outcome);
+r = R({ res: res([test('Baseline', 'fail', [{ ok: false, what: 'hp reset', expected: 5, actual: 1 }])]) });
+t('a failing test = failures, and the detail reads like a sentence', r.outcome === 'failures' && /hp reset: expected 5, got 1/.test(r.checks[0].detail), r.checks[0]);
+r = R({ res: res([test('Baseline', 'flaky')]) });
+t('flaky stays flaky, never pass', r.checks[0].status === 'flaky');
+r = R({ res: res([test('Baseline', 'pass')], [{ test: 'Baseline', cap: 'movement', status: 'unsupported', why: 'no movement' }, { test: 'Baseline', cap: 'question', status: 'unimplemented', why: 'none' }]) });
+t('coverage gaps: unsupported stays unsupported, unimplemented becomes not_run', r.checks.find(c => c.id === 'cap:baseline:movement').status === 'unsupported' && r.checks.find(c => c.id === 'cap:baseline:question').status === 'not_run');
+r = R({ res: res([test('Same name', 'pass'), test('Same name', 'fail', [{ ok: false }])]) });
+t('two tests with the same name get unique ids', new Set(r.checks.map(c => c.id)).size === r.checks.length && P.validate(r).length === 0, r.checks.map(c => c.id));
+r = R({ res: null, crash: 'Error: browser failed to start' });
+t('runner crash = errored, did_not_run, reason kept', r.status === 'errored' && r.outcome === 'did_not_run' && /browser failed/.test(r.detail), r);
+r = R({ res: res([test('Baseline', 'pass')]), pin: { dirty: 'uncommitted changes in games/burger_blaster.html' } });
+t('a dirty tree = invalid, did_not_run, even with passes', r.status === 'invalid' && r.outcome === 'did_not_run' && /uncommitted/.test(r.detail));
+r = R({ res: res([test('Baseline', 'pass')]), pin: { expected_sha: 'd'.repeat(64) } });
+t('a build that is not the pinned one = invalid "build changed"', r.status === 'invalid' && /build changed/.test(r.detail));
+r = R({ res: res([test('Baseline', 'pass')]), pin: { sha_after: 'e'.repeat(64) } });
+t('the build changing during the run = invalid', r.status === 'invalid' && /during the run/.test(r.detail));
+r = R({ res: res([test('Baseline', 'pass')]), pin: { runner_sha: 'unknown' } });
+t('a missing pin (runner sha) = invalid, never completed', r.status === 'invalid' && /runner_sha/.test(r.detail), r.detail);
+r = R({ res: res([test('Baseline', 'pass')]), config: { set: 'mult', viewport: '1366x620' } });
+t('config without cpu_slowdown = invalid', r.status === 'invalid' && /cpu_slowdown/.test(r.detail));
+r = R({ res: res([test('Baseline', 'pass')]) });
+t('report pins commit, build path and hash, runner, adapter and both profile versions', r.commit_sha === H40 && r.build_sha256 === H64 && r.adapter_sha256 === H64 && r.profile_version === 'universal@3');
+t('review questions are carried for the reviewer, never as checks', r.review_questions.length === 1 && !r.checks.some(c => c.id === 'r:look'));
+t('outcome matches the database rule', P.outcome('completed', [{ status: 'errored' }, { status: 'pass' }]) === 'failures' && P.outcome('completed', [{ status: 'unsupported' }]) === 'did_not_run'
+  && P.outcome('cancelled', [{ status: 'pass' }]) === 'did_not_run' && P.outcome('completed', [{ status: 'flaky' }]) === 'no_failures');
+t('validate catches an unknown status', P.validate({ ...R({ res: res([test('B', 'pass')]) }), checks: [{ id: 'x', status: 'ok' }] }).includes('unknown check status'));
+fs.rmSync(dir, { recursive: true, force: true });
+console.log(`--- ${bad} failing of ${n}`); process.exit(bad ? 1 : 0);
