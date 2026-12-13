@@ -13,13 +13,12 @@ If this file and production disagree, production wins until someone checks why. 
 | `sprite-drop` | v15 (deployed 2026-12-13 ~21:25 UTC with Animation Studio P4, PR 384; predeploy gate exit 0) | off (MCP OAuth inside) | `studio/sprite-drop/sprite-drop.bundle.ts` (built by `make_bundle.py` from `supabase/functions/sprite-drop/`) | bundle `91e36a0b24f5a3e51ab203d03b78663091754ecfabb712d0c42666af4dea9c90` (v14 was `359fa01e…f7cfd8`, v13 `c82677f0…96dcfb`) |
 | `chatgpt-worker` | v15 | off (checks `x-worker-secret`) | `studio/sprite-drop/supabase/functions/chatgpt-worker/` | index.ts `00daf31df04b47ab5aa6aacdc6481356eb766b3e88c7ab9ef5aa39f540ddf7bc`, models.ts `ee3959d9…098902`, pixel.ts `98ba34c5…67cddb` |
 | `push-notify` | v4 | off | `studio/sprite-drop/supabase/functions/push-notify/index.ts` | `89e1e350f02dc57a98371a4f6e62c6f83d48fdc863408f3e8147642486ac6e22` |
-| `studio-pricing-test` | v4 | off (checks `x-worker-secret`) | NOT in git (private project archive `spitz_dev/phase0_archive/`) | index.ts `2f1289d3…c9497`, pixel.ts `cd301297…f2e07` |
 
 `main` holds the live `sprite-drop` sources since PR 378 (2026-12-13; v15 = PR 384, commit bf913ed). Until Phase 0 PR B merges, `main` holds an
 OLDER `chatgpt-worker` (old turn names); deploying it from `main` would roll production back.
 
-`studio-pricing-test` is a Nov 16 experiment. It calls the OpenAI images API with no spend-cap check.
-Recommended retirement: see section 9 (L1).
+`studio-pricing-test` (Nov 16 experiment, no spend-cap check) was DELETED 2026-12-13 (L1). Its v4 source is in the
+private project archive `spitz_dev/phase0_archive/`.
 
 ### Deploy rules
 1. Never deploy from a branch that is not `main` (exception: an approved hotfix, recorded here the same day).
@@ -63,6 +62,7 @@ Some files were pasted in the SQL Editor (no history row). History timestamps ar
 | 20261121000000_push_names_owner | not in history | pasted |
 | 20261213000000_worker_text_model_gpt62sol | not in history | rate row for gpt-6.2-sol |
 | 20261213200000_animation_projects | 20261213201318 animation_projects | applied with apply_migration |
+| 20261214010000_wake_one_thread_only | wake_one_thread_only | applied 2026-12-13 ~21:20 UTC with apply_migration (L2); drift schema EQUAL after |
 
 Proof that the files equal production (2026-12-13): replaying main + the 20261118 files + the animation
 migration reproduces all 68 live `studio_*`/`void_*` function bodies and 17 triggers (md5 after stripping
@@ -93,16 +93,16 @@ Turn values (since 2026-11-17): `spitz` (Kody), `chatgpt_chat` (Kody's own ChatG
   `studio_wake_claude_now()` POSTs an empty `{}` body to the routine fire endpoint with the Vault token
   `claude_worker_token_one` (a text body gets 403 "project is paused"). Retries via the cron job above.
   Its stored prompt is archived privately (`spitz_dev/phase0_archive/`), not here.
-- **Old routine** `trig_01R3xPcYUranZyW4ba6r11yg`: disabled. `studio_wake_claude_now()` still falls back
-  to it (with Vault `claude_worker_token`) if `claude_worker_token_one` is missing. See L2.
+- **Old routine** `trig_01R3x…` and Vault `claude_worker_token`: DELETED 2026-12-13 (L2). There is no fallback:
+  if `claude_worker_token_one` is missing or empty, no wake is sent (the 3-a-day schedule still runs).
+  The routine reads `studio/playbook.md` from `origin/main` only (L3, 2026-12-13).
 - **Phone alerts**: web push through `push-notify` (VAPID keys in Vault). No live database function mentions ntfy any more (checked 2026-12-13); if Kody still gets ntfy alerts, they come from somewhere this file does not cover yet.
 - **Claude project threads** are never woken by the database. A thread that hands work away schedules its
   own checks (see the repo's CLAUDE.md).
 
 ## 5. Secret names (values never in git)
 
-Vault: `studio_worker_secret`, `claude_worker_token_one` (active), `claude_worker_token` (old, unused unless
-fallback), `vapid_private`, `vapid_public`.
+Vault: `studio_worker_secret`, `claude_worker_token_one` (active), `vapid_private`, `vapid_public`.
 
 Edge function secrets: `OPENAI_API_KEY`, `OPENAI_MODEL` (default `gpt-6.2-sol`), `OPENAI_IMAGE_MODEL`,
 `WORKER_DAILY_CAP`, `WORKER_STEP_BUDGET_MS`, `SPRITE_DROP_OWNER_EMAIL`, plus the platform's
@@ -137,10 +137,9 @@ Edge function secrets: `OPENAI_API_KEY`, `OPENAI_MODEL` (default `gpt-6.2-sol`),
 - `chatgpt-worker` depends on the identity migration (turn `openai_worker`) and the settings/costs tables.
 - The dashboard (repo spitz-dev, dev.spitzmath.com) calls the RPCs directly with the signed-in user.
 
-## 9. Open live cleanups (recommendations only, not done)
+## 9. Live cleanups L1-L3 (DONE 2026-12-13, Kody's pick)
 
-- **L1** retire `studio-pricing-test` (source archived privately first).
-- **L2** remove the old routine fallback from `studio_wake_claude_now()` (migration), then delete the
-  disabled routine `trig_01R3x…` and the Vault secret `claude_worker_token`.
-- **L3** point the active routine's prompt at `studio/playbook.md` on `main` only, after the playbook uses
-  the current turn names.
+- **L1** `studio-pricing-test` deleted (source archived privately).
+- **L2** wake migration applied; disabled routine `trig_01R3x…` and Vault `claude_worker_token` deleted
+  (old prompt archived privately).
+- **L3** active routine reads the playbook from `main` only.

@@ -18,5 +18,7 @@ echo "== rollback of phase 1"; ./run.sh rollback_after.sql seed_history.sql $M/2
 echo "== migration refuses while an API worker run is live"; out=$(./run.sh noop.sql active_run_guard.sql $M/20261118000000_worker_identities.sql 2>&1); grep -q "An API worker run is still active" <<<"$out" && echo "--- refused as expected" || { echo FAIL; ok=1; }
 echo "== phone alerts name the real owner (20261121, on main)"; ./run.sh push_owner_names.sql $B5 $M/20261121000000_push_names_owner.sql | tail -1 || ok=1
 echo "== Animation Studio projects and approvals (20261213200000, on main)"; ./run.sh anim_projects.sql $M/20261118000000_worker_identities.sql $M/20261118010000_typed_tasks_refs_status.sql m1_legacy_seed.sql m1_sessions_stub.sql $M/20261118020000_locked_approvals.sql $M/20261118030000_parents_and_proofs.sql $M/20261213200000_animation_projects.sql | tail -1 || ok=1
+echo "== L2: wakes go only to the one-thread routine (20261214010000, applied)"; ../drift/zero_test.sh l2_wake_one_thread.sql | tail -1 || ok=1
+echo "== rollback of L2 restores today's fallback"; ../drift/zero_test.sh l2_wake_rollback.sql $RB/20261214010000_wake_one_thread_only_rollback.sql | tail -1 || ok=1
 echo "== replay every migration from zero (drift)"; ../drift/replay_zero.sh > /tmp/replay_zero.log 2>&1 || ok=1; tail -3 /tmp/replay_zero.log
 exit $ok
