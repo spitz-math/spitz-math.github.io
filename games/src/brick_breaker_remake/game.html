@@ -337,7 +337,11 @@ function endRun(){ if(S.over) return; S.over=true; S.card=null; S.pick=null; sav
   end.show({ score:S.score, headline:(S.answered>0&&S.correct===0)?'You kept the wall moving! One right pair next run = a new ball.':held?'The wall never got you!':'Crushed '+S.crushes+(S.crushes===1?' time':' times')+'. Hold it back next run!',
     goal:RK.goal({ score:S.score, was:was, streak:999 }),
     stats:[ ['Correct',S.correct+' / '+S.answered], ['Best combo','x'+S.bestCombo], ['Smashes',S.smashes] ], topics:S.topics });
+  brandFix();
   if(held) KIT.confetti(960,300,90,2.6); }
+/* scorecode.js still names the board by the old name: say Brick Breaker Overdrive on this screen */
+function brandFix(){ var el=end.el, n=0; function fix(){ if(!el) return; var w=document.createTreeWalker(el,NodeFilter.SHOW_TEXT), x; while((x=w.nextNode())){ if(x.nodeValue.indexOf('Brick Breaker')>=0&&x.nodeValue.indexOf('Overdrive')<0) x.nodeValue=x.nodeValue.split('Brick Breaker').join('Brick Breaker Overdrive'); } }
+  fix(); var t=setInterval(function(){ fix(); if(++n>8) clearInterval(t); },250); }
 
 /* ======================= INPUT ======================= */
 function bitsFromKeys(){ return ((keys.arrowleft||keys.a)?1:0)|((keys.arrowright||keys.d)?2:0)|(keys[' ']?4:0); }
