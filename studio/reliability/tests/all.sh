@@ -20,5 +20,7 @@ echo "== phone alerts name the real owner (20261121, on main)"; ./run.sh push_ow
 echo "== Animation Studio projects and approvals (20261213200000, on main)"; ./run.sh anim_projects.sql $M/20261118000000_worker_identities.sql $M/20261118010000_typed_tasks_refs_status.sql m1_legacy_seed.sql m1_sessions_stub.sql $M/20261118020000_locked_approvals.sql $M/20261118030000_parents_and_proofs.sql $M/20261213200000_animation_projects.sql | tail -1 || ok=1
 echo "== L2: wakes go only to the one-thread routine (20261214010000, applied)"; ../drift/zero_test.sh l2_wake_one_thread.sql | tail -1 || ok=1
 echo "== rollback of L2 restores today's fallback"; ../drift/zero_test.sh l2_wake_rollback.sql $RB/20261214010000_wake_one_thread_only_rollback.sql | tail -1 || ok=1
+echo "== Playtest Loop P1: runs, never-ran rule, Kody-only decisions (20261214000000, applied)"; ../drift/zero_test.sh playtest_p1.sql | tail -1 || ok=1
+echo "== rollback of Playtest Loop P1"; ../drift/zero_test.sh playtest_p1_rollback.sql $RB/20261214000000_playtest_loop_p1_rollback.sql | tail -1 || ok=1
 echo "== replay every migration from zero (drift)"; ../drift/replay_zero.sh > /tmp/replay_zero.log 2>&1 || ok=1; tail -3 /tmp/replay_zero.log
 exit $ok
