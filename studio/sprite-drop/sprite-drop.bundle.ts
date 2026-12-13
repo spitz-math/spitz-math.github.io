@@ -254,6 +254,7 @@ export function decodePng(bytes: Uint8Array, decode: (b: Uint8Array) => any): Im
 //   cells[]       one per grid cell: points (raw cell pixels) + offset (alignment)
 //   sequences[]   named animations: frames {id, cell, ms, excluded, events[]}, mode, loop + release markers by frame id
 //   attachments[] extra images (ball, helmet...) that follow a point and can leave it on the release frame
+//   sequences[].requiredEvents  events the sequence must have (missing = a failure); ackWarnings[] = "code|where" warnings marked as intended
 
 export const DEFAULT_POINTS: [string, string, string][] = [['left_hand', 'Left hand', '#5DE4A1'], ['right_hand', 'Right hand', '#59CFFF'],
   ['head', 'Head', '#FFE368'], ['left_foot', 'Left foot', '#FF9947'], ['right_foot', 'Right foot', '#FF5E75'],
@@ -267,7 +268,82 @@ const COORDS = 'frame pixels from the top-left; cell points are raw art pixels, 
 export type Doc = Record<string, any>
 export type Sheet = { id: string; sha256: string; width: number; height: number; anim?: { frame_w: number; frame_h: number; frame_ms: number } | null }
 export type Finding = { code: string; where: string; message: string }
-export type Report = { ok: boolean; failures: Finding[]; warnings: Finding[]; summary: string }
+export type Report = { ok: boolean; failures: Finding[]; warnings: Finding[]; acknowledged: Finding[]; summary: string }
+
+/** The numbers behind the judgement-call warnings, in one place so the editor and the tools agree. */
+export const LIMITS = {
+  faintAlpha: 48,        // pixels at or below this alpha count as haze, not body
+  haloShare: 0.2,        // warn when over this share of a frame's pixels is haze
+  strayMin: 3,           // warn when a frame has at least this many tiny separate specks
+  scaleLow: 0.7, scaleHigh: 1.43,          // body size vs the sequence's usual size
+  seqScaleLow: 0.8, seqScaleHigh: 1.25,    // one sequence's usual size vs the others
+  offsetJump: 0.25,      // share of the frame an alignment offset may jump between frames
+  bodyJump: 0.15,        // share of the frame width the body centre may jump sideways between frames
+  attachJump: 0.4,       // share of the frame an attachment may jump between frames
+  footGround: 0.02,      // a foot within this share of the frame height (min 2 px) of the ground counts as planted
+  footSlide: 0.02,       // a planted foot may move this share of the frame width (min 2 px) in a standing move
+  seamFloor: 0.15, seamFactor: 2,          // loop seam: shape change over this AND over 2x the usual frame-to-frame change
+}
+/** Events a sequence is expected to have, from words in its name. Missing ones are warnings; requiredEvents makes them failures. */
+export const EVENT_HINTS: [RegExp, string[]][] = [
+  [/shot|shoot|throw|pass|toss|pitch|release/, ['ball_release']],
+  [/jump|hop|leap/, ['jump_start', 'land']],
+  [/run|walk|jog|sprint/, ['foot_contact']],
+  [/hit|punch|kick|slam|dunk|tackle|smash|attack/, ['impact']],
+]
+const MOVING = /run|walk|jog|sprint|skate|dash|move/
+
+export type CellStats = {
+  empty: boolean; opaque: boolean; edges: string[]; area: number; haze: number; specks: number; hash: number
+  box: { x0: number; y0: number; x1: number; y1: number } | null; cx: number; bottom: number
+}
+/** Pixel facts about one grid cell of the decoded sheet (shared by the checks and the editor). */
+export function cellStats(px: Img, cell: number, cols: number, fw: number, fh: number): CellStats {
+  const ox = (cell % cols) * fw, oy = Math.floor(cell / cols) * fh
+  let clear = false, any = false, area = 0, haze = 0, sx = 0, hash = 2166136261, x0 = fw, y0 = fh, x1 = -1, y1 = -1
+  const solid = new Uint8Array(fw * fh)
+  for (let y = 0; y < fh; y++) for (let x = 0; x < fw; x++) {
+    const v = px.px[(oy + y) * px.w + ox + x]
+    hash = Math.imul(hash ^ v, 16777619) >>> 0
+    if (!v) { clear = true; continue }
+    any = true
+    if ((v & 255) <= LIMITS.faintAlpha) { haze++; continue }
+    solid[y * fw + x] = 1; area++; sx += x
+    if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y
+  }
+  const edges: string[] = []
+  if (x1 >= 0) { if (x0 === 0) edges.push('left'); if (x1 === fw - 1) edges.push('right'); if (y0 === 0) edges.push('top') }
+  // specks: separate solid islands much smaller than the biggest one (8-connected)
+  let specks = 0
+  if (area) {
+    const seen = new Uint8Array(fw * fh), sizes: number[] = [], stack: number[] = []
+    for (let i = 0; i < fw * fh; i++) if (solid[i] && !seen[i]) {
+      let n = 0; seen[i] = 1; stack.push(i)
+      while (stack.length) {
+        const j = stack.pop()!, x = j % fw, y = (j - x) / fw; n++
+        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+          const X = x + dx, Y = y + dy, k = Y * fw + X
+          if (X >= 0 && Y >= 0 && X < fw && Y < fh && solid[k] && !seen[k]) { seen[k] = 1; stack.push(k) }
+        }
+      }
+      sizes.push(n)
+    }
+    const big = Math.max(...sizes)
+    specks = sizes.filter((n) => n < Math.max(6, big * 0.003)).length
+  }
+  return { empty: !any, opaque: !clear, edges, area, haze, specks, hash, box: x1 >= 0 ? { x0, y0, x1, y1 } : null, cx: area ? sx / area : fw / 2, bottom: y1 }
+}
+
+/** How different two aligned frames' shapes are: 0 = same outline, 1 = nothing in common. */
+export function shapeDiff(px: Img, a: { cell: number; off: { x: number; y: number } }, b: { cell: number; off: { x: number; y: number } }, cols: number, fw: number, fh: number): number {
+  const solid = (c: number, x: number, y: number) => x >= 0 && y >= 0 && x < fw && y < fh && (px.px[(Math.floor(c / cols) * fh + y) * px.w + (c % cols) * fw + x] & 255) > LIMITS.faintAlpha
+  let both = 0, either = 0
+  for (let y = 0; y < fh; y++) for (let x = 0; x < fw; x++) {
+    const p = solid(a.cell, x - a.off.x, y - a.off.y), q = solid(b.cell, x - b.off.x, y - b.off.y)
+    if (p || q) { either++; if (p && q) both++ }
+  }
+  return either ? 1 - both / either : 0
+}
 
 const isInt = (n: unknown): n is number => Number.isInteger(n) && Math.abs(n as number) <= 100000
 const slug = (s: unknown) => String(s ?? '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 40)
@@ -311,7 +387,7 @@ export function normalize(d0: Doc, sheet: Sheet): Doc {
     const frames = (Array.isArray(s?.frames) ? s.frames : []).map((f: Doc) => ({ id: typeof f?.id === 'string' ? f.id : uid(), cell: f?.cell, ms: f?.ms ?? 120,
       excluded: !!f?.excluded, events: Array.isArray(f?.events) ? f.events : [] }))
     const at = (k: string, i: string) => typeof s[k] === 'string' ? s[k] : s[k] === null ? null : Number.isInteger(s[i]) && frames[s[i]] ? frames[s[i]].id : null
-    return { id: typeof s?.id === 'string' ? s.id : uid(), name: s?.name, mode: s?.mode ?? 'loop', frames,
+    return { id: typeof s?.id === 'string' ? s.id : uid(), name: s?.name, mode: s?.mode ?? 'loop', frames, requiredEvents: s?.requiredEvents ?? [],
       release: at('release', 'releaseFrame'), loopStart: at('loopStart', 'loopStartFrame'), loopEnd: at('loopEnd', 'loopEndFrame') }
   })
   d.attachments = (Array.isArray(d.attachments) ? d.attachments : []).map((t: Doc) => ({ id: typeof t?.id === 'string' ? t.id : uid(), name: t?.name ?? 'attachment',
@@ -343,13 +419,20 @@ export function attachmentAt(d: Doc, s: Doc, pos: number, t: Doc): { x: number; 
  * can be an intended hop, so warnings never block saving or review.
  * `pixels` (the decoded sheet) is optional; with it, empty and cut-off frames are checked too.
  */
+export const warnKey = (f: Finding) => `${f.code}|${f.where}`
 export function check(d: Doc, sheet: Sheet, pixels?: Img | null): Report {
   const failures: Finding[] = [], warnings: Finding[] = []
   const F = (code: string, where: string, message: string) => failures.push({ code, where, message })
   const W = (code: string, where: string, message: string) => warnings.push({ code, where, message })
-  const done = (): Report => ({ ok: !failures.length, failures, warnings,
-    summary: failures.length ? `${failures.length} failure${failures.length > 1 ? 's' : ''} to fix, ${warnings.length} warning${warnings.length === 1 ? '' : 's'} to look at.`
-      : warnings.length ? `No failures. ${warnings.length} warning${warnings.length > 1 ? 's' : ''} to look at (they can be intended).` : 'No failures and no warnings.' })
+  const done = (): Report => {
+    // warnings a person marked as intended (doc.ackWarnings holds "code|where") move to acknowledged
+    const ack = new Set(Array.isArray(d?.ackWarnings) ? d.ackWarnings.filter((k: unknown) => typeof k === 'string') : [])
+    const open = warnings.filter((x) => !ack.has(warnKey(x))), acknowledged = warnings.filter((x) => ack.has(warnKey(x)))
+    const tail = acknowledged.length ? ` ${acknowledged.length} marked as intended.` : ''
+    return { ok: !failures.length, failures, warnings: open, acknowledged,
+      summary: (failures.length ? `${failures.length} failure${failures.length > 1 ? 's' : ''} to fix, ${open.length} warning${open.length === 1 ? '' : 's'} to look at.`
+        : open.length ? `No failures. ${open.length} warning${open.length > 1 ? 's' : ''} to look at (they can be intended).` : 'No failures and no warnings.') + tail }
+  }
 
   if (!d || typeof d !== 'object') { F('not_a_doc', 'doc', 'Not a JSON object.'); return done() }
   if (d.kind !== 'spitz.animation' || d.version !== 2) F('wrong_kind', 'doc', 'kind must be "spitz.animation" and version 2.')
@@ -384,6 +467,12 @@ export function check(d: Doc, sheet: Sheet, pixels?: Img | null): Report {
   }
   if (d.pivot !== null && !(d.pivot && isInt(d.pivot.x) && isInt(d.pivot.y))) F('bad_pivot', 'pivot', 'pivot is null or whole pixels {x, y}.')
   if (d.groundY !== null && !isInt(d.groundY)) F('bad_ground', 'groundY', 'groundY is null or a whole pixel row.')
+  if (d.ackWarnings !== undefined && !(Array.isArray(d.ackWarnings) && d.ackWarnings.length <= 500 && d.ackWarnings.every((k: unknown) => typeof k === 'string' && k.length <= 300)))
+    F('bad_ack', 'ackWarnings', 'ackWarnings is a list of "code|where" strings (at most 500).')
+  const px = pixels && pixels.w === sheet.width && pixels.h === sheet.height ? pixels : null
+  const statsCache = new Map<number, CellStats>()
+  const stats = (c: number) => { let v = statsCache.get(c); if (!v) { v = cellStats(px!, c, cols, fw, fh); statsCache.set(c, v) } return v }
+  const seqArea: { w: string; median: number }[] = []
   if (d.pivot === null) W('no_pivot', 'pivot', 'No pivot set: a game will not know which point to place on the ground spot.')
   if (d.groundY === null) W('no_ground', 'groundY', 'No ground line set: feet and landings cannot be checked.')
 
@@ -419,6 +508,8 @@ export function check(d: Doc, sheet: Sheet, pixels?: Img | null): Report {
       if (!Array.isArray(f?.events) || !f.events.every((e: unknown) => typeof e === 'string' && slug(e) === e)) F('bad_events', fw2, 'events are names like ball_release.')
       else for (const e of f.events) if (!EVENT_PRESETS.includes(e)) W('custom_event', fw2, `"${e}" is a custom event name (the usual ones: ${EVENT_PRESETS.join(', ')}).`)
     }
+    const req = s?.requiredEvents ?? []
+    if (!Array.isArray(req) || !req.every((e: unknown) => typeof e === 'string' && slug(e) === e)) F('bad_events', `${w} requiredEvents`, 'requiredEvents are names like ball_release.')
     const pos = (id: unknown) => id === null || id === undefined ? -1 : frames.findIndex((f) => f.id === id)
     for (const k of ['release', 'loopStart', 'loopEnd']) if (s[k] !== null && s[k] !== undefined && pos(s[k]) < 0) F('bad_marker', w, `${k} must name a frame id in this sequence (or be null).`)
     if (!frameOk) continue
@@ -429,17 +520,31 @@ export function check(d: Doc, sheet: Sheet, pixels?: Img | null): Report {
     const rel = pos(s.release)
     if (rel >= 0 && frames[rel].excluded) F('release_excluded', w, 'The release frame is excluded, so it never plays.')
     if (rel >= 0 && !frames[rel].events.some((e: string) => /release/.test(e))) W('missing_event', w, `Frame ${rel + 1} is the release frame but has no ball_release (or other *_release) event.`)
+    const has = new Set(play.flatMap((x) => x.f.events))
+    const reqList: string[] = Array.isArray(req) ? req.filter((e: unknown) => typeof e === 'string') : []
+    for (const e of reqList) if (!has.has(e)) F('missing_required_event', w, `This sequence needs a "${e}" event on a playing frame and has none.`)
+    for (const [re, evs] of EVENT_HINTS) if (re.test(s.name)) for (const e of evs)
+      if (!has.has(e) && !reqList.includes(e)) W('missing_event', w, `A "${s.name}" sequence usually has a "${e}" event, and this one has none. Add it to the right frame, or mark this as intended.`)
     const relEvents = frames.flatMap((f, i) => f.events.includes('ball_release') ? [i] : [])
     if (relEvents.length && rel < 0) W('missing_marker', w, `Frame ${relEvents[0] + 1} has ball_release but the sequence has no release frame, so attachments never leave.`)
     if (relEvents.length && rel >= 0 && !relEvents.includes(rel)) W('event_marker_mismatch', w, `ball_release is on frame ${relEvents[0] + 1} but the release frame is ${rel + 1}.`)
 
+    // body centre in aligned pixels: the body_pivot point when placed, else the middle of the solid pixels
+    const bodyX = (f: Doc): number | null => { const p = aligned(d, f, 'body_pivot'); if (p) return p.x; if (!px || stats(f.cell).empty) return null; return stats(f.cell).cx + d.cells[f.cell].offset.x }
     // motion: duplicates, pivot jumps, attachments that blink or jump
     for (let k = 1; k < play.length; k++) {
       const a = play[k - 1], b = play[k]
       if (a.f.cell === b.f.cell) W('duplicate_frame', `${w} frames ${a.i + 1}-${b.i + 1}`, 'The same cell plays twice in a row: a longer ms on one frame does the same.')
+      else if (px && !stats(a.f.cell).empty && stats(a.f.cell).hash === stats(b.f.cell).hash && stats(a.f.cell).area === stats(b.f.cell).area)
+        W('duplicate_frame', `${w} frames ${a.i + 1}-${b.i + 1}`, `Cells ${a.f.cell} and ${b.f.cell} have the same pixels, so the motion stops for a frame.`)
       const oa = d.cells[a.f.cell].offset, ob = d.cells[b.f.cell].offset
-      if (Math.abs(ob.x - oa.x) > fw * 0.25 || Math.abs(ob.y - oa.y) > fh * 0.25)
+      if (Math.abs(ob.x - oa.x) > fw * LIMITS.offsetJump || Math.abs(ob.y - oa.y) > fh * LIMITS.offsetJump)
         W('pivot_jump', `${w} frames ${a.i + 1}-${b.i + 1}`, `The alignment offset jumps by (${ob.x - oa.x}, ${ob.y - oa.y}) px. Fine for a hop; otherwise check the alignment.`)
+      else {
+        const ba = bodyX(a.f), bb = bodyX(b.f)
+        if (ba !== null && bb !== null && Math.abs(bb - ba) > fw * LIMITS.bodyJump)
+          W('body_jump', `${w} frames ${a.i + 1}-${b.i + 1}`, `The body centre jumps ${Math.round(Math.abs(bb - ba))} px sideways. Fine for a dodge or a step; otherwise fix this frame's X offset.`)
+      }
     }
     if ((s.mode === 'loop' || s.mode === 'pingpong') && play.length > 2 && play[0].f.cell === play[play.length - 1].f.cell && s.mode === 'loop')
       W('loop_repeat', w, 'The loop starts and ends on the same cell, so that pose shows twice each lap.')
@@ -452,28 +557,92 @@ export function check(d: Doc, sheet: Sheet, pixels?: Img | null): Report {
       else if (missing.length) W('attachment_gap', tag, `"${t.point}" is missing on frame${missing.length > 1 ? 's' : ''} ${missing.slice(0, 12).join(', ')}: the attachment holds its last spot there.`)
       for (let k = 1; k < before.length; k++) {
         const p = attachmentAt(d, s, before[k - 1].i, t), q = attachmentAt(d, s, before[k].i, t)
-        if (p && q && Math.hypot(q.x - p.x, q.y - p.y) > Math.max(fw, fh) * 0.4)
+        if (p && q && Math.hypot(q.x - p.x, q.y - p.y) > Math.max(fw, fh) * LIMITS.attachJump)
           W('attachment_jump', `${tag} frames ${before[k - 1].i + 1}-${before[k].i + 1}`, `It jumps ${Math.round(Math.hypot(q.x - p.x, q.y - p.y))} px between frames.`)
       }
       if (t.leaveOnRelease && rel < 0) W('never_released', tag, 'Set to leave on release, but this sequence has no release frame.')
       if (t.leaveOnRelease && rel >= 0 && !t.launch.vx && !t.launch.vy && !t.launch.g) W('no_launch', tag, 'It leaves on release with no launch speed, so it hangs in the air.')
     }
 
-    // pixels: frames that show nothing, art touching the frame edge (possibly cut off)
-    if (pixels && pixels.w === sheet.width && pixels.h === sheet.height) {
-      const seen = new Set<number>()
-      for (const { f, i } of play) {
-        if (seen.has(f.cell)) continue; seen.add(f.cell)
-        const cx = (f.cell % cols) * fw, cy = Math.floor(f.cell / cols) * fh
-        let any = false, l = false, r = false, t = false, b = false
-        for (let y = 0; y < fh; y++) for (let x = 0; x < fw; x++) if (pixels.px[(cy + y) * pixels.w + cx + x]) {
-          any = true; if (x === 0) l = true; if (x === fw - 1) r = true; if (y === 0) t = true; if (y === fh - 1) b = true
+    // feet: a planted foot should stay put in a standing move, and move back evenly in a run or walk cycle
+    if (d.groundY !== null && isInt(d.groundY)) {
+      const tolY = Math.max(2, fh * LIMITS.footGround), tolX = Math.max(2, fw * LIMITS.footSlide), moving = MOVING.test(s.name)
+      for (const foot of ['left_foot', 'right_foot']) {
+        if (!types.has(foot)) continue
+        const steps: { i: number; j: number; dx: number }[] = []
+        for (let k = 1; k < play.length; k++) {
+          const p = aligned(d, play[k - 1].f, foot), q = aligned(d, play[k].f, foot)
+          if (p && q && Math.abs(p.y - d.groundY) <= tolY && Math.abs(q.y - d.groundY) <= tolY) steps.push({ i: play[k - 1].i, j: play[k].i, dx: q.x - p.x })
         }
-        if (!any) F('empty_frame', `${w} frame ${i + 1}`, `Cell ${f.cell} is completely transparent.`)
-        else if (l || r || t) W('cropped', `${w} frame ${i + 1}`, `Cell ${f.cell}'s art touches the ${[l && 'left', r && 'right', t && 'top'].filter(Boolean).join(' and ')} edge: a hand, foot or hair may be cut off.`)
-        void b // feet on the bottom edge are normal
+        if (!moving) {
+          for (const st of steps) if (Math.abs(st.dx) > tolX)
+            W('foot_slide', `${w} frames ${st.i + 1}-${st.j + 1}`, `The ${foot.replace('_', ' ')} is on the ground in both frames but slides ${Math.abs(st.dx)} px. Fine if the character is meant to shuffle.`)
+        } else if (steps.length >= 2) {
+          const sorted = steps.map((x) => x.dx).sort((p, q) => p - q), m = sorted[sorted.length >> 1]
+          for (const st of steps) if ((Math.sign(st.dx) !== Math.sign(m) && Math.abs(st.dx) > tolX) || Math.abs(st.dx - m) > Math.max(tolX * 1.5, Math.abs(m) * 0.6))
+            W('foot_slide', `${w} frames ${st.i + 1}-${st.j + 1}`, `The planted ${foot.replace('_', ' ')} moves ${st.dx} px here but about ${m} px on the other steps, so it skates.`)
+        }
       }
     }
+
+    // pixels: frames that show nothing or have no background removed, cut-off art, haze and specks, size changes
+    if (px) {
+      const seen = new Set<number>(), areas: number[] = []
+      for (const { f, i } of play) {
+        if (seen.has(f.cell)) continue; seen.add(f.cell)
+        const st = stats(f.cell), where = `${w} frame ${i + 1}`
+        if (st.empty) { F('empty_frame', where, `Cell ${f.cell} is completely transparent.`); continue }
+        if (st.opaque) F('no_transparency', where, `Cell ${f.cell} has no transparent pixels at all: the background was not removed.`)
+        else if (st.edges.length) W('cropped', where, `Cell ${f.cell}'s art touches the ${st.edges.join(' and ')} edge: a hand, foot or hair may be cut off.`)
+        if (!st.opaque && st.haze > (st.area + st.haze) * LIMITS.haloShare)
+          W('soft_halo', where, `${Math.round(100 * st.haze / (st.area + st.haze))}% of cell ${f.cell}'s pixels are nearly see-through: likely a halo or haze left from the background.`)
+        if (st.specks >= LIMITS.strayMin) W('stray_pixels', where, `Cell ${f.cell} has ${st.specks} tiny separate specks away from the body (leftover background?).`)
+        if (st.area) areas.push(st.area)
+      }
+      if (areas.length >= 2) {
+        const med = [...areas].sort((p, q) => p - q)[areas.length >> 1]
+        seqArea.push({ w, median: med })
+        const flagged = new Set<number>()
+        for (const { f, i } of play) {
+          const st = stats(f.cell); if (!st.area || flagged.has(f.cell)) continue
+          const r = st.area / med
+          if (r < LIMITS.scaleLow || r > LIMITS.scaleHigh) {
+            flagged.add(f.cell)
+            W('scale_change', `${w} frame ${i + 1}`, `The character in cell ${f.cell} is ${r > 1 ? 'about ' + Math.round((r - 1) * 100) + '% bigger' : 'about ' + Math.round((1 - r) * 100) + '% smaller'} than in the sequence's other frames. Fine for a crouch or a stretch; otherwise it was drawn at a different size.`)
+          }
+        }
+      }
+    }
+
+    // the loop seam: the jump from the last frame back to the first should look like any other step
+    const loopIdx = play.filter((x) => (ls < 0 || x.i >= ls) && (le < 0 || x.i <= le))
+    if ((s.mode === 'loop' || ls >= 0 || le >= 0) && s.mode !== 'pingpong' && s.mode !== 'once' && loopIdx.length >= 3) {
+      const last = loopIdx[loopIdx.length - 1], first = loopIdx[0], seam = `${w} frames ${last.i + 1}→${first.i + 1}`
+      const reasons: string[] = []
+      const oa = d.cells[last.f.cell].offset, ob = d.cells[first.f.cell].offset
+      if (Math.abs(ob.x - oa.x) > fw * LIMITS.offsetJump || Math.abs(ob.y - oa.y) > fh * LIMITS.offsetJump) reasons.push(`the alignment offset jumps (${ob.x - oa.x}, ${ob.y - oa.y}) px`)
+      const ba = bodyX(last.f), bb = bodyX(first.f)
+      if (!reasons.length && ba !== null && bb !== null && Math.abs(bb - ba) > fw * LIMITS.bodyJump) reasons.push(`the body jumps ${Math.round(Math.abs(bb - ba))} px sideways`)
+      for (const t of atts) {
+        if (!types.has(t?.point) || (t.leaveOnRelease && rel >= 0)) continue
+        const p = attachmentAt(d, s, last.i, t), q = attachmentAt(d, s, first.i, t)
+        if (p && q && Math.hypot(q.x - p.x, q.y - p.y) > Math.max(fw, fh) * LIMITS.attachJump) reasons.push(`${t.name ?? 'the attachment'} jumps ${Math.round(Math.hypot(q.x - p.x, q.y - p.y))} px`)
+      }
+      if (px && !stats(last.f.cell).empty && !stats(first.f.cell).empty) {
+        const fr = (x: Doc) => ({ cell: x.f.cell, off: d.cells[x.f.cell].offset })
+        const steps: number[] = []
+        for (let k = 1; k < loopIdx.length; k++) if (!stats(loopIdx[k - 1].f.cell).empty && !stats(loopIdx[k].f.cell).empty) steps.push(shapeDiff(px, fr(loopIdx[k - 1]), fr(loopIdx[k]), cols, fw, fh))
+        const usual = steps.length ? [...steps].sort((p, q) => p - q)[steps.length >> 1] : 0
+        const sd = shapeDiff(px, fr(last), fr(first), cols, fw, fh)
+        if (sd > LIMITS.seamFloor && sd > usual * LIMITS.seamFactor) reasons.push(`the pose changes ${Math.round(sd * 100)}% (other steps change about ${Math.round(usual * 100)}%)`)
+      }
+      if (reasons.length) W('loop_seam', seam, `When the loop wraps from the last frame to the first, ${reasons.join(', and ')}. It will hitch every lap.`)
+    }
+  }
+  if (seqArea.length >= 2) {
+    const med = seqArea.map((x) => x.median).sort((p, q) => p - q)[seqArea.length >> 1]
+    for (const x of seqArea) { const r = x.median / med
+      if (r < LIMITS.seqScaleLow || r > LIMITS.seqScaleHigh) W('scale_between_sequences', x.w, `The character is drawn about ${Math.round(Math.abs(r - 1) * 100)}% ${r > 1 ? 'bigger' : 'smaller'} here than in the other sequences.`) }
   }
   return done()
 }
@@ -982,10 +1151,13 @@ export function registerAnimationTools(server: any, db: AnimDb) {
     title: 'Check an animation',
     annotations: { readOnlyHint: true },
     description:
-      'Run the automated checks on an animation (the current draft, a revision, or a document you pass). failures = wrong for certain (bad grid, ' +
-      'frames or markers that do not exist, points outside the frame, empty frames...). warnings = worth a look but can be intended ' +
-      '(a jump in the alignment for a hop, an attachment gap, art touching the frame edge, a release frame without a ball_release event...). ' +
-      'Changes nothing.',
+      'Run the automated checks on an animation (the current draft, a revision, or a document you pass). failures = wrong for certain and block ' +
+      'review (bad grid or frame size, frames or markers that do not exist, points outside the frame, empty frames, a frame with no transparent ' +
+      'pixels, an event listed in a sequence\'s requiredEvents that no frame has). warnings = worth a look but can be intended: art cut off at the ' +
+      'frame edge, halo or stray specks, the character drawn bigger or smaller (scale_change, scale_between_sequences), alignment or body jumps ' +
+      '(pivot_jump, body_jump), a planted foot sliding (foot_slide, needs groundY + foot points), attachment gaps or jumps, a hitch where a loop ' +
+      'wraps (loop_seam), duplicate frames, events a sequence name implies (jump -> jump_start + land, shot -> ball_release, run -> foot_contact). ' +
+      'A warning someone marked as intended (doc.ackWarnings: "code|where") is listed under acknowledged. Changes nothing.',
     inputSchema: z.object({
       project_id: z.string().optional(),
       rev: z.number().int().min(1).optional(),
@@ -1004,10 +1176,10 @@ export function registerAnimationTools(server: any, db: AnimDb) {
       }
       const sheet = await sheetOf(sheetId)
       let d: Doc
-      try { d = normalize(doc, sheet) } catch (e) { return aText({ checked: from, report: { ok: false, failures: [{ code: 'unreadable', where: 'doc', message: (e as Error).message }], warnings: [] } }) }
+      try { d = normalize(doc, sheet) } catch (e) { return aText({ checked: from, report: { ok: false, failures: [{ code: 'unreadable', where: 'doc', message: (e as Error).message }], warnings: [], acknowledged: [] } }) }
       const px = await pixelsOf(sheet)
       const report = check(d, sheet, typeof px === 'string' ? null : px)
-      return aText({ checked: from, report, pixel_checks: typeof px === 'string' ? `skipped: ${px}` : 'done (empty frames, art at the frame edge)' })
+      return aText({ checked: from, report, pixel_checks: typeof px === 'string' ? `skipped: ${px}` : 'done (empty, opaque and cut-off frames, haze, specks, size changes, loop seam shape)' })
     } catch (e) { return aFail(e) }
   })
 
