@@ -174,3 +174,8 @@ Go-live steps: GO_LIVE.md. Gameplay check adapter draft: qa_adapter_jump_man.js.
   jumps); a lost Waystone gives +1 heart and the next one 20 ledges up; Double Jump first, Wall Kick second; end screen leads with zone +
   metres and Climbed / Moves / Summit lanterns (or Waystones) / Correct, accuracy and points on a small line; routine pop-ups 400 px above the
   climber (big ones 300), routine ones wait while a rock warning is up. tests/v49.js (window.__G49). v48's pixel test is timing-flaky (1 in 2).
+- v50 ChatGPT retest polish (2026-12-13), V50 part + build.py swaps: end screen fits every set at 1366x620 (topics one compact line each in
+  3 columns, score 112 px, "Time!" hidden under the climb headline, .tight50 hides topics if Play again would still fall off); big pop-ups
+  pinned at screen y 330 (o.pin, re-anchored to cam each frame); the lost-Waystone heart needs 1 right; "Waystones visited"; next move NEXT
+  in cyan; under 100 m the end headline is LET'S GET CLIMBING / FIRST STEPS / NICE START; no questions = "—". questions.js mult explain:
+  answer and tip split by ". <br>". tests/v50.js. Note: run_tests.sh needs port 8765 free (v28/v35 open localhost:8765/sjm.html).

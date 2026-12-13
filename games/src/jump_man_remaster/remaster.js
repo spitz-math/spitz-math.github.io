@@ -1409,3 +1409,41 @@ popStep=function(){ var t=now(); if(!popQ.length||S.way||S.offer||t<popNext) ret
   cx.font='400 '+(o.big?84:54)+'px '+DF; var hw=Math.ceil(cx.measureText(o.txt).width/2)+24;
   pops.push({x:Math.max(hw,Math.min(W-hw,P.x)),h:P.h+(o.big?POP_UP_BIG:POP_UP),t0:t,txt:o.txt,lab:o.lab,col:o.col,big:o.big}); popNext=t+(o.big?1300:850); };
 window.__G49={ moves:function(){ return MOVES.map(function(m){ return m.id; }); }, slow:function(){ return {t:slowT,help:slowHelp,top0:slowTop0}; }, tune:function(o){ if('win' in o) SLOW_WIN=o.win; if('gain' in o) SLOW_GAIN=o.gain; } };
+//@@ V50
+/* ================= v50 (Kody's ChatGPT retest of v49, 2026-12-13, rated 8.8): one polish pass.
+   1 END SCREEN FITS: on the sets with 5 topics (systems, Shift, parabolas...) the Play again button fell below a 1366x620 screen.
+     Topic tiles are now one compact line each in 3 columns, the score is a bit smaller, "Time!" is dropped when the climb headline
+     shows (the fog tip still shows), and if the box still runs past the bottom the topic list is hidden so Play again always shows.
+   2 HELP STAYS ON SCREEN: big pop-ups (hints, warnings, STEP BACK, FOG HIT) are pinned to a spot on the screen instead of the tower,
+     so they no longer scroll off when the camera moves. Small score pops still ride the tower.
+   3 a lost Waystone gives the +1 heart only with at least 1 right (0 right still brings the next Waystone sooner).
+   4 (build.py) side panel says "Waystones visited" (a lost one counted as "cleared"); the next move to learn shows in cyan with NEXT.
+   5 a run that barely climbed says "LET'S GET CLIMBING!" (0 m), "FIRST STEPS!" (under 25 m) or "NICE START!" (under 100 m), and
+     a run with no questions shows "—" for accuracy and Correct instead of 0%. */
+/* 1 + 5 */
+(function(){ var st=document.createElement('style'); st.id='jmr-v50'; st.textContent=[
+  '#jm-end .jm-final{ font-size:112px !important; margin-top:2px !important; }',
+  '#jm-end .jm-topics{ grid-template-columns:repeat(3,1fr) !important; gap:4px 28px !important; margin:6px 0 10px !important; }',
+  '#jm-end .jm-topics .jm-stat{ display:flex !important; justify-content:space-between; align-items:baseline; gap:12px; padding:0 !important; border:0 !important; box-shadow:none !important; background:none !important; }',
+  '#jm-end .jm-topics .jm-stat .l{ font:700 21px/1.25 Inter, sans-serif !important; letter-spacing:0 !important; text-transform:none !important; color:#A9C2EE !important; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; text-align:left; }',
+  '#jm-end .jm-topics .jm-stat .v{ font:800 22px/1.25 Inter, sans-serif !important; color:#FFFFFF !important; white-space:nowrap; }',
+  '#jm-end.tight50 .jm-topics{ display:none !important; }',
+  '#jm-end.tight50 #jmr-endpts{ margin-bottom:2px; }'
+].join('\n'); document.head.appendChild(st); })();
+function fit50(){ var e=$('jm-end'); if(!e||e.hidden) return; var bx=e.querySelector('.jm-box'), ag=$('jm-again'); if(!bx||!ag) return;
+  e.classList.remove('tight50'); var lim=e.getBoundingClientRect().bottom-4; if(ag.getBoundingClientRect().bottom>lim||bx.getBoundingClientRect().bottom>lim+4) e.classList.add('tight50'); }
+var end49b=end49; end49=function(){ end49b();
+  var m=Math.floor(Math.max(0,S.top||0)/20), a=+S.answered||0, z=$('jmr-endzone');
+  if(z&&m<100){ z.firstChild.textContent=m<=0?"LET'S GET CLIMBING!":m<25?'FIRST STEPS!':'NICE START!'; z.lastChild.textContent=(m>0?m+' m climbed · ':'')+'Next: reach '+ZONES[1].name+' at '+ZONES[1].m+' m'; }
+  if(!a){ var t=$('jm-endstats').querySelectorAll('.jm-stat .v'); if(t[3]) t[3].textContent='—'; var pl=$('jmr-endpts'); if(pl) pl.textContent=pl.textContent.replace(/^Accuracy 0%/,'Accuracy —'); }
+  var w=$('jmr-endwhy'); if(w) w.style.display=(!S.fogOut&&w.textContent==='Time!')?'none':'';
+  fit50(); [300,1200,2600,4500].forEach(function(ms){ setTimeout(fit50,ms); }); };
+addEventListener('resize',function(){ fit50(); });
+/* 2 */
+var POP_PIN_Y=330;
+var update50=update; update=function(dt){ update50(dt); for(var i=0;i<pops.length;i++){ var o=pops[i]; if(o.pin) o.h=cam+640-o.py; } };
+var popStep49=popStep; popStep=function(){ var n=pops.length; popStep49(); if(pops.length>n){ var o=pops[pops.length-1]; if(o.big){ o.pin=true; o.py=POP_PIN_Y; o.h=cam+640-o.py; } } };
+/* 3 */
+var closeWay50=closeWay; closeWay=function(){ var w=S.way, r=w?w.got:0, h0=S.hearts; closeWay50.apply(this,arguments);
+  if(w&&!S.way&&!S.over&&r===0&&S.hearts>h0){ S.hearts=h0; if(S.offer){ S.offer[2]=0; showOffer(); } save(); hud(); } };
+window.__G50={ fit:fit50, pinY:function(){ return POP_PIN_Y; } };

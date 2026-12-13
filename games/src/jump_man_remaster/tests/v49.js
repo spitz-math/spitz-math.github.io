@@ -38,7 +38,7 @@ const ok=(c,m,v)=>{ if(!c) fails++; console.log(c?'  ok':'  FAIL',m,v===undefine
  for(let k=0;k<3;k++){ if(!(await p.evaluate(()=>!!__G.state().way))) break; await p.waitForTimeout(450); const w=await p.evaluate(()=>__G.state().q.choices.findIndex(c=>!c.ok)); await p.keyboard.press(String(w+1)); await p.waitForTimeout(2200); await p.keyboard.press('Enter'); await p.waitForTimeout(200); }
  await p.waitForFunction(()=>!!__G.state().offer,null,{timeout:4000});
  const miss=await p.evaluate(()=>({h:__G.state().hearts, next:__G.state().nextWay, txt:document.getElementById('jmr-offer').textContent}));
- ok(miss.h===2&&miss.next===at+20&&/\+1 heart/.test(miss.txt)&&/sooner/.test(miss.txt),'lost Waystone: +1 heart, next Waystone 20 ledges up',{at,...miss});
+ ok(miss.h===1&&miss.next===at+20&&!/\+1 heart/.test(miss.txt)&&/sooner/.test(miss.txt),'lost Waystone with 0 right: no heart (v50), next Waystone 20 ledges up',{at,...miss});
  if(SH) await p.screenshot({path:SH+'/v49_missed_card.png'});
  await p.waitForTimeout(900); await p.keyboard.press('Enter'); await p.waitForTimeout(300);
  // slow-climb help
