@@ -54,8 +54,21 @@ function makeMult(PFX){
     var cand=(special||Math.random()<0.5)? [[a+b,addWhy]].concat(near) : near.concat([[a+b,addWhy]]), skip=(a===0||b===0)? addWhy : 'Skip-count by '+Math.max(a,b)+', '+Math.min(a,b)+' times.';
     cand=cand.concat([[ans+10,skip],[ans-10,skip],[ans+2,skip],[ans-2,skip],[ans+1,skip],[ans-1,skip]]);
     var ch=[C(''+ans,ans)].concat(spread(ans,cand).map(function(c){ return C(''+c[0],c[0],c[1]); }));
-    return { topic:topic, prompt:eq(fact(a,b)+' = ?'), data:{a:a,b:b}, choices:ch, explain:eq(fact(a,b)+' = <span class="c-ans">'+ans+'</span>'),
+    return { topic:topic, prompt:eq(fact(a,b)+' = ?'), data:{a:a,b:b}, choices:ch, explain:eq(fact(a,b)+' = <span class="c-ans">'+ans+'</span>')+' '+tip(a,b),
       check:function(v){ var t=0; for(var i=0;i<a;i++) t+=b; return v===t; } }; }                      /* repeated addition, separate from a*b */
+  /* 2026-12-13 (ChatGPT playtest: "Answer: 66 · 11 × 6 = 66" gives no way to work it out next time): one short strategy per fact */
+  function tip(a,b){ var has=function(k){ return a===k||b===k; }, oth=function(k){ return a===k?b:a; }, n, t=a*b;
+    if(has(0)) return 'Anything times 0 is 0.';
+    if(has(1)) return 'Anything times 1 stays the same.';
+    if(has(10)){ n=oth(10); return 'Times 10: put a 0 on the end of '+n+'.'; }
+    if(has(2)){ n=oth(2); return 'Double it: '+n+' + '+n+' = '+t+'.'; }
+    if(has(11)){ n=oth(11); return n<=9?'Times 11: '+n+' × 10 = '+(n*10)+', plus one more '+n+' = '+t+'.':n+' × 10 = '+(n*10)+', plus one more '+n+' = '+t+'.'; }
+    if(has(5)){ n=oth(5); return 'Times 5 is half of times 10: half of '+(n*10)+' is '+t+'.'; }
+    if(has(9)){ n=oth(9); return n+' × 10 = '+(n*10)+', take away one '+n+': '+t+'.'; }
+    if(has(4)){ n=oth(4); return 'Double, then double again: '+n+' → '+(2*n)+' → '+t+'.'; }
+    if(has(12)){ n=oth(12); return n+' × 10 = '+(n*10)+', plus '+n+' × 2 = '+(n*2)+': '+t+'.'; }
+    if(has(3)){ n=oth(3); return 'Double '+n+' is '+(2*n)+', plus one more '+n+' = '+t+'.'; }
+    var k=Math.min(a,b), m=Math.max(a,b); return m+' × 5 = '+(m*5)+', plus '+m+' × '+(k-5)+' = '+(m*(k-5))+': '+t+'.'; }   /* 6-8 times 6-8: break off a 5 */
   var GEN={}; Object.keys(GROUPS).forEach(function(t){ GEN[t]=function(){ return mulQ(t); }; });
   var BAG=['Facts 0–3','Facts 4–6','Facts 4–6','Facts 7–9','Facts 7–9','Facts 7–9','Facts 10–12','Facts 10–12'];
   function build(type){ for(var tries=0;tries<400;tries++){ var q=GEN[type](); if(!q||q.choices.length!==4) continue;
@@ -1920,7 +1933,7 @@ function makeSys(PFX){
       return { topic:'Standard form first', prompt:'Rewrite in y = mx + b. Which system do you get? '+eq(stdStr(L.A,L.B,L.C))+' and '+eq(e2), data:{m:m1,b:b1},
         check:function(v){ return !!v&&v.m!==undefined&&v.m*L.B===-L.A&&v.b*L.B===L.C; },
         choices:fill([T(sysPair(right,e2),{m:m1,b:b1})],cand),
-        explain:'Slide: '+eq((L.B===1?'':num(L.B))+'y = '+num(-L.A)+'x'+sgn(L.C))+'. Slice by '+num(L.B)+': <span class="c-ans">'+right+'</span>.' }; }
+        explain:L.B===1?'Slide: <span class="c-ans">'+right+'</span>. It is already solved for y, so there is nothing to slice.':'Slide: '+eq(num(L.B)+'y = '+num(-L.A)+'x'+sgn(L.C))+'. Slice by '+num(L.B)+': <span class="c-ans">'+right+'</span>.' }; }   /* 2026-12-13: no "slice by 1" step (ChatGPT playtest) */
     /* how many solutions, with standard form in the mix */
     var kind=pick(['one','one','none','inf']), Q, e2b, mQ=m1, bQ=b1;
     if(kind==='one'){ mQ= Math.random()<0.5&&L.A/L.B!==m1&&L.A%L.B===0? L.A/L.B : nz(-3,3); if(mQ===m1) return null; bQ=ri(-6,6); e2b=siW(mQ,bQ); Q=stdLine(mQ,bQ,1); }
@@ -1955,13 +1968,13 @@ function makeSys(PFX){
       var x=S.v[0], y=S.v[1], cnt=x+' + '+y+' = '+n, mon=lin(p,x,q,y,t);
       var right=T(sysPair(cnt,mon),{c:[1,1,n],m:[p,q,t]});
       var cand=[T(sysPair(cnt,lin(q,x,p,y,t)),{c:[1,1,n],m:[q,p,t]},'Match each '+(S.money?'price':'point value')+' to its letter: '+x+' is '+S.name[0]+', so it gets '+(S.money?'$':'')+p+'.'),
-        T(sysPair(x+' + '+y+' = '+t,lin(p,x,q,y,n)),{c:[1,1,t],m:[p,q,n]},'The totals are mixed up. '+x+' + '+y+' counts '+(S.money?'items':'baskets')+': '+n+'. The '+(S.money?'money':'points')+' add to '+t+'.'),
+        T(sysPair(x+' + '+y+' = '+t,lin(p,x,q,y,n)),{c:[1,1,t],m:[p,q,n]},'The totals are mixed up. '+x+' + '+y+' counts '+(S.money?'items':'baskets')+': '+n+'. The '+(S.money?'money adds':'points add')+' up to '+t+'.'),
         T(sysPair(cnt,lin(p,x,q,y,n)),{c:[1,1,n],m:[p,q,n]},'Both equations can’t equal '+n+'. The '+(S.money?'money':'points')+' equation equals '+t+'.'),
         T(sysPair(x+' + '+y+' = '+t,lin(p,x,q,y,t)),{c:[1,1,t],m:[p,q,t]},x+' + '+y+' counts how many: '+n+', not '+t+'.')];
       return { topic:'Write the system', prompt:S.say(n,t,p,q)+' Let '+x+' = '+S.name[0]+' and '+y+' = '+S.name[1]+'. Which system fits?', data:{n:n,t:t},
         check:function(v){ return !!v&&!!v.c&&v.c[2]===A+Bn&&v.m[0]===p&&v.m[1]===q&&v.m[2]===p*A+q*Bn; },
         choices:fill([right],cand),
-        explain:'One equation counts how many: '+eq(cnt)+'. The other adds up the '+(S.money?'money':'points')+': '+eq(mon)+'. <span class="c-ans">Answer: '+A+' '+S.name[0]+', '+Bn+' '+S.name[1]+'</span>.' }; }
+        explain:'One equation counts how many: '+eq(cnt)+'. The other adds up the '+(S.money?'money':'points')+': <span class="c-ans">'+eq(mon)+'</span>.' }; }   /* 2026-12-13: the question asks for the system, so no "Answer: 9 shirts, 16 hats" */
     var Pn=pick(PLAN), r=Pn.make(), r1=r[0][0], f1=r[0][1], r2=r[1][0], f2=r[1][1]; if(r1===r2||f1===f2||r1===f1||r2===f2) return null;
     var good=T(sysPair(siW(r1,f1),siW(r2,f2)),{a:[r1,f1],b:[r2,f2]});
     var cand2=[T(sysPair(siW(f1,r1),siW(f2,r2)),{a:[f1,r1],b:[f2,r2]},'The cost per '+Pn.per+' multiplies x. The one-time fee is b.'),
