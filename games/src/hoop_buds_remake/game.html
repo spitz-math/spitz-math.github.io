@@ -733,7 +733,7 @@ addEventListener('resize',function(){ setTimeout(fitGL,50); });
 /* the players: painted pose sheets (ChatGPT, approved on spitz.dev; hero sheet 0c964b87). art/hero.webp = 8 poses cut from the sheet,
    marker green uniform with magenta trim, recoloured per team here. Each player is a flat picture that always faces the camera
    (the camera never spins), flipped when running left. Until it loads, code players stand in. */
-var ART={ hero:{ src:'art/hero.webp', fr:[[0,0,212,300],[214,0,271,275],[487,0,268,289],[757,0,274,278],[1033,0,191,358],[1226,0,269,307],[1497,0,223,366],[1722,0,347,230]], k:2.35/300 } };
+var ART={ hero:{ src:'art/hero.webp', fr:[[0,0,212,300],[214,0,271,275],[487,0,268,289],[757,0,274,278],[1033,0,191,358],[1226,0,269,307],[1497,0,223,366],[1722,0,347,230]], k:2.35/300, ax:[0.486,0.529,0.477,0.421,0.507,0.554,0.526,0.452] } };
 var POSE={ ready:0, runA:1, runB:2, drib:3, shoot:4, dunk:5, block:6, down:7 };
 function loadArt(){ if(GX.artLoading) return; GX.artLoading=true; var im=new Image();
   im.onload=function(){ GX.art={ img:im, sets:{} }; GX.who=''; }; im.onerror=function(){ console.warn('players fall back to code shapes'); }; im.src=ART.hero.src; }
@@ -754,12 +754,16 @@ function artBaller(g,jersey,trim,scale){ var T3=GX.T; if(!GX.planeGeo){ GX.plane
   Object.assign(g.userData,{ art:true, spr:m, set:set, blob:blob, dir:1, pose:-1, run:0, scale:scale||1 }); }
 /* pick the painted pose from what the body is doing */
 function artPose(g,d,s,dt,hold,dk,now){ var u=g.userData, sp=Math.hypot(d.vx||0,d.vz||0), air=d.j>0.05, f=Math.sin(GX.facing[s]);
-  if(Math.abs(f)>0.3) u.dir=f>0?1:-1;
-  var pose=d.rag>0?POSE.down:dk?POSE.dunk:(air||d.a===3)?(s===hold?POSE.shoot:POSE.block):d.a===2?POSE.drib:sp>0.8?(u.run=(u.run+dt*sp*0.95)%2, u.run<1?POSE.runA:POSE.runB):s===hold?POSE.drib:POSE.ready;
+  /* face where he is running (sideways speed), else where the body faces; flip only after it holds for 0.2 s so he never twitches */
+  var wantDir=Math.abs(d.vx||0)>1.2?(d.vx>0?1:-1):Math.abs(f)>0.5?(f>0?1:-1):u.dir;
+  if(wantDir!==u.dir){ u.flipT=(u.flipT||0)+dt; if(u.flipT>0.2||d.rag>0||air){ u.dir=wantDir; u.flipT=0; } } else u.flipT=0;
+  var pose=d.rag>0?POSE.down:dk?POSE.dunk:(air||d.a===3)?(s===hold?POSE.shoot:POSE.block):d.a===2?POSE.drib:sp>0.8?(u.run=(u.run+dt*Math.min(sp,7)*0.42)%2, u.run<1?POSE.runA:POSE.runB):s===hold?POSE.drib:POSE.ready;
   var fr=ART.hero.fr[pose], k=ART.hero.k*u.scale, m=u.spr; if(pose!==u.pose){ m.material=u.set[pose]; u.pose=pose; }
   var bob=(pose===POSE.runA||pose===POSE.runB)&&!REDUCE?Math.abs(Math.sin(u.run*Math.PI))*0.07:0;
-  m.position.set(d.x,d.j+bob,d.z+0.05); m.quaternion.copy(GX.camera.quaternion);
+  m.position.set(d.x,d.j+bob,d.z+0.05); m.quaternion.copy(GX.camera.quaternion); if(!GX.camR) GX.camR=new GX.T.Vector3(); GX.camR.set(1,0,0).applyQuaternion(GX.camera.quaternion);
   m.scale.set(fr[2]*k*u.dir,fr[3]*k,1);
+  /* line every pose up on his chest, not the picture's edge, so swapping poses never jumps sideways */
+  var off=(0.5-ART.hero.ax[pose])*fr[2]*k*u.dir; m.position.x+=off*GX.camR.x; m.position.z+=off*GX.camR.z;
   u.blob.scale.set(1+(pose===POSE.down?0.6:0),0.55,1); u.blob.position.y=0.015-d.j/g.scale.y; }
 /* render size = the stage's size on screen (capped), and lower when the computer is slow */
 function fitGL(){ if(!GX) return; var r=$('stage').getBoundingClientRect(), sc=Math.max(0.3,r.width/1920), dpr=Math.min(window.devicePixelRatio||1,1.5);
