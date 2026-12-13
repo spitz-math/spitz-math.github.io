@@ -1,4 +1,4 @@
--- spitz.dev Playtest Loop P1 (2026-12-13, NOT applied): data for the first playtest pilot.
+-- spitz.dev Playtest Loop P1 (2026-12-13; APPLIED ~21:55 UTC with apply_migration, Kody "Push it"): data for the first playtest pilot.
 -- Spec: https://claude.ai/artifact/G7b7Kx2PKsUS9fMGSsuPWS ("Build identity", "Measurements vs opinions", "Safety").
 --   * tasks get job_type 'playtest'. A playtest task is run by Claude (worker or thread), never by the OpenAI worker
 --     or Kody's ChatGPT chat: they only review evidence in their own text subtask.
