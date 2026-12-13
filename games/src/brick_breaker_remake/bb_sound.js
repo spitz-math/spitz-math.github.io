@@ -114,7 +114,7 @@ var BS_KIT = {
     for (var k = 0; k < 4; k++) bsTone(o, { at: k * .16, f0: N[k], dur: k == 3 ? .6 : .2, vol: .9, d: k == 3 ? .2 : .07, h: [1, .3, .1] }); return bsDone(bsEcho(o, .14, .22), this.lv, 1.1); } }
 };
 var BS_JINGLE = { levelup: 1, evolve: 1, overdrive: 1, go: 1, over: 1 };   /* rare moments, up to 1.6 s; everything else is a short sound, up to 0.6 s */
-var BS_GAIN = .2;   /* 12-13 Kody: effects "way too loud" next to the music; was .32 (effects -25 LUFS vs music -33) */
+var BS_GAIN = .1;   /* 12-13 Kody twice: effects too loud; .32 -> .2 -> .1 (effects about -35 LUFS, music -30) */
 var BS_BUFS = null, BS_AB = {}, BS_ACX = null, bsLastJ = null;
 function bsBuild() { if (BS_BUFS) return BS_BUFS; BS_SEED = 11; var B = {}; for (var k in BS_KIT) B[k] = BS_KIT[k].mk(); BS_BUFS = B; return B; }
 function bsPlay(ac, name, vol) { if (!ac || !BS_KIT[name]) return false; if (BS_ACX !== ac) { BS_ACX = ac; BS_AB = {}; } var B = bsBuild();
