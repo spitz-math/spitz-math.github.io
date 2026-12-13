@@ -2,7 +2,7 @@
    (the kit's own adapter already proves the title, HUD, question card, pick, pause and end screen).
    This one checks Brick Breaker's own rules: Space launches, arrows move the paddle, a timed Space at the paddle is a Smash,
    mashing Space locks Smash, the wall pushes down on a clock, reaching the red line is a crush (combo + points lost, play goes on),
-   cards (level-ups when the bar fills): 2 right = pick 1 of 3 balls, saved by the spare = pick 1 of 2, 0 right = wall +3 and a short paddle,
+   cards (level-ups when the bar fills): 2 right = pick 1 of 3 balls, saved by the spare = pick 1 of 2, 0 right = wall +2 and a short paddle,
    a reload lands back in the run, and the math rule holds over whole runs.
    Real input throughout: keys move, launch, Smash, answer and pick. Hooks only set the scene (ball position, wall rows, tune) and read state. */
 const { sleep } = require('../lib/harness');
@@ -71,8 +71,8 @@ const A = {
       await pg.context().close();
     } },
     { name: 'a held ball launches by itself after a few seconds (idle never freezes the run)', async run(r) {
-      const pg = await r.page('chromebook'); await A.open(pg); await A.start(pg); await sleep(3200);
-      r.check('the ball is in play after 3 s with no keys', false, (await snap(pg)).held);
+      const pg = await r.page('chromebook'); await A.open(pg); await A.start(pg); await sleep(2300);
+      r.check('the ball is in play 2.3 s after Start with no keys (it serves itself at 1.5 s)', false, (await snap(pg)).held);
       await pg.context().close();
     } },
     { name: 'Smash: Space just before the ball meets the paddle; mashing locks it', async run(r) {
@@ -90,13 +90,13 @@ const A = {
       const a = await snap(pg); await sleep(1800); const b = await snap(pg); r.check('a new row arrived', true, b.rows > a.rows);
       await pg.evaluate(() => { const S = __G.state(); S.score = 5000; S.g.chain = 45; S.g.combo = 3; for (let i = 0; i < 30; i++) S.g.rows.push(JSON.parse(JSON.stringify(S.g.rows[0]))); });
       const c = await waitFor(pg, s => s.crushes > 0, 3000);
-      r.check('reaching the red line counts a crush', 1, c.crushes);
+      r.check('reaching the red line counts a crush (the test stacks 30 rows, so it may crush more than once)', true, c.crushes >= 1);
       r.check('the crush costs the combo: x1 and stuck there for a while', true, c.combo === 1 && (await pg.evaluate(() => __G.state().g.dazeT)) > 0);
       await r.shot(pg, 'crush');
       await sleep(600); r.check('play goes on after a crush', true, A.playable(await snap(pg)));
       await pg.context().close();
     } },
-    { name: 'level-up cards: 2 right = pick 1 of 3; saved by the spare = 1 of 2; 0 right = wall +3 and a short paddle', async run(r) {
+    { name: 'level-up cards: 2 right = pick 1 of 3; saved by the spare = 1 of 2; 0 right = wall +2 and a short paddle', async run(r) {
       const pg = await r.page('chromebook'); await A.open(pg); await A.start(pg); await pg.keyboard.press('Space');
       await pg.evaluate(() => { __G.state().g.nextCard = 0.05; __G.state().g.lastCard = -99; }); const a = await snap(pg); await playCard(pg, 'RR');
       const p1 = await waitFor(pg, s => s.pickOpen, 3000);
@@ -109,7 +109,7 @@ const A = {
       r.check('saved by the spare opens a pick with 2 upgrades', JSON.stringify([true, 2]), JSON.stringify([s1.pickOpen, s1.nOpts]));
       await sleep(450); await pg.keyboard.press('Digit1'); await waitFor(pg, s => !s.pickOpen, 3000);
       await pg.evaluate(() => { __G.state().g.nextCard = 0.05; __G.state().g.lastCard = -99; }); const w0 = await snap(pg); await playCard(pg, 'WW'); await sleep(500); const w = await snap(pg);
-      r.check('two wrong: no pick, wall +3 rows, short paddle, the ball waits on the paddle', JSON.stringify([false, true, true, true]), JSON.stringify([w.pickOpen, w.rows >= w0.rows + 3, w.shortT > 0, w.held]));
+      r.check('two wrong: no pick, wall +2 rows, short paddle, the ball waits on the paddle', JSON.stringify([false, true, true, true]), JSON.stringify([w.pickOpen, w.rows >= w0.rows + 2, w.shortT > 0, w.held]));
       await r.shot(pg, 'after_ww');
       await pg.context().close();
     } },

@@ -61,15 +61,17 @@ function nextQuestion(){ if(QS) return QS.next();
 var T=SpitzDev.tune('main',{
   secs:     {v:300, min:60, max:420, step:10, label:'Run length (s)', group:'Run'},
   cardEvery:{v:45,  min:9,  max:90,  step:1,  label:'Level up at least every (s)', group:'Run'},
-  xpBricks: {v:110, min:20, max:400, step:5,  label:'Bricks to fill the Level Up bar', group:'Run'},
+  xpBricks: {v:130, min:20, max:400, step:5,  label:'Bricks to fill the Level Up bar', group:'Run'},
   xpGrow:   {v:0.12,min:0,  max:0.5, step:0.01,label:'Bar grows per level (x)', group:'Run'},
+  maxCards: {v:10,  min:4,  max:20,  step:1,  label:'Most level-ups in a run', group:'Run'},
+  shortSecs:{v:6,   min:0,  max:12,  step:1,  label:'Short paddle after 0 right (s)', group:'Wall'},
   minGap:   {v:18,  min:3,  max:40,  step:1,  label:'Shortest gap between level-ups (s)', group:'Run'},
   push0:    {v:4.8, min:3,  max:14,  step:0.25,label:'Wall push, start (s)', group:'Wall'},
   push1:    {v:2.9, min:2,  max:10,  step:0.1, label:'Wall push, minute 4 (s)', group:'Wall'},
   startRows:{v:8,   min:3,  max:16,  step:1,  label:'Starting rows', group:'Wall'},
   crushPts: {v:0,min:0, max:4000,step:100,label:'Points lost to a crush', group:'Wall'},
   winRows:  {v:0,   min:0,  max:5,   step:1,  label:'Rows a 2-right card clears', group:'Wall'},
-  stingRows:{v:3,   min:0,  max:4,   step:1,  label:'Rows a 0-right card adds', group:'Wall'},
+  stingRows:{v:2,   min:0,  max:4,   step:1,  label:'Rows a 0-right card adds', group:'Wall'},
   crushDaze:{v:12,   min:0,  max:15,  step:1,  label:'Combo stuck at x1 after a crush (s)', group:'Wall'},
   crushRows:{v:4,   min:1,  max:6,   step:1,  label:'Rows cleared by a crush', group:'Wall'},
   odSecs:   {v:60,  min:0,  max:120, step:5,  label:'Overdrive length (s)', group:'Wall'},
@@ -81,8 +83,8 @@ var T=SpitzDev.tune('main',{
   pierce:   {v:2,   min:0,  max:6,   step:1,  label:'Smash punches through', group:'Smash'},
   paddleW:  {v:170, min:100,max:260, step:5,  label:'Paddle width', group:'Paddle'},
   paddleV:  {v:950,min:600,max:1800,step:25, label:'Paddle speed', group:'Paddle'},
-  chainStep:{v:20,  min:4,  max:30,  step:1,  label:'Bricks per combo step', group:'Score'},
-  dockSecs:{v:1.2, min:0.3, max:4, step:0.1, label:'Squad ball back on the paddle after (s)', group:'Squad'},
+  chainStep:{v:15,  min:4,  max:30,  step:1,  label:'Bricks per combo step', group:'Score'},
+  dockSecs:{v:3,   min:0.3, max:8, step:0.1, label:'Fallen squad ball flies again after (s), or press Space', group:'Squad'},
   smashChain:{v:5,  min:0,  max:15,  step:1,  label:'Combo bricks a Smash adds', group:'Score'},
   whiffChain:{v:4, min:0,  max:15,  step:1,  label:'Combo bricks lost to a missed Smash', group:'Score'},
   heightPts:{v:40,   min:0,  max:30,  step:1,  label:'Height bonus per row (every 5 s)', group:'Score'}
@@ -130,7 +132,7 @@ function initSim(seed){ S.g={ seed:seed||((Date.now()%2147483000)+1), t:0, left:
   wideT:0, shortT:0, fireT:0, laserT:0, beams:[], caps:[], netT:0, net:0, up:{}, dock:[], frostT:0, crushed:0 };
   for(var i=0;i<T.startRows;i++) S.g.rows.push(newRow()); serve(); }
 function serve(all){ var g=S.g; if(all){ g.balls.forEach(function(b){ if(b.k&&!b.mini) dockK(b.k,0); }); g.balls=[]; } else g.balls=g.balls.filter(function(b){ return b.k; });
-  g.balls.unshift({x:g.px,y:PADY-BR-2,vx:0,vy:0,held:1,pierce:0,hot:0,megaFly:0,sp:0,k:''}); g.serveT=2.5; }
+  g.balls.unshift({x:g.px,y:PADY-BR-2,vx:0,vy:0,held:1,pierce:0,hot:0,megaFly:0,sp:0,k:''}); g.serveT=1.5; }
 function dockK(k,t){ var g=S.g; if(!g.dock.some(function(d){ return d.k===k; })) g.dock.push({k:k,t:t}); }
 function speedNow(){ return Math.min(980,T.ball0+T.ballRamp*S.g.t/60); }
 function launch(b,ang){ var sp=speedNow(); b.held=0; b.vx=Math.sin(ang)*sp; b.vy=-Math.cos(ang)*sp; b.sp=sp; }
@@ -173,7 +175,8 @@ function step(dt){ if(!S||!S.started||S.over||!S.g) return;
   /* Space: launch a held ball, or arm a Smash (a press that meets no paddle hit in time locks Smash) */
   var pressed=SP&&!g.prevSp; g.prevSp=SP?1:0;
   var held=g.balls.some(function(b){ return b.held; });
-  if(pressed){ if(held) launchAll(); else if(g.lock<=0){ g.press=g.t; } }
+  var ready=g.dock.some(function(d){ return d.t<=T.dockSecs-0.4&&g.up[d.k]; });
+  if(pressed){ if(held) launchAll(); else if(ready){ g.dock.forEach(function(d){ if(d.t<=T.dockSecs-0.4) d.t=0; }); undock(false); } else if(g.lock<=0){ g.press=g.t; } }
   if(g.press>0&&g.t-g.press>(T.smashWin+(g.up.sweet?0.08:0))){ g.press=-9; g.lock=T.smashLock; S.whiffs++; g.chain=Math.max(0,g.chain-T.whiffChain); g.combo=Math.min(5,1+Math.floor(g.chain/T.chainStep)); fx('whiff'); }
   if(held){ g.serveT-=dt; g.balls.forEach(function(b){ if(b.held){ b.x=g.px; b.y=PADY-BR-2; } }); if(g.serveT<=0) launchAll(); }
   /* wall push */
@@ -188,7 +191,7 @@ function step(dt){ if(!S||!S.started||S.over||!S.g) return;
   var lost=g.balls.filter(function(b){ return !b.k&&b.y>BY+BH+20; });
   if(lost.length){ g.balls=g.balls.filter(function(b){ return b.k||b.y<=BY+BH+20; });
     if(!g.balls.some(function(b){ return !b.k; })){ if(g.up.net&&g.netT<=0){ g.netT=25; var nb=lost[0]; nb.y=PADY+40; nb.vy=-Math.abs(nb.vy||500); g.balls.push(nb); fx('net'); }
-      else { S.misses++; g.chain=0; g.combo=1; fx('miss'); pushRow(); serve(); } } }
+      else { S.misses++; g.chain=Math.max(0,(g.combo-2)*T.chainStep); g.combo=Math.min(5,1+Math.floor(g.chain/T.chainStep)); fx('miss'); pushRow(); serve(); save(); } } }
   if(g.netT>0) g.netT=Math.max(0,g.netT-dt);
   /* lasers */
   if(g.up.laser){ g.laserT-=dt; if(g.laserT<=0&&!held){ g.laserT=g.up.laser>1?0.6:1.0; g.beams.push({x:g.px-pw/2+12,y:PADY},{x:g.px+pw/2-12,y:PADY}); fx('laser'); } }
@@ -196,11 +199,11 @@ function step(dt){ if(!S||!S.started||S.over||!S.g) return;
   /* capsules */
   g.caps=g.caps.filter(function(c){ c.y+=260*dt; if(c.y>PADY-10&&c.y<PADY+30&&Math.abs(c.x-g.px)<paddleW()/2+16){ capsule(c.k); return false; } return c.y<BY+BH; });
   /* crush: the wall reached the red line */
-  var br=bottomRow(); if(br>=0&&rowY(br)+BRH>=DANGER){ S.crushes++; g.chain=0; g.combo=1; g.lostPts=Math.min(S.score,T.crushPts); S.score-=g.lostPts; g.dazeT=T.crushDaze; var n=T.crushRows; for(i=0;i<n;i++){ var bi=bottomRow(); if(bi<0) break; g.rows.splice(bi,1); } trimRows(); fx('crush'); }
+  var br=bottomRow(); if(br>=0&&rowY(br)+BRH>=DANGER){ S.crushes++; g.chain=0; g.combo=1; g.lostPts=Math.min(S.score,T.crushPts); S.score-=g.lostPts; g.dazeT=T.crushDaze; var n=T.crushRows; for(i=0;i<n;i++){ var bi=bottomRow(); if(bi<0) break; g.rows.splice(bi,1); } trimRows(); fx('crush'); save(); }
   /* height bonus: keep the wall high */
   g.heightT-=dt; if(g.heightT<=0){ g.heightT=5; br=bottomRow(); var gap=br<0?18:Math.floor((DANGER-(rowY(br)+BRH))/BRH); if(gap>4&&T.heightPts){ var hb=pts((gap-4)*T.heightPts); S.score+=hb; fx('height',{p:hb}); } }
   if(g.left<=0){ endRun(); return; }
-  g.nextCard-=dt; if(xpNow()>=1&&g.t-g.lastCard>=T.minGap&&!held){ g.lvlT=T.lvlSecs||0.9; fx('levelup'); } }
+  g.nextCard-=dt; if(S.cards<T.maxCards&&xpNow()>=1&&g.t-g.lastCard>=T.minGap&&!held){ g.lvlT=T.lvlSecs||0.9; fx('levelup'); } }
 function xpNow(){ var g=S.g; return Math.min(1,g.bxp+Math.max(0,1-g.nextCard/T.cardEvery)); }
 function cellAt(x,y){ var g=S.g; for(var ri=0;ri<g.rows.length;ri++){ var yy=rowY(ri); if(y<yy||y>=yy+BRH) continue; var row=g.rows[ri]; var ci=Math.floor((x-BX-row.off)/BRW); if(ci>=0&&ci<COLS&&row.b[ci]) return [ri,ci]; } return null; }
 function moveBall(b,dt){ var g=S.g;
@@ -266,7 +269,9 @@ function upOptions(n){ var g=S.g, out=[], seed=g.seed+S.cards*7919;
   while(out.length<n) out.push({id:'push'});
   return out.map(function(o){ if(o.id==='push') return UP[0];
     if(o.evo){ var K=KINDS[o.evo.k]; return {id:o.id, name:'EVOLVE: '+K.name, desc:KINDS[o.evo.a].name+' + '+KINDS[o.evo.b].name+' fuse. '+K.desc[0], icon:K.icon, rgb:K.rgb}; }
-    var K2=KINDS[o.id]; return {id:o.id, name:K2.name+(o.lv>1?' Lv '+o.lv:''), desc:K2.desc[o.lv-1]+(o.lv===1&&slots()>=3?' (last free slot)':''), icon:K2.icon, rgb:K2.rgb}; }); }
+    var K2=KINDS[o.id], ev=EVO.filter(function(e){ return e.a===o.id||e.b===o.id; })[0], mate=ev?(ev.a===o.id?ev.b:ev.a):null;
+    var pair=ev?' Pairs with '+KINDS[mate].name+(g.up[mate]?' (you have it!)':'')+' = '+KINDS[ev.k].name+'.':'';
+    return {id:o.id, name:K2.name+(o.lv>1?' Lv '+o.lv:''), desc:K2.desc[o.lv-1]+pair+(o.lv===1&&slots()>=3?' Last free slot.':''), icon:K2.icon, rgb:K2.rgb}; }); }
 function dropRows(n){ var g=S.g; for(var i=0;i<n;i++){ var bi=bottomRow(); if(bi<0) break; g.rows.splice(bi,1); } trimRows(); if(n>0) fx('pushback',{n:n}); }
 function applyUp(id){ var g=S.g; if(id==='push'){ dropRows(3); return; }
   if(id.indexOf('evo:')===0){ var k=id.slice(4), e=EVO.filter(function(x){ return x.k===k; })[0]; delete g.up[e.a]; delete g.up[e.b];
@@ -302,7 +307,7 @@ function steer(b,dt){ var g=S.g, k=b.k; if(k!=='magnet'&&k!=='phantom'||b.vy>0&&
   if(tx==null) return; var sp=Math.hypot(b.vx,b.vy), want=Math.atan2(tx-b.x,-(ty-b.y)), now=Math.atan2(b.vx,-b.vy), turn=(lv*0.9)*dt, dlt=want-now;
   while(dlt>Math.PI) dlt-=2*Math.PI; while(dlt<-Math.PI) dlt+=2*Math.PI; now+=Math.max(-turn,Math.min(turn,dlt)); b.vx=Math.sin(now)*sp; b.vy=-Math.cos(now)*sp; }
 
-function sting(){ var g=S.g; for(var i=0;i<T.stingRows;i++) pushRow(); g.shortT=8; fx('sting'); }
+function sting(){ var g=S.g; for(var i=0;i<T.stingRows;i++) pushRow(); g.shortT=T.shortSecs; fx('sting'); }
 function afterCard(r){ RES.push(r); S.cards++; var g=S.g; g.offer=null;
   if(r.right>=2){ g.offer=r.spare?1:2; dropRows(r.spare?Math.max(0,T.winRows-1):T.winRows); } else if(r.right===0) sting();   /* 2 right = 1 of 3, saved by the spare = 1 of 2, 1 right = nothing, 0 = sting */
   serve(true); }
@@ -319,9 +324,9 @@ var card=RK.card({ fast:!!(QS&&QS.set==='mult')||!QS, kinds:{
 var pick=RK.pick({ title:'Ball squad', options:function(){ return upOptions(S.g&&S.g.offer===1?2:3).map(function(u){ var col=u.rgb?'rgb('+u.rgb+')':'#00F0FF'; return { id:u.id, name:u.name, desc:u.desc, icon:'<b style="display:inline-grid;place-items:center;width:84px;height:84px;border-radius:50%;border:5px solid '+col+';box-shadow:0 0 22px '+col+',inset 0 0 18px '+col+';font:400 46px/1 Russo One,Inter;color:#fff">'+u.icon+'</b>' }; }); },
   onPick:function(id){ applyUp(id); fx('pick',{id:id}); }, done:function(){ S.g.offer=null; save(); } });
 function openCard(){ save(); if(window.__BOT&&__BOT.card){ __BOT.card(); return; } card.open('wall'); }
-var end=RK.end({ name:NAME, logo:LOGO, onAgain:function(){ S=fresh(S.name); save(); toTitle(); } });
+var end=RK.end({ name:NAME, logo:LOGO, gameId:'brick_breaker', onAgain:function(){ S=fresh(S.name); save(); toTitle(); } });
 RK.ask({ when:function(){ return S&&S.started&&!S.over; }, onYes:function(){ S=fresh(S.name); save(); toTitle(); } });
-RK.pause({ when:function(){ return S&&S.started&&!S.over; }, controls:CONTROLS, stats:function(){ return [['Score',S.score],['Crushed',S.crushes],['Best combo','x'+S.bestCombo]]; }, onPause:function(){ keys={}; liveBits=0; } });
+RK.pause({ when:function(){ return S&&S.started&&!S.over&&!card.isOpen()&&!S.pick&&!(S.g&&S.g.lvlT>0); }, controls:CONTROLS, stats:function(){ return [['Score',S.score],['Crushed',S.crushes],['Best combo','x'+S.bestCombo]]; }, onPause:function(){ keys={}; liveBits=0; } });
 RK.idle({ after:6, text:'Move! Keep the ball alive', when:function(){ return S&&S.started&&!S.over&&!window.__BOT&&!window.__AUTO; } });
 
 function begin(){ bestAtStart=RK.best.get(); RK.fx.reset(); sparks=[]; shards=[]; SpitzDev.reset(); }
@@ -329,9 +334,9 @@ function toTitle(){ hud.show(false); card.close(); pick.close(); RK.fx.clear(); 
 function play(fromStart){ title.hide(); end.hide(); hud.show(true); if(!fromStart){ begin(); if(!card.resume()) pick.resume(); } }
 function endRun(){ if(S.over) return; S.over=true; S.card=null; S.pick=null; save(); hud.show(false); card.close(); pick.close(); RK.fx.clear();
   var was=RK.best.keep(S.score), held=S.crushes===0;
-  end.show({ score:S.score, headline:held?'The wall never got you!':'Crushed '+S.crushes+(S.crushes===1?' time':' times')+'. Hold it back next run!',
+  end.show({ score:S.score, headline:(S.answered>0&&S.correct===0)?'You kept the wall moving! One right pair next run = a new ball.':held?'The wall never got you!':'Crushed '+S.crushes+(S.crushes===1?' time':' times')+'. Hold it back next run!',
     goal:RK.goal({ score:S.score, was:was, streak:999 }),
-    stats:[ ['Correct',S.correct+' / '+S.answered], ['Best combo','x'+S.bestCombo], ['Smashes',S.smashes] ], topics:S.topics, code:'' });
+    stats:[ ['Correct',S.correct+' / '+S.answered], ['Best combo','x'+S.bestCombo], ['Smashes',S.smashes] ], topics:S.topics });
   if(held) KIT.confetti(960,300,90,2.6); }
 
 /* ======================= INPUT ======================= */
@@ -358,7 +363,7 @@ function fx(kind,o){ o=o||{}; if(window.__BOT&&__BOT.fast) return;
   else if(kind==='miss'){ RK.fx.pop(S.g.px,PADY-80,'Missed! Wall +1','bad'); RK.snd('wrong'); }
   else if(kind==='overdrive'){ RK.fx.banner('OVERDRIVE!','double points, faster wall',{ms:1600}); }
   else if(kind==='height') RK.fx.pop(BX+BW+300,520,'+'+o.p+' wall held','good',{merge:false});
-  else if(kind==='sting'){ RK.fx.banner('Wall +'+T.stingRows+', short paddle','8 seconds',{kind:'bad',ms:1200}); }
+  else if(kind==='sting'){ RK.fx.banner('Wall +'+T.stingRows+', short paddle',T.shortSecs+' seconds',{kind:'bad',ms:1200}); }
   else if(kind==='pushback'){ RK.fx.banner('Wall pushed back!',o.n?o.n+' rows':'',{kind:'good',ms:1000}); }
   else if(kind==='capsule'){ RK.fx.pop(S.g.px,PADY-70,o.k==='split'?'Split!':o.k==='wide'?'Wide!':'Fire!','gold'); RK.snd('right'); }
   else if(kind==='net'){ RK.fx.pop(S.g.px,PADY+40,'Net save!','good'); }
@@ -383,8 +388,10 @@ function drawSquad(c,g){ var ks=Object.keys(g.up).filter(function(k){ return KIN
     c.fillStyle='#fff'; c.font='30px "Russo One"'; c.fillText(K.name,x+56,yy-8);
     if(!K.evo){ for(var p=0;p<3;p++){ c.fillStyle=p<lv?'rgb('+K.rgb+')':'rgba(255,255,255,0.18)'; c.fillRect(x+58+p*30,yy+16,24,8); } }
     else { c.fillStyle='rgb('+K.rgb+')'; c.font='22px "Russo One"'; c.fillText('EVOLVED',x+58,yy+22); } });
-  var ev=EVO.filter(function(e){ return g.up[e.a]&&g.up[e.b]; })[0];
-  if(ev){ c.font='24px Inter, sans-serif'; c.fillStyle='#FFE600'; c.fillText((g.up[ev.a]>=2&&g.up[ev.b]>=2)?'Ready to evolve at the next card!':KINDS[ev.a].name+' + '+KINDS[ev.b].name+' evolve at Lv 2',x,y+ks.length*72+4); }
+  var ev=EVO.filter(function(e){ return g.up[e.a]&&g.up[e.b]; })[0], half=EVO.filter(function(e){ return (g.up[e.a]||g.up[e.b])&&!(g.up[e.a]&&g.up[e.b]); })[0], line='';
+  if(ev) line=(g.up[ev.a]>=2&&g.up[ev.b]>=2)?'Ready to evolve at the next level-up!':KINDS[ev.a].name+' + '+KINDS[ev.b].name+': both Lv 2 = '+KINDS[ev.k].name;
+  else if(half){ var have=g.up[half.a]?half.a:half.b, need=have===half.a?half.b:half.a; line='Find '+KINDS[need].name+' to make '+KINDS[half.k].name+'!'; }
+  if(line){ c.font='24px Inter, sans-serif'; c.fillStyle='#FFE600'; c.fillText(line,x,y+ks.length*72+4); }
   c.restore(); }
 function cellC(ri,ci){ var g=S.g, r=g.rows[ri]; return r?[cellX(r,ci)+BRW/2,rowY(ri)+BRH/2]:null; }
 var bgc=$('bb-bg'), BG=bgc.getContext('2d'), cv=RK.canvas($('bb-canvas')), STARS=[], PEAKS=[];
@@ -424,7 +431,7 @@ function sprite(c){ var key=c.t+(c.t==='n'||c.t==='B'?c.c:'')+(c.hp0>c.hp?'d':''
   SPR[key]=cc; return cc; }
 function draw(){ var c=cv.begin(), now=performance.now()/1000;
   c.clearRect(0,0,W,H);
-  var onTitle=!(S&&S.started); if(onTitle) c.drawImage(SCEN,0,0);
+  var onTitle=!(S&&S.started)||S.over; if(onTitle) c.drawImage(SCEN,0,0);
   /* Tron floor scrolling toward you (no blur: two strokes fake the glow) */
   c.save(); c.globalCompositeOperation='lighter'; var hor=600, vx=W/2, sp=reduce?0:(now*0.55)%1;
   for(var i=-24;i<=24;i++){ var xb=vx+i*170; c.strokeStyle='rgba(0,240,255,'+(0.16-Math.abs(i)*0.004)+')'; c.lineWidth=6; c.beginPath(); c.moveTo(vx+i*14,hor); c.lineTo(xb,H); c.stroke(); c.strokeStyle='rgba(120,250,255,'+(0.4-Math.abs(i)*0.01)+')'; c.lineWidth=1.5; c.stroke(); }
@@ -476,13 +483,16 @@ function draw(){ var c=cv.begin(), now=performance.now()/1000;
   c.strokeStyle=pcol; c.globalAlpha=0.35; c.lineWidth=12; c.stroke(); c.globalAlpha=1; c.lineWidth=4; c.stroke();
   c.fillStyle='#FFFFFF'; rr(c,px+16,PADY+8*(ph/22),pw-32,5,2.5); c.fill(); c.restore();
   if(g.up.net){ c.strokeStyle=g.netT>0?'rgba(57,255,136,0.15)':'rgba(57,255,136,0.6)'; c.lineWidth=3; c.setLineDash([8,10]); c.beginPath(); c.moveTo(BX+6,PADY+60); c.lineTo(BX+BW-6,PADY+60); c.stroke(); c.setLineDash([]); }
+  var rd=g.dock.filter(function(d){ return d.t<=T.dockSecs-0.4&&g.up[d.k]; });
+  if(rd.length){ rd.forEach(function(d,i){ var K=KINDS[d.k], bx=g.px+(i-(rd.length-1)/2)*30; c.fillStyle='rgb('+K.rgb+')'; c.beginPath(); c.arc(bx,PADY-BR-2,BR*0.9,0,7); c.fill(); });
+    if(!g.balls.some(function(b){ return b.held; })){ var bl=reduce?1:0.6+0.4*Math.sin(now*6); c.font='26px "Russo One"'; c.textAlign='center'; c.fillStyle='rgba(255,230,0,'+bl+')'; c.fillText('Space: send your squad back out!',BX+BW/2,DANGER+50); } }
   if(g.balls.some(function(b){ return b.held; })){ c.font='26px "Russo One"'; c.textAlign='center'; c.fillStyle='rgba(201,217,255,0.9)'; c.fillText('Space to launch',BX+BW/2,DANGER+50); }
   c.restore();
   drawSquad(c,g);
   if(g.combo>J.combo&&!g.lvlT){ RK.fx.pop(g.px,PADY-110,'COMBO x'+g.combo+'!',g.combo>=4?'gold':'good'); RK.fx.shake(0.12+0.06*g.combo); if(g.combo>=5) burst(g.px,PADY-60,'255,230,0',14,380); } J.combo=g.combo;
   /* HUD */
   var m=Math.max(0,Math.ceil(g.left)), mega=g.megaReady?{f:1,text:'READY: Smash to fire'}:{f:g.mega,text:'glowing bricks fill it'};
-  hud.set({ time:Math.floor(m/60)+':'+('0'+m%60).slice(-2), mega:mega, score:S.score, combo:(g.dazeT>0?'x1 ('+Math.ceil(g.dazeT)+' s)':'x'+g.combo)+(g.od?' ×2':''), card:{f:g.lvlT>0?1:xpNow(),text:g.lvlT>0?'LEVEL UP!':'Lv '+(S.cards+1)} });
+  hud.set({ time:Math.floor(m/60)+':'+('0'+m%60).slice(-2), mega:mega, score:S.score, combo:(g.dazeT>0?'x1 ('+Math.ceil(g.dazeT)+' s)':'x'+g.combo)+(g.od?' ×2':''), card:{f:g.lvlT>0?1:S.cards>=T.maxCards?1:xpNow(),text:g.lvlT>0?'LEVEL UP!':S.cards>=T.maxCards?'MAX':'Lv '+(S.cards+1)} });
   hud.flag('time','warn',g.od); hud.flag('card','hot',xpNow()>0.85||g.lvlT>0); hud.flag('combo','hot',g.combo>=4||g.od); hud.flag('combo','warn',g.dazeT>0); hud.flag('mega','hot',!!g.megaReady); }
 
 var acc=0, loop=RK.loop({ update:function(dt){ if(window.__AUTO&&S&&S.g) liveBits=__AUTO(S.g)|0; step(dt); if(S&&S.started&&!S.over&&S.g){ acc+=dt; if(acc>3){ acc=0; save(); } } }, draw:draw });
