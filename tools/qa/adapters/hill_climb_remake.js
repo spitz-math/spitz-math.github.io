@@ -38,7 +38,7 @@ const A = {
     await pg.waitForFunction(() => __G.card.isOpen(), null, { timeout: 10000 }).catch(() => {}); await pg.keyboard.up('ArrowUp'); await sleep(300); },
   snapshot: snap,
   playable: s => s.started && !s.over,
-  moved: (a, b) => b.x > a.x + 5,
+  moved: (a, b) => b.x > a.x + 60,   /* the bike can roll ~30 px downhill on its own in the 450 ms self-test; held gas goes 150+ px */
   answeredRight: (before, after) => after.correct === before.correct + 1 && after.answered === before.answered + 1,
   /* the run opens on the first flag card */
   async openQuestion(pg) { const before = await waitFor(pg, s => s.qOpen); await sleep(400);
