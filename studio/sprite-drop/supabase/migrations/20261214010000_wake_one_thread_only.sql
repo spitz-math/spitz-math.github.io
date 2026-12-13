@@ -1,7 +1,7 @@
--- L2 (Phase 0 live cleanup, DRAFT, NOT applied). Wakes go only to the one-thread Claude worker routine
+-- L2 (Phase 0 live cleanup). APPLIED 2026-12-13 ~21:20 UTC with apply_migration (Kody's pick). Wakes go only to the one-thread Claude worker routine
 -- trig_016YswDPzEezFT34FYnDZpgg using Vault 'claude_worker_token_one'. Removes the fallback to the old, disabled
--- routine trig_01R3x and Vault 'claude_worker_token'. After this is applied (Kody's OK), that Vault secret and
--- routine can be deleted; nothing else reads them (checked 2026-12-13).
+-- routine trig_01R3x and Vault 'claude_worker_token'. That Vault secret and routine were deleted the same day;
+-- nothing else read them (checked 2026-12-13).
 -- Behaviour today is unchanged: 'claude_worker_token_one' is set in production, so the fallback never runs.
 CREATE OR REPLACE FUNCTION public.studio_wake_claude_now(p_task_id uuid)
  RETURNS bigint
