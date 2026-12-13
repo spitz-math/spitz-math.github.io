@@ -35,8 +35,12 @@ python3 studio/reliability/drift/drift.py predeploy <slug> prod_functions.json p
 ```
 It fails unless: HEAD is exactly origin/main; `studio/` has no uncommitted changes; for sprite-drop the
 bundle rebuilds byte-identical; the live bytes of every file exist in some commit on main (otherwise someone
-deployed out of band, recover first); that commit is older than HEAD (no silent rollback; `--allow-rollback`
-for a deliberate one); the replay from zero succeeds; and the replayed schema equals production.
+deployed out of band, recover first); every live file matches ONE commit on main (the live release), and
+no extra live file exists that git does not map; HEAD descends from that release and brings back no bytes
+from before it (no silent rollback: a deliberate rollback is done outside the gate with Kody's explicit OK);
+the replay from zero succeeds into a fresh file; and the replayed schema equals production. Both captures must
+still be under 60 minutes old when the verdict is printed (`DRIFT_MAX_AGE_MIN` can only lower that). HEAD must
+equal main as GitHub reports it right now (`git ls-remote`), not a possibly stale local `origin/main`.
 Only then ask Kody for "push it".
 
 As of 2026-12-13 it correctly says STOP for every function: PR A and PR B are not merged yet, so the live
