@@ -10,12 +10,12 @@ If this file and production disagree, production wins until someone checks why. 
 
 | Function | Live version | verify_jwt | Source of truth in git | Expected sha256 of the source file |
 |---|---|---|---|---|
-| `sprite-drop` | v14 (deployed 2026-12-13 with Animation Studio P3, PR 378) | off (MCP OAuth inside) | `studio/sprite-drop/sprite-drop.bundle.ts` (built by `make_bundle.py` from `supabase/functions/sprite-drop/`) | bundle `359fa01e5b7370bf8c64bdf933f10aa490531a3b98122923bfea151c14f7cfd8` (v13 was `c82677f0…96dcfb`) |
+| `sprite-drop` | v15 (deployed 2026-12-13 ~21:25 UTC with Animation Studio P4, PR 384; predeploy gate exit 0) | off (MCP OAuth inside) | `studio/sprite-drop/sprite-drop.bundle.ts` (built by `make_bundle.py` from `supabase/functions/sprite-drop/`) | bundle `91e36a0b24f5a3e51ab203d03b78663091754ecfabb712d0c42666af4dea9c90` (v14 was `359fa01e…f7cfd8`, v13 `c82677f0…96dcfb`) |
 | `chatgpt-worker` | v15 | off (checks `x-worker-secret`) | `studio/sprite-drop/supabase/functions/chatgpt-worker/` | index.ts `00daf31df04b47ab5aa6aacdc6481356eb766b3e88c7ab9ef5aa39f540ddf7bc`, models.ts `ee3959d9…098902`, pixel.ts `98ba34c5…67cddb` |
 | `push-notify` | v4 | off | `studio/sprite-drop/supabase/functions/push-notify/index.ts` | `89e1e350f02dc57a98371a4f6e62c6f83d48fdc863408f3e8147642486ac6e22` |
 | `studio-pricing-test` | v4 | off (checks `x-worker-secret`) | NOT in git (private project archive `spitz_dev/phase0_archive/`) | index.ts `2f1289d3…c9497`, pixel.ts `cd301297…f2e07` |
 
-`main` holds the live `sprite-drop` sources since PR 378 (2026-12-13). Until Phase 0 PR B merges, `main` holds an
+`main` holds the live `sprite-drop` sources since PR 378 (2026-12-13; v15 = PR 384, commit bf913ed). Until Phase 0 PR B merges, `main` holds an
 OLDER `chatgpt-worker` (old turn names); deploying it from `main` would roll production back.
 
 `studio-pricing-test` is a Nov 16 experiment. It calls the OpenAI images API with no spend-cap check.
