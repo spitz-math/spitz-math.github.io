@@ -1343,3 +1343,69 @@ drawThorns=function(){ if(OLD48) return drawThorns46(); var tw=18, k=RM()?0:Math
   if(chips46.length){ var tn=now(); chips46=chips46.filter(function(o){ return tn-o.t0<650; });
     chips46.forEach(function(o){ var e=(tn-o.t0)/1000; cx.globalAlpha=Math.min(1,(0.65-e)/0.25); cx.fillStyle='#1B1328'; var X=Math.round(o.x+o.vx*e), Y=Math.round(sy(o.h+o.vy*e-900*e*e)); cx.fillRect(X-1,Y-1,o.s+2,o.s+2); cx.fillStyle=o.c; cx.fillRect(X,Y,o.s,o.s); }); cx.globalAlpha=1; } };
 window.__G48={slots:function(){ return SLOTN48; }, thorns:function(){ return TSN48; }, skyFull:skyFull48, old:function(v){ OLD48=!!v; sideKey=['','','']; sideT=0; }, redraw:function(){ sideKey=['','','']; sideT=0; }};
+//@@ V49
+/* ================= v49 (Kody 2026-12-13 "All", from his ChatGPT play test). Struggling climbers get an early win; the end screen
+   celebrates the climb.
+   1 (build.py) the start card shows Air Dash as locked ("X/K = 🔒 Air Dash"): it is learned at a Waystone.
+   2 a right answer before the fog has started (first Waystone reached inside 20 s) used to push nothing back. The push is now saved
+     and taken off the fog the moment it starts.
+   3 after a wrong answer the "Space or Enter" footer shows straight away, dimmed, with a bar that fills over the 2 s wait (it was
+     invisible for 2 s, so the game looked frozen).
+   4 (build.py) heart words match the game: 2 right refills every heart.
+   6 slow-climb help: every 15 s of play with keys in use, a climb under 25 m says "STEP BACK, THEN RUN!" and gives 10 s of boost jumps
+     (the v37 stuck help only counted time with no new ledge at all, so creeping up one ledge at a time never got help).
+   7 a lost Waystone (under 2 right) gives +1 heart if one is missing, and the next Waystone comes 20 ledges up instead of 30.
+   8 Double Jump is the first move, Wall Kick the second.
+   9 end screen leads with the climb: zone reached + metres, then Climbed / Moves / Summit lanterns (or Waystones) / Correct, and a small
+     line with accuracy, height points and bonus points. A next-goal line names the next zone.
+   10 pop-up words sit higher, clear of the next ledges (routine ones near the top, big ones a bit lower), and routine ones wait while a
+     rock warning is up. */
+/* 8 */
+(function(){ var i=-1; MOVES.forEach(function(m,k){ if(m.id==='wall') i=k; }); if(i===0&&MOVES[1]&&MOVES[1].id==='dbl'){ var w=MOVES.shift(); MOVES.splice(1,0,w); } })();
+/* 2 */
+var fogPush49=fogPush; fogPush=function(px){ if(!fogOn()){ S.fogBank=(S.fogBank||0)+px; return; } return fogPush49(px); };
+var fogStep49=fogStep; fogStep=function(dt){ fogStep49(dt); if(S.fogBank&&fogOn()&&!S.over){ var b=S.fogBank; S.fogBank=0; S.fog-=b; S.drop=(S.drop||0)+b; } };
+/* 3 */
+(function(){ var st=document.createElement('style'); st.id='jmr-v49'; st.textContent=[
+  '#jm-q .jm-next.wait49:disabled{ visibility:visible !important; opacity:.5; position:relative; }',
+  '#jm-q .jm-next.wait49::after{ content:""; position:absolute; left:4px; right:4px; bottom:-10px; height:5px; background:#FFE6A3; transform-origin:left center; animation:jm49fill 2s linear forwards; }',
+  '@keyframes jm49fill{ from{ transform:scaleX(0); } to{ transform:scaleX(1); } }',
+  '#jmr-endzone{ margin:4px 0 0; } #jmr-endzone b{ display:block; font:700 64px/1 var(--display); color:#FFC23D; text-shadow:6px 6px 0 #0B0F1C; letter-spacing:.02em; }',
+  '#jmr-endzone span{ display:block; margin-top:8px; font:800 28px/1.2 Inter, sans-serif; color:#7CF0FF; }',
+  '#jmr-endpts{ margin:0 0 8px; font:800 22px/1.3 Inter, sans-serif; color:#C9D6F2; }'
+].join('\n'); document.head.appendChild(st);
+  var nx=$('jm-next'), fb=$('jm-fb'); if(!nx||!fb) return;
+  function sync(){ var w=!!(S&&S.qDone&&nx.disabled); if(w) nx.classList.add('wait49'); else nx.classList.remove('wait49'); }
+  new MutationObserver(sync).observe(fb,{childList:true,subtree:true,characterData:true});
+  new MutationObserver(sync).observe(nx,{attributes:true,attributeFilter:['disabled']}); })();
+/* 6 */
+var SLOW_WIN=15, SLOW_GAIN=500, SLOW_HELP=10, slowT=0, slowTop0=0, slowHelp=0, slowSaid=-99, slowS=null;
+var update49=update; update=function(dt){ if(!S.started||S.over) return update49(dt);
+  if(slowS!==S){ slowS=S; slowT=0; slowTop0=S.top||0; slowHelp=0; slowSaid=-99; }
+  var j0=S.jumps, on0=!!P.on; update49(dt); if(S.over||S.way||S.offer) return;
+  if(gt-inputAt<2) slowT+=dt;
+  if(slowT>=SLOW_WIN){ if((S.top||0)-slowTop0<SLOW_GAIN){ slowHelp=SLOW_HELP; if(gt-slowSaid>25){ slowSaid=gt; pop(P.x,P.h+200,'STEP BACK, THEN RUN!','boost jumps for 10 s','#FFC93C',true); } } slowT=0; slowTop0=S.top||0; }
+  if(slowHelp>0){ slowHelp-=dt; if(on0&&S.jumps>j0&&P.vy>0) P.vy=Math.max(P.vy,(JV+JK*VMAX)*BOOST_K); } };
+/* 7 */
+var MISS_NEXT=20;
+var closeWay49=closeWay; closeWay=function(){ var w=S.way, r=w?w.got:0, nw=S.nextWay; closeWay49.apply(this,arguments);
+  if(!w||S.way||S.over||r>=WAY_NEED) return; S.nextWay=Math.min(S.nextWay,nw+MISS_NEXT); var healed=0;
+  if(S.hearts<HEART_MAX){ S.hearts++; healed=1; } if(S.offer){ S.offer[2]=healed; showOffer(); } save(); hud(); };
+/* 9 */
+function end49(){ var m=Math.floor(Math.max(0,S.top||0)/20), zi=zoneIx(m), nz=ZONES[zi+1], a=+S.answered||0, c=+S.correct||0, mv=MOVES.filter(function(x){ return S.mv&&S.mv[x.id]; }).length,
+    box=$('jm-endname'); if(!box) return; var el=$('jmr-endzone'); if(!el){ el=document.createElement('div'); el.id='jmr-endzone'; box.parentNode.insertBefore(el,box); }
+  var head=zi>0?ZONES[zi].name.toUpperCase()+' REACHED!':m.toLocaleString()+' M CLIMBED!',
+      sub=(zi>0?m.toLocaleString()+' m climbed · ':'')+(nz?'Next: reach '+nz.name+' at '+nz.m+' m':'Next: beat '+m.toLocaleString()+' m');
+  el.innerHTML='<b></b><span></span>'; el.firstChild.textContent=head; el.lastChild.textContent=sub;
+  var rushOn=!!S.rush, tiles=[['Climbed',m.toLocaleString()+' m'],['Moves',mv+' of '+MOVES.length],rushOn?['Summit lanterns',String(S.rush.n||0)]:['Waystones',String(S.ways||0)],['Correct',c+' of '+a]];
+  $('jm-endstats').innerHTML=tiles.map(function(t){ return '<div class="jm-stat"><div class="l">'+t[0]+'</div><div class="v">'+t[1]+'</div></div>'; }).join('');
+  var pl=$('jmr-endpts'); if(!pl){ pl=document.createElement('p'); pl.id='jmr-endpts'; $('jm-endstats').parentNode.insertBefore(pl,$('jm-endstats').nextSibling); }
+  pl.textContent='Accuracy '+(a?Math.round(100*c/a):0)+'% · Height points '+(m*2).toLocaleString()+' · Bonus points +'+(S.bonus||0).toLocaleString(); }
+var showEnd49=showEnd; showEnd=function(){ var r=showEnd49.apply(this,arguments); try{ end49(); }catch(e){} return r; };
+/* 10 */
+var POP_UP=400, POP_UP_BIG=300;
+popStep=function(){ var t=now(); if(!popQ.length||S.way||S.offer||t<popNext) return; var o=popQ[0];
+  if(!o.big&&rocks.some(function(r){ return r.warn>0; })) return; popQ.shift();
+  cx.font='400 '+(o.big?84:54)+'px '+DF; var hw=Math.ceil(cx.measureText(o.txt).width/2)+24;
+  pops.push({x:Math.max(hw,Math.min(W-hw,P.x)),h:P.h+(o.big?POP_UP_BIG:POP_UP),t0:t,txt:o.txt,lab:o.lab,col:o.col,big:o.big}); popNext=t+(o.big?1300:850); };
+window.__G49={ moves:function(){ return MOVES.map(function(m){ return m.id; }); }, slow:function(){ return {t:slowT,help:slowHelp,top0:slowTop0}; }, tune:function(o){ if('win' in o) SLOW_WIN=o.win; if('gain' in o) SLOW_GAIN=o.gain; } };

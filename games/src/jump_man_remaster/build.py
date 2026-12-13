@@ -502,6 +502,20 @@ t = swap(t, "/* ================= START / END", parts['V45'] + "\n/* ===========
 t = swap(t, "/* ================= START / END", parts['V46'] + "\n/* ================= START / END")
 # ---- v48: speed pass, no change to the look or the rules (side panel text slots, thorn pictures, covered sky strip): see the V48 part of remaster.js
 t = swap(t, "/* ================= START / END", parts['V48'] + "\n/* ================= START / END")
+# ---- v49: ChatGPT play-test fixes (Kody 2026-12-13 "All"): see the V49 part of remaster.js
+t = swap(t, "/* ================= START / END", parts['V49'] + "\n/* ================= START / END")
+for old49, new49 in [
+  ('X/K=Dash', 'X/K=🔒 Air Dash'),
+  ('<span><b>Wall kick</b> jump at a wall</span><span><b>Double jump</b> jump in the air</span>',
+   '<span><b>Double jump</b> jump in the air</span><span><b>Wall kick</b> jump at a wall</span>'),
+  ('<span><b>Air dash</b> X or K</span>', '<span><b>Air dash</b> X or K</span><span>Moves are learned at Waystones</span>'),
+  ('2 right: a new move and all your hearts back.', '2 right: a new move and your hearts refilled.'),
+  ('2 right teaches a new move and gives back a heart.', '2 right teaches a new move and refills your hearts.'),
+  ("' · +1 heart'", "(win?' · hearts refilled':' · +1 heart')"),
+  ('next Waystone in 30 ledges or less, 2 right learns it', 'next Waystone comes sooner, 2 right learns it'),
+  ("n>1?'HEARTS FULL':'+1 HEART'", "'HEARTS REFILLED'"),
+]:
+    t = swap(t, old49, new49)
 t = swap(t, "  cx.drawImage(skyStrip(sk),0,0,W,H);", "  if(!skyFull48(m)) cx.drawImage(skyStrip(sk),0,0,W,H);")
 t = swap(t, "var a=S.score.toLocaleString(), e=$('jm-score');", "var a=fmt48(S.score), e=$('jm-score');")
 # v48: the Waystone card's picture was 270 px on the 1920 stage = 158 px on a 1366x620 Chromebook, with 9.8 px axis numbers (every other
