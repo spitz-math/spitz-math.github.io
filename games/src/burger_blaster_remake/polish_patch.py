@@ -342,4 +342,87 @@ rep("function trayTotal(){ return TRAY_N; }",
     "  var k=Math.max(0.69,room/h); if(h*k>room){ top=Math.max(20,par.clientHeight-gap-h*k); el.style.setProperty('top',Math.round(top)+'px','important'); room=par.clientHeight-gap-top; k=Math.max(0.6,Math.min(k,room/h)); }\n"
     "  el.style.setProperty('transform','translate(-50%,0) rotate(-1deg) scale('+k.toFixed(3)+')','important'); }catch(err){} }\n"
     "function trayTotal(){ return TRAY_N; }")
+
+# ---- v40 (Kody 2026-12-13: fixes from the ChatGPT play-test report, option "Bugs + fort fairness") ----
+# 1. A burger that only hits the roof no longer wakes the whole fort. It used to: any burger touch woke every block, and the
+#    "something is still moving" check counted the rolling burger itself, so a shot that never reached a tower could still
+#    tip a shaky one over and feed Munchers (10 of 20 weak test shots scored). Now only a touch on a block or Muncher wakes it.
+rep("if((a.kind==='burger'||b.kind==='burger')&&shotWoke!==shotStep&&rel>2){",
+    "if((a.kind==='burger'||b.kind==='burger')&&a.kind!=='ground'&&b.kind!=='ground'&&shotWoke!==shotStep&&rel>2){")
+rep("if(stepN%15===0&&M.Composite.allBodies(world).some(function(b){ return !b.isStatic&&!b.isSleeping&&b.speed>0.6; })) wakeAll();",
+    "if(stepN%15===0&&M.Composite.allBodies(world).some(function(b){ return !b.isStatic&&!b.isSleeping&&b.kind!=='burger'&&b.speed>0.6; })) wakeAll();")
+# 2. The aim line bends with the wind, the same way the wind pushes a flying burger (S.wind each step for 240 steps, above the roof).
+rep("for(var i=1;i<=steps;i++){ vx*=fa; vy=vy*fa+GRAV; x+=vx; y+=vy;",
+    "for(var i=1;i<=steps;i++){ vx*=fa; vy=vy*fa+GRAV; x+=vx; y+=vy; if(S&&S.wind&&i<240&&y<GY-40) vx+=S.wind;")
+# 3. Mashing Space can't throw away burgers: while the last burger is still in the air and hasn't touched anything (up to 2.5 s),
+#    Space only sets off a special. Dragging a new shot still works for kids who want a quick follow-up.
+rep("fire(S.aim[0],S.aim[1]); } return; }",
+    "if(!flying.some(function(b){ return b.main&&!b.hitFort&&stepN-b.born<150; })) fire(S.aim[0],S.aim[1]); } return; }")
+rep("var bg=a.kind==='burger'?a:b.kind==='burger'?b:null; if(bg&&!bg.hitAt) bg.hitAt=stepN;",
+    "var bg=a.kind==='burger'?a:b.kind==='burger'?b:null; if(bg&&!bg.hitAt) bg.hitAt=stepN; if(bg&&(bg===a?b:a).kind!=='ground') bg.hitFort=1;")
+# 4. A drag too short to reach anything is cancelled (was 18% power, now 30%) and says "Pull farther!" while you hold it.
+rep("if(!cancel&&d&&d[1]>0.18) fire(d[0],d[1]);", "if(!cancel&&d&&d[1]>=0.3) fire(d[0],d[1]);")
+rep("c.lineWidth=2.5; c.strokeStyle='#2B1B14'; c.stroke(); }); c.globalAlpha=1; }",
+    "c.lineWidth=2.5; c.strokeStyle='#2B1B14'; c.stroke(); }); c.globalAlpha=1; if(d&&d[1]<0.3) canvasText('Pull farther!',SL.x+40,SL.y-230,46,'#FF8A3D','left'); }\n"
+    "  /* v40: first fling of the run: a finger shows the pull-back until the first burger flies */\n"
+    "  if(ready&&S.level===0&&!S.shots&&!drag&&!S.trayDue){ var ph=RM?0.75:(now()%1700)/1700, e2=Math.min(1,ph/0.7), hx=SL.x-150*e2, hy=SL.y+60*e2; dirty=true;\n"
+    "    c.save(); c.setLineDash([10,10]); c.lineWidth=4; c.strokeStyle='rgba(255,244,220,.85)'; c.beginPath(); c.moveTo(SL.x,SL.y); c.lineTo(hx,hy); c.stroke(); c.setLineDash([]);\n"
+    "    c.beginPath(); c.arc(hx,hy,20,0,7); c.fillStyle='#FFF4DC'; c.fill(); c.lineWidth=5; c.strokeStyle='#2B1B14'; c.stroke(); c.restore();\n"
+    "    canvasText('Drag back, then let go!',SL.x-170,SL.y-300,48,'#FFC53D','left'); canvasText('or aim with arrows, then Space',SL.x-170,SL.y-250,34,'#FFF4DC','left'); }")
+# 5. Clear words for the bonus burger: it comes from using few burgers (3 stars), not from being quick.
+rep("Clearing a fort wins a burger back (2 if you are quick).", "Clear a fort to win a burger back. Use few burgers to win 2!")
+# 6. After a miss the explanation is bigger and darker, so a struggling reader sees the fix first.
+rep("'<div class=\"foot\">'+foot+'</div>", "'<div class=\"foot'+(t.done&&!q.choices[t.picked].ok?' miss':'')+'\">'+foot+'</div>")
+rep("</style>", ".bb-tray .foot.miss{ font-size:32px !important; color:#2B1B14 !important; }   /* v40: the fix after a miss reads first */\n</style>", h.count("</style>"))
+# 7. Fair forts. Every generated fort is checked before it is built: for each Muncher, the burger paths that reach it without
+#    first hitting a brick platform or a boulder are counted over a grid of aims. A fort where some Muncher has almost no way in
+#    (the report's Fort 6: two brick steps with boulders in front, 15 burgers, no luck) is rebuilt from the next seed. Same seed
+#    = same fort, so a reload still rebuilds the fort you were on. After 3 burgers, the hint says "try a high arc" when only
+#    high shots can reach the Munchers that are left.
+FAIR = r"""
+/* v40 fair forts: count the aims whose burger reaches (tx,ty) before it meets a brick platform or a boulder */
+var BB_FAIR=10;
+function bbAims(tx,ty,obs,amin,amax,pmin){ var n=0, fa=1-0.002;
+  for(var a=amin;a<=amax;a+=2) for(var pw=pmin||0.4;pw<=1.001;pw+=0.04){ var v=aimVel(a,pw), x=SL.x, y=SL.y, vx=v.x, vy=v.y, ok=false;
+    for(var i=1;i<=420;i++){ vx*=fa; vy=vy*fa+GRAV; x+=vx; y+=vy; if(y>GY-18||x>W+40) break;
+      if((x-tx)*(x-tx)+(y-ty)*(y-ty)<56*56){ ok=true; break; }
+      var hit=false; for(var k=0;k<obs.length;k++){ var o=obs[k]; if(o.R){ if((x-o.x)*(x-o.x)+(y-o.y)*(y-o.y)<o.R*o.R){ hit=true; break; } } else if(Math.abs(x-o.x)<o.w&&Math.abs(y-o.y)<o.h){ hit=true; break; } }
+      if(hit) break; }
+    if(ok) n++; }
+  return n; }
+function bbFair(d){ var obs=[], dx=FX, low=1e9;
+  d.statics.forEach(function(s){ obs.push({x:s.x+dx,y:s.y,w:s.w/2+28,h:s.h/2+28}); });
+  d.blocks.forEach(function(o){ if(o.m==='rock') obs.push({x:o.x+dx,y:o.y,R:o.w/2+28}); });
+  if(!obs.length) return 1e9;
+  d.munchers.forEach(function(m){ if(m.k) return; low=Math.min(low,bbAims(m.x+dx,m.y,obs,-10,80)); });
+  return low; }
+var bbOldDef0=oldDef;
+/* v40 variety: in the hard forts (6-8) at least one Muncher sits where a flat full-power shot can't reach it directly,
+   so "always fire at 12 degrees" stops clearing late forts and the player has to pick a new shot */
+function bbFlatProof(d){ var obs=[], dx=FX; d.statics.forEach(function(s){ obs.push({x:s.x+dx,y:s.y,w:s.w/2+28,h:s.h/2+28}); });
+  d.blocks.forEach(function(o){ if(o.m==='rock'||o.m==='stone') obs.push(o.m==='rock'?{x:o.x+dx,y:o.y,R:o.w/2+28}:{x:o.x+dx,y:o.y,w:o.w/2+28,h:o.h/2+28}); });
+  return d.munchers.some(function(m){ return !m.k&&bbAims(m.x+dx,m.y,obs,-10,22,0.84)===0; }); }
+function bbGrade(n,d){ var f=bbFair(d); return (f>=BB_FAIR?2:0)+(n===202&&bbFlatProof(d)?1:0)+Math.min(f,1e6)/1e7; }
+oldDef=function(n,slot){ var d=bbOldDef0(n,slot); if(n<200||n>205) return d; var s0=S.seed, k=0, best=d, bg=bbGrade(n,d), want=n===202?3:2;
+  while(bg<want&&++k<10){ S.seed=s0+k*104729; var d2=bbOldDef0(n,slot), g2=bbGrade(n,d2); if(g2>bg){ best=d2; bg=g2; } }
+  S.seed=s0; return best; };
+window.__BBF={ fair:function(seed,lv,raw){ var s0=S.seed, o=oldDef; S.seed=seed; if(raw) oldDef=bbOldDef0; var d=levelDef(lv); oldDef=o; S.seed=s0; return bbFair(d); }, flat:function(seed,lv,raw){ var s0=S.seed, o=oldDef; S.seed=seed; if(raw) oldDef=bbOldDef0; var d=levelDef(lv); oldDef=o; S.seed=s0; return [fortOf(lv).d,bbFlatProof(d)]; }, hint:function(){ return bbHighArcHint(); } };   /* test hook (read only) */
+function bbHighArcHint(){ var obs=[];
+  statics.forEach(function(s){ obs.push({x:s.position.x,y:s.position.y,w:s.w/2+28,h:s.h/2+28}); });
+  blocks.forEach(function(b){ if(b.mat==='rock'&&!b.dead) obs.push({x:b.position.x,y:b.position.y,R:b.w/2+28}); });
+  if(!obs.length) return false;
+  return munchers.some(function(m){ return m.state==='hungry'&&!m.king&&bbAims(m.position.x,m.position.y,obs,-10,34)===0&&bbAims(m.position.x,m.position.y,obs,36,80)>0; }); }
+function bbFirstAim(){"""
+rep("function bbFirstAim(){", FAIR)
+rep("toast('Tough fort! Longer aim line');", "toast(bbHighArcHint()?'Tough fort! Try a high arc over the wall':'Tough fort! Longer aim line');")
+
+# 8. The King has a tantrum halfway down his belly meter (Kody picked this over more King health): he hops up, yells
+#    "MORE BURGERS!", and his landing stomp shoves the fort around him (no damage, no points), so his cover shifts and the
+#    second half needs a fresh look. Step-based, so bots and reloads see the same thing.
+rep("if(m.hp<=0){ feed(m,'fed'); return; } award(250,m.position.x,m.position.y-60,how+' +','#FFC53D'); }",
+    "if(m.hp<=0){ feed(m,'fed'); return; } award(250,m.position.x,m.position.y-60,how+' +','#FFC53D'); if(!m.tantrum&&m.hp<=Math.ceil(m.hpMax/2)){ m.tantrum=1; J.tantrum={m:m,at:stepN+24}; } }")
+rep("if(wakeSoon){ wakeSoon=false; wakeAll(); }",
+    "if(wakeSoon){ wakeSoon=false; wakeAll(); }\n  if(J.tantrum&&stepN>=J.tantrum.at){ var tk=J.tantrum.m; if(tk.state!=='hungry'||world.bodies.indexOf(tk)<0) J.tantrum=null; else if(!J.tantrum.hop){ J.tantrum.hop=1; J.tantrum.at=stepN+38; wakeAll(); M.Body.setVelocity(tk,{x:0,y:-12}); pop(tk.position.x,tk.position.y-tk.R-70,'MORE BURGERS!','#FF6A3D'); SND.king(); }\n"
+    "    else { J.tantrum=null; if(!RM) shake=Math.max(shake,9); rings.push({x:tk.position.x,y:tk.position.y+tk.R,R:300,t:0}); SND.boom(); M.Composite.allBodies(world).forEach(function(b){ if(b.isStatic||b.dead||b===tk||b.kind==='burger') return; var dx=b.position.x-tk.position.x, dy=b.position.y-tk.position.y, dd=Math.hypot(dx,dy); if(dd>300) return; var f=1-dd/300; if(b.isSleeping) M.Sleeping.set(b,false); M.Body.setVelocity(b,{x:b.velocity.x+(dd>1?dx/dd:0)*7*f,y:b.velocity.y-6*f}); }); dirty=true; } }")
+
 open(dst, 'w').write(h); print('polish_patch ok', len(h))
