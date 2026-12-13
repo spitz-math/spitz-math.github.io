@@ -169,7 +169,8 @@ var prm={}, navURL=(function(){ try{ return performance.getEntriesByType('naviga
    C   = full cartoon: B + a flat cartoon court with inked lines, chunky cartoon hoops, bigger heads/ball, illustrated HUD (inked
          score panels, chunky turbo meter, burst callouts).
    Physics never changes: rim, ball and body sizes here are pictures only. Pick a look: ?look=A|B|C or the picker on the title. */
-var LOOK=(function(){ var v=window.__HB_LOOK||prm.look||''; if(!v&&TESTBOX){ try{ v=localStorage.getItem('hb_look')||''; }catch(e){} } v=String(v).toUpperCase(); return /^[ABC]$/.test(v)?v:''; })();
+/* Kody 12-13 picked "B build, C look": C is now the default; the picker still shows v2/A/B in test copies (v2 = 'V2'). */
+var LOOK=(function(){ var v=window.__HB_LOOK; if(v==null) v=prm.look||''; if(!v&&TESTBOX){ try{ v=localStorage.getItem('hb_look')||''; }catch(e){} } v=String(v).toUpperCase(); return v==='V2'?'':/^[ABC]$/.test(v)?v:'C'; })();
 var LK=(function(){ var base={ fov:40, dist:14.5, hgt:6.6, ly:0.9, lz:-1.2, art:1, ball:1, rim:1, board:1 },
   A=Object.assign({},base,{ fov:27, dist:22.5, hgt:9.4, ly:1.05, lz:-0.9, art:1.1, ball:1.13, rim:1.2, board:1.22, ink:1, court:'A', labels:'me', light:'warm' }),
   B=Object.assign({},A,{ env:'paint', ballArt:'ink', court:'B', board:1.24, boardArt:'paint' }),
@@ -293,7 +294,7 @@ $('sz-mus').addEventListener('click',function(){ KIT.musicToggle(); }); KIT.musB
 
 /* V3 look picker (test copies only) */
 if(LOOK) document.body.classList.add('look-'+LOOK);
-if(TESTBOX){ (function(){ var d=document.createElement('div'); d.id='hb-looks'; d.innerHTML='<span>Look test</span>'+[['','v2 now'],['A','A Refined 3D'],['B','B Illustrated'],['C','C Cartoon']].map(function(o){ return '<button type="button" data-l="'+o[0]+'" aria-pressed="'+(LOOK===o[0])+'">'+o[1]+'</button>'; }).join('');
+if(TESTBOX){ (function(){ var d=document.createElement('div'); d.id='hb-looks'; d.innerHTML='<span>Look test</span>'+[['V2','v2 old'],['A','A Refined 3D'],['B','B Illustrated'],['C','C Cartoon (picked)']].map(function(o){ return '<button type="button" data-l="'+o[0]+'" aria-pressed="'+((LOOK||'V2')===o[0])+'">'+o[1]+'</button>'; }).join('');
   $('stage').appendChild(d); d.addEventListener('click',function(e){ var b=e.target.closest('button'); if(!b) return; try{ localStorage.setItem('hb_look',b.dataset.l); }catch(x){} location.reload(); }); })(); }
 
 var hud=RK.hud({ left:[ {id:'moves',type:'text',label:'Moves'} ], right:[ {id:'score',type:'num',label:'Points',size:'big'}, {id:'tag',type:'text'} ] });
