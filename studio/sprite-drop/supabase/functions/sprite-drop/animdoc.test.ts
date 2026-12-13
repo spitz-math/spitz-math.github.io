@@ -141,3 +141,17 @@ Deno.test('normalize keeps requiredEvents and ackWarnings', () => {
   delete doc.sequences[0].requiredEvents
   assertEquals(normalize(doc, sheet).sequences[0].requiredEvents, [])
 })
+
+Deno.test('never_released only when no sequence has a release frame (idle and run beside a shot are fine)', () => {
+  const { img, sheet, doc } = sheetOf(4, (i, r) => body(i, r))
+  named(doc, 'idle')
+  doc.attachments = [{ id: 'b1', name: 'ball', sha256: 'b'.repeat(64), assetId: 'ball', width: 8, height: 8, point: 'right_hand', anchor: { x: 4, y: 4 },
+    scale: 1, behind: false, visible: true, leaveOnRelease: true, launch: { vx: 60, vy: -120, g: 300 } }]
+  const nr = (d: Doc) => check(d, sheet, img).warnings.filter((x) => x.code === 'never_released')
+  assertEquals(nr(doc).length, 1)
+  assertEquals(nr(doc)[0].where, 'attachments (ball)')
+  const shot = structuredClone(doc.sequences[0]); shot.id = 's2'; shot.name = 'pass'; shot.mode = 'once'; shot.release = shot.frames[2].id
+  shot.frames[2].events = ['ball_release']
+  doc.sequences.push(shot)
+  assertEquals(nr(doc), [])
+})

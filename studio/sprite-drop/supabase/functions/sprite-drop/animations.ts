@@ -7,6 +7,7 @@ import { decode as decodePngLib, encode as encodePngLib } from 'npm:fast-png@6.3
 import { decodePng, type Img } from './proof.ts'
 import { BUCKET, toBase64 } from './image.ts'
 import { check, type Doc, newDoc, normalize, previewStrip, type Sheet } from './animdoc.ts'
+import { artRequest, briefFor, COST_WORDS, PROVIDERS, routeFor, taskTitle } from './artplan.ts'
 
 // deno-lint-ignore no-explicit-any
 export type AnimDb = { from: (t: string) => any; storage: { from: (b: string) => any }; rpc: (fn: string, args?: Record<string, unknown>) => any }
@@ -316,6 +317,63 @@ export function registerAnimationTools(server: any, db: AnimDb) {
       return aText({ ...data, rev, doc_sha256: r.doc_sha256, warnings: report.warnings, review_url: EDITOR(p.asset_id, p.id),
         next: data.already ? `Kody already approved revision ${rev}.` : `Sent. Give Kody the review_url. You cannot approve it; wait for his decision (get_animation shows it).` +
           (sheet.status === 'held' ? ' Note: the sprite sheet itself is not approved yet, so he must approve the art first.' : '') })
+    } catch (e) { return aFail(e) }
+  })
+
+  // the brief always fits Sprite Drop's 8000 characters: the machine-readable request is left out when it would not fit
+  const fit8k = (text: string, extra: string) => { if (text.length > 8000) throw new Error('The brief is too long for one task; ask for fewer poses.'); return text.length + extra.length <= 8000 ? text + extra : text }
+
+  // ---------- P6: art makers (provider-neutral; nothing here calls an image service or spends money) ----------
+  server.registerTool('list_art_providers', {
+    title: 'List art makers for animations',
+    annotations: { readOnlyHint: true },
+    description: 'Who can draw art for an animation (a redrawn sheet, new poses, gear to attach): what each costs, whether it is on, and who works the task. ' +
+      'Paid makers only ever get work from Kody himself; makers that are off (fal.ai, PixelLab) need his OK and an account first.',
+    inputSchema: z.object({}),
+  }, async () => aText({ providers: PROVIDERS.map((p) => ({ ...p, cost_words: COST_WORDS[p.cost], route: routeFor(p.id) })),
+    next: 'plan_animation_art writes a brief for one of them from an animation; with create_task it also opens the Sprite Drop task.' }))
+
+  server.registerTool('plan_animation_art', {
+    title: 'Plan art for an animation',
+    description:
+      'Turn an animation into an art request any maker can work from: "redraw" = the same poses, sizes and positions with new art (a new outfit or a new character), ' +
+      '"poses" = new poses for this character in the same cell size, "gear" = one image to attach to a point (ball, helmet, cape...). Returns the request ' +
+      '(spitz.artrequest v1) and the brief. With create_task true it opens a Sprite Drop task with the sheet as a reference: free makers get the turn, ' +
+      'a paid maker\'s task waits on Kody\'s turn, and makers that are off are refused. Nothing here generates images or spends money.',
+    inputSchema: z.object({
+      project_id: z.string(),
+      what: z.enum(['redraw', 'poses', 'gear']),
+      provider: z.string().describe('An id from list_art_providers, e.g. chatgpt_chat'),
+      character: z.string().max(40).optional().describe('redraw: a new character name, if it is a different character in the same poses'),
+      poses: Json(z.array(z.object({ name: z.string().max(40), note: z.string().max(300).optional() })).max(64)).optional().describe('poses: the new poses, in order'),
+      gear: Json(z.object({ name: z.string().max(40), point: z.string(), size: z.number().int().optional(), note: z.string().max(300).optional() })).optional()
+        .describe('gear: what to draw and the point it follows; size = shown width in frame pixels'),
+      camera: z.string().max(300).optional().describe('The view, spelled out, e.g. "side view facing right, camera slightly above"'),
+      look: z.string().max(300).optional(), hands: z.string().max(200).optional().describe('e.g. "cartoon hands: 3 fingers and a thumb"'),
+      notes: z.string().max(1000).optional(),
+      create_task: z.boolean().optional(),
+      project: z.string().max(60).optional().describe('Sprite Drop project slug for the task, e.g. hoop-buds'),
+      request_key: z.string().min(8).max(100).optional().describe('Required with create_task'),
+      as: AsAnim,
+    }),
+  }, async (a: Doc) => {
+    try {
+      const p = await project(a.project_id)
+      const sheet = await sheetOf(p.asset_id)
+      const { doc } = await docFor(p)
+      const req = artRequest(normalize(doc, sheet), sheet, a as never, { character: p.character, animation: p.name })
+      const brief = briefFor(req)
+      const route = routeFor(a.provider)
+      if (!a.create_task) return aText({ request: req, brief, route, next: route.ok ? 'Pass create_task true (with project and request_key) to open the task.' : route.why })
+      if (!route.ok) throw new Error(route.why)
+      if (!a.request_key || !a.project) throw new Error('create_task needs project and request_key.')
+      const top = route.turn === 'spitz' ? `Kody: this is for ${PROVIDERS.find((x) => x.id === a.provider)!.label}, which costs money. Hand it over (set the turn) only if you want to spend.\n\n` : ''
+      const { data, error } = await db.rpc('studio_create_task', { p_request_key: a.request_key, p_project: a.project.trim(), p_title: taskTitle(req),
+        p_brief: fit8k(top + brief + `\n\nAnimation: ${EDITOR(p.asset_id, p.id)}`, `\nRequest (spitz.artrequest v1):\n` + JSON.stringify(req)),
+        p_turn: route.turn, p_refs: [{ type: 'asset', id: sheet.id }], p_as: a.as ?? null, p_job_type: 'new', p_spec: null, p_required_refs: [] })
+      if (error) throw aErr(error)
+      return aText({ created: !data.duplicate, task: data.task ? { id: data.task.id, turn: data.task.turn, title: data.task.title } : undefined, route, request: req,
+        next: route.turn === 'spitz' ? 'The task waits on Kody (paid maker). Tell him it is there.' : `It is ${route.turn}'s turn. When the art is approved, create_animation on the new sheet with this animation's document.` })
     } catch (e) { return aFail(e) }
   })
 }
