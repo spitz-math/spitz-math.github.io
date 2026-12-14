@@ -15,8 +15,8 @@ name: Gameplay checks
 #   plus a FAILED line in the Summary and an error note.
 # - No concurrency group (a replaced run ends "cancelled", which emails).
 # Shards (2026-12-14): a full play of every game grew past 60 minutes, so every shared-file change was cut off
-#   ("cancelled") and never got a result. Now "plan" decides the apps once, 4 "play" jobs each take every 4th app
-#   side by side (run.js --shard k/4), and "result" posts ONE commit status. It fails closed: a shard that timed out,
+#   ("cancelled") and never got a result. Now "plan" decides the apps once, 4 "play" jobs each take a time-balanced quarter of the apps
+#   side by side (run.js --shard k/4, balanced by apps.json secs), and "result" posts ONE commit status. It fails closed: a shard that timed out,
 #   was cancelled or left no outcome file makes the result a failure, never a pass.
 on:
   push:

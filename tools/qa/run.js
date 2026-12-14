@@ -4,7 +4,7 @@
      node tools/qa/run.js rook_and_ruin --lane full     + the board-size viewport and the app's own full suite
      node tools/qa/run.js --changed origin/main         only the apps whose files changed since that ref
      node tools/qa/run.js --all                         every app in apps.json
-     node tools/qa/run.js --changed origin/main --shard 2/4   only every 4th of those apps, starting at the 2nd (CI runs 4 shards side by side)
+     node tools/qa/run.js --changed origin/main --shard 2/4   only the 2nd of 4 time-balanced slices of those apps (CI runs 4 shards side by side)
      node tools/qa/run.js burger_blaster --report json [--expect-sha256 <hex>]
                                                         one app, plus qa-out/<app>/playtest.json: the pinned per-check report for
                                                         the spitz.dev Playtest Loop (lib/playtest.js, studio/playtest/*.md profiles)
@@ -135,8 +135,12 @@ async function playtestRun(app) {
   else if (argv.includes('--all')) { apps = CFG.apps; why = 'all apps'; }
   else { const VAL = ['--lane', '--changed', '--report', '--expect-sha256', '--shard'], ids = argv.filter((a, i) => !a.startsWith('--') && !VAL.includes(argv[i - 1])); apps = CFG.apps.filter(a => ids.includes(a.id));
     const unknown = ids.filter(id => !CFG.apps.some(a => a.id === id)); if (unknown.length) { console.error('Unknown app: ' + unknown.join(', ') + '. Known: ' + CFG.apps.map(a => a.id).join(', ')); process.exit(2); } }
-  // --shard k/n: round-robin over the selected apps, so n jobs together play every app exactly once
-  if (SH) { const k = +SH[1], n = +SH[2]; apps = apps.filter((a, i) => i % n === k - 1); why += ` (shard ${k} of ${n})`; }
+  // --shard k/n: longest first, each app goes to the shard with the least time so far (apps.json secs, 60 when
+  // missing; ties go to the lower shard). Same input, same split, so n jobs together play every app exactly once.
+  if (SH) { const k = +SH[1], n = +SH[2], load = Array(n).fill(0), pick = new Set();
+    apps.map((a, i) => ({ a, i, s: Number.isFinite(a.secs) && a.secs > 0 ? a.secs : 60 })).sort((x, y) => y.s - x.s || x.i - y.i)
+      .forEach(({ a, s }) => { const b = load.indexOf(Math.min(...load)); load[b] += s; if (b === k - 1) pick.add(a); });
+    apps = apps.filter(a => pick.has(a)); why += ` (shard ${k} of ${n})`; }
   const firstShard = !SH || SH[1] === '1';   // change-wide notes (review needed, untested pages) are written once, by shard 1
   /* --plan: only say what would run (CI uses it to skip installing Chrome when nothing needs playing) */
   if (argv.includes('--plan')) { const ids = apps.map(a => a.id).join(' ');
