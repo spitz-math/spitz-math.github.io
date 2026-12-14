@@ -1034,7 +1034,14 @@ var BULLY_ART={ src:'art/bully_bobble.webp', k:ART.k/1.1, grip:ART.grip, gripPos
       [0,686,254,343,0.326,0],[256,686,256,340,0.304,0],[514,686,267,334,0.523,0],[783,686,245,334,0.507,0],[1030,686,322,340,0.195,0],[0,1031,235,334,0.489,0],[237,1031,259,338,0.445,0],[498,1031,269,348,0.538,0],[769,1031,283,338,0.424,0],[1054,1031,254,337,0.317,0],[1310,1031,341,335,0.45,0]],
   palm:{ 17:[0.491,0.708], 18:[0.55,0.871], 19:[0.441,0.639], 20:[0.521,0.845], 21:[0.821,0.539], 22:[0.526,0.861] },
   ball:{ 0:[0.76,0.60], 7:[0.86,0.80], 8:[0.80,0.03], 9:[0.87,0.05], 12:[0.92,0.60], 13:[0.85,0.12], 15:[0.18,0.12] } };
-var CHARS={ hero:ART, bud:BUD_ART, shooter:SHOOTER_ART, bully:BULLY_ART };
+/* The Pickpocket (Rival 3): rule-card sheets (Sprite Drop task eee4cf6d, approved 12-14; Kody picked a backward yellow snapback
+   over the headband): 12 base poses bb4d8805 + 11 extras d6965e4e, same 23 poses as the hero. tall 1, so k as the hero. */
+var PICK_ART={ src:'art/pick_bobble.webp', k:ART.k, grip:ART.grip, gripPoses:[8,9,12,13,15],
+  fr:[[0,0,284,322,0.476,0],[286,0,264,322,0.503,0],[552,0,272,321,0.485,0],[826,0,265,291,0.463,38],[1093,0,252,321,0.532,0],[1347,0,290,318,0.478,0],[0,324,257,289,0.468,32],[259,324,313,306,0.504,0],[574,324,239,327,0.439,0],[815,324,294,331,0.431,0],[1111,324,240,348,0.44,0],[1353,324,347,280,0.479,0],
+      [0,674,236,324,0.379,0],[238,674,256,323,0.302,0],[496,674,248,330,0.497,0],[746,674,210,328,0.468,0],[958,674,293,333,0.24,0],[0,1009,217,331,0.34,0],[219,1009,238,334,0.401,0],[459,1009,252,339,0.498,0],[713,1009,269,330,0.409,0],[984,1009,237,331,0.347,0],[1223,1009,313,328,0.417,0]],
+  palm:{ 17:[0.514,0.718], 18:[0.548,0.891], 19:[0.474,0.624], 20:[0.533,0.859], 21:[0.829,0.548], 22:[0.538,0.867] },
+  ball:{ 0:[0.74,0.60], 7:[0.86,0.80], 8:[0.80,0.03], 9:[0.87,0.05], 12:[0.92,0.60], 13:[0.85,0.12], 15:[0.15,0.08] } };
+var CHARS={ hero:ART, bud:BUD_ART, shooter:SHOOTER_ART, bully:BULLY_ART, pick:PICK_ART };
 var BALL_ART={ src:'art/ball_v3.webp' };   /* painted ball, Sprite Drop d94c9e29 (task 0bbe883b, approved) */
 var STREET_ART={ src:'art/street_v3.webp', w:44, sign:0.264, signY:2.64, tint:'#b3afd2' };   /* tint: dims and cools the block so it sits back behind the play (Kody: too busy) */   /* painted block across the road, Sprite Drop ca6e41ec (task 050fd54b, approved; v1 5f81ca77 repeated too much): one long panorama shown once, w metres wide,
    sunk so its sign row (sign = fraction from the bottom) sits signY m up, above the fence; sky cut out so the game sky shows; tint dims it */
@@ -1058,7 +1065,7 @@ function poseBall(i,pose){ var A=artOf(i); if(A.map&&A.map[pose]!=null) pose=A.m
 function ballVisR(){ return C.ballR*TT.ballLook*LK.ball; }
 function loadArt(){ if(GX.artLoading) return; GX.artLoading=true; var im=new Image();
   im.onload=function(){ ART.im=im; GX.art={ img:im, sets:{} }; GX.who=''; };
-  [BUD_ART,SHOOTER_ART,BULLY_ART].forEach(function(C2){ var ib=new Image(); ib.onload=function(){ C2.im=ib; GX.who=''; }; ib.src=C2.src; }); im.onerror=function(){ console.warn('players fall back to code shapes'); }; im.src=ART.src; }
+  [BUD_ART,SHOOTER_ART,BULLY_ART,PICK_ART].forEach(function(C2){ var ib=new Image(); ib.onload=function(){ C2.im=ib; GX.who=''; }; ib.src=C2.src; }); im.onerror=function(){ console.warn('players fall back to code shapes'); }; im.src=ART.src; }
 /* one recoloured copy of the sheet per team: green -> jersey, magenta -> trim, the rest (skin, hair, shoes) stays */
 function artSet(main,trim,CH){ CH=CH||ART; var A=GX.art, key=CH.src+main+trim; if(A.sets[key]) return A.sets[key]; var T3=GX.T, img=CH.im||A.img, c=document.createElement('canvas'); c.width=img.width; c.height=img.height;
   var x=c.getContext('2d'); x.drawImage(img,0,0); var d=x.getImageData(0,0,c.width,c.height), a=d.data, M=new T3.Color(main), R=new T3.Color(trim);
@@ -1186,10 +1193,12 @@ function makeBaller(jersey,dark,own,skin,label,mine,scale,trim,ch){ var T3=GX.T,
     var tt=new T3.CanvasTexture(c); tt.colorSpace=T3.SRGBColorSpace; var sp=new T3.Sprite(new T3.SpriteMaterial({ map:tt, depthTest:false, transparent:true })); sp.renderOrder=5; sp.position.y=2.85; sp.scale.set(1.5,0.375,1); g.add(sp); }
   g.scale.setScalar(scale||1); g.userData={ rig:rig, legs:legs, arms:arms, ring:ring, lab:sp, run:0, fall:0, roll:0 }; GX.scene.add(g);
   if(GX.art){ rig.visible=false; artBaller(g,jersey,trim||'#ffffff',scale,ch); } return g; }
+/* the sidekick is drawn at his own Rival size (the Bully's art expects tall 1.1, so his head matches everyone's) */
+function sideTall(r){ if(CHARS[r.side]) for(var i=0;i<RIVALS.length;i++) if(RIVALS[i].id===r.side) return RIVALS[i].tall; return r.tall>1?1.05:1; }
 function buildBallers(){ var r=RV(), key=r.id+'|'+((S&&S.jersey)||0)+(GX.rig?'|gl':''); if(GX.who===key) return; GX.who=key;
   GX.ballers.forEach(function(g){ GX.scene.remove(g); if(g.userData.spr) GX.scene.remove(g.userData.spr); if(g.userData.ov) GX.scene.remove(g.userData.ov); });
   GX.ballers=[ makeBaller(myCol(),myDark(),'#FFC23D','#f1c9a5','YOU',true,1,'#ffffff'), makeBaller(myCol(),myDark(),'#ffffff','#8d5a3b',LK.labels?'':'BUD',false,1,'#ffffff','bud'),
-    makeBaller(r.col,r.dark,'#111111','#c68a5a',LK.labels?'':r.short,false,r.tall,r.dark,CHARS[r.id]?r.id:''), makeBaller(r.col,r.dark,'#ffffff','#e8b48a','',false,r.tall>1?1.05:1,r.dark,CHARS[r.side]?r.side:'') ]; }
+    makeBaller(r.col,r.dark,'#111111','#c68a5a',LK.labels?'':r.short,false,r.tall,r.dark,CHARS[r.id]?r.id:''), makeBaller(r.col,r.dark,'#ffffff','#e8b48a','',false,sideTall(r),r.dark,CHARS[r.side]?r.side:'') ]; }
 function emit(x,y,z,color,n,speed,up,g,life,size){ if(REDUCE) n=Math.ceil(n/3); for(var k=0;k<n;k++){ var p=GX.parts[GX.nextPart], i=GX.nextPart; GX.nextPart=(GX.nextPart+1)%GX.parts.length;
     var a=Math.random()*Math.PI*2, s=speed*(0.3+Math.random()); p.life=(life||1)*(0.6+Math.random()*0.6); p.max=p.life; p.x=x; p.y=y; p.z=z; p.vx=Math.cos(a)*s; p.vy=(up==null?2:up)*(0.4+Math.random()); p.vz=Math.sin(a)*s; p.g=g==null?9:g; p.s=size||1;
     GX.partMesh.setColorAt(i,GX.tmpC.set(Array.isArray(color)?color[k%color.length]:color)); } GX.partMesh.instanceColor.needsUpdate=true; }
