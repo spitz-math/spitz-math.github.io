@@ -96,6 +96,9 @@ var T=SpitzDev.tune('trench',{
   fightSteer:{v:1.6,min:1,max:2.5,step:0.1,label:'Steer speed boost in the fight',group:'Old Midnight'},
   bossSpeed:{v:1.3,min:0.6,max:2,step:0.05,label:'Old Midnight swim speed',group:'Old Midnight'},
   fightSecs:{v:9,min:5,max:15,step:1,label:'Fight length (s)',group:'Old Midnight'},
+  missRing:{v:0.75,min:0.4,max:1,step:0.05,label:'Ring size after 0 right (x)',group:'Old Midnight'},
+  missSecs:{v:2,min:0,max:5,step:1,label:'Fight seconds lost after 0 right',group:'Old Midnight'},
+  missSwim:{v:1.2,min:1,max:2,step:0.05,label:'Swim speed after 0 right (x)',group:'Old Midnight'},
   reelHead:{v:0.35,min:0,max:0.7,step:0.05,label:'Head start for a right answer',group:'Old Midnight'}
 });
 SpitzDev.use('trench');
@@ -174,9 +177,9 @@ var KINDS={
         else pick.open(r.right,r.right>1?'2 right! Pick 2 for the next '+T.tackleDives+' dives.':'1 right. Pick 1 for the next '+T.tackleDives+' dives.'); }
       else { RK.snd('next'); save(); } } },
   reel:{ title:'Reel him in!', safe:'Old Midnight is on the line.', need:1, spare:0, icon:'💪',
-    rewards:['No head start: keep him in the ring.','a '+Math.round(T.reelHead*100)+'% head start and a wider ring'],
+    rewards:['He fights harder: a small ring and a short fight.','a '+Math.round(T.reelHead*100)+'% head start and a wider ring'],
     done:function(r){ RES.push(r); S.fights++; if(r.right){ S.score+=50; S.mathPts+=50; }
-      G.phase='fight'; G.fight=T.fightSecs; G.grip=r.right?T.reelHead:0; G.ring=T.ringW*(r.right?1.3:1);
+      G.phase='fight'; G.fight=T.fightSecs-(r.right?0:T.missSecs); G.grip=r.right?T.reelHead:0; G.ring=T.ringW*(r.right?1.3:T.missRing); G.bs=r.right?1:T.missSwim;   /* Kody 12-14: 0 right on the Reel card = narrower ring, shorter fight, faster swim */
       RK.snd('fight'); save(); } }
 };
 /* tackle: the choice a right answer buys. 3 of these 5 are offered at each card; each lasts 2 dives */
@@ -274,7 +277,7 @@ function drawParts(yHook,d){ J.parts.forEach(function(p){ var y=yHook+(p.wy-d*2.
     if(p.shape==='star') star(p.x,y,p.r*2.2,p.c); else if(p.shape==='spark'){ path([p.x,y,p.x-p.vx*.04,y-p.vy*.04],null,p.c,2.5); } else dot(p.x,y,p.r,p.c); });
   g.globalAlpha=1; }
 function haul(quiet){ G.phase='up'; if(!quiet) RK.snd('turn'); }
-function bossX(){ var k=T.bossSpeed; return .5+.3*Math.sin(G.t*k)+.04*Math.sin(G.t*k*2.3); }
+function bossX(){ var k=T.bossSpeed*(G.bs||1); return .5+.3*Math.sin(G.t*k)+.04*Math.sin(G.t*k*2.3); }
 function step(dt,bits){
   if(!S||!S.started||S.over||!G) return;
   G.t+=dt; var was30=S.left>30; S.left=Math.max(0,S.left-dt); if(was30&&S.left<=30) RK.snd('hurry');
