@@ -340,7 +340,9 @@ function walls(){ if(WALLS) return WALLS; seed=36;
     for(var b=0;b<WALLH+40;b+=26){ var x=68*(1.3-j*.6)*(.8+.38*sin(b*.015)+noise()*.43)*min(1,b/180); arr.push(x,b);
       if(noise()<.17&&b>95) for(var k=0;k<5;k++){ var l=noise()*60+20; path([x-7,b+15,x+6*k,b-l*.55,x+7*k+sin(k)*6,b-l],null,j?'#103353':'#12517477',4); } }
     path(arr.concat(0,WALLH),c); }); }); return WALLS; }
-function boat(x,y,s){
+function boat(x,y,s){ var im=IMG.boat; if(im&&im.complete&&im.naturalWidth){
+  var w=230*s, h=w*ART.boat.h/ART.boat.w; at(x,y+3*sin(t*2),1,sin(t*1.7)*.03);
+  glow(-w/2+w*.44,4*s-h+h*.35,46*s*(1+.06*sin(t*3)),'#ffc43955'); g.drawImage(im,-w/2,4*s-h,w,h); done(); return; }
   at(x,y+3*sin(t*2),s,sin(t*1.7)*.034);
   path([-93,-32,91,-32,62,0,-72,0],ink); path([-88,-27,84,-27,66,-8,-76,-8],'#de4640'); box(-94,-35,185,7,gold,3);
   box(-53,-76,65,41,'#ffeed4',6); box(-60,-81,77,9,ink,4); box(-42,-65,17,18,'#ffad44',3); box(-15,-65,17,18,gold,3);
@@ -366,10 +368,19 @@ function sea(d,y,home){
 var FSPR={};
 var FNAME=['clementine','puffball','ray','jelly','sawtooth','squid','crownfin'], FW=[78,80,96,66,92,86,92];
 function fish(i,x,y,s,dir,p){ dir=dir||1; p=p||0; var im=IMG[FNAME[i]];
-  if(i===7||!im||!im.complete||!im.naturalWidth) return fishLive(i,x,y,s,dir,p);
+  if(i===7){ var m=IMG.midnight; return m&&m.complete&&m.naturalWidth?paintMidnight(x,y,s,dir):fishLive(i,x,y,s,dir,p); }
+  if(!im||!im.complete||!im.naturalWidth) return fishLive(i,x,y,s,dir,p);
   var K=KK(), fr=((Math.floor((t*6+p)/TAU*8)%8)+8)%8, k=i+'_'+dir+'_'+fr+'_'+s, spr=FSPR[k], R=100*s;
   if(!spr) spr=FSPR[k]=offK(2*R,2*R,function(){ paintFish(i,R,R,s,dir,fr/8*TAU); });
   if(g.globalAlpha<1){ g.drawImage(spr,x-R,y-R,2*R,2*R); return; } blit(spr,0,0,2*R,2*R,x-R,y-R); }
+/* Old Midnight: one big painting, a slow sway, and his lure pulses */
+function paintMidnight(x,y,s,dir){ var a=ART.midnight, w=108*s, h=w*a.h/a.w, lx=(.94-.5)*w, ly=(.27-.5)*h, by=y+4*sin(t*1.3);
+  var tr=g.getTransform(), K=KK();
+  if(Math.abs(tr.a-K)>.01||tr.b){ /* title screen: drawn inside a scaled, tilted frame, so paint the source directly */
+    at(x,by); g.scale(dir,1); glow(lx,ly,26*s*(1+.12*sin(t*4)),'#ffe28aaa'); g.drawImage(IMG.midnight,-w/2,-h/2,w,h); done(); return; }
+  var k='m_'+dir+'_'+s, spr=FSPR[k];   /* in the dive: cached at screen size and copied 1:1 (big scaled copies are slow on Chromebooks) */
+  if(!spr) spr=FSPR[k]=offK(w,h,function(){ at(w/2,h/2); g.scale(dir,1); g.drawImage(IMG.midnight,-w/2,-h/2,w,h); done(); });
+  glow(x+dir*lx,by+ly,26*s*(1+.12*sin(t*4)),'#ffe28aaa'); blit(spr,0,0,w,h,x-w/2,by-h/2); }
 /* one painting per fish; the swim is a small tilt and tail squash in 8 cached steps */
 function paintFish(i,x,y,s,dir,ph){ var im=IMG[FNAME[i]], a=ART[FNAME[i]], w=FW[i]*s, h=w*a.h/a.w;
   if(i===3){ h=Math.min(h,96*s); w=h*a.w/a.h; }
