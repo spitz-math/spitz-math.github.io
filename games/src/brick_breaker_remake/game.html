@@ -74,7 +74,7 @@ var T=SpitzDev.tune('main',{
   push1:    {v:2.9, min:2,  max:10,  step:0.1, label:'Wall push, minute 4 (s)', group:'Wall'},
   startRows:{v:8,   min:3,  max:16,  step:1,  label:'Starting rows', group:'Wall'},
   crushPts: {v:0,min:0, max:4000,step:100,label:'Points lost to a crush', group:'Wall'},
-  winRows:  {v:2,   min:0,  max:5,   step:1,  label:'Rows a 2-right card clears', group:'Wall'},
+  winRows:  {v:2,   min:0,  max:5,   step:1,  label:'Rows a 2-right card blasts', group:'Wall'},
   stingRows:{v:2,   min:0,  max:4,   step:1,  label:'Rows a 0-right card adds', group:'Wall'},
   crushSafe:{v:8,   min:0,  max:15,  step:1,  label:'Wall waits after a crush (s)', group:'Wall'},
   crushDaze:{v:12,   min:0,  max:15,  step:1,  label:'Combo stuck at x1 after a crush (s)', group:'Wall'},
@@ -282,6 +282,8 @@ function upOptions(n){ var g=S.g, out=[], seed=g.seed+S.cards*7919;
     var pair=ev?' Pairs with '+KINDS[mate].name+(g.up[mate]?' (you have it!)':'')+' = '+KINDS[ev.k].name+'.':'';
     return {id:o.id, name:K2.name+(o.lv>1?' Lv '+o.lv:''), desc:K2.desc[o.lv-1]+pair+(o.lv===1&&slots()>=3?' Last free slot.':''), icon:K2.icon, rgb:K2.rgb}; }); }
 function dropRows(n){ var g=S.g; for(var i=0;i<n;i++){ var bi=bottomRow(); if(bi<0) break; g.rows.splice(bi,1); } trimRows(); if(n>0) fx('pushback',{n:n}); }
+/* a 2-right card BLASTS the lowest rows: every brick breaks for its normal points, combo and level-up fill (was: rows just vanished, which cost the player bricks) */
+function blastRows(n){ var g=S.g; for(var i=0;i<n;i++){ var bi=bottomRow(); if(bi<0) break; for(var ci=0;ci<COLS;ci++) if(g.rows[bi]&&g.rows[bi].b[ci]) breakCell(bi,ci,'boom'); trimRows(); } if(n>0) fx('pushback',{n:n}); }
 function applyUp(id){ var g=S.g; if(id==='push'){ dropRows(3); return; }
   if(id.indexOf('evo:')===0){ var k=id.slice(4), e=EVO.filter(function(x){ return x.k===k; })[0]; delete g.up[e.a]; delete g.up[e.b];
     g.balls=g.balls.filter(function(b){ return b.k!==e.a&&b.k!==e.b; }); g.dock=g.dock.filter(function(d){ return d.k!==e.a&&d.k!==e.b; });
@@ -318,7 +320,7 @@ function steer(b,dt){ var g=S.g, k=b.k; if(k!=='magnet'&&k!=='phantom'||b.vy>0&&
 
 function sting(){ var g=S.g; for(var i=0;i<T.stingRows;i++) pushRow(); g.shortT=T.shortSecs; fx('sting'); }
 function afterCard(r){ RES.push(r); S.cards++; var g=S.g; g.offer=null;
-  if(r.right>=2){ g.offer=r.spare?1:2; dropRows(r.spare?Math.max(0,T.winRows-1):T.winRows); } else if(r.right===0) sting();
+  if(r.right>=2){ g.offer=r.spare?1:2; blastRows(r.spare?Math.max(0,T.winRows-1):T.winRows); } else if(r.right===0) sting();
   else { g.half=(g.half||0)+1; if(g.half>=2){ g.half=0; g.offer=1; g.halfPick=1; fx('half',{done:1}); }
     else if(S.cards>=T.maxCards){ g.half=0; g.mega=1; if(!g.megaReady){ g.megaReady=1; } fx('halflast'); }   /* 12-13 retest: a half ball on the last card can't be finished, so it fills the Mega Ball instead */
     else fx('half',{done:0}); }   /* 12-13 play test: 1 right banks half a ball; two halves = pick 1 of 2 */   /* 2 right = 1 of 3, saved by the spare = 1 of 2, 1 right = nothing, 0 = sting */
