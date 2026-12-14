@@ -13,7 +13,7 @@ const PIN = { game: 'burger_blaster', commit_sha: C40, build_path: 'games/burger
 function fakeDb() {
   const T: Record<string, Row[]> = {
     studio_tasks: [{ id: 'pt1', job_type: 'playtest', status: 'open' }, { id: 'txt', job_type: 'text', status: 'open' }, { id: 'done', job_type: 'playtest', status: 'done' }],
-    studio_playtest_runs: [], decisions: [{ fingerprint: 't:end-screen', decision: 'ignore', reason: 'fine as is', commit_sha: C40, decided_at: '2026-12-14' }],
+    studio_playtest_runs: [], studio_playtest_fix_rounds: [], decisions: [{ fingerprint: 't:end-screen', decision: 'ignore', reason: 'fine as is', commit_sha: C40, decided_at: '2026-12-14' }],
   }
   const calls: Row[] = []
   const err = (m: string) => ({ data: null, error: { message: m } })
@@ -58,6 +58,15 @@ function fakeDb() {
       if (r.review) return err(`Run ${r.id} already has its review.`)
       r.review = a.p_review; return ok({ run_id: r.id, findings: a.p_review.findings.length, state: a.p_review.state })
     },
+    studio_playtest_record_fix_pr(a) {
+      if (!claude(a.p_as)) return err('Only Claude records a fix PR.')
+      const f = T.studio_playtest_fix_rounds.find((x) => x.task_id === a.p_task_id && x.round === a.p_round)
+      if (!f) return err(`No fix round ${a.p_round} on this playtest.`)
+      if (f.pr_url) return err(`Round ${a.p_round} already has its PR.`)
+      Object.assign(f, { pr_url: a.p_pr_url, test_copy: a.p_test_copy, branch: 'claude/playtest-' + String(a.p_task_id).slice(0, 8) })
+      return ok({ round: f.round, branch: f.branch, pr_url: f.pr_url, test_copy: f.test_copy })
+    },
+    studio_playtest_review_budget() { return ok({ spent_usd: 12.5, limit_usd: 15, ok: false }) },
   }
   const query = (t: string) => {
     let rows = [...(T[t] ?? [])]
@@ -92,9 +101,10 @@ Deno.test('the playtest tools are listed; none can decide, and the read tools ar
   const res = await h.fetch(new Request('http://x/sprite-drop', { method: 'POST', headers, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} }) }))
   const body = await res.text(); const json = body.startsWith('{') ? JSON.parse(body) : JSON.parse(body.split('\n').find((l) => l.startsWith('data:'))!.slice(5))
   const tools = json.result.tools as Row[], names = tools.map((t) => t.name)
-  for (const n of ['start_playtest_run', 'playtest_heartbeat', 'finish_playtest_run', 'save_playtest_review', 'get_playtest_run', 'get_playtest_decisions']) assert(names.includes(n), n)
+  for (const n of ['start_playtest_run', 'playtest_heartbeat', 'finish_playtest_run', 'save_playtest_review', 'get_playtest_run', 'get_playtest_decisions', 'get_playtest_fix_rounds', 'record_playtest_fix_pr', 'playtest_review_budget']) assert(names.includes(n), n)
+  assert(!names.some((n) => /send_fixes|merge|deploy/.test(n)), 'Send fixes stays on Kody\'s page; nothing merges or deploys')
   assert(!names.some((n) => /decide|approve/.test(n) && /playtest/.test(n)), 'no playtest tool decides')
-  for (const n of ['get_playtest_run', 'get_playtest_decisions']) assertEquals(tools.find((t) => t.name === n)!.annotations?.readOnlyHint, true)
+  for (const n of ['get_playtest_run', 'get_playtest_decisions', 'get_playtest_fix_rounds', 'playtest_review_budget']) assertEquals(tools.find((t) => t.name === n)!.annotations?.readOnlyHint, true)
   const ct = tools.find((t) => t.name === 'create_task')!
   assert(JSON.stringify(ct.inputSchema).includes('playtest'), 'create_task offers job_type playtest')
 })
@@ -179,4 +189,19 @@ Deno.test('the checked AI review is saved once, only from a passing check, only 
   fails(await call(h, 'save_playtest_review', { run_id: s.run_id, unusable_reason: 'second try', as: 'claude' }), /already has/)
   const g = out(await call(h, 'get_playtest_run', { run_id: s.run_id }))
   assertEquals(g.runs[0].review.findings[0].fingerprint, 'r:king-fight-fair')
+})
+
+Deno.test('P5: Claude reads the fix rounds, records the draft PR once, and sees the review budget', async () => {
+  const { db, T, calls } = fakeDb(); const h = handlerFor(db as never, 'user-1')
+  const TK = '1e2d3c4b-0000-4000-8000-000000000001'
+  T.studio_playtest_fix_rounds.push({ task_id: TK, round: 1, run_id: 1, commit_sha: 'a'.repeat(40), fingerprints: ['t:king'], branch: null, pr_url: null, test_copy: null })
+  const g = out(await call(h, 'get_playtest_fix_rounds', { task_id: TK }))
+  assertEquals(g.rounds[0].fingerprints, ['t:king']); assertEquals(g.branch, 'claude/playtest-1e2d3c4b'); assertEquals(g.rounds_left, 1)
+  assert((await call(h, 'record_playtest_fix_pr', { task_id: TK, round: 1, pr_url: 'https://github.com/someone/else/pull/1', as: 'claude' })).isError, 'only a spitz-arcade PR link')
+  assertEquals(calls.filter((c) => c.fn === 'studio_playtest_record_fix_pr').length, 0)
+  const r = out(await call(h, 'record_playtest_fix_pr', { task_id: TK, round: 1, pr_url: 'https://github.com/spitz-math/spitz-math.github.io/pull/500', test_copy: 'downloads/bb/bb_v43_mult.html', as: 'claude' }))
+  assertEquals(r.branch, 'claude/playtest-1e2d3c4b'); assertMatch(r.next, /retest/)
+  fails(await call(h, 'record_playtest_fix_pr', { task_id: TK, round: 1, pr_url: 'https://github.com/spitz-math/spitz-math.github.io/pull/500', as: 'claude' }), /already has/)
+  const b = out(await call(h, 'playtest_review_budget', {}))
+  assertEquals(b.ok, false)
 })

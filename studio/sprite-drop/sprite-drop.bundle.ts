@@ -1477,7 +1477,7 @@ export function registerAnimationTools(server: any, db: AnimDb) {
 }
 
 // ---------- playtest.ts ----------
-// Playtest Loop tools (P3): Claude records a playtest run against Kody's playtest task; anyone can read the result and
+// Playtest Loop tools (P3, P5 fix rounds): Claude records a playtest run against Kody's playtest task; anyone can read the result and
 // Kody's decisions. The database does the enforcing (migrations/20261214000000_playtest_loop_p1.sql): only Claude
 // starts or finishes a run, a run is pinned to an exact commit + built file, a run that did not finish can never read
 // as passed (studio_playtest_summary), and only Kody's own spitz.dev sign-in writes a decision. No tool here decides.
@@ -1612,7 +1612,7 @@ export function registerPlaytestTools(server: any, db: PtDb) {
         evidence: z.string().nullable(), note: z.string(),
       })).max(30) })).optional().describe('The JSON printed by playtest_review.js check (ok must be true)'),
       unusable_reason: z.string().min(3).max(500).optional().describe('Only when the review was unusable after one retry'),
-      subtask_id: z.string().regex(/^[0-9a-f-]{36}$/).optional().describe('The review subtask id'),
+      subtask_id: z.string().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/).optional().describe('The review subtask id'),
       as: AsClaude,
     }).refine((v) => !!v.check !== !!v.unusable_reason, 'Give check (a passing check result) or unusable_reason, not both'),
   }, async (a: { run_id: number; check?: { ok: true; findings: Record<string, unknown>[] }; unusable_reason?: string; subtask_id?: string; as: string }) => {
@@ -1660,6 +1660,56 @@ export function registerPlaytestTools(server: any, db: PtDb) {
       const { data, error } = await db.rpc('studio_playtest_current_decisions', { p_game: a.game })
       if (error) throw pErr(error)
       return pText({ game: a.game, decisions: data ?? [] })
+    } catch (e) { return pFail(e) }
+  })
+  // ---------- P5: fix rounds (migrations/20261214170000_playtest_p5_fix_retest.sql) ----------
+  server.registerTool('get_playtest_fix_rounds', {
+    title: 'Read the fix rounds of a playtest',
+    annotations: { readOnlyHint: true },
+    description: 'The rounds Kody sent with "Send fixes" on a playtest task (at most 2): round, the run and commit the fixes start from, the ' +
+      'fingerprints to fix, and the branch, draft PR and test copy once Claude recorded them. Only these fingerprints are fixed; nothing else.',
+    inputSchema: z.object({ task_id: z.string().uuid() }),
+  }, async (a: { task_id: string }) => {
+    try {
+      const { data, error } = await db.from('studio_playtest_fix_rounds').select('round, run_id, commit_sha, fingerprints, branch, pr_url, test_copy, sent_at, pr_at')
+        .eq('task_id', a.task_id).order('round', { ascending: true })
+      if (error) throw pErr(error)
+      const rounds = (data ?? []) as Record<string, unknown>[]
+      return pText({ task_id: a.task_id, rounds, branch: 'claude/playtest-' + a.task_id.slice(0, 8), rounds_left: Math.max(0, 2 - rounds.length),
+        rule: 'One branch and one draft PR per playtest, reused in round 2. Never merge or deploy. Then retest on the PR head (kind retest).' })
+    } catch (e) { return pFail(e) }
+  })
+
+  server.registerTool('record_playtest_fix_pr', {
+    title: 'Record the draft PR of a fix round (Claude)',
+    description: 'Claude only, once per round, after the draft PR is open on branch claude/playtest-<first 8 of task id>. Round 2 must give the same ' +
+      'PR as round 1. spitz.dev then shows the PR, the test copy and "Say push it to deploy". Recording a PR never merges anything.',
+    inputSchema: z.object({
+      task_id: z.string().uuid(),
+      round: z.number().int().min(1).max(2),
+      pr_url: z.string().regex(/^https:\/\/github\.com\/spitz-math\/spitz-math\.github\.io\/pull\/[0-9]{1,6}$/).describe('The draft PR link'),
+      test_copy: z.string().min(3).max(300).optional().describe('Where the _mult test copy is (project files path or repo path)'),
+      as: AsClaude,
+    }),
+  }, async (a: { task_id: string; round: number; pr_url: string; test_copy?: string; as: string }) => {
+    try {
+      const { data, error } = await db.rpc('studio_playtest_record_fix_pr', { p_task_id: a.task_id, p_round: a.round, p_pr_url: a.pr_url, p_test_copy: a.test_copy ?? null, p_as: a.as })
+      if (error) throw pErr(error)
+      return pText({ ...data, next: 'Now retest on the PR head: start_playtest_run kind "retest" pinned to the PR head commit (playbook step 11).' })
+    } catch (e) { return pFail(e) }
+  })
+
+  server.registerTool('playtest_review_budget', {
+    title: 'May this playtest ask for an AI review?',
+    annotations: { readOnlyHint: true },
+    description: 'The month\'s estimated OpenAI spend against the cap. ok false (80% or more of the cap) = skip the review: save_playtest_review ' +
+      'with unusable_reason "Review skipped: OpenAI spend is over 80% of the monthly cap" and report the measurements alone.',
+    inputSchema: z.object({}),
+  }, async () => {
+    try {
+      const { data, error } = await db.rpc('studio_playtest_review_budget')
+      if (error) throw pErr(error)
+      return pText(data ?? {})
     } catch (e) { return pFail(e) }
   })
 }
