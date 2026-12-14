@@ -28,12 +28,13 @@ button:focus-visible,a:focus-visible{ outline:4px solid var(--rk-accent); outlin
 .fh-logo{ display:block; width:640px; max-width:100%; height:auto; margin:0 auto -10px; }
 .rk-endlogo .fh-logo,.fh-endlogo{ width:440px; }
 /* tagline sits on a soft ink wash so it reads over the painted boat and sky */
+#stage .rk-go{ text-transform:uppercase; letter-spacing:.06em; font-weight:900; }
 #fh-start .rk-sub{ display:table; margin-left:auto; margin-right:auto; padding:8px 34px; border-radius:30px; background:rgba(6,22,46,.66); box-shadow:0 0 24px 14px rgba(6,22,46,.5); }
 /* ---- this game's look: midnight sea, cream paper card, gold coins ---- */
 html:root{ --rk-word:"Nunito","Inter",sans-serif; --rk-word-scale:1.05; --rk-num:"Spitz Digits","Nunito",sans-serif;
   --rk-ink:#06162E; --rk-text:#FFFAE5; --rk-muted:#BFE9F5; --rk-accent:#5CFFE2; --rk-gold:#FFCC51; --rk-good:#2FD08A; --rk-bad:#FF7188;
   --rk-win:#0A2142; --rk-frame:#5CFFE2; --rk-tile:#12315A; --rk-tile-text:#FFFAE5; --rk-coin:#FFCC51; --rk-coin-text:#06162E;
-  --rk-go:#FFCC51; --rk-go-text:#06162E; --rk-radius:16px; --rk-dim:rgba(3,12,32,.35);
+  --rk-go:#C8402E; --rk-go-text:#FFF4DC;   /* launch pass 12-14: the logo banner's vermilion instead of plain gold */ --rk-radius:16px; --rk-dim:rgba(3,12,32,.35);
   --rk-over:linear-gradient(rgba(3,12,32,.55),rgba(3,12,32,.2) 45%,rgba(3,12,32,.55));
   --rk-key-face:linear-gradient(#12315A,#0A2142); --rk-key-text:#FFFAE5; --rk-key-rim:#5CFFE2; --rk-key-low:#0B5C66; --rk-heart:#FF7188;
   --c-m:#B26B00; --c-pt:#8A6D00; --c-b:#C2247F; --c-x:#0B8474; --c-ans:#7A3FC4; }
@@ -458,7 +459,9 @@ function scene(){
   G.swarm.forEach(function(o){ if(o.gone) return; var b=y+(o.z-d)*2.1; if(b>-30&&b<H+30){ if(o.passed) g.globalAlpha=.45; fish(o.i,o.x*W,b+sin(t*3+o.p)*3,.82,o.v>0?1:-1,o.p,vr(o)); g.globalAlpha=1; } });
   if(G.lim>=600&&d>440&&G.phase!=='up'&&!S.landed){ var bx=W*bossX(), by=y+(600-d)*2.1+47;
     fish(7,bx,by,3.25,1);
-    if(G.phase==='fight'){ var inR=abs(G.x-bossX())<G.ring; box(bx-G.ring*W,y-26,G.ring*2*W,54,inR?'#53ffd94d':'#ffa33e33',22,gold,2); } }
+    if(G.phase==='fight'){ var inR=abs(G.x-bossX())<G.ring, rx=bx-G.ring*W, rw=G.ring*2*W;   /* readability 12-14: the ring sits around the float and hook, bold, with an arrow when the hook is outside */
+      box(rx,y-82,rw,104,inR?'#53ffd966':'#ffcc5140',30,inR?mint:gold,4);
+      if(!inR){ var ar=G.x<bossX()?1:-1, ax=xx+ar*58; path([ax-ar*12,y-44,ax+ar*10,y-30,ax-ar*12,y-16],null,gold,6); } } }
   var ghost=G.phase==='down'&&G.ghost>0, mag=G.phase==='up'&&G.mag;
   if(G.phase!=='dock') path([surface>0?C:xx,max(0,surface-54),xx,y-60],null,ghost?mint:'#e5fcffcd',2);
   if(G.phase==='down'&&d<safeDepth(G.lim)&&!ghost){ dot(xx,y,29,'#92efff44'); g.lineWidth=2; g.strokeStyle='#98eaff'; g.stroke(); }
@@ -473,7 +476,7 @@ function scene(){
   /* the one line that says what to do right now: on the water, no box */
   var tip=G.phase==='down'?(ghost?'Ghost Line: slip through '+G.ghost+' more fish':d<safeDepth(G.lim)?'Safe dive to '+safeDepth(G.lim)+' m':'Dodge fish to go deeper')
     :G.phase==='up'?(mag?'Magnet on: sweep up fish!':'Catch fish on the way up!'):G.phase==='fight'?'Keep the hook in the ring!   '+Math.ceil(G.fight)+'s':'';
-  if(tip) txt(tip,C,150,20,ghost||mag?mint:white,'center',600,5);
+  if(tip){ g.font='900 20px Nunito, sans-serif'; var tw=min(600,g.measureText(tip).width); box(C-tw/2-18,134,tw+36,32,'#06162eb0',16); txt(tip,C,150,20,ghost||mag?mint:white,'center',600,5); }   /* readability 12-14: a soft ink wash so mint text reads on teal water */
   if(G.phase==='fight'){ box(C-160,172,320,14,ink,7); box(C-160,172,320*min(1,G.grip),14,gold,7); }
   if(G.phase==='dock'){
     txt(G.notice||'Dodge going down. Catch coming up.',C,y0+82,21,white,'center',W-40,5);
