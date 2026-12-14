@@ -95,7 +95,7 @@ Deno.test('the playtest tools are listed; none can decide, and the read tools ar
 Deno.test('a full run: start pinned, heartbeat, finish with every check as it is, summary counts only checks that ran', async () => {
   const { db, T, calls } = fakeDb(); const h = handlerFor(db as never, 'user-1')
   const s = out(await call(h, 'start_playtest_run', { task_id: 'pt1', kind: 'baseline', pin: JSON.stringify(PIN), as: 'claude' }))
-  assertEquals(s.duplicate, false); assertMatch(s.next, /--expect-sha256 b{64}/)
+  assertEquals(s.duplicate, false); assertMatch(s.next, /--expect-pin/)
   const st = calls.find((c) => c.fn === 'studio_playtest_start')!
   assertEquals([st.p_commit_sha, st.p_build_sha256, st.p_runner_sha, st.p_profile_version], [C40, B64, R40, PIN.profile_version])
   out(await call(h, 'playtest_heartbeat', { run_id: s.run_id, as: 'claude' }))

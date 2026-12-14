@@ -68,6 +68,14 @@ function mergeProfiles(rows, profiles) {
 
 /* "universal@1+burger_blaster@1": runs only compare within one profile version. */
 function profileVersion(profiles) { return profiles.map(p => path.basename(p.file, '.md') + '@' + p.version).join('+'); }
+/* --expect-pin: the run must match EVERY field the pin recorded (not just the build bytes): a quick-lane run or another
+   runner/adapter/profile under a full-lane pin is a different playtest. Returns null when equal, else what differs. */
+const PIN_KEYS = ['game', 'commit_sha', 'build_path', 'build_sha256', 'runner_sha', 'adapter_sha256', 'profile_version', 'config'];
+function pinMismatch(expected, actual) {
+  if (!expected || typeof expected !== 'object') return 'the expected pin is not a JSON object';
+  const diff = PIN_KEYS.filter(k => JSON.stringify(expected[k] === undefined ? null : expected[k]) !== JSON.stringify(actual[k] === undefined ? null : actual[k]));
+  return diff.length ? 'this run does not match the pin (' + diff.join(', ') + ')' : null;
+}
 
 /* Same rule as studio_playtest_summary(). */
 function outcome(status, checks) {
@@ -102,12 +110,13 @@ function validate(rep) {
 }
 
 /* Build the report. pin = {commit_sha, dirty (why the tree can't be pinned, or null), build_path, sha_before, played, sha_after,
-   served (hashes of the bytes the browser got for build_path), other_pages, expected_sha, runner_sha, adapter_sha256}.
+   served (hashes of the bytes the browser got for build_path), other_pages, expected_sha, mismatch (pinMismatch text or null), runner_sha, adapter_sha256}.
    crash = an error from the runner itself (results.json missing or unreadable). */
 function buildReport({ app, lane, res, pin, profiles, config, crash }) {
   let status = 'completed', detail = null;
   const why = [];
   if (pin.dirty) why.push(pin.dirty);
+  if (pin.mismatch) why.push(pin.mismatch);
   if (pin.expected_sha && pin.expected_sha !== pin.sha_before) why.push(`build changed: expected ${pin.expected_sha.slice(0, 12)}, found ${String(pin.sha_before).slice(0, 12)}`);
   if (pin.played && !pin.sha_after) why.push('build hash after the run is missing');
   if (pin.sha_after && pin.sha_after !== pin.sha_before) why.push('build changed during the run');
@@ -138,4 +147,4 @@ function buildReport({ app, lane, res, pin, profiles, config, crash }) {
   return rep;
 }
 
-module.exports = { STATUSES, slug, sha256File, checksFromResults, loadProfile, mergeProfiles, profileVersion, outcome, validate, buildReport };
+module.exports = { STATUSES, slug, sha256File, checksFromResults, loadProfile, mergeProfiles, profileVersion, PIN_KEYS, pinMismatch, outcome, validate, buildReport };

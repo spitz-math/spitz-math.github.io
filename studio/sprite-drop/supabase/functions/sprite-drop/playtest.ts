@@ -74,7 +74,7 @@ export function registerPlaytestTools(server: any, db: PtDb) {
       if (error) throw pErr(error)
       return pText({ ...data, next: data?.duplicate
         ? `This build already has run ${data.run_id} (${data.status}). Do not play it again: get_playtest_run reads it.`
-        : `Run ${data?.run_id} started. Play with: node tools/qa/run.js ${p.game} --lane full --report json --expect-sha256 ${p.build_sha256} (in the background), ` +
+        : `Run ${data?.run_id} started. Play with: node tools/qa/run.js ${p.game} --lane full --report json --expect-pin <the pin file from --pin> (in the background; it refuses to play anything but this pin), ` +
           'playtest_heartbeat every 2 minutes, then finish_playtest_run with qa-out/<game>/playtest.json.' })
     } catch (e) { return pFail(e) }
   })

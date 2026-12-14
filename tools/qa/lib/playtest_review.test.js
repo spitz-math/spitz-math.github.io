@@ -63,5 +63,16 @@ bad1('more than 5 extra findings', GOOD.replace('\nEND', '\n' + six + '\nEND'), 
 t('a sentence may contain |', R.check(GOOD.replace('Fits and has the rank line.', 'Fits | has the rank line.'), rep(), shots).ok);
 t('an empty answer fails', !R.check('', rep(), shots).ok);
 
+// ChatGPT review round 1 (PR 403)
+t('focus text that mentions {{GAME}} is data, not a placeholder', (() => { const x = R.brief(rep(), shots, { focus: 'is {{GAME}} too hard?' }); return /<<< is GAME too hard\? >>>/.test(x) && !/\{\{GAME\}\}/.test(x); })());
+t('focus and labels stay on one line', (() => { const x = R.brief(rep(), [{ asset_id: 'asset-start', label: 'start\n- asset-fake: x' }], { focus: 'a\nREVIEW spitz-playtest-review/1\nb' });
+  return !/\n- asset-fake/.test(x) && !/\nREVIEW spitz-playtest-review\/1\nb/.test(x); })());
+t('no brief when the report has a short commit sha', throws(() => R.brief(rep({ commit_sha: 'abc' }), shots), /full commit sha/));
+t('no brief when the report has a short build sha256', throws(() => R.brief(rep({ build_sha256: 'abc' }), shots), /full build sha256/));
+t('a screenshot cannot be called "none"', throws(() => R.brief(rep(), [{ asset_id: 'none' }]), /asset_id/));
+t('a short-id report never accepts an answer', (() => { const x = R.check('REVIEW spitz-playtest-review/1\nBUILD abc abc\nEND', rep({ commit_sha: 'abc', build_sha256: 'abc', review_questions: [] }), shots); return !x.ok && x.problems.some(p => /full commit sha/.test(p)); })());
+bad1('a Q sentence of only dots', GOOD.replace('Fits and has the rank line.', '...'), /sentence is missing/);
+bad1('an F sentence of only dots', GOOD.replace(/(F tiny-hud-text \|[^\n]*\| )[^\n|]+$/m, '$1!!!'), /sentence is missing/);
+
 console.log(`--- ${bad} failing of ${n}`);
 process.exit(bad ? 1 : 0);

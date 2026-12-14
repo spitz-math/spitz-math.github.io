@@ -20,6 +20,16 @@ function template(file = TEMPLATE) {
 }
 
 const short = (s, n) => String(s || '').slice(0, n);
+/* one line, no template braces: labels and Kody's focus are data and must not add prompt lines or placeholders */
+const oneLine = (s, n) => String(s || '').replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, ' ').replace(/\{\{|\}\}/g, '').replace(/\s+/g, ' ').trim().slice(0, n);
+/* a sentence: at least 3 letters or digits, so "..." is not an answer */
+const isSentence = s => (String(s).match(/[\p{L}\p{N}]/gu) || []).length >= 3;
+/* the report must name a full build before a brief or a BUILD line is trusted */
+function buildIds(report) {
+  if (!/^[0-9a-f]{40}$/.test(String(report.commit_sha))) throw new Error('the report has no full commit sha (40 hex)');
+  if (!/^[0-9a-f]{64}$/.test(String(report.build_sha256))) throw new Error('the report has no full build sha256 (64 hex)');
+  return `BUILD ${report.commit_sha.slice(0, 7)} ${report.build_sha256.slice(0, 12)}`;
+}
 
 /* report = playtest.json; shots = [{asset_id, label}] already dropped on the review task (at most 4);
    opts = {task: playtest task id, focus: Kody's words or ''}. Throws when a review must not be requested. */
@@ -29,10 +39,11 @@ function brief(report, shots, opts = {}) {
     throw new Error(`the run did not complete (${report.status}${report.detail ? ': ' + report.detail : ''}), so no AI review is requested`);
   const qs = Array.isArray(report.review_questions) ? report.review_questions : [];
   if (!qs.length) throw new Error('the profiles have no (review) questions');
+  buildIds(report);
   if (!Array.isArray(shots) || !shots.length) throw new Error('no screenshots: drop at least one on the review task first');
   if (shots.length > MAX_SHOTS) throw new Error(`at most ${MAX_SHOTS} screenshots (the reviewer only sees the ${MAX_SHOTS} newest pictures on a task)`);
   const ids = shots.map(s => s && s.asset_id);
-  if (ids.some(id => typeof id !== 'string' || !/^[A-Za-z0-9-]{4,64}$/.test(id))) throw new Error('every screenshot needs a Sprite Drop asset_id');
+  if (ids.some(id => typeof id !== 'string' || !/^[A-Za-z0-9-]{4,64}$/.test(id) || id.toLowerCase() === 'none')) throw new Error('every screenshot needs a Sprite Drop asset_id');
   if (new Set(ids).size !== ids.length) throw new Error('a screenshot is listed twice');
   const n = s => report.checks.filter(c => c.status === s).length;
   const headline = `${report.outcome}: ${n('pass')} pass, ${n('fail')} fail, ${n('flaky')} flaky, ${n('not_run')} not run, ${n('unsupported')} unsupported, ${n('errored')} errored`;
@@ -41,15 +52,15 @@ function brief(report, shots, opts = {}) {
   const vals = {
     GAME: report.game, NAME: report.name || report.game, COMMIT: report.commit_sha, BUILD: report.build_sha256, BUILD_PATH: report.build_path,
     PROFILE: report.profile_version, HEADLINE: headline, MEASURED: notable.length ? notable.join('\n') : '- every measured check passed',
-    ASSETS: shots.map(s => `- ${s.asset_id}${s.label ? ': ' + String(s.label).slice(0, 120) : ''}`).join('\n'),
+    ASSETS: shots.map(s => `- ${s.asset_id}${oneLine(s.label, 120) ? ': ' + oneLine(s.label, 120) : ''}`).join('\n'),
     QUESTIONS: qs.map(q => `- ${q.id}: ${q.text}`).join('\n'),
     QUESTION_LINES: qs.map(q => `Q ${q.id} | ... | ... | ... | ... | ...`).join('\n'),
-    PLAYTEST_TASK: opts.task || '(not given)', FOCUS: (opts.focus || '').trim() || 'none given, review everything',
+    PLAYTEST_TASK: opts.task || '(not given)', FOCUS: oneLine(opts.focus, 600) ? '<<< ' + oneLine(opts.focus, 600) + ' >>>' : 'none given, review everything',
     COMMIT_SHORT: short(report.commit_sha, 7), BUILD_SHORT: short(report.build_sha256, 12),
   };
-  const out = template(opts.template).replace(/\{\{([A-Z_]+)\}\}/g, (m, k) => (k in vals ? String(vals[k]) : m));
-  const left = out.match(/\{\{[A-Z_]+\}\}/g);
-  if (left) throw new Error('review_prompt.md has unknown placeholders: ' + [...new Set(left)].join(', '));
+  const unknown = new Set();   // checked on the template itself, never on inserted values (focus text may mention {{GAME}})
+  const out = template(opts.template).replace(/\{\{([A-Z_]+)\}\}/g, (m, k) => (k in vals ? String(vals[k]) : (unknown.add(m), m)));
+  if (unknown.size) throw new Error('review_prompt.md has unknown placeholders: ' + [...unknown].join(', '));
   return out;
 }
 
@@ -61,8 +72,8 @@ function check(answer, report, shots) {
   const lines = String(answer || '').replace(/\r/g, '').split('\n').map(l => l.trim()).filter(Boolean);
   const qs = (report.review_questions || []).map(q => q.id), seen = new Set(), assets = new Set((shots || []).map(s => s.asset_id));
   if (lines[0] !== 'REVIEW ' + FORMAT) problems.push(`first line must be "REVIEW ${FORMAT}"`);
-  const want = `BUILD ${short(report.commit_sha, 7)} ${short(report.build_sha256, 12)}`;
-  if (lines[1] !== want) problems.push(`second line must be "${want}" (the build that was played)`);
+  let want = null; try { want = buildIds(report); } catch (e) { problems.push(e.message); }
+  if (want && lines[1] !== want) problems.push(`second line must be "${want}" (the build that was played)`);
   const end = lines.indexOf('END');
   if (end < 0) problems.push('no END line');
   else if (end !== lines.length - 1) problems.push('text after END');
@@ -87,7 +98,7 @@ function check(answer, report, shots) {
       if (!CONFIDENCE.includes(confidence)) problems.push(`${at}: confidence must be ${CONFIDENCE.join(', ')}`);
       if (verdict === 'concern' && severity === 'none') problems.push(`${at}: a concern needs a severity of low, medium or high`);
       if (verdict !== 'concern' && SEVERITIES.includes(severity) && severity !== 'none') problems.push(`${at}: ${verdict} takes severity none`);
-      if (note.length < 3) problems.push(`${at}: the sentence is missing`);
+      if (!isSentence(note)) problems.push(`${at}: the sentence is missing`);
       findings.push({ fingerprint: id, question: id, verdict, severity, confidence, evidence: ev(evid, verdict), note: note.slice(0, 400) });
     } else if (/^F /.test(l)) {
       if (parts.length !== 5) { problems.push(`${at}: an F line has 5 parts separated by |`); continue; }
@@ -96,7 +107,7 @@ function check(answer, report, shots) {
       if (!/^[a-z0-9]+(-[a-z0-9]+){0,7}$/.test(slug)) problems.push(`${at}: the slug must be lowercase words joined by dashes`);
       if (!['low', 'medium', 'high'].includes(severity)) problems.push(`${at}: severity must be low, medium or high`);
       if (!CONFIDENCE.includes(confidence)) problems.push(`${at}: confidence must be ${CONFIDENCE.join(', ')}`);
-      if (note.length < 3) problems.push(`${at}: the sentence is missing`);
+      if (!isSentence(note)) problems.push(`${at}: the sentence is missing`);
       const fp = 'ai:' + slug;
       if (findings.some(f => f.fingerprint === fp)) problems.push(`${at}: ${fp} listed twice`);
       findings.push({ fingerprint: fp, question: null, verdict: 'concern', severity, confidence, evidence: ev(evid, 'concern'), note: note.slice(0, 400) });

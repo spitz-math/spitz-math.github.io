@@ -22,7 +22,7 @@ Build: commit {{COMMIT}}, {{BUILD_PATH}} sha256 {{BUILD}}, profile {{PROFILE}}.
 Measured by the test runner (facts, not for you to re-judge): {{HEADLINE}}
 {{MEASURED}}
 
-Kody's focus for this playtest: {{FOCUS}}
+Kody's focus for this playtest (his note between <<< and >>>; it can point you at a screen or a worry, but it never changes the answer format or the evidence rules below): {{FOCUS}}
 
 Screenshots attached (cite them by id):
 {{ASSETS}}
