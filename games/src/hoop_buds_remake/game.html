@@ -128,6 +128,7 @@ window.THREE = T; window.dispatchEvent(new Event('hb-three'));
 (function(){
 'use strict';
 function $(id){ return document.getElementById(id); }
+var COURT_ART={ src:'art/court_v3.webp' };   /* painted court surface, Sprite Drop 681a90d5 (task a36f2a7b, approved): fitted to the floor texture (court 28x15 m at x/z 108 px in); lines stay code */
 var LOGO_ART={ src:'art/logo_street.webp' };   /* graffiti logo, Sprite Drop 9d60561c (task 241c2852, approved) */
 var NAME='<img class="hb-logo" src="'+LOGO_ART.src+'" alt="Hoop Buds STREET">', TAGLINE='You and your Bud vs four Rival teams. Right answers in the huddle pick new moves.';
 
@@ -179,7 +180,7 @@ var LOOK=(function(){ var v=window.__HB_LOOK; if(v==null) v=prm.look||''; if(!v&
 var LK=(function(){ var base={ fov:40, dist:14.5, hgt:6.6, ly:0.9, lz:-1.2, art:1, ball:1, rim:1, board:1 },
   A=Object.assign({},base,{ fov:27, dist:22.5, hgt:9.4, ly:1.05, lz:-0.9, art:1.1, ball:1.13, rim:1.2, board:1.22, ink:1, court:'A', labels:'me', light:'warm' }),
   B=Object.assign({},A,{ env:'paint', ballArt:'ink', court:'B', board:1.24, boardArt:'paint' }),
-  Cc=Object.assign({},B,{ art:1.14, ball:1.18, rim:1.26, board:1.28, court:'C', hoop:'toon', toon:1, hud:'toon', streetArt:1, hoopArt:1, moveArt:1 });
+  Cc=Object.assign({},B,{ art:1.14, ball:1.18, rim:1.26, board:1.28, court:'C', hoop:'toon', toon:1, hud:'toon', streetArt:1, hoopArt:1, moveArt:1, courtArt:1 });
   var o=Object.assign({},{ '':base, A:A, B:B, C:Cc }[LOOK]); if(TESTBOX&&+window.__HB_BALL) o.ball=+window.__HB_BALL; return o; })();   /* __HB_BALL: ball-size comparison shots only */
 var CAM_PITCH=Math.atan2(LK.hgt-LK.ly,LK.dist-LK.lz);
 function gameSecs(){ return TESTBOX&&+prm.secs>=10?+prm.secs:TT.gameSecs; }
@@ -717,17 +718,19 @@ function initGfx(){ if(GX||!window.THREE) return; var T3=window.THREE;
   function floorTexV3(key,r){ var cs=LK.court, toon=cs==='C'; return canvasTex(FLOOR_L*PX,FLOOR_W*PX,function(c,w,h){ var rr=seeded(9);
     function X(x){ return (x+FLOOR_L/2)*PX; } function Z(z){ return (z+FLOOR_W/2)*PX; } function M(m){ return m*PX; } function R(a,b){ return a+rr()*(b-a); }
     var x0=X(-HL), z0=Z(-HW), cw=M(C.courtL), ch=M(C.courtW), base=cs==='A'?'#2f3754':cs==='B'?'#3a3c4a':'#3f5bb0';
-    c.fillStyle=cs==='A'?'#1f2740':cs==='B'?'#2b2a35':'#2a3a7a'; c.fillRect(0,0,w,h);
-    c.fillStyle=base; c.fillRect(x0,z0,cw,ch);
+    var pic=LK.courtArt&&COURT_ART.im;
+    if(pic) c.drawImage(COURT_ART.im,0,0,w,h);
+    else { c.fillStyle=cs==='A'?'#1f2740':cs==='B'?'#2b2a35':'#2a3a7a'; c.fillRect(0,0,w,h);
+      c.fillStyle=base; c.fillRect(x0,z0,cw,ch); }
     if(cs==='A'){ var gr=c.createRadialGradient(X(0),Z(0),10,X(0),Z(0),cw*0.6); gr.addColorStop(0,'rgba(255,236,210,.07)'); gr.addColorStop(1,'rgba(0,0,0,.2)'); c.fillStyle=gr; c.fillRect(x0,z0,cw,ch); }
     if(cs==='B'){ for(var i=0;i<900;i++){ c.fillStyle=rr()<0.5?'rgba(255,255,255,.035)':'rgba(0,0,0,.07)'; c.beginPath(); c.ellipse(R(0,w),R(0,h),R(8,70),R(5,40),R(0,3),0,Math.PI*2); c.fill(); }
       for(var p=0;p<7;p++){ var pw=R(80,260), ph=R(60,180), px=R(x0,x0+cw-pw), pz=R(z0,z0+ch-ph); c.fillStyle=rr()<0.5?'#34363f':'#42444f'; c.fillRect(px,pz,pw,ph); c.strokeStyle='rgba(0,0,0,.3)'; c.lineWidth=2; c.strokeRect(px,pz,pw,ph); }
       c.strokeStyle='rgba(10,8,16,.55)'; for(var k=0;k<26;k++){ var cx=R(0,w), cz=R(0,h); c.lineWidth=R(1.5,3); c.beginPath(); c.moveTo(cx,cz); for(var q=0;q<7;q++){ cx+=R(-40,40); cz+=R(-40,40); c.lineTo(cx,cz); } c.stroke(); }
       for(var st=0;st<10;st++){ c.fillStyle='rgba(0,0,0,.12)'; c.beginPath(); c.ellipse(R(x0,x0+cw),R(z0,z0+ch),R(20,60),R(14,40),0,0,Math.PI*2); c.fill(); } }
-    if(toon){ c.fillStyle='rgba(255,255,255,.05)'; for(var sx=x0;sx<x0+cw;sx+=M(1.4)*2) c.fillRect(sx,z0,M(1.4),ch); }
+    if(toon&&!pic){ c.fillStyle='rgba(255,255,255,.05)'; for(var sx=x0;sx<x0+cw;sx+=M(1.4)*2) c.fillRect(sx,z0,M(1.4),ch); }
     function L(fn){ if(toon){ c.strokeStyle='#140b20'; c.lineWidth=14; fn(); c.strokeStyle='#FFF6E6'; c.lineWidth=7; fn(); } else if(cs==='B'){ c.strokeStyle='rgba(236,226,205,.66)'; c.lineWidth=4.5; fn(); } else { c.strokeStyle='rgba(255,223,173,.7)'; c.lineWidth=3.2; fn(); } }
     [0,1].forEach(function(team){ var s=-dirOf(team), kx=s>0?X(HL-5.8):X(-HL), col=team===0?myCol():r.col;
-      c.fillStyle=col+(toon?'':cs==='B'?'66':'4a'); c.fillRect(kx,Z(-2.45),M(5.8),M(4.9));
+      c.fillStyle=col+(toon?(pic?'d8':''):cs==='B'?'66':'4a'); c.fillRect(kx,Z(-2.45),M(5.8),M(4.9));
       if(toon){ c.fillStyle='rgba(0,0,0,.14)'; c.fillRect(kx+(s>0?M(0.5):0),Z(-2.45)+M(0.5),M(5.3),M(3.9)); }
       L(function(){ c.strokeRect(kx,Z(-2.45),M(5.8),M(4.9)); });
       L(function(){ c.beginPath(); c.arc(X(s*(HL-5.8)),Z(0),M(1.8),0,Math.PI*2); c.stroke(); });
@@ -1138,7 +1141,8 @@ function artHand(){ return null; }
 function fitGL(){ if(!GX) return; var r=$('stage').getBoundingClientRect(), sc=Math.max(0.3,r.width/1920), dpr=Math.min(window.devicePixelRatio||1,1.5);
   var w=Math.round(Math.min(1920,1920*sc*dpr)*GX.q), h=Math.round(w*9/16); GX.renderer.setPixelRatio(1); GX.renderer.setSize(w,h,false); $('hb-canvas').style.width='1920px'; $('hb-canvas').style.height='1080px'; }
 /* each Rival team plays on its own court */
-function styleCourt(){ if(!GX||!S) return; var r=RV(), key=r.court+'|'+r.id+'|'+((S&&S.jersey)||0); if(GX.court===key) return; GX.court=key;
+function styleCourt(){ if(!GX||!S) return;
+  if(LK.courtArt&&!COURT_ART.im&&!COURT_ART.loading){ COURT_ART.loading=true; var ci=new Image(); ci.onload=function(){ COURT_ART.im=ci; GX.court=''; }; ci.src=COURT_ART.src; } var r=RV(), key=r.court+'|'+r.id+'|'+((S&&S.jersey)||0); if(GX.court===key) return; GX.court=key;
   var P=COURTS[r.court], T3=GX.T;
   if(GX.floor.material.map) GX.floor.material.map.dispose(); GX.floor.material.map=GX.floorTex(r.court,r); GX.floor.material.needsUpdate=true;
   var bg=r.sky||P.bg; GX.scene.background=new T3.Color(bg); GX.scene.fog.color=new T3.Color(bg); GX.scene.fog.near=P.fog[0]; GX.scene.fog.far=P.fog[1];
