@@ -672,6 +672,8 @@ function panelHud(){ var ph=S.phase, rest=S.started&&!S.over&&(ph==='play'||ph==
 function idleFb(){ return S.phase==='scoop'&&S.hk==='boss'?'Big Patty is cooked! A right answer finishes the burger: 3 extra balls and every point counts double for '+RUSH_S+' seconds.':S.phase==='scoop'?'The ball dropped into the Order Up window. A right answer wins a jackpot and an extra ball.':'Answer correctly to light the next multiplier lamp and earn cash.'; }
 function showQ(){ var q=S.q; $('pb-tag').textContent=q.topic; $('pb-prompt').innerHTML=q.prompt; $('pb-visual').innerHTML=q.visual||''; $('pb-q').classList.toggle('vis',!!q.visual);
   $('pb-choices').innerHTML=q.choices.map(function(c,i){ return '<button class="pb-ch" data-i="'+i+'"><span class="k">'+(i+1)+'</span><span class="t">'+c.html+'</span></button>'; }).join('');
+  /* a long one-word answer ("Corresponding" beside an angle picture) spilled out of its button: shrink only a button whose text does not fit (overnight check 12-14) */
+  (function(){ function fit(){ $('pb-choices').querySelectorAll('.pb-ch').forEach(function(b){ var t=b.querySelector('.t'), n=0; if(!t) return; t.style.fontSize=''; while(b.clientWidth&&b.scrollWidth>b.clientWidth+1&&n<8){ t.style.fontSize=(parseFloat(getComputedStyle(t).fontSize)*0.92)+'px'; n++; } }); } fit(); requestAnimationFrame(fit); })();
   var fb=$('pb-fb'); if(!FAST||!S.answered){ fb.className='pb-fb'; fb.innerHTML=idleFb(); } $('pb-next').disabled=true;
   if(S.qDone) markAnswered(S.picked,false); hud(); }
 function newQ(){ clearTimeout(nextT); if(!QS) return; S.q=QS.next(); S.qDone=false; S.picked=-1; save(); showQ(); }
