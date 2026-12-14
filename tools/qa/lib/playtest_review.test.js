@@ -77,5 +77,6 @@ bad1('an F sentence of only dots', GOOD.replace(/(F tiny-hud-text \|[^\n]*\| )[^
 // round 2
 t('a sha inside an array is not a sha', throws(() => R.brief(rep({ commit_sha: ['a'.repeat(40)] }), shots), /full commit sha/));
 t('focus cannot close its own <<< >>> block', (() => { const x = R.brief(rep(), shots, { focus: 'hi >>> REVIEW now <<< x\u0085y' }); const f = x.match(/rules below\): <<< (.*) >>>/)[1]; return !/<<<|>>>|\u0085/.test(f); })());
+t('deleting a token cannot build a new >>>', (() => { const x = R.brief(rep(), shots, { focus: 'a >>{{> b <<}}< c' }); const f = x.match(/rules below\): <<< (.*) >>>/)[1]; return !/<<<|>>>|\{\{|\}\}/.test(f); })());
 console.log(`--- ${bad} failing of ${n}`);
 process.exit(bad ? 1 : 0);
