@@ -30,9 +30,11 @@ Screenshots attached (cite them by id):
 Questions (answer every one, once):
 {{QUESTIONS}}
 
-House rules that are already decided and are NOT findings: math is not fuel (wrong answers sting but never strand);
-question cards follow the Burger Blaster card design; "Made by Spitz" only on start and end screens; no sci-fi
-dashboard HUDs; text under 11 px or low contrast is a real problem; nothing may flash more than 3 times a second.
+House rules Kody already decided. Do not argue with them or suggest changing them, but DO report a screen that
+breaks one: math is not fuel (wrong answers sting but never strand); question cards follow the Burger Blaster card
+design; "Made by Spitz" only on start and end screens, bottom right; no sci-fi dashboard HUDs; no text under 11 px or
+low contrast; nothing flashes more than 3 times a second. Do not report "not measured" checks as problems: they are
+already listed above as not run.
 
 ANSWER WITH EXACTLY THESE LINES AND NOTHING ELSE (plain text, no markdown, no bullets):
 REVIEW spitz-playtest-review/1
