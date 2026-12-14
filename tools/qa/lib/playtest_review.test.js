@@ -60,6 +60,7 @@ bad1('an extra finding with severity none', GOOD.replace('| low | medium | asset
 bad1('the same extra finding twice', GOOD.replace('\nEND', '\nF tiny-hud-text | low | low | asset-start | Again.\nEND'), /listed twice/);
 const six = [1, 2, 3, 4, 5, 6].map(i => `F extra-${i} | low | low | asset-start | Note ${i}.`).join('\n');
 bad1('more than 5 extra findings', GOOD.replace('\nEND', '\n' + six + '\nEND'), /at most 5/);
+t('a sentence may contain |', R.check(GOOD.replace('Fits and has the rank line.', 'Fits | has the rank line.'), rep(), shots).ok);
 t('an empty answer fails', !R.check('', rep(), shots).ok);
 
 console.log(`--- ${bad} failing of ${n}`);

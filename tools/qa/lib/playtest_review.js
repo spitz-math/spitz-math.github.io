@@ -68,7 +68,9 @@ function check(answer, report, shots) {
   else if (end !== lines.length - 1) problems.push('text after END');
   let extra = 0;
   for (const [i, l] of lines.slice(2, end < 0 ? lines.length : end).entries()) {
-    const at = `line ${i + 3}`, parts = l.split('|').map(s => s.trim());
+    // the sentence is the last part and may itself contain "|": split off at most 5 (Q) or 4 (F) fields before it
+    const at = `line ${i + 3}`, cut = (k) => { const a = l.split('|'); return a.length > k ? [...a.slice(0, k), a.slice(k).join('|')].map(s => s.trim()) : a.map(s => s.trim()); };
+    const parts = cut(/^F /.test(l) ? 4 : 5);
     const ev = (v, verdict) => {
       if (v === 'none') { if (verdict === 'concern') problems.push(`${at}: a concern must cite a screenshot`); return null; }
       if (!assets.has(v)) { problems.push(`${at}: "${v}" is not one of the screenshots it was shown`); return null; }
