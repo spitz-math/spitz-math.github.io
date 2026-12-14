@@ -70,4 +70,15 @@ t('outcome matches the database rule', P.outcome('completed', [{ status: 'errore
   && P.outcome('cancelled', [{ status: 'pass' }]) === 'did_not_run' && P.outcome('completed', [{ status: 'flaky' }]) === 'no_failures');
 t('validate catches an unknown status', P.validate({ ...R({ res: res([test('B', 'pass')]) }), checks: [{ id: 'x', status: 'ok' }] }).includes('unknown check status'));
 fs.rmSync(dir, { recursive: true, force: true });
+// --expect-pin (ChatGPT review round 1, PR 403): every pinned field must match, not just the build bytes
+const PIN = { game: 'g', commit_sha: 'a'.repeat(40), build_path: 'games/g.html', build_sha256: 'b'.repeat(64), runner_sha: 'c'.repeat(40), adapter_sha256: 'd'.repeat(64), profile_version: 'universal@1', config: { lane: 'full', viewport: '1366x620+1920x1080' } };
+t('pinMismatch: the same pin matches', P.pinMismatch(PIN, { ...PIN, name: 'extra fields are fine' }) === null);
+t('pinMismatch: a quick-lane run under a full-lane pin does not', /config/.test(P.pinMismatch(PIN, { ...PIN, config: { lane: 'quick', viewport: '1366x620' } }) || ''));
+t('pinMismatch: another runner or profile does not', /runner_sha, adapter_sha256, profile_version/.test(P.pinMismatch(PIN, { ...PIN, runner_sha: 'x', adapter_sha256: 'y', profile_version: 'z' }) || ''));
+t('pinMismatch: no pin file is a mismatch', !!P.pinMismatch(null, PIN));
+r = R({ res: res([test('Baseline', 'pass')]), pin: { mismatch: 'this run does not match the pin (config)' } });
+t('a pin mismatch makes the run invalid, never a pass', r.status === 'invalid' && r.outcome === 'did_not_run' && /config/.test(r.detail), r);
+
+t('pinMismatch: config key order does not matter', P.pinMismatch(PIN, { ...PIN, config: { viewport: '1366x620+1920x1080', lane: 'full' } }) === null);
+t('pinMismatch: a missing field never matches', /runner_sha/.test(P.pinMismatch({ ...PIN, runner_sha: undefined }, { ...PIN, runner_sha: undefined }) || ''));
 console.log(`--- ${bad} failing of ${n}`); process.exit(bad ? 1 : 0);

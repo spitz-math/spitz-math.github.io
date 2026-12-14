@@ -22,5 +22,7 @@ echo "== L2: wakes go only to the one-thread routine (20261214010000, applied)";
 echo "== rollback of L2 restores today's fallback"; ../drift/zero_test.sh l2_wake_rollback.sql $RB/20261214010000_wake_one_thread_only_rollback.sql | tail -1 || ok=1
 echo "== Playtest Loop P1: runs, never-ran rule, Kody-only decisions (20261214000000, applied)"; ../drift/zero_test.sh playtest_p1.sql | tail -1 || ok=1
 echo "== rollback of Playtest Loop P1"; ../drift/zero_test.sh playtest_p1_rollback.sql $RB/20261214000000_playtest_loop_p1_rollback.sql | tail -1 || ok=1
+echo "== Playtest Loop P3: stalled runs checked every minute (20261214120000, NOT applied)"; ../drift/zero_test.sh playtest_p3.sql | tail -1 || ok=1
+echo "== rollback of Playtest Loop P3"; ../drift/zero_test.sh playtest_p3_rollback.sql $RB/20261214120000_playtest_p3_stalled_cron_rollback.sql | tail -1 || ok=1
 echo "== replay every migration from zero (drift)"; ../drift/replay_zero.sh > /tmp/replay_zero.log 2>&1 || ok=1; tail -3 /tmp/replay_zero.log
 exit $ok
