@@ -47,6 +47,14 @@ html body .rk-q{ --rk-win:#F7EBD3; --rk-frame:#2A1D17; --rk-coin:#C8402E; --rk-c
   background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.012 .09' numOctaves='3' seed='4'/%3E%3CfeColorMatrix values='0 0 0 0 .55 0 0 0 0 .42 0 0 0 0 .27 0 0 0 .16 0'/%3E%3C/filter%3E%3Crect width='260' height='260' filter='url(%23f)'/%3E%3C/svg%3E"),
     radial-gradient(ellipse at 50% 40%,#FBF2DE 0%,#F3E2C2 100%) !important; }
 html body .rk-q .rk-qt{ color:#C8402E; }
+/* art audit 12-14: the pick and pause windows use the same washi paper as the question card (they were the kit's navy), and the final score stays gold */
+html body #fh-pick .rk-win, html body #fh-pause .rk-win{ --rk-win:#F7EBD3; --rk-frame:#2A1D17; --rk-text:#2A1D17; --rk-muted:#5A4636; --rk-accent:#B5361F; --rk-tile:#FFFBF1; --rk-tile-text:#2A1D17; --rk-ol:none;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.012 .09' numOctaves='3' seed='4'/%3E%3CfeColorMatrix values='0 0 0 0 .55 0 0 0 0 .42 0 0 0 0 .27 0 0 0 .16 0'/%3E%3C/filter%3E%3Crect width='260' height='260' filter='url(%23f)'/%3E%3C/svg%3E"),
+    radial-gradient(ellipse at 50% 40%,#FBF2DE 0%,#F3E2C2 100%) !important; color:#2A1D17; }
+html body #fh-pick .rk-qt, html body #fh-pause h2{ color:#C8402E; text-shadow:none; }
+html body #fh-pick .rk-card{ box-shadow:0 0 0 3px #2A1D17; }
+html body #fh-pick .rk-card:hover, html body #fh-pick .rk-card:focus-visible{ border-color:#C8402E; }
+html body .rk-final{ color:#FFCC51; text-shadow:0 5px 0 #06162E; }
 .fh-ic{ height:1.6em; width:auto; vertical-align:-.3em; margin-right:.2em; filter:drop-shadow(0 2px 0 rgba(0,0,0,.35)); }
 .rk-card .ic .fh-ic{ height:120px; margin:0; vertical-align:middle; }
 </style>
@@ -469,17 +477,23 @@ function scene(){
   if(G.phase!=='dock') path([surface>0?C:xx,max(0,surface-54),xx,y-60],null,ghost?mint:'#e5fcffcd',2);
   if(G.phase==='down'&&d<safeDepth(G.lim)&&!ghost){ dot(xx,y,29,'#92efff44'); g.lineWidth=2; g.strokeStyle='#98eaff'; g.stroke(); }
   if(mag){ dot(xx,y,T.magnetR,'#52ffe521'); g.strokeStyle=mint; g.lineWidth=2; g.stroke(); }
-  if(G.phase!=='dock'){ var cv=CATV.slice(-5), cm=Math.min(5,G.cat.length)-cv.length; G.cat.slice(-5).forEach(function(i,k){ fish(i,xx+sin(t*5+k)*10,y-92-k*34,.82,k%2?1:-1,0,cv[k-cm]||0); }); hook(xx,y,ghost||mag);
+  if(G.phase!=='dock'){ var cv=CATV.slice(-5), cm=Math.min(5,G.cat.length)-cv.length; G.cat.slice(-5).forEach(function(i,k){ if(i!==7) fish(i,xx+sin(t*5+k)*10,y-92-k*34,.82,k%2?1:-1,0,cv[k-cm]||0); }); hook(xx,y,ghost||mag);
+    if(G.cat.indexOf(7)>=0) fish(7,xx-58,y+58+sin(t*2.2)*5,1.45,-1);   /* art audit 12-14: the legend hangs big on the hook as a trophy, not shrunk into the stack */
     if(ghost) for(var q=0;q<G.ghost;q++) dot(xx-((G.ghost-1)*9)+q*18,y+34,5,mint); }
   drawParts(y,d);
+  var placed=[];   /* art audit 12-14: several catches at once stack their labels instead of printing on top of each other */
   G.fx.forEach(function(f){ g.globalAlpha=min(1,f.life*3); var hx=G.x*W, fx0=abs(f.xx*W-hx)<125?hx+(f.xx*W>=hx?1:-1)*135:f.xx*W, bx=Math.max(92,Math.min(W-92,fx0)), by=max(200,y+(f.zz-d)*2.1-38-55*(1-f.life));
     if(f.msg.indexOf('Haul ')===0) by-=34;
+    for(var pi2=0;pi2<placed.length;pi2++){ var q2=placed[pi2]; if(abs(q2[0]-bx)<190&&abs(q2[1]-by)<24){ by=q2[1]-26; pi2=-1; } }
+    if(by<100){ g.globalAlpha=1; return; }   /* a big sweep: labels that would climb into the HUD are left out (the haul total still counts them) */
+    placed.push([bx,by]);
     txt(f.msg,bx,by,18,f.c,'center',200,4);
     for(var j=0;j<7;j++) star(bx+cos(j*TAU/7)*68*(1-f.life),by+25+sin(j*TAU/7)*35*(1-f.life),6*f.life,gold); g.globalAlpha=1; });
   /* the one line that says what to do right now: on the water, no box */
   var tip=G.phase==='down'?(ghost?'Ghost Line: slip through '+G.ghost+' more fish':d<safeDepth(G.lim)?'Safe dive to '+safeDepth(G.lim)+' m':'Dodge fish to go deeper')
     :G.phase==='up'?(mag?'Magnet on: sweep up fish!':'Catch fish on the way up!'):G.phase==='fight'?'Keep the hook in the ring!   '+Math.ceil(G.fight)+'s':'';
-  if(tip){ g.font='900 20px Nunito, sans-serif'; var tw=min(600,g.measureText(tip).width); box(C-tw/2-18,134,tw+36,32,'#06162eb0',16); txt(tip,C,150,20,ghost||mag?mint:white,'center',600,5); }   /* readability 12-14: a soft ink wash so mint text reads on teal water */
+  if(tip){ var tyy=G.phase==='up'?H-112:150;   /* art audit 12-14: on the way up the catch stack hangs above the hook, so the tip moves down out of its way */
+    g.font='900 20px Nunito, sans-serif'; var tw=min(600,g.measureText(tip).width); box(C-tw/2-18,tyy-16,tw+36,32,'#06162eb0',16); txt(tip,C,tyy,20,ghost||mag?mint:white,'center',600,5); }   /* readability 12-14: a soft ink wash so mint text reads on teal water */
   if(G.phase==='fight'){ box(C-160,172,320,14,ink,7); box(C-160,172,320*min(1,G.grip),14,gold,7); }
   if(G.phase==='dock'){
     txt(G.notice||'Dodge going down. Catch coming up.',C,y0+82,21,white,'center',W-40,5);
