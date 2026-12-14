@@ -10,11 +10,11 @@ If this file and production disagree, production wins until someone checks why. 
 
 | Function | Live version | verify_jwt | Source of truth in git | Expected sha256 of the source file |
 |---|---|---|---|---|
-| `sprite-drop` | v17 (deployed 2026-12-14 ~13:20 UTC with Playtest Loop P3, PR 403: playtest run tools; predeploy gate exit 0, live bytes verified identical) | off (MCP OAuth inside) | `studio/sprite-drop/sprite-drop.bundle.ts` (built by `make_bundle.py` from `supabase/functions/sprite-drop/`) | bundle `7f93c4b8dff64e6fa92ba186ee5c4c4097e0e41a08142128ca1bd326d91f7a3e` (v16 was `52e2c22f…2f390da16e3`, v15 `91e36a0b…af4dea9c90`, v14 `359fa01e…f7cfd8`, v13 `c82677f0…96dcfb`) |
+| `sprite-drop` | v18 (deployed 2026-12-14 ~15:25 UTC with Playtest Loop P4, PR 410: save_playtest_review, get_playtest_run returns review; predeploy gate exit 0, live bytes verified identical) | off (MCP OAuth inside) | `studio/sprite-drop/sprite-drop.bundle.ts` (built by `make_bundle.py` from `supabase/functions/sprite-drop/`) | bundle `d5a9301e7777d344764370ce1a29feedfe0efa473f44ac05bf4fc20d1850d4d4` (v17 was `7f93c4b8…1f7a3e`, v16 was `52e2c22f…2f390da16e3`, v15 `91e36a0b…af4dea9c90`, v14 `359fa01e…f7cfd8`, v13 `c82677f0…96dcfb`) |
 | `chatgpt-worker` | v15 | off (checks `x-worker-secret`) | `studio/sprite-drop/supabase/functions/chatgpt-worker/` | index.ts `00daf31df04b47ab5aa6aacdc6481356eb766b3e88c7ab9ef5aa39f540ddf7bc`, models.ts `ee3959d9…098902`, pixel.ts `98ba34c5…67cddb` |
 | `push-notify` | v4 | off | `studio/sprite-drop/supabase/functions/push-notify/index.ts` | `89e1e350f02dc57a98371a4f6e62c6f83d48fdc863408f3e8147642486ac6e22` |
 
-`main` holds the live `sprite-drop` sources since PR 378 (2026-12-13; v15 = PR 384, commit bf913ed; v16 = PR 394, commit ecb99af; v17 = PR 403, commit cc694e2). Until Phase 0 PR B merges, `main` holds an
+`main` holds the live `sprite-drop` sources since PR 378 (2026-12-13; v15 = PR 384, commit bf913ed; v16 = PR 394, commit ecb99af; v17 = PR 403, commit cc694e2; v18 = PR 410, commit d5dad17). Until Phase 0 PR B merges, `main` holds an
 OLDER `chatgpt-worker` (old turn names); deploying it from `main` would roll production back.
 
 `studio-pricing-test` (Nov 16 experiment, no spend-cap check) was DELETED 2026-12-13 (L1). Its v4 source is in the
@@ -65,6 +65,7 @@ Some files were pasted in the SQL Editor (no history row). History timestamps ar
 | 20261214010000_wake_one_thread_only | wake_one_thread_only | applied 2026-12-13 ~21:20 UTC with apply_migration (L2); drift schema EQUAL after |
 | 20261214000000_playtest_loop_p1 | playtest_loop_p1 | applied 2026-12-13 ~21:55 UTC with apply_migration (Kody "Push it", PR 386); drift schema EQUAL after |
 | 20261214120000_playtest_p3_stalled_cron | playtest_p3_stalled_cron | applied 2026-12-14 ~13:05 UTC with apply_migration (Kody "Push", PR 403); drift schema EQUAL after (4 cron jobs) |
+| 20261214150000_playtest_p4_review_cancel | playtest_p4_review_cancel | applied 2026-12-14 ~15:15 UTC with apply_migration (Kody "push", PR 410); drift schema EQUAL after (519 objects); spitz-dev PR 34 (playtest view) merged the same morning |
 
 Proof that the files equal production (2026-12-13): replaying main + the 20261118 files + the animation
 migration reproduces all 68 live `studio_*`/`void_*` function bodies and 17 triggers (md5 after stripping
