@@ -55,6 +55,13 @@ button:focus-visible,a:focus-visible{ outline:4px solid var(--rk-accent); outlin
   text-shadow:0 6px 0 #B04A00,0 14px 30px rgba(0,0,0,.7); opacity:0; transform:rotate(-4deg) scale(.5); transition:opacity .18s,transform .3s cubic-bezier(.2,1.7,.4,1); }
 #hb-msg.on{ opacity:1; transform:rotate(-4deg) scale(1); }
 #hb-msg small{ display:block; margin-top:16px; font:800 30px Inter,sans-serif; color:#fff; -webkit-text-stroke:0; text-shadow:0 3px 7px #000; }
+#hb-vs{ left:0; right:0; bottom:0; height:450px; visibility:hidden; transition:visibility 0s .35s; } #hb-vs.on{ visibility:visible; transition:none; }
+#hb-vs>div{ position:absolute; bottom:0; height:100%; transition:transform .35s cubic-bezier(.2,1.4,.4,1),opacity .25s; opacity:0; }
+#hb-vs .vs-l{ left:30px; transform:translateX(-120%); } #hb-vs .vs-r{ right:30px; transform:translateX(120%); }
+#hb-vs.on>div{ opacity:1; transform:none; }
+#hb-vs img{ display:block; height:100%; filter:drop-shadow(0 10px 0 rgba(10,7,18,.6)); } #hb-vs .vs-r img{ transform:scaleX(-1); }
+#hb-vs b{ position:absolute; bottom:84px; left:50%; transform:translateX(-50%) rotate(-3deg); padding:4px 20px; border:4px solid #0A0712; border-radius:10px; font:400 40px/1.1 Righteous,sans-serif; color:#fff; -webkit-text-stroke:2px #0A0712; box-shadow:0 5px 0 #0A0712; white-space:nowrap; }
+#hb-vs .lost img{ filter:grayscale(1) brightness(.6) drop-shadow(0 10px 0 rgba(10,7,18,.6)); } #hb-vs .lost b{ background:#4a4458!important; }
 #hb-hint{ bottom:64px; left:0; right:0; text-align:center; font:700 24px Inter,sans-serif; color:#FFF6EE; transition:opacity 1s; }
 #hb-tag{ font:400 30px Righteous,sans-serif; transform:translate(-50%,-100%); white-space:nowrap; opacity:0; transition:opacity .2s; }
 #hb-tag.on{ opacity:1; }
@@ -116,6 +123,7 @@ window.THREE = T; window.dispatchEvent(new Event('hb-three'));
     <div class="t t1" id="hb-t1"><span class="nm" id="hb-n1">RIVALS</span><span class="sc" id="hb-s1">0</span></div>
   </div>
   <div class="hb-hud" id="hb-crunch" hidden>CRUNCH TIME · POINTS x2</div>
+  <div class="hb-hud" id="hb-vs" aria-hidden="true"></div>
   <div class="hb-hud" id="hb-msg"></div>
   <div class="hb-hud" id="hb-hint"></div>
   <div class="hb-hud" id="hb-tag"></div>
@@ -130,6 +138,7 @@ window.THREE = T; window.dispatchEvent(new Event('hb-three'));
 function $(id){ return document.getElementById(id); }
 var COURT_ART={ src:'art/court_v3.webp' };   /* painted court surface, Sprite Drop 681a90d5 (task a36f2a7b, approved): fitted to the floor texture (court 28x15 m at x/z 108 px in); lines stay code */
 var LOGO_ART={ src:'art/logo_street.webp' };   /* graffiti logo, Sprite Drop 9d60561c (task 241c2852, approved) */
+var TITLE_ART={ src:'art/title_v3.webp' };   /* "Faceoff" title scene, Sprite Drop aaf97ae0 (task 7703efb5, approved) */
 var NAME='<img class="hb-logo" src="'+LOGO_ART.src+'" alt="Hoop Buds STREET">', TAGLINE='You and your Bud vs four Rival teams. Right answers in the huddle pick new moves.';
 
 /* questions: the set the link picked, or plain multiplication when the page is opened bare */
@@ -294,6 +303,7 @@ RK=SpitzRemake.make({ pre:'hb', S:function(){ return S; }, save:save, next:nextQ
 var CONTROLS='ARROWS/WASD=Run | Space=Jump + shoot (let go at the top) | X=Pass, steal | Shift=Turbo (with X on defense: shove)';
 
 var title=RK.title({ name:NAME, tagline:TAGLINE, controls:CONTROLS, onStart:function(name){ S=fresh(name); S.started=true; save(); play(true); openHuddle('pre'); } });
+(function(){ var st=$('hb-start'); if(st) st.style.background='linear-gradient(90deg,rgba(10,7,18,0) 18%,rgba(10,7,18,.62) 33%,rgba(10,7,18,.62) 67%,rgba(10,7,18,0) 82%),linear-gradient(rgba(10,7,18,.15),rgba(10,7,18,.45)),url('+TITLE_ART.src+') center/cover no-repeat #0A0712'; })();
 $('sz-mus').addEventListener('click',function(){ KIT.musicToggle(); }); KIT.musBtn();
 /* jersey picker (cosmetic; remembered) */
 (function(){ var box=document.querySelector('#hb-start .rk-box'), go=$('hb-go'); if(!box||!go) return; var row=document.createElement('div'); row.className='hb-jersey';
@@ -332,15 +342,17 @@ function play(fromStart){ title.hide(); end.hide(); showHud(true); RK.fx.reset()
 
 /* ======================= FLOW: huddle -> game (2 halves, halftime huddle) -> next Rival team ======================= */
 function showCourt(){ setPlay(S.phase==='half'?1:0); PL.phase='huddle'; }   /* the court stands still behind the card */
-function openHuddle(kind){ S.phase=kind; save(); styleCourt(); showCourt(); card.open(kind); }
+function openHuddle(kind){ S.phase=kind; save(); styleCourt(); showCourt(); card.open(kind); warmFaces(); }
+/* build the two face-off busts while the huddle card is up, so the tip-off frame never waits on them */
+function warmFaces(){ var r=RV(); portrait('hero',myCol(),'#ffffff'); portrait(r.id,r.col,r.dark); }
 function afterHuddle(){ if(S.phase==='pre') startGame(); else if(S.phase==='half'){ S.phase='play'; save(); setPlay(1); say('SECOND HALF',RV().team+' get the ball','#FFC23D',1.6); } }
 function startGame(){ var r=RV(); S.phase='play'; S.half=1; S.clock=gameSecs(); S.ot=false; S.buds=0; S.rivals=0; S.poss=0; save(); setPlay(0);
-  say('GAME '+(S.game+1)+' · '+r.short,r.place+'. '+r.tip,'#FFC23D',2.4); if(S.game===3) RK.fx.banner('Boss game!','Last 30 seconds: Crunch Time, points x2',{kind:'gold',limit:99}); }
+  say('GAME '+(S.game+1)+' · '+r.short,r.place+'. '+r.tip,'#FFC23D',2.4); faceoff(2.4); if(S.game===3) RK.fx.banner('Boss game!','Last 30 seconds: Crunch Time, points x2',{kind:'gold',limit:99}); }
 function endGame(){ var r=RV(), won=S.buds>S.rivals, m=S.buds-S.rivals; S.res.push({ b:S.buds, r:S.rivals, w:won });
   if(won){ addPts(1500+100*m,null,'gold'); if(S.game===3){ addPts(3000,null,'gold'); S.crown=true; } sfx('win'); if(!MANUAL()) KIT.confetti(960,360,120,3); }
   else sfx('miss');
   PL.phase='post'; PL.phaseEnd=PL.t+3; S.phase='post'; save();
-  say(won?(S.game===3?'KING OF THE COURT!':'YOU BEAT THE '+r.short+'!'):r.team.toUpperCase()+' WIN',(won?'Win bonus +'+(1500+100*m)+'  ·  ':'')+'Buds '+S.buds+', '+r.team+' '+S.rivals+(S.game<3?'  ·  next court':''),won?'#7CE04A':'#FF7A7A',3); }
+  say(won?(S.game===3?'KING OF THE COURT!':'YOU BEAT THE '+r.short+'!'):r.team.toUpperCase()+' WIN',(won?'Win bonus +'+(1500+100*m)+'  ·  ':'')+'Buds '+S.buds+', '+r.team+' '+S.rivals+(S.game<3?'  ·  next court':''),won?'#7CE04A':'#FF7A7A',3); faceoff(3,won); }
 function nextGame(){ if(S.game<3){ S.game++; openHuddle('pre'); } else endRun(); }
 function endRun(){ if(S.over) return; S.over=true; S.card=null; S.pick=null; S.phase='done'; save(); showHud(false); card.close(); pick.close(); RK.fx.clear();
   var wins=S.res.filter(function(x){ return x.w; }).length, was=RK.best.keep(S.score);
@@ -1044,6 +1056,8 @@ var PICK_ART={ src:'art/pick_bobble.webp', k:ART.k, grip:ART.grip, gripPoses:[8,
 /* King of the Court (Rival 4, boss): rule-card sheets (Sprite Drop task 2a339f0a, approved 12-14): 12 base poses f490a0ba + 11 extras
    bcaf374d, same 23 poses as the hero. His purple headband was moved off the magenta trim test (bluer purple) so it never
    recolours. k / 1.15 cancels his tall:1.15 on screen so his head matches everyone's. */
+/* face-off busts (Sprite Drop ed816203, task 7a2d1ce1, approved): one 360 px cell each, all face right, green jersey + magenta trim recoloured per team */
+var PORTRAIT_ART={ src:'art/portraits_v3.webp', fr:{ hero:[42,36,275,324], bud:[390,24,300,336], shooter:[766,34,267,326], bully:[18,398,323,322], pick:[410,407,259,313], king:[751,392,297,328] } };
 var KING_ART={ src:'art/king_bobble.webp', k:ART.k/1.15, grip:ART.grip, gripPoses:[8,9,12,13,15],
   fr:[[0,0,284,340,0.47,0],[286,0,271,340,0.49,0],[559,0,281,342,0.405,0],[842,0,259,308,0.473,38],[1103,0,261,341,0.511,0],[1366,0,299,337,0.403,0],[0,344,262,314,0.449,32],[264,344,321,323,0.501,0],[587,344,235,336,0.344,0],[824,344,297,329,0.389,0],[1123,344,246,347,0.394,0],[1371,344,346,291,0.54,0],
       [0,693,242,340,0.337,0],[244,693,248,338,0.311,0],[494,693,252,340,0.481,0],[748,693,219,333,0.511,0],[969,693,289,344,0.235,0],[0,1039,218,346,0.372,0],[220,1039,237,348,0.419,0],[459,1039,260,350,0.497,0],[721,1039,278,343,0.406,0],[1001,1039,238,348,0.352,0],[1241,1039,308,348,0.431,0]],
@@ -1073,15 +1087,24 @@ function poseBall(i,pose){ var A=artOf(i); if(A.map&&A.map[pose]!=null) pose=A.m
 function ballVisR(){ return C.ballR*TT.ballLook*LK.ball; }
 function loadArt(){ if(GX.artLoading) return; GX.artLoading=true; var im=new Image();
   im.onload=function(){ ART.im=im; GX.art={ img:im, sets:{} }; GX.who=''; };
-  [BUD_ART,SHOOTER_ART,BULLY_ART,PICK_ART,KING_ART].forEach(function(C2){ var ib=new Image(); ib.onload=function(){ C2.im=ib; GX.who=''; }; ib.src=C2.src; }); im.onerror=function(){ console.warn('players fall back to code shapes'); }; im.src=ART.src; }
-/* one recoloured copy of the sheet per team: green -> jersey, magenta -> trim, the rest (skin, hair, shoes) stays */
-function artSet(main,trim,CH){ CH=CH||ART; var A=GX.art, key=CH.src+main+trim; if(A.sets[key]) return A.sets[key]; var T3=GX.T, img=CH.im||A.img, c=document.createElement('canvas'); c.width=img.width; c.height=img.height;
-  var x=c.getContext('2d'); x.drawImage(img,0,0); var d=x.getImageData(0,0,c.width,c.height), a=d.data, M=new T3.Color(main), R=new T3.Color(trim);
+  [BUD_ART,SHOOTER_ART,BULLY_ART,PICK_ART,KING_ART,PORTRAIT_ART].forEach(function(C2){ var ib=new Image(); ib.onload=function(){ C2.im=ib; GX.who=''; }; ib.src=C2.src; }); im.onerror=function(){ console.warn('players fall back to code shapes'); }; im.src=ART.src; }
+function teamTint(x,w,h,main,trim){ var T3=GX.T, d=x.getImageData(0,0,w,h), a=d.data, M=new T3.Color(main), R=new T3.Color(trim);
   for(var i=0;i<a.length;i+=4){ if(a[i+3]<8) continue; var r=a[i], g=a[i+1], b=a[i+2];
     if(g>r+50&&g>b+50){ var l=Math.min(1.15,g/217); a[i]=Math.min(255,M.r*255*l); a[i+1]=Math.min(255,M.g*255*l); a[i+2]=Math.min(255,M.b*255*l); }
     else if(r>g+60&&b>g+60&&b-r<60){   /* magenta trim, not purple shoes */
       var m=Math.min(1.1,r/241); a[i]=Math.min(255,R.r*255*m); a[i+1]=Math.min(255,R.g*255*m); a[i+2]=Math.min(255,R.b*255*m); } }
-  x.putImageData(d,0,0); var base=new T3.CanvasTexture(c); base.colorSpace=T3.SRGBColorSpace; base.anisotropy=4;
+  x.putImageData(d,0,0); }
+/* one recoloured bust per character + team, as an <img> for the face-off */
+function portrait(ch,main,trim){ var P=PORTRAIT_ART, f=P.fr[ch]; if(!P.im||!f||!GX.T) return null; P.cache=P.cache||{}; var key=ch+main+trim; if(P.cache[key]) return P.cache[key];
+  var c=document.createElement('canvas'); c.width=f[2]; c.height=f[3]; var x=c.getContext('2d'); x.drawImage(P.im,f[0],f[1],f[2],f[3],0,0,f[2],f[3]); teamTint(x,f[2],f[3],main,trim);
+  return (P.cache[key]=c.toDataURL()); }
+/* face-off: your bust slides in bottom left, the Rival's bottom right (mirrored to face you); after a game the loser goes grey */
+function faceoff(secs,won){ var r=RV(), L=portrait('hero',myCol(),'#ffffff'), R2=portrait(r.id,r.col,r.dark), box=$('hb-vs'); if(!box||!L||!R2||!PL) return;
+  box.innerHTML='<div class="vs-l'+(won===false?' lost':'')+'"><img alt="" src="'+L+'"><b style="background:'+myCol()+'">YOU</b></div><div class="vs-r'+(won===true?' lost':'')+'"><img alt="" src="'+R2+'"><b style="background:'+r.col+'">'+r.short+'</b></div>';
+  GX.vsUntil=PL.t+secs; GX.vsWon=won; }
+/* one recoloured copy of the sheet per team: green -> jersey, magenta -> trim, the rest (skin, hair, shoes) stays */
+function artSet(main,trim,CH){ CH=CH||ART; var A=GX.art, key=CH.src+main+trim; if(A.sets[key]) return A.sets[key]; var T3=GX.T, img=CH.im||A.img, c=document.createElement('canvas'); c.width=img.width; c.height=img.height;
+  var x=c.getContext('2d'); x.drawImage(img,0,0); teamTint(x,c.width,c.height,main,trim); var base=new T3.CanvasTexture(c); base.colorSpace=T3.SRGBColorSpace; base.anisotropy=4;
   var W=c.width, H=c.height, set=CH.fr.map(function(f){ var t=base.clone(); t.repeat.set(f[2]/W,f[3]/H); t.offset.set(f[0]/W,1-(f[1]+f[3])/H); t.needsUpdate=true;
     return new T3.MeshBasicMaterial({ map:t, alphaTest:0.5, side:T3.DoubleSide }); });
   set.canvas=c; set.grips={}; A.sets[key]=set; return set; }
@@ -1318,6 +1341,7 @@ function drawHud(now){ var me=PL.B[0], t=PL.t;
   var m=PL.msg; if(m&&m.n!==GX.seenMsg){ GX.seenMsg=m.n; $('hb-msg').innerHTML='<span style="color:'+m.col+'">'+m.text+'</span>'+(m.sub?'<small>'+m.sub+'</small>':''); }
   if(PL.phase==='ready'&&t<PL.liveAt&&!(m&&t<m.until)) { $('hb-msg').innerHTML='<span>'+(S.ot?'OVERTIME':'GET READY')+'</span><small>'+(S.poss===0?'Your ball':RV().team+' ball')+'</small>'; GX.seenMsg=-1; $('hb-msg').classList.add('on'); }
   else $('hb-msg').classList.toggle('on',!!(m&&t<m.until)&&PL.phase!=='huddle');
+  $('hb-vs').classList.toggle('on',!!GX.vsUntil&&t<GX.vsUntil&&PL.phase!=='huddle');
   $('hb-hint').textContent='Arrows/WASD run · Hold Space, let go at the top to shoot (near the rim it dunks) · X pass or steal · Shift turbo';
   $('hb-hint').style.opacity=S.game===0&&S.half===1&&S.clock>gameSecs()-12&&PL.phase!=='huddle'?1:0;
   $('hb-turbo').querySelector('b').style.width=(me.turbo/C.turboMax*100)+'%'; $('hb-turbo').classList.toggle('fire',isFire(0));
