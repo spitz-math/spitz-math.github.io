@@ -61,5 +61,5 @@ Hard rules: a check that did not run is reported as "not run", never as passed, 
    Mark the review subtask done, set_turn spitz.
 10. **Kody's buttons on spitz.dev** (Playtest Loop P4). Fix, Discuss and Ignore write his decisions (read them with `get_playtest_decisions`). Fix and Ignore never hand you the task. Two buttons post a message on the playtest task and give you the turn:
    - "Retest" on a run that did not complete (stalled, errored, invalid, cancelled): start again at step 2 on the same pinned commit (a new run is allowed; only running or completed runs block a duplicate).
-   - "Discuss <fingerprint>: <his words>": answer in one report on the playtest task, using only the run's evidence and the review; do not start a run, do not change code, set_turn spitz.
+   - "Discuss <fingerprint> (run N): <his words>" (older form without "(run N)" = the newest completed run): answer in one report on the playtest task, using only that run's evidence and the review; do not start a run, do not change code, set_turn spitz.
    Fixes go to you only when he presses "Send fixes" (P5). Cancel stops the run on his side; if a run you are playing comes back "not running", stop playing and post nothing more. Close the evidence branch's draft PR only if Kody ignores everything; fixes (P5) reuse the same branch and PR.

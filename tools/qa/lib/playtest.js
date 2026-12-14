@@ -54,6 +54,9 @@ function loadProfile(file) {
     if (!m) throw new Error(`${file}: malformed check line (want "- \`id\` (measured|review) text"): ${line.trim().slice(0, 120)}`);
     items.push({ id: m[1], kind: m[2], text: m[3].trim() });
   }
+  // r:<question> and ai:<slug> are the AI reviewer's fingerprints; Kody's decisions are keyed by fingerprint, so a measured id never uses them
+  const clash = items.filter(i => i.kind === 'measured' && /^(r|ai):/.test(i.id)).map(i => i.id);
+  if (clash.length) throw new Error(`${file}: measured check ids cannot start with r: or ai: (AI fingerprints): ${clash.join(', ')}`);
   const dup = items.map(i => i.id).filter((id, i, a) => a.indexOf(id) !== i);
   if (dup.length) throw new Error(`${file}: check id listed twice: ${dup.join(', ')}`);
   return { file, version: ver, measured: items.filter(i => i.kind === 'measured'), review: items.filter(i => i.kind === 'review') };

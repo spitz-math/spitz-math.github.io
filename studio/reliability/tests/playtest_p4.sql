@@ -79,6 +79,18 @@ begin
   perform t.check(e like '%shape%', 'an unusable review cannot carry findings', e);
   e := t.err(format($q$ select public.studio_playtest_save_review(%s, %L, 'claude') $q$, done_run, t.rev('unusable', '[]')));
   perform t.check(e like '%shape%', 'an unusable review needs a reason', e);
+  -- review round 1 (ChatGPT): missing / JSON-null / wrong-type fields must be a clear "no", never SQL NULL
+  perform t.check(public.studio_playtest_review_ok(good - 'format') is false, 'a review with no format is false, not null');
+  perform t.check(public.studio_playtest_review_ok(good - 'state' || '{"state":null}') is false, 'a JSON-null state is false, not null');
+  perform t.check(public.studio_playtest_review_ok(good - 'findings' || '{"findings":{"a":1}}') is false, 'findings that are not a list are false (no error)');
+  perform t.check(public.studio_playtest_review_ok(t.rev('ok', jsonb_build_array(t.f('ai:a', 'concern', 'low') - 'note' || '{"note":12345}'))) is false, 'a number is not a note');
+  perform t.check(public.studio_playtest_review_ok(t.rev('unusable', '[]') || '{"reason":{"x":"long enough"}}') is false, 'an object is not a reason');
+  perform t.check(public.studio_playtest_review_ok(good || '{"subtask_id":"------------------------------------"}') is false, 'a subtask id must be a real uuid');
+  perform t.check(public.studio_playtest_review_ok(good || '{"subtask_id":"6fb45752-d44b-4a39-b90c-6a2f7583ae6a"}') is true, 'a real subtask uuid is fine');
+  e := t.err(format($q$ select public.studio_playtest_save_review(%s, %L, 'claude') $q$, done_run, good - 'format'));
+  perform t.check(e like '%shape%', 'save refuses a review with no format', e);
+  e := t.err(format($q$ update public.studio_playtest_runs set review = %L where id = %s $q$, good - 'state', done_run));
+  perform t.check(e <> 'none', 'the table refuses a review with no state', e);
   e := t.err(format($q$ update public.studio_playtest_runs set review = %L where id = %s $q$, good, live_run));
   perform t.check(e <> 'none', 'the table itself refuses a review on a run that is not completed', e);
 
