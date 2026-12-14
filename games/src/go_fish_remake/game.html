@@ -44,6 +44,8 @@ html body .rk-q{ --rk-win:#F7EBD3; --rk-frame:#2A1D17; --rk-coin:#C8402E; --rk-c
   background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.012 .09' numOctaves='3' seed='4'/%3E%3CfeColorMatrix values='0 0 0 0 .55 0 0 0 0 .42 0 0 0 0 .27 0 0 0 .16 0'/%3E%3C/filter%3E%3Crect width='260' height='260' filter='url(%23f)'/%3E%3C/svg%3E"),
     radial-gradient(ellipse at 50% 40%,#FBF2DE 0%,#F3E2C2 100%) !important; }
 html body .rk-q .rk-qt{ color:#C8402E; }
+.fh-ic{ height:1.6em; width:auto; vertical-align:-.3em; margin-right:.2em; filter:drop-shadow(0 2px 0 rgba(0,0,0,.35)); }
+.rk-card .ic .fh-ic{ height:120px; margin:0; vertical-align:middle; }
 </style>
 <script src="../../kit.js"></script>
 <script src="../../questions.js"></script>
@@ -140,6 +142,9 @@ $('sz-mus').addEventListener('click',function(){ KIT.musicToggle(); }); KIT.musB
 var hud=RK.hud({ left:[ {id:'time',type:'num',label:'Time'} ],
                  right:[ {id:'score',type:'num',label:'Score',size:'big'}, {id:'line',type:'bar',label:'Line',text:true}, {id:'tackle',type:'text',label:'Tackle'} ] });
 
+/* painted tackle icons (art.js) */
+function ticon(f){ var a=ART['t_'+f]; return a?'<img class="fh-ic" alt="" src="'+a.src+'">':''; }
+var TKID={ghost:'ghost',magnet:'magnet',deep:'anchor',lucky:'lure',haul:'bucket'}, lastTk=null;
 /* ================= question moments ================= */
 var RES=[];
 var KINDS={
@@ -160,11 +165,11 @@ var KINDS={
 };
 /* tackle: the choice a right answer buys. 3 of these 5 are offered at each card; each lasts 2 dives */
 var TACKLE={
-  ghost:{ name:'Ghost Line', icon:'👻', desc:function(){ return 'Slip through '+T.ghostFish+' fish on the way down.'; } },
-  magnet:{ name:'Magnet', icon:'🧲', desc:function(){ return 'Pull nearby fish onto your hook on the way up.'; } },
-  deep:{ name:'Deep Line', icon:'⚓', desc:function(){ return '+'+T.deepM+' m past your line, for rarer fish.'; } },
-  lucky:{ name:'Lucky Lure', icon:'⭐', desc:function(){ return 'Rarer fish everywhere, and more Crownfins.'; } },
-  haul:{ name:'Big Haul', icon:'🪣', desc:function(){ return 'Every haul starts at ×2 points.'; } }
+  ghost:{ name:'Ghost Line', icon:ticon('ghost'), desc:function(){ return 'Slip through '+T.ghostFish+' fish on the way down.'; } },
+  magnet:{ name:'Magnet', icon:ticon('magnet'), desc:function(){ return 'Pull nearby fish onto your hook on the way up.'; } },
+  deep:{ name:'Deep Line', icon:ticon('anchor'), desc:function(){ return '+'+T.deepM+' m past your line, for rarer fish.'; } },
+  lucky:{ name:'Lucky Lure', icon:ticon('lure'), desc:function(){ return 'Rarer fish everywhere, and more Crownfins.'; } },
+  haul:{ name:'Big Haul', icon:ticon('bucket'), desc:function(){ return 'Every haul starts at ×2 points.'; } }
 };
 function offerTackle(){ var ids=Object.keys(TACKLE); for(var i=ids.length-1;i>0;i--){ var j=Math.floor(Math.random()*(i+1)), x=ids[i]; ids[i]=ids[j]; ids[j]=x; } return ids.slice(0,3); }
 function takeTackle(id){ if(!TACKLE[id]) return; S.tk[id]=T.tackleDives; }
@@ -408,26 +413,18 @@ function fishLive(i,x,y,s,dir,p){ dir=dir||1; p=p||0;
     dot(-8,4+f,10,i===0?'#e74a27':'#10316c80',6); }
   (i===3||i===5?[-8,8]:[14]).forEach(function(a){ dot(a,-5,7,white); dot(a+1,-5,5,ink); dot(a+3,-7,1.7,white); });
   done(); }
-/* painted hook: brass J with an ink outline and a red-and-cream float, cached at screen size */
-function hookArt(ghost){ var m=ghost?mint:'#e9b44c', d=ghost?'#1f8f86':'#8a5a14';
-  dot(0,-27,9.5,'#2A1D17',11.5); g.save(); g.beginPath(); g.ellipse(0,-27,7.5,9.5,0,0,TAU); g.clip();
-  box(-8,-37,16,10,'#c8402e'); box(-8,-27,16,10,'#f7ebd3'); g.restore(); dot(-2.5,-31,2.2,'#ffffffaa',3.2);
-  path([0,-17,0,-15],null,'#2A1D17',3);
-  var sh=function(c,w){ g.beginPath(); g.moveTo(0,-15); g.lineTo(0,7); g.arc(10,7,10,pi,0,true); g.lineTo(20,-3); g.strokeStyle=c; g.lineWidth=w; g.stroke(); };
-  sh('#2A1D17',8); sh(m,4.4); g.globalAlpha=.55; g.beginPath(); g.moveTo(-1,-12); g.lineTo(-1,6); g.strokeStyle='#fff3c4'; g.lineWidth=1.3; g.stroke(); g.globalAlpha=1;
-  g.beginPath(); g.arc(10,7,10,pi*.15,pi*.85); g.strokeStyle='#2A1D17'; g.lineWidth=10; g.stroke();
-  g.beginPath(); g.arc(10,7,10,pi*.2,pi*.8); g.strokeStyle=m; g.lineWidth=4; g.stroke();
-  g.beginPath(); g.arc(10,7,11.2,pi*.15,pi*.85); g.strokeStyle=d; g.lineWidth=1.6; g.stroke();
-  g.beginPath(); g.moveTo(1.4,-12); g.lineTo(1.4,6); g.strokeStyle=d; g.lineWidth=1.4; g.stroke();
-  for(var q=0;q<3;q++) path([-2.6,-13+q*2.2,2.6,-12+q*2.2],null,'#c8402e',1.3);
-  path([20,-3,25,4,20,3],'#2A1D17'); path([20.5,-1,23,3,20.5,2.4],m);
-  dot(0,-15,3.4,'#2A1D17'); dot(0,-15,1.6,m); }
+/* painted hook + float (art.js), cached at screen size; Ghost Line / Magnet tint it mint */
+var HOOKH=80;
 function hook(xx,yy,ghost){
-  var gk=ghost?'g1':'g0', hk=ghost?'h1':'h0'; KK(); if(!FSPR[gk]) FSPR[gk]=offK(140,140,function(){ glow(70,70,ghost?66:39,ghost?'#5cffe2aa':'#ffdf6788'); });
-  if(!FSPR[hk]) FSPR[hk]=offK(60,80,function(){ at(24,52); hookArt(ghost); done(); });
-  blit(FSPR[gk],0,0,140,140,xx-70,yy-70); var hs=hookScale();
-  if(hs[0]===1&&hs[1]===1) blit(FSPR[hk],0,0,60,80,xx-24,yy-52);
-  else { at(xx,yy); g.scale(hs[0],hs[1]); g.drawImage(FSPR[hk],-24,-52,60,80); done(); } }
+  var gk=ghost?'g1':'g0', hk=ghost?'h1':'h0', im=IMG.hook, a=ART.hook, hw=HOOKH*a.w/a.h; KK();
+  if(!FSPR[gk]) FSPR[gk]=offK(140,140,function(){ glow(70,70,ghost?66:39,ghost?'#5cffe2aa':'#ffdf6788'); });
+  blit(FSPR[gk],0,0,140,140,xx-70,yy-70);
+  if(!im||!im.complete||!im.naturalWidth) return;
+  if(!FSPR[hk]) FSPR[hk]=offK(50,88,function(){ g.drawImage(im,25-hw/2,4,hw,HOOKH);
+    if(ghost){ g.globalCompositeOperation='source-atop'; g.globalAlpha=.42; box(0,0,50,88,'#5cffe2'); g.globalAlpha=1; g.globalCompositeOperation='source-over'; } });
+  var hs=hookScale();
+  if(hs[0]===1&&hs[1]===1) blit(FSPR[hk],0,0,50,88,xx-25,yy-66);
+  else { at(xx,yy); g.scale(hs[0],hs[1]); g.drawImage(FSPR[hk],-25,-66,50,88); done(); } }
 function home(){ var y=Math.round(H*.47); sea(0,y,true);
   for(var j=0;j<10;j++) fish(j%4,((j*.317+t*.027)%1)*W,y+50+(j%5)*52,.55,1,j);
   at(W*.82,y+150+7*sin(t),2.6,-.16); fish(7,0,0,1,-1); done(); }
@@ -440,13 +437,14 @@ function scene(){
     fish(7,bx,by,3.25,1);
     if(G.phase==='fight'){ var inR=abs(G.x-bossX())<G.ring; box(bx-G.ring*W,y-26,G.ring*2*W,54,inR?'#53ffd94d':'#ffa33e33',22,gold,2); } }
   var ghost=G.phase==='down'&&G.ghost>0, mag=G.phase==='up'&&G.mag;
-  if(G.phase!=='dock') path([surface>0?C:xx,max(0,surface-54),xx,y-14],null,ghost?mint:'#e5fcffcd',2);
+  if(G.phase!=='dock') path([surface>0?C:xx,max(0,surface-54),xx,y-60],null,ghost?mint:'#e5fcffcd',2);
   if(G.phase==='down'&&d<safeDepth(G.lim)&&!ghost){ dot(xx,y,29,'#92efff44'); g.lineWidth=2; g.strokeStyle='#98eaff'; g.stroke(); }
   if(mag){ dot(xx,y,T.magnetR,'#52ffe521'); g.strokeStyle=mint; g.lineWidth=2; g.stroke(); }
-  if(G.phase!=='dock'){ G.cat.slice(-5).forEach(function(i,k){ fish(i,xx+sin(t*5+k)*10,y-66-k*34,.82,k%2?1:-1); }); hook(xx,y,ghost||mag);
+  if(G.phase!=='dock'){ G.cat.slice(-5).forEach(function(i,k){ fish(i,xx+sin(t*5+k)*10,y-92-k*34,.82,k%2?1:-1); }); hook(xx,y,ghost||mag);
     if(ghost) for(var q=0;q<G.ghost;q++) dot(xx-((G.ghost-1)*9)+q*18,y+34,5,mint); }
   drawParts(y,d);
-  G.fx.forEach(function(f){ g.globalAlpha=min(1,f.life*3); var bx=Math.max(92,Math.min(W-92,f.xx*W)), by=max(200,y+(f.zz-d)*2.1-38-55*(1-f.life));
+  G.fx.forEach(function(f){ g.globalAlpha=min(1,f.life*3); var hx=G.x*W, fx0=abs(f.xx*W-hx)<125?hx+(f.xx*W>=hx?1:-1)*135:f.xx*W, bx=Math.max(92,Math.min(W-92,fx0)), by=max(200,y+(f.zz-d)*2.1-38-55*(1-f.life));
+    if(f.msg.indexOf('Haul ')===0) by-=34;
     txt(f.msg,bx,by,18,f.c,'center',200,4);
     for(var j=0;j<7;j++) star(bx+cos(j*TAU/7)*68*(1-f.life),by+25+sin(j*TAU/7)*35*(1-f.life),6*f.life,gold); g.globalAlpha=1; });
   /* the one line that says what to do right now: on the water, no box */
@@ -465,9 +463,11 @@ function draw(){ g=view.begin(); g.scale(2,2); g.lineJoin=g.lineCap='round'; t=G
   if(!S||!S.started||S.over||!G){ home(); return; }
   scene();
   var tk=[], live=G.phase!=='dock', on={ ghost:live?G.ghost>0&&G.phase==='down':S.tk.ghost>0, magnet:live?G.mag:S.tk.magnet>0, deep:live?G.deep:S.tk.deep>0, lucky:live?G.lucky:S.tk.lucky>0, haul:live?G.big:S.tk.haul>0 };
-  Object.keys(TACKLE).forEach(function(k){ if(on[k]) tk.push(TACKLE[k].icon+' '+TACKLE[k].name); });
+  var ids=[]; Object.keys(TACKLE).forEach(function(k){ if(on[k]){ tk.push(TACKLE[k].name); ids.push(k); } });
   hud.set({ time:clock(S.left), score:S.score, line:{ f:S.limit/600, text:(G.phase==='dock'?S.limit:Math.floor(G.d))+' / '+(G.phase==='dock'?600:G.lim)+' m' },
     tackle:tk.length?tk.join(' + '):S.tangle?'Tangled −'+S.tangle+' m':'Plain line' });
+  var tkKey=ids.join(',')+'|'+tk.length+'|'+S.tangle; if(tkKey!==lastTk){ lastTk=tkKey; var tx=hud.el.querySelector('[data-id="tackle"] .tx');
+    if(tx&&ids.length) tx.innerHTML=ids.map(function(k){ return ticon(TKID[k])+TACKLE[k].name; }).join(' + '); }
   hud.flag('time','warn',S.left<=30); hud.flag('tackle','hot',tk.length>0); hud.flag('tackle','warn',!tk.length&&S.tangle>0); hud.flag('line','hot',S.limit>=600); }
 var loop=RK.loop({ update:function(dt){ if(!S||!S.started||S.over||!G) return; music(dt); liveBits=readBits(); if(window.__AUTO) liveBits=window.__AUTO(G,S)|0;
   var bits=SpitzDev.step(liveBits); step(dt,bits); }, draw:draw });

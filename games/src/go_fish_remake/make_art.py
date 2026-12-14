@@ -8,6 +8,9 @@ HERE=os.path.dirname(os.path.abspath(__file__))
 PLAN={'sky':('sky.png',835,82),'column':('column.png',887,80)}
 for f in ['clementine','puffball','ray','jelly','sawtooth','squid','crownfin','boot','can','tire']:
     PLAN[f]=('fish_'+f+'.png',220,86)
+PLAN['hook']=('hook.png',160,88)
+for f in ['ghost','magnet','anchor','lure','bucket']:
+    PLAN['t_'+f]=('t_'+f+'.png',120,86)
 for f in ['midnight','boat']:
     if os.path.exists(os.path.join(HERE,'art',f+'.png')): PLAN[f]=(f+'.png',{'midnight':620,'boat':420}[f],86)
 out={}; total=0
