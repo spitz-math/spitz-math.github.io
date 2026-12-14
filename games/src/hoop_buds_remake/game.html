@@ -1014,7 +1014,13 @@ var BUD_ART={ src:'art/bud_bobble.webp', k:ART.k*1.08,   /* x1.08: his face is p
     [0,1036,226,342,0.511,0],[228,1036,228,342,0.349,0],[458,1036,256,343,0.451,0],[716,1036,264,339,0.412,0],[982,1036,224,338,0.42,0],[1208,1036,292,331,0.41,0]],
   palm:{ 17:[0.207,0.581], 18:[0.562,0.807], 19:[0.819,0.586], 20:[0.652,0.735], 21:[0.79,0.553], 22:[0.534,0.88] },
   ball:{ 0:[0.70,0.62], 7:[0.47,0.88], 8:[0.80,0.02], 9:[0.86,0.06], 12:[0.90,0.58], 13:[0.88,0.22], 15:[0.60,0.15] } };
-var CHARS={ hero:ART, bud:BUD_ART };
+/* The Shooter (Rival 1): his own 12-pose sheet (Sprite Drop 9d546831, task ec582852, approved), same cells as the hero's first 12.
+   No extra shot/dunk/dribble poses yet: map sends those to his nearest pose and he dribbles in pose 7. Face matches the hero's size (k same). */
+var SHOOTER_ART={ src:'art/shooter_bobble.webp', k:ART.k, grip:ART.grip, gripPoses:[8,9], palm:{}, map:{ 12:8, 13:8, 14:8, 15:9, 16:9 },
+  fr:[[0,0,270,331,0.496,0],[272,0,258,334,0.53,0],[532,0,263,333,0.486,0],[797,0,252,301,0.475,38],[1051,0,255,328,0.533,0],[1308,0,271,324,0.508,0],[0,336,257,304,0.5,32],[259,336,305,311,0.543,0],[566,336,229,333,0.459,0],[797,336,279,328,0.412,0],[1078,336,239,347,0.442,0],[1319,336,339,297,0.44,0]],
+  ball:{ 0:[0.72,0.60], 7:[0.50,0.88], 8:[0.85,0.03], 9:[0.87,0.05] } };
+while(SHOOTER_ART.fr.length<ART.fr.length){ var si=SHOOTER_ART.fr.length; SHOOTER_ART.fr.push(SHOOTER_ART.fr[SHOOTER_ART.map[si]!=null?SHOOTER_ART.map[si]:7]); }
+var CHARS={ hero:ART, bud:BUD_ART, shooter:SHOOTER_ART };
 var BALL_ART={ src:'art/ball_v3.webp' };   /* painted ball, Sprite Drop d94c9e29 (task 0bbe883b, approved) */
 var STREET_ART={ src:'art/street_v3.webp', w:44, sign:0.264, signY:2.64, tint:'#b3afd2' };   /* tint: dims and cools the block so it sits back behind the play (Kody: too busy) */   /* painted block across the road, Sprite Drop ca6e41ec (task 050fd54b, approved; v1 5f81ca77 repeated too much): one long panorama shown once, w metres wide,
    sunk so its sign row (sign = fraction from the bottom) sits signY m up, above the fence; sky cut out so the game sky shows; tint dims it */
@@ -1038,13 +1044,14 @@ function poseBall(i,pose){ var A=artOf(i); if(A.map&&A.map[pose]!=null) pose=A.m
 function ballVisR(){ return C.ballR*TT.ballLook*LK.ball; }
 function loadArt(){ if(GX.artLoading) return; GX.artLoading=true; var im=new Image();
   im.onload=function(){ ART.im=im; GX.art={ img:im, sets:{} }; GX.who=''; };
-  var ib=new Image(); ib.onload=function(){ BUD_ART.im=ib; GX.who=''; }; ib.src=BUD_ART.src; im.onerror=function(){ console.warn('players fall back to code shapes'); }; im.src=ART.src; }
+  [BUD_ART,SHOOTER_ART].forEach(function(C2){ var ib=new Image(); ib.onload=function(){ C2.im=ib; GX.who=''; }; ib.src=C2.src; }); im.onerror=function(){ console.warn('players fall back to code shapes'); }; im.src=ART.src; }
 /* one recoloured copy of the sheet per team: green -> jersey, magenta -> trim, the rest (skin, hair, shoes) stays */
 function artSet(main,trim,CH){ CH=CH||ART; var A=GX.art, key=CH.src+main+trim; if(A.sets[key]) return A.sets[key]; var T3=GX.T, img=CH.im||A.img, c=document.createElement('canvas'); c.width=img.width; c.height=img.height;
   var x=c.getContext('2d'); x.drawImage(img,0,0); var d=x.getImageData(0,0,c.width,c.height), a=d.data, M=new T3.Color(main), R=new T3.Color(trim);
   for(var i=0;i<a.length;i+=4){ if(a[i+3]<8) continue; var r=a[i], g=a[i+1], b=a[i+2];
     if(g>r+50&&g>b+50){ var l=Math.min(1.15,g/217); a[i]=Math.min(255,M.r*255*l); a[i+1]=Math.min(255,M.g*255*l); a[i+2]=Math.min(255,M.b*255*l); }
-    else if(r>g+60&&b>g+60){ var m=Math.min(1.1,r/241); a[i]=Math.min(255,R.r*255*m); a[i+1]=Math.min(255,R.g*255*m); a[i+2]=Math.min(255,R.b*255*m); } }
+    else if(r>g+60&&b>g+60&&b-r<60){   /* magenta trim, not purple shoes */
+      var m=Math.min(1.1,r/241); a[i]=Math.min(255,R.r*255*m); a[i+1]=Math.min(255,R.g*255*m); a[i+2]=Math.min(255,R.b*255*m); } }
   x.putImageData(d,0,0); var base=new T3.CanvasTexture(c); base.colorSpace=T3.SRGBColorSpace; base.anisotropy=4;
   var W=c.width, H=c.height, set=CH.fr.map(function(f){ var t=base.clone(); t.repeat.set(f[2]/W,f[3]/H); t.offset.set(f[0]/W,1-(f[1]+f[3])/H); t.needsUpdate=true;
     return new T3.MeshBasicMaterial({ map:t, alphaTest:0.5, side:T3.DoubleSide }); });
@@ -1167,7 +1174,7 @@ function makeBaller(jersey,dark,own,skin,label,mine,scale,trim,ch){ var T3=GX.T,
 function buildBallers(){ var r=RV(), key=r.id+'|'+((S&&S.jersey)||0)+(GX.rig?'|gl':''); if(GX.who===key) return; GX.who=key;
   GX.ballers.forEach(function(g){ GX.scene.remove(g); if(g.userData.spr) GX.scene.remove(g.userData.spr); if(g.userData.ov) GX.scene.remove(g.userData.ov); });
   GX.ballers=[ makeBaller(myCol(),myDark(),'#FFC23D','#f1c9a5','YOU',true,1,'#ffffff'), makeBaller(myCol(),myDark(),'#ffffff','#8d5a3b',LK.labels?'':'BUD',false,1,'#ffffff','bud'),
-    makeBaller(r.col,r.dark,'#111111','#c68a5a',LK.labels?'':r.short,false,r.tall,r.dark), makeBaller(r.col,r.dark,'#ffffff','#e8b48a','',false,r.tall>1?1.05:1,r.dark) ]; }
+    makeBaller(r.col,r.dark,'#111111','#c68a5a',LK.labels?'':r.short,false,r.tall,r.dark,CHARS[r.id]?r.id:''), makeBaller(r.col,r.dark,'#ffffff','#e8b48a','',false,r.tall>1?1.05:1,r.dark) ]; }
 function emit(x,y,z,color,n,speed,up,g,life,size){ if(REDUCE) n=Math.ceil(n/3); for(var k=0;k<n;k++){ var p=GX.parts[GX.nextPart], i=GX.nextPart; GX.nextPart=(GX.nextPart+1)%GX.parts.length;
     var a=Math.random()*Math.PI*2, s=speed*(0.3+Math.random()); p.life=(life||1)*(0.6+Math.random()*0.6); p.max=p.life; p.x=x; p.y=y; p.z=z; p.vx=Math.cos(a)*s; p.vy=(up==null?2:up)*(0.4+Math.random()); p.vz=Math.sin(a)*s; p.g=g==null?9:g; p.s=size||1;
     GX.partMesh.setColorAt(i,GX.tmpC.set(Array.isArray(color)?color[k%color.length]:color)); } GX.partMesh.instanceColor.needsUpdate=true; }
