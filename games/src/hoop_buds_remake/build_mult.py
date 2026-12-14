@@ -24,5 +24,9 @@ s = s[:im.start()] + '<script type="importmap">{ "imports": {' + ','.join('"%s":
 for name in sorted(set(re.findall(r"src:'(art/[A-Za-z0-9_]+\.webp)'", s))):
     s = s.replace("src:'%s'" % name, "src:'data:image/webp;base64,%s'" % base64.b64encode(open(os.path.join(HERE, name), 'rb').read()).decode())
 assert "src:'art/" not in s, 'art not inlined'
+# the music file as a data URI (fetch() reads data: URLs, so the test copy plays it from a Downloads folder)
+for name in sorted(set(re.findall(r"src:'(audio/[A-Za-z0-9_]+\.ogg)'", s))):
+    s = s.replace("src:'%s'" % name, "src:'data:audio/ogg;base64,%s'" % base64.b64encode(open(os.path.join(HERE, name), 'rb').read()).decode())
+assert "src:'audio/" not in s, 'audio not inlined'
 open(out, 'w', encoding='utf8').write(s)
 print('three + art inline:', out, '%.1f MB' % (len(s.encode()) / 1e6))
