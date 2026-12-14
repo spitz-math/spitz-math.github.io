@@ -63,7 +63,7 @@ function fakeDb() {
       const f = T.studio_playtest_fix_rounds.find((x) => x.task_id === a.p_task_id && x.round === a.p_round)
       if (!f) return err(`No fix round ${a.p_round} on this playtest.`)
       if (f.pr_url) return err(`Round ${a.p_round} already has its PR.`)
-      Object.assign(f, { pr_url: a.p_pr_url, test_copy: a.p_test_copy, branch: 'claude/playtest-' + String(a.p_task_id).slice(0, 8) })
+      Object.assign(f, { pr_url: a.p_pr_url, test_copy: a.p_test_copy, branch: 'claude/task-' + String(a.p_task_id).slice(0, 8) })
       return ok({ round: f.round, branch: f.branch, pr_url: f.pr_url, test_copy: f.test_copy })
     },
     studio_playtest_review_budget() { return ok({ spent_usd: 12.5, limit_usd: 15, ok: false }) },
@@ -196,11 +196,11 @@ Deno.test('P5: Claude reads the fix rounds, records the draft PR once, and sees 
   const TK = '1e2d3c4b-0000-4000-8000-000000000001'
   T.studio_playtest_fix_rounds.push({ task_id: TK, round: 1, run_id: 1, commit_sha: 'a'.repeat(40), fingerprints: ['t:king'], branch: null, pr_url: null, test_copy: null })
   const g = out(await call(h, 'get_playtest_fix_rounds', { task_id: TK }))
-  assertEquals(g.rounds[0].fingerprints, ['t:king']); assertEquals(g.branch, 'claude/playtest-1e2d3c4b'); assertEquals(g.rounds_left, 1)
+  assertEquals(g.rounds[0].fingerprints, ['t:king']); assertEquals(g.branch, 'claude/task-1e2d3c4b'); assertEquals(g.rounds_left, 1)
   assert((await call(h, 'record_playtest_fix_pr', { task_id: TK, round: 1, pr_url: 'https://github.com/someone/else/pull/1', as: 'claude' })).isError, 'only a spitz-arcade PR link')
   assertEquals(calls.filter((c) => c.fn === 'studio_playtest_record_fix_pr').length, 0)
   const r = out(await call(h, 'record_playtest_fix_pr', { task_id: TK, round: 1, pr_url: 'https://github.com/spitz-math/spitz-math.github.io/pull/500', test_copy: 'downloads/bb/bb_v43_mult.html', as: 'claude' }))
-  assertEquals(r.branch, 'claude/playtest-1e2d3c4b'); assertMatch(r.next, /retest/)
+  assertEquals(r.branch, 'claude/task-1e2d3c4b'); assertMatch(r.next, /retest/)
   fails(await call(h, 'record_playtest_fix_pr', { task_id: TK, round: 1, pr_url: 'https://github.com/spitz-math/spitz-math.github.io/pull/500', as: 'claude' }), /already has/)
   const b = out(await call(h, 'playtest_review_budget', {}))
   assertEquals(b.ok, false)

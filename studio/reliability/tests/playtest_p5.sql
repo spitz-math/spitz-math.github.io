@@ -69,7 +69,7 @@ begin
   perform t.check(r ->> 'round' = '1' and r -> 'fingerprints' = '["t:king"]'::jsonb, 'round 1 sends only his current Fix taps on this run (not a later Ignore, not another playtest)', r::text);
   perform t.check(t.turn(tk) = 'claude', 'Send fixes hands the task to Claude');
   m := (select body from public.studio_messages where task_id = tk order by seq desc limit 1);
-  perform t.check(m like 'Send fixes (round 1 of 2): run % on commit 1111111. Fix: t:king. Branch claude/playtest-' || left(tk::text, 8) || '%', 'the message names the round, run, commit, fixes and branch', m);
+  perform t.check(m like 'Send fixes (round 1 of 2): run % on commit 1111111. Fix: t:king. Branch claude/task-' || left(tk::text, 8) || '%', 'the message names the round, run, commit, fixes and branch', m);
   e := t.err(format($q$ select public.studio_playtest_send_fixes(%L) $q$, tk));
   perform t.check(e like '%Claude is still working%', 'a double tap does not send twice', e);
   perform t.check((select count(*) from public.studio_playtest_fix_rounds where task_id = tk) = 1, 'one round stored');
@@ -82,7 +82,7 @@ begin
   e := t.err(format($q$ select public.studio_playtest_record_fix_pr(%L, 1, 'https://evil.example/pull/1', null, 'claude') $q$, tk));
   perform t.check(e <> 'none', 'only a spitz-arcade PR link is accepted', e);
   r := public.studio_playtest_record_fix_pr(tk, 1, 'https://github.com/spitz-math/spitz-math.github.io/pull/500', 'downloads/burger_blaster/bb_v43_mult.html', 'claude');
-  perform t.check(r ->> 'branch' = 'claude/playtest-' || left(tk::text, 8), 'the branch name comes from the task, not the caller', r::text);
+  perform t.check(r ->> 'branch' = 'claude/task-' || left(tk::text, 8), 'the branch name comes from the task, not the caller', r::text);
   e := t.err(format($q$ select public.studio_playtest_record_fix_pr(%L, 1, 'https://github.com/spitz-math/spitz-math.github.io/pull/501', null, 'claude') $q$, tk));
   perform t.check(e like '%already has%', 'a round keeps its PR', e);
   e := t.err(format($q$ select public.studio_playtest_record_fix_pr(%L, 2, 'https://github.com/spitz-math/spitz-math.github.io/pull/500', null, 'claude') $q$, tk));
