@@ -90,6 +90,9 @@ body.look-C #hb-msg::after{ background:#3A1F66; }
 body.look-C #hb-meter{ height:26px; width:140px; border:4px solid #0A0712; box-shadow:0 4px 0 #0A0712; background:#2a2140; }
 #hb-load{ position:absolute; left:0; right:0; top:46%; text-align:center; font:800 28px Inter,sans-serif; color:#C9BBE0; z-index:2; }
 .hb-logo{ display:block; height:min(40vh,320px)!important; max-height:none!important; width:auto!important; max-width:none!important; margin:0 auto; filter:drop-shadow(0 6px 0 rgba(0,0,0,.35)); }
+.hb-mvi{ display:inline-block; vertical-align:middle; background-repeat:no-repeat; filter:drop-shadow(0 4px 0 rgba(10,7,18,.55)); }
+.rk-card .ic:has(.hb-mvi){ height:140px; }
+.hb-mvb{ display:inline-flex; align-items:flex-end; margin-right:4px; } .hb-mvb b{ font-size:22px; margin-left:-12px; }
 </style>
 <script src="../../kit.js"></script>
 <script src="../../questions.js"></script>
@@ -176,7 +179,7 @@ var LOOK=(function(){ var v=window.__HB_LOOK; if(v==null) v=prm.look||''; if(!v&
 var LK=(function(){ var base={ fov:40, dist:14.5, hgt:6.6, ly:0.9, lz:-1.2, art:1, ball:1, rim:1, board:1 },
   A=Object.assign({},base,{ fov:27, dist:22.5, hgt:9.4, ly:1.05, lz:-0.9, art:1.1, ball:1.13, rim:1.2, board:1.22, ink:1, court:'A', labels:'me', light:'warm' }),
   B=Object.assign({},A,{ env:'paint', ballArt:'ink', court:'B', board:1.24, boardArt:'paint' }),
-  Cc=Object.assign({},B,{ art:1.14, ball:1.18, rim:1.26, board:1.28, court:'C', hoop:'toon', toon:1, hud:'toon', streetArt:1, hoopArt:1 });
+  Cc=Object.assign({},B,{ art:1.14, ball:1.18, rim:1.26, board:1.28, court:'C', hoop:'toon', toon:1, hud:'toon', streetArt:1, hoopArt:1, moveArt:1 });
   var o=Object.assign({},{ '':base, A:A, B:B, C:Cc }[LOOK]); if(TESTBOX&&+window.__HB_BALL) o.ball=+window.__HB_BALL; return o; })();   /* __HB_BALL: ball-size comparison shots only */
 var CAM_PITCH=Math.atan2(LK.hgt-LK.ly,LK.dist-LK.lz);
 function gameSecs(){ return TESTBOX&&+prm.secs>=10?+prm.secs:TT.gameSecs; }
@@ -194,6 +197,9 @@ var RIVALS=[
     three:0.35, mid:0.3, dunk:0.9, pass:0.3, steal:0.11, block:0.7, rel:[0.01,0.11], sk:1.14, speed:0.97, tall:1.15, shove:0.2, stealX:1.1 }
 ];
 var BUD={ three:0.2, mid:0.3, dunk:0.85, pass:0.45, steal:0.07, block:0.4, rel:[0.03,0.16], speed:0.92, tall:1, shove:0, stealX:0.8 };
+var MOVE_ART={ src:'art/moves_v3.webp', order:['green','deep','ankle','hands','feet','hot','oop','glue'] };   /* graffiti sticker badges 4x2, 192 px cells, Sprite Drop 695b8e84 (task 006c2abb, approved) */
+function moveIcon(id,px){ var i=MOVE_ART.order.indexOf(id); if(!LK.moveArt||i<0) return MOVES[id].icon;
+  return '<span class="hb-mvi" role="img" aria-label="'+MOVES[id].name+'" style="width:'+px+'px;height:'+px+'px;background-image:url('+MOVE_ART.src+');background-size:'+(px*4)+'px '+(px*2)+'px;background-position:-'+(i%4*px)+'px -'+(Math.floor(i/4)*px)+'px"></span>'; }
 var MOVES={
   green:{ name:'Wide Green', desc:'Bigger perfect-release window on every shot.', icon:'🟢', max:2 },
   deep: { name:'Deep Range', desc:'Threes drop off less. Logo shots count 4.', icon:'🎯', max:1 },
@@ -307,7 +313,7 @@ function huddleKind(title){ return { title:title, safe:'Time out. The clock is s
     if(n&&list.length){ S.offer=shuf(list).slice(0,n); save(); pick.open(1,n===3?'Both right! Pick 1 of 3 moves.':'Saved by the spare! Pick 1 of 2 moves.'); }
     else { if(!r.right){ S.cold=2; RK.fx.banner('Cold hands','Smaller green on your next 2 shots',{kind:'bad'}); } S.offer=[]; afterHuddle(); } } }; }
 var card=RK.card({ fast:!!(QS&&QS.set==='mult')||!QS, kinds:{ pre:huddleKind('Pregame huddle!'), half:huddleKind('Halftime huddle!') } });
-var pick=RK.pick({ title:'Pick a move', options:function(){ return (S.offer||[]).map(function(id){ var m=MOVES[id]; return { id:id, name:m.name+(mv(id)?' +':''), desc:m.desc, icon:m.icon }; }); },
+var pick=RK.pick({ title:'Pick a move', options:function(){ return (S.offer||[]).map(function(id){ var m=MOVES[id]; return { id:id, name:m.name+(mv(id)?' +':''), desc:m.desc, icon:moveIcon(id,130) }; }); },
   onPick:function(id){ S.mv[id]=(S.mv[id]||0)+1; RK.fx.banner(MOVES[id].name+'!','Yours for the rest of the run',{kind:'good',limit:99}); },
   done:function(){ S.offer=[]; afterHuddle(); } });
 
@@ -1273,7 +1279,9 @@ function drawHud(now){ var me=PL.B[0], t=PL.t;
   var fp=toStage(me.x,1.2+me.j,me.z), fd=$('hb-finder'); fd.hidden=!fp||fp.on||PL.phase==='huddle';
   if(!fd.hidden){ var left=fp.x<960; fd.textContent=left?'◀ YOU':'YOU ▶'; fd.style.left=left?'12px':''; fd.style.right=left?'':'12px'; fd.style.top=clamp(fp.y,260,880)+'px'; }
   var mvTxt=Object.keys(S.mv).map(function(id){ return MOVES[id].icon+(S.mv[id]>1?'x'+S.mv[id]:''); }).join(' ');
-  hud.set({ moves:mvTxt||'none yet', score:S.score, tag:isFire(0)?'ON FIRE x1.5':S.cold>0?'COLD HANDS':'' }); hud.flag('tag','hot',isFire(0)); }
+  if(LK.moveArt){ var mvKey=JSON.stringify(S.mv), mtx=hud.el.querySelector('.tx'); if(mtx&&mtx.dataset.k!==mvKey){ mtx.dataset.k=mvKey;   /* badges, rebuilt only when the moves change */
+      mtx.innerHTML=Object.keys(S.mv).map(function(id){ return '<span class="hb-mvb">'+moveIcon(id,60)+(S.mv[id]>1?'<b>x'+S.mv[id]+'</b>':'')+'</span>'; }).join('')||'none yet'; } }
+  hud.set(Object.assign(LK.moveArt?{}:{ moves:mvTxt||'none yet' },{ score:S.score, tag:isFire(0)?'ON FIRE x1.5':S.cold>0?'COLD HANDS':'' })); hud.flag('tag','hot',isFire(0)); }
 if(window.THREE) initGfx(); else addEventListener('hb-three',initGfx);
 var loop=RK.loop({ update:function(dt){ if(!MANUAL()) step(dt); }, draw:function(){ if(!MANUAL()) draw(); } });   /* bots step the game themselves (fast, no drawing) */
 
