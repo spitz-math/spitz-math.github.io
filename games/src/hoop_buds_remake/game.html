@@ -1026,7 +1026,16 @@ var SHOOTER_ART={ src:'art/shooter_bobble.webp', k:ART.k, grip:ART.grip, gripPos
       [0,685,236,332,0.378,0],[238,685,228,334,0.265,0],[468,685,239,344,0.484,0],[709,685,204,330,0.483,0],[915,685,289,334,0.256,0],[0,1031,216,342,0.382,0],[218,1031,237,336,0.392,0],[457,1031,252,344,0.485,0],[711,1031,270,337,0.417,0],[983,1031,236,339,0.343,0],[1221,1031,305,331,0.416,0]],
   palm:{ 17:[0.516,0.718], 18:[0.572,0.887], 19:[0.49,0.625], 20:[0.53,0.851], 21:[0.831,0.554], 22:[0.553,0.867] },
   ball:{ 0:[0.74,0.60], 7:[0.86,0.80], 8:[0.80,0.03], 9:[0.87,0.05], 12:[0.92,0.58], 13:[0.88,0.16], 15:[0.30,0.08] } };
-var CHARS={ hero:ART, bud:BUD_ART, shooter:SHOOTER_ART };
+/* The Bully (Rival 2): from one rule card (Sprite Drop task b22c69cd, approved 12-14): 12 base poses 5a110bb5 + 11 extras b6a536ba,
+   same 23 poses in the same order as the Shooter's. Chest x and ball spots carried over from the Shooter's matching cells, shifted by
+   where the Bully's jersey sits; cyan palm dots measured into palm then painted out. k / 1.1 cancels his tall:1.1 on screen, so his
+   painted head matches the Shooter's (rule card 1); tall still gives him the longer reach and higher jump in play. */
+var BULLY_ART={ src:'art/bully_bobble.webp', k:ART.k/1.1, grip:ART.grip, gripPoses:[8,9,12,13,15],
+  fr:[[0,0,305,339,0.517,0],[307,0,277,340,0.52,0],[586,0,316,336,0.459,0],[904,0,295,304,0.481,38],[1201,0,279,336,0.554,0],[1482,0,321,337,0.501,0],[0,342,292,310,0.502,32],[294,342,342,320,0.551,0],[638,342,274,334,0.548,0],[914,342,308,338,0.557,0],[1224,342,255,342,0.507,0],[1481,342,342,265,0.399,0],
+      [0,686,253,343,0.34,0],[255,686,256,340,0.288,0],[513,686,267,334,0.546,0],[782,686,244,334,0.53,0],[1028,686,321,340,0.241,0],[0,1031,235,334,0.447,0],[237,1031,259,338,0.42,0],[498,1031,268,348,0.526,0],[768,1031,283,338,0.393,0],[1053,1031,254,337,0.31,0],[1309,1031,340,334,0.419,0]],
+  palm:{ 17:[0.494,0.71], 18:[0.552,0.873], 19:[0.44,0.641], 20:[0.523,0.846], 21:[0.823,0.54], 22:[0.526,0.862] },
+  ball:{ 0:[0.74,0.6], 7:[0.45,0.88], 8:[0.83,0.03], 9:[0.95,0.05], 12:[0.85,0.58], 13:[0.84,0.16], 15:[0.38,0.08] } };
+var CHARS={ hero:ART, bud:BUD_ART, shooter:SHOOTER_ART, bully:BULLY_ART };
 var BALL_ART={ src:'art/ball_v3.webp' };   /* painted ball, Sprite Drop d94c9e29 (task 0bbe883b, approved) */
 var STREET_ART={ src:'art/street_v3.webp', w:44, sign:0.264, signY:2.64, tint:'#b3afd2' };   /* tint: dims and cools the block so it sits back behind the play (Kody: too busy) */   /* painted block across the road, Sprite Drop ca6e41ec (task 050fd54b, approved; v1 5f81ca77 repeated too much): one long panorama shown once, w metres wide,
    sunk so its sign row (sign = fraction from the bottom) sits signY m up, above the fence; sky cut out so the game sky shows; tint dims it */
@@ -1050,7 +1059,7 @@ function poseBall(i,pose){ var A=artOf(i); if(A.map&&A.map[pose]!=null) pose=A.m
 function ballVisR(){ return C.ballR*TT.ballLook*LK.ball; }
 function loadArt(){ if(GX.artLoading) return; GX.artLoading=true; var im=new Image();
   im.onload=function(){ ART.im=im; GX.art={ img:im, sets:{} }; GX.who=''; };
-  [BUD_ART,SHOOTER_ART].forEach(function(C2){ var ib=new Image(); ib.onload=function(){ C2.im=ib; GX.who=''; }; ib.src=C2.src; }); im.onerror=function(){ console.warn('players fall back to code shapes'); }; im.src=ART.src; }
+  [BUD_ART,SHOOTER_ART,BULLY_ART].forEach(function(C2){ var ib=new Image(); ib.onload=function(){ C2.im=ib; GX.who=''; }; ib.src=C2.src; }); im.onerror=function(){ console.warn('players fall back to code shapes'); }; im.src=ART.src; }
 /* one recoloured copy of the sheet per team: green -> jersey, magenta -> trim, the rest (skin, hair, shoes) stays */
 function artSet(main,trim,CH){ CH=CH||ART; var A=GX.art, key=CH.src+main+trim; if(A.sets[key]) return A.sets[key]; var T3=GX.T, img=CH.im||A.img, c=document.createElement('canvas'); c.width=img.width; c.height=img.height;
   var x=c.getContext('2d'); x.drawImage(img,0,0); var d=x.getImageData(0,0,c.width,c.height), a=d.data, M=new T3.Color(main), R=new T3.Color(trim);
