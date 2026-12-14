@@ -29,9 +29,9 @@ on:
       apps:
         description: 'App ids separated by spaces, or "all"'
         default: all
+# Only the result job may post a commit status; plan and the shards (which run the branch's own code) only read.
 permissions:
   contents: read
-  statuses: write
 jobs:
   plan:
     name: Gameplay checks (plan)
@@ -45,6 +45,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 20
@@ -82,6 +83,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 20
@@ -125,6 +127,8 @@ jobs:
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions:
+      statuses: write
     steps:
       - name: Collect the shards' outcomes
         if: needs.plan.outputs.apps != ''
