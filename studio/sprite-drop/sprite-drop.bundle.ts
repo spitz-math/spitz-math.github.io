@@ -1675,14 +1675,14 @@ export function registerPlaytestTools(server: any, db: PtDb) {
         .eq('task_id', a.task_id).order('round', { ascending: true })
       if (error) throw pErr(error)
       const rounds = (data ?? []) as Record<string, unknown>[]
-      return pText({ task_id: a.task_id, rounds, branch: 'claude/playtest-' + a.task_id.slice(0, 8), rounds_left: Math.max(0, 2 - rounds.length),
+      return pText({ task_id: a.task_id, rounds, branch: 'claude/task-' + a.task_id.slice(0, 8), rounds_left: Math.max(0, 2 - rounds.length),
         rule: 'One branch and one draft PR per playtest, reused in round 2. Never merge or deploy. Then retest on the PR head (kind retest).' })
     } catch (e) { return pFail(e) }
   })
 
   server.registerTool('record_playtest_fix_pr', {
     title: 'Record the draft PR of a fix round (Claude)',
-    description: 'Claude only, once per round, after the draft PR is open on branch claude/playtest-<first 8 of task id>. Round 2 must give the same ' +
+    description: 'Claude only, once per round, after the draft PR is open on branch claude/task-<first 8 of task id>. Round 2 must give the same ' +
       'PR as round 1. spitz.dev then shows the PR, the test copy and "Say push it to deploy". Recording a PR never merges anything.',
     inputSchema: z.object({
       task_id: z.string().uuid(),
