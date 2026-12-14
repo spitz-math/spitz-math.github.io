@@ -231,12 +231,13 @@ function drop(){ if(G.phase!=='dock'||!S||S.over) return;
   var tk=S.tk, lim=Math.min(600,Math.max(100,S.limit-S.tangle)+(tk.deep>0?T.deepM:0)); G.lim=lim; S.tangle=0;
   G.ghost=tk.ghost>0?T.ghostFish:0; G.mag=tk.magnet>0; G.lucky=tk.lucky>0; G.big=tk.haul>0; G.deep=tk.deep>0;
   Object.keys(tk).forEach(function(k){ if(tk[k]>0) tk[k]--; });
-  G.phase='down'; G.d=0; G.cat=[]; G.swarm=[]; G.grip=0; G.notice=''; G.dive++; G.haulPts=0;
+  CATV=[]; G.phase='down'; G.d=0; G.cat=[]; G.swarm=[]; G.grip=0; G.notice=''; G.dive++; G.haulPts=0;
   for(var z=39;z<lim-9;z+=13+Math.floor(rnd()*12)){ var i=rnd()<(G.lucky?.15:.06)?6:Math.min(5,Math.floor(z/100)+Math.floor(rnd()*2)+(G.lucky&&rnd()<.5?1:0));
     G.swarm.push({i:i,z:z,x:rnd(),v:(.04+rnd()*.125)*(rnd()<.5?-1:1),p:rnd()*8}); }
   juice('cast',.5,0); sound(760,.5,.06,'sine',.15); save(); }
+var CATV=[], SNAGV=0;
 function snag(i,z){ G.cat.push(i); var n=G.cat.length, mult=(G.big?2:1)+Math.floor((n-1)/3), glow=(S.landed&&z>=300&&i<7)?2:1, pts=points[i]*mult*glow;
-  S.score+=pts; G.haulPts+=pts; S.fish++; S.log[i]=(S.log[i]||0)+1; burst(species[i]+'  +'+pts,colors[i],z);
+  S.score+=pts; G.haulPts+=pts; S.fish++; S.log[i]=(S.log[i]||0)+1; CATV.push(SNAGV); burst(fishName(i,SNAGV)+'  +'+pts,colors[i],z); SNAGV=0;
   if(i<7){ var step3=n>1&&(n-1)%3===0; juice(step3?'milestone':'catch',G.x,G.d,colors[i]); if(step3) burst('Haul ×'+mult+'!',gold,G.d-58); }
   sound(320*Math.pow(1.1,Math.min(13,n)),.26,.05,'triangle',1.4); }
 /* ================= game feel (presentation only: never touches G, S, rnd() or Math.random) ================= */
@@ -294,7 +295,7 @@ function step(dt,bits){
       if(G.phase==='down'){ if(G.d<sd||o.i===6||o.passed) continue;
         if(G.ghost>0){ G.ghost--; o.passed=true; burst('Ghost!','#5cffe2'); sound(900,.18,.03,'sine',.6); juice('ghost',G.x,G.d); continue; }
         juice('bite',G.x,G.d); haul(); }
-      o.gone=true; snag(o.i,o.z); } }
+      o.gone=true; SNAGV=vr(o); snag(o.i,o.z); } }
   if(G.d<=0&&G.phase==='up'){ G.d=0; G.phase='dock'; G.wait=3; var n=G.cat.length, prev=S.limit;
     S.limit=Math.min(600,S.limit+Math.min(T.growCap,T.growBase+n*T.growFish)); S.dives++; S.bestHaul=Math.max(S.bestHaul,G.haulPts);
     G.notice=n+' caught'+(G.haulPts?'  •  +'+G.haulPts.toLocaleString():'')+'   •   '+(prev>=600?(S.landed?'Trench glowing':'Old Midnight waits'):S.limit>=600?'Trench open: 600 m!':'Line +'+(S.limit-prev)+' m');
@@ -337,6 +338,9 @@ function blit(img,sx,sy,sw,sh,dx,dy){ var K=KC; g.save(); g.setTransform(1,0,0,1
 function column(){ if(COLUMN) return COLUMN; var im=IMG.column;
   return COLUMN=offK(W,WATERH,function(){
     if(im.complete&&im.naturalWidth) g.drawImage(im,0,0,W,WATERH); else box(0,0,W,WATERH,grad(0,WATERH,['#1aa6b0','#0b5f9e','#16246a']));
+    /* the still far pieces are painted into the column itself (free to draw), before the deep-water shade */
+    FAR.forEach(function(f){ var fi=IMG[f.k], a=ART[f.k]; if(f.swim||!fi||!fi.complete||!fi.naturalWidth) return; var h=f.w*a.h/a.w;
+      g.globalAlpha=f.a; g.drawImage(fi,f.x*W-f.w/2,f.m*2.1-h/2,f.w,h); g.globalAlpha=1; });
     box(0,0,W,WATERH,grad(0,WATERH,['#05082000','#05082000','#0508200d','#05082066','#050820b3'])); }); }
 /* the trench walls: one tall strip per side, drawn once */
 var WALLH=1900, WALLS=null;
@@ -364,19 +368,32 @@ var SPARK=[], BUB=[];
 function sea(d,y,home){
   var z=d*2.1, offY=y-z, K=KK(), col=column(), top0=Math.max(0,offY), sy0=Math.max(0,-offY), hh0=Math.min(WATERH-sy0,H-top0);
   if(hh0>0) blit(col,0,sy0,W,hh0,0,top0);
+  farLayer(d,y);
   if(offY>0){ var yc=home?Math.round(H*.47):151, ci=coastImg(yc,!home); blit(ci,0,0,W,yc+3,0,offY-yc);
     boat(home?W*.74:C-72,offY,home?1.05:.66);
     SPARK.forEach(function(p,i){ var x=p[0]*W; dot(x+7*sin(t+i),offY+p[1],p[2],abs(x-W*.76)<85?'#ffdf999e':'#a7fff980',p[3]); });
     path([0,offY,W,offY],null,'#b5fff9',3); }
   BUB.forEach(function(p,i){ var x=p[0]*W+5*sin(t+i), b=((p[1]*H*5-t*p[2]*14-z*.44)%H+H)%H; if(b>offY) dot(x,b,p[3],i%8?'#a2fffd47':'#ffffcfaa'); });
 }
+/* far pieces: the still ones are painted into the water column; the whale swims on its own, slower than the dive (parallax), cached 1:1 */
+var FAR=[ {k:'bg_school',m:110,x:.22,w:250,a:.45}, {k:'bg_coral',m:200,x:.82,w:210,a:.5}, {k:'bg_wreck',m:300,x:.2,w:250,a:.45},
+          {k:'bg_gate',m:410,x:.8,w:220,a:.45}, {k:'bg_whale',m:540,x:0,w:460,a:.36,swim:1} ];
+function farLayer(d,y){ FAR.forEach(function(f){ var im=IMG[f.k], a=ART[f.k]; if(!f.swim||!im||!im.complete||!im.naturalWidth) return;
+  var h=f.w*a.h/a.w, cy=y+(f.m-d)*1.5; if(cy<-h||cy>H+h) return;
+  var key='far_'+f.k, spr=FSPR[key]; if(!spr) spr=FSPR[key]=offK(f.w,h,function(){ g.globalAlpha=f.a; g.drawImage(im,0,0,f.w,h); g.globalAlpha=1; });
+  var cx=f.swim?((t*14)%(W+f.w+200))-f.w/2-100:f.x*W; blit(spr,0,0,f.w,h,cx-f.w/2,cy-h/2); }); }
 var FSPR={};
 var FNAME=['clementine','puffball','ray','jelly','sawtooth','squid','crownfin'], FW=[78,80,96,66,92,86,92];
-function fish(i,x,y,s,dir,p){ dir=dir||1; p=p||0; var im=IMG[FNAME[i]];
+/* look-alike twins: same tier, same colour family, same points; which one a fish is comes from its own seeded p (no extra random draws) */
+var VNAME=['v_darter','v_boxfish','v_eel','v_seahorse','v_hammer','v_octopus','v_koi'], VW=[84,80,96,60,92,84,96],
+    VLABEL=['Ember darter','Lemon boxfish','Jade eel','Sakura seahorse','Hammerhead pup','Lantern octopus','Sun koi'];
+function vr(o){ return o&&o.i<7?Math.floor(o.p*997)%2:0; }
+function fishName(i,v){ return v&&VLABEL[i]?VLABEL[i]:species[i]; }
+function fish(i,x,y,s,dir,p,v){ dir=dir||1; p=p||0; var nm=v&&i<7&&IMG[VNAME[i]]&&IMG[VNAME[i]].naturalWidth?VNAME[i]:FNAME[i], im=IMG[nm];
   if(i===7){ var m=IMG.midnight; return m&&m.complete&&m.naturalWidth?paintMidnight(x,y,s,dir):fishLive(i,x,y,s,dir,p); }
   if(!im||!im.complete||!im.naturalWidth) return fishLive(i,x,y,s,dir,p);
-  var K=KK(), fr=((Math.floor((t*6+p)/TAU*8)%8)+8)%8, k=i+'_'+dir+'_'+fr+'_'+s, spr=FSPR[k], R=100*s;
-  if(!spr) spr=FSPR[k]=offK(2*R,2*R,function(){ paintFish(i,R,R,s,dir,fr/8*TAU); });
+  var K=KK(), fr=((Math.floor((t*6+p)/TAU*8)%8)+8)%8, k=nm+'_'+dir+'_'+fr+'_'+s, spr=FSPR[k], R=100*s;
+  if(!spr) spr=FSPR[k]=offK(2*R,2*R,function(){ paintFish(i,R,R,s,dir,fr/8*TAU,nm); });
   if(g.globalAlpha<1){ g.drawImage(spr,x-R,y-R,2*R,2*R); return; } blit(spr,0,0,2*R,2*R,x-R,y-R); }
 /* Old Midnight: one big painting, a slow sway, and his lure pulses */
 function paintMidnight(x,y,s,dir){ var a=ART.midnight, w=108*s, h=w*a.h/a.w, lx=(.94-.5)*w, ly=(.27-.5)*h, by=y+4*sin(t*1.3);
@@ -387,8 +404,8 @@ function paintMidnight(x,y,s,dir){ var a=ART.midnight, w=108*s, h=w*a.h/a.w, lx=
   if(!spr) spr=FSPR[k]=offK(w,h,function(){ at(w/2,h/2); g.scale(dir,1); g.drawImage(IMG.midnight,-w/2,-h/2,w,h); done(); });
   glow(x+dir*lx,by+ly,26*s*(1+.12*sin(t*4)),'#ffe28aaa'); blit(spr,0,0,w,h,x-w/2,by-h/2); }
 /* one painting per fish; the swim is a small tilt and tail squash in 8 cached steps */
-function paintFish(i,x,y,s,dir,ph){ var im=IMG[FNAME[i]], a=ART[FNAME[i]], w=FW[i]*s, h=w*a.h/a.w;
-  if(i===3){ h=Math.min(h,96*s); w=h*a.w/a.h; }
+function paintFish(i,x,y,s,dir,ph,nm){ nm=nm||FNAME[i]; var tw=nm===FNAME[i], im=IMG[nm], a=ART[nm], w=(tw?FW[i]:VW[i])*s, h=w*a.h/a.w;
+  if(tw&&i===3){ h=Math.min(h,96*s); w=h*a.w/a.h; }
   at(x,y); g.scale(dir,1);
   if(i>=6) glow(0,0,70*s,colors[i]+'55');
   if(i===3||i===5) g.scale(1-.035*sin(ph),1+.05*sin(ph)); else { g.rotate(.05*sin(ph)); g.scale(1+.03*sin(ph+1),1); }
@@ -432,7 +449,7 @@ function scene(){
   var y0=151, d=G.d, y=min(H*.51,y0+d*2.1), surface=y-d*2.1, xx=G.x*W;
   sea(d,y,false);
   if(G.phase==='dock') for(var j=0;j<8;j++) fish(j%3,((j*.393+t*.044)%1)*W,H-60-j%3*48,.66,1,j);
-  G.swarm.forEach(function(o){ if(o.gone) return; var b=y+(o.z-d)*2.1; if(b>-30&&b<H+30){ if(o.passed) g.globalAlpha=.45; fish(o.i,o.x*W,b+sin(t*3+o.p)*3,.82,o.v>0?1:-1,o.p); g.globalAlpha=1; } });
+  G.swarm.forEach(function(o){ if(o.gone) return; var b=y+(o.z-d)*2.1; if(b>-30&&b<H+30){ if(o.passed) g.globalAlpha=.45; fish(o.i,o.x*W,b+sin(t*3+o.p)*3,.82,o.v>0?1:-1,o.p,vr(o)); g.globalAlpha=1; } });
   if(G.lim>=600&&d>440&&G.phase!=='up'&&!S.landed){ var bx=W*bossX(), by=y+(600-d)*2.1+47;
     fish(7,bx,by,3.25,1);
     if(G.phase==='fight'){ var inR=abs(G.x-bossX())<G.ring; box(bx-G.ring*W,y-26,G.ring*2*W,54,inR?'#53ffd94d':'#ffa33e33',22,gold,2); } }
@@ -440,7 +457,7 @@ function scene(){
   if(G.phase!=='dock') path([surface>0?C:xx,max(0,surface-54),xx,y-60],null,ghost?mint:'#e5fcffcd',2);
   if(G.phase==='down'&&d<safeDepth(G.lim)&&!ghost){ dot(xx,y,29,'#92efff44'); g.lineWidth=2; g.strokeStyle='#98eaff'; g.stroke(); }
   if(mag){ dot(xx,y,T.magnetR,'#52ffe521'); g.strokeStyle=mint; g.lineWidth=2; g.stroke(); }
-  if(G.phase!=='dock'){ G.cat.slice(-5).forEach(function(i,k){ fish(i,xx+sin(t*5+k)*10,y-92-k*34,.82,k%2?1:-1); }); hook(xx,y,ghost||mag);
+  if(G.phase!=='dock'){ var cv=CATV.slice(-5), cm=Math.min(5,G.cat.length)-cv.length; G.cat.slice(-5).forEach(function(i,k){ fish(i,xx+sin(t*5+k)*10,y-92-k*34,.82,k%2?1:-1,0,cv[k-cm]||0); }); hook(xx,y,ghost||mag);
     if(ghost) for(var q=0;q<G.ghost;q++) dot(xx-((G.ghost-1)*9)+q*18,y+34,5,mint); }
   drawParts(y,d);
   G.fx.forEach(function(f){ g.globalAlpha=min(1,f.life*3); var hx=G.x*W, fx0=abs(f.xx*W-hx)<125?hx+(f.xx*W>=hx?1:-1)*135:f.xx*W, bx=Math.max(92,Math.min(W-92,fx0)), by=max(200,y+(f.zz-d)*2.1-38-55*(1-f.life));

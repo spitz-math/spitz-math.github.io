@@ -11,6 +11,10 @@ for f in ['clementine','puffball','ray','jelly','sawtooth','squid','crownfin','b
 PLAN['hook']=('hook.png',160,88)
 for f in ['ghost','magnet','anchor','lure','bucket']:
     PLAN['t_'+f]=('t_'+f+'.png',120,86)
+for f in ['darter','boxfish','eel','seahorse','hammer','octopus','koi']:
+    PLAN['v_'+f]=('v_'+f+'.png',220,86)
+for f,w in [('whale',700),('gate',320),('coral',300),('wreck',360),('school',360)]:
+    PLAN['bg_'+f]=('bg_'+f+'.png',w,80)
 for f in ['midnight','boat']:
     if os.path.exists(os.path.join(HERE,'art',f+'.png')): PLAN[f]=(f+'.png',{'midnight':620,'boat':420}[f],86)
 out={}; total=0
