@@ -39,12 +39,18 @@ html:root{ --rk-word:"Nunito","Inter",sans-serif; --rk-word-scale:1.05; --rk-num
 html body .rk-q{ --rk-win:#FFF4DC; --rk-frame:#06162E; --rk-tile:#FFFFFF; --rk-tile-text:#06162E; --rk-text:#06162E; --rk-muted:#3E5068; --rk-accent:#0B6E78; --rk-gold:#A86A00;
   --rk-good:#178A55; --rk-bad:#C42645; --rk-ol:none; color:#06162E; --rk-q-y:40px; --rk-q-scale:.92; }
 html body .rk-q .rk-fb{ color:#3E5068; }
+/* painted look (Dec 14): washi paper card, sumi ink rim, vermilion seal coins */
+html body .rk-q{ --rk-win:#F7EBD3; --rk-frame:#2A1D17; --rk-coin:#C8402E; --rk-coin-text:#FFF4DC; --rk-accent:#B5361F; --rk-tile:#FFFBF1; --rk-tile-text:#2A1D17;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.012 .09' numOctaves='3' seed='4'/%3E%3CfeColorMatrix values='0 0 0 0 .55 0 0 0 0 .42 0 0 0 0 .27 0 0 0 .16 0'/%3E%3C/filter%3E%3Crect width='260' height='260' filter='url(%23f)'/%3E%3C/svg%3E"),
+    radial-gradient(ellipse at 50% 40%,#FBF2DE 0%,#F3E2C2 100%) !important; }
+html body .rk-q .rk-qt{ color:#C8402E; }
 </style>
 <script src="../../kit.js"></script>
 <script src="../../questions.js"></script>
 <script src="../../scorecode.js" data-save="go_fish_v2"></script>
 <script src="../../new/remake_kit/devkit.js"></script>
 <script src="../../new/remake_kit/remake_kit.js"></script>
+<script src="art.js"></script>
 </head>
 <body>
 <div id="stage">
@@ -308,35 +314,25 @@ function off(w,h,fn){ var cv=document.createElement('canvas'); cv.width=Math.cei
 /* sky + hills + lighthouse: drawn once per height, then just moved */
 var COAST={};
 function coastImg(y,light){ var k=y+'_'+(light?1:0); if(COAST[k]) return COAST[k];
-  return COAST[k]=offK(W,y+3,function(){ seed=52;
-    box(0,0,W,y+3,grad(0,y,['#0b1142','#3d3b92','#cc699b','#ffae75']));
-    var mx=W*.76, my=y*.43, ms=min(88,y*.32);
-    for(var i=0;i<120;i++){ var x=noise()*W, b=noise()*y*.82; star(x,b,1.6*(i%9?1:2),'#fffad9ba'); }
-    glow(mx,my,ms*2.5,'#ffda8b77'); dot(mx,my,ms,'#ffedac');
-    for(i=0;i<25;i++){ x=noise()*W; b=y*(.48+.44*noise()); dot(x,b,noise()*94+22,'#fda0a866',noise()*4+1); }
-    for(var j=0;j<3;j++){ var c=['#76538d','#403b76','#161e4b'][j];
-      [0,1].forEach(function(side){ at(side*W,y); if(side) g.scale(-1,1);
-        var a=[0,0], l=W*(.49-j*.108)*(side?.81:1);
-        for(var x=0;x<l;x+=7){ var h=(1-x/l)*y*(.37-j*.067)*(.65+.18*sin(x/44+j)+noise()*.21); a.push(x,-h); if(j===2){ var z=6+noise()*28; path([x-7,-h+6,x,-h-z,x+6,-h+6],c); } }
-        path(a.concat(l,0),c); done(); }); }
-    if(light){ at(W*.14,y-18,min(1,y/200));
-      path([-16,0,-9,-65,9,-65,16,0],white); path([-13,-24,-11,-40,11,-40,13,-24],rose);
-      box(-10,-81,20,16,gold); box(-15,-68,30,5,ink); path([-16,-81,0,-94,16,-81],ink);
-      path([0,-73,202,-95,202,-57],'#fff5ac30'); glow(0,-74,36,'#ffdf65bb'); done(); } }); }
+  var im=IMG.sky, sw=ART.sky.w, sh=ART.sky.h;
+  return COAST[k]=offK(W,y+3,function(){ var sc=Math.max(W/sw,(y+3)/sh), dw=sw*sc, dh=sh*sc;
+    if(im.complete&&im.naturalWidth) g.drawImage(im,(W-dw)/2,y+3-dh,dw,dh); else box(0,0,W,y+3,grad(0,y,['#2a2468','#8a4f9a','#f08a6a'])); }); }
+/* painted art (art.js): pictures decode once, then every cache is rebuilt from them */
+var IMG={};
+(function(){ Object.keys(ART).forEach(function(k){ var im=new Image(); im.onload=function(){ FSPR={}; COAST={}; COLUMN=null; }; im.src=ART[k].src; IMG[k]=im; }); })();
 /* the water column (gradient, light rays and both trench walls), drawn ONCE at the screen's own pixel size and then copied
    1:1 each frame: on a slow Chromebook a scaled full-screen copy costs as much as drawing the whole scene */
-var WATERH=1560, COLUMN=null, KC=0;
+var WATERH=1920, COLUMN=null, KC=0;
 function KK(){ var K=Math.round(view.k*2*100)/100; if(K!==KC){ KC=K; FSPR={}; COAST={}; COLUMN=null; } return K; }
 function offK(w,h,fn){ var K=KK(), cv=document.createElement('canvas'); cv.width=Math.ceil(w*K); cv.height=Math.ceil(h*K); var keep=g; g=cv.getContext('2d'); g.scale(K,K); g.lineJoin=g.lineCap='round'; fn(); g=keep; return cv; }
 /* copy a cached picture with no scaling: logical source box -> logical spot, rounded to whole screen pixels */
 function blit(img,sx,sy,sw,sh,dx,dy){ var K=KC; g.save(); g.setTransform(1,0,0,1,0,0);
   var a=Math.round(sx*K), b=Math.round(sy*K), w=Math.min(img.width-a,Math.round(sw*K)), h=Math.min(img.height-b,Math.round(sh*K));
   if(w>0&&h>0) g.drawImage(img,a,b,w,h,Math.round(dx*K),Math.round(dy*K),w,h); g.restore(); }
-function column(){ if(COLUMN) return COLUMN; var ws=walls();
+function column(){ if(COLUMN) return COLUMN; var im=IMG.column;
   return COLUMN=offK(W,WATERH,function(){
-    box(0,0,W,WATERH,grad(0,1430,['#099daa','#07527e','#142b62','#28194c','#070b26']));
-    var rg=grad(0,1100,['#90ffff12','#90ffff0b','#90ffff00']); for(var i=0;i<7;i++){ var x=i*W/6; path([x,0,x+47,0,x-150-W*.3,1100,x-300-W*.3,1100],rg); }
-    ws.forEach(function(cv){ g.drawImage(cv,0,0,300,WATERH*2,0,20,150,WATERH); g.save(); g.translate(W,0); g.scale(-1,1); g.drawImage(cv,0,0,300,WATERH*2,0,20,150,WATERH); g.restore(); }); }); }
+    if(im.complete&&im.naturalWidth) g.drawImage(im,0,0,W,WATERH); else box(0,0,W,WATERH,grad(0,WATERH,['#1aa6b0','#0b5f9e','#16246a']));
+    box(0,0,W,WATERH,grad(0,WATERH,['#05082000','#05082000','#0508200d','#05082066','#050820b3'])); }); }
 /* the trench walls: one tall strip per side, drawn once */
 var WALLH=1900, WALLS=null;
 function walls(){ if(WALLS) return WALLS; seed=36;
@@ -362,17 +358,25 @@ function sea(d,y,home){
   var z=d*2.1, offY=y-z, K=KK(), col=column(), top0=Math.max(0,offY), sy0=Math.max(0,-offY), hh0=Math.min(WATERH-sy0,H-top0);
   if(hh0>0) blit(col,0,sy0,W,hh0,0,top0);
   if(offY>0){ var yc=home?Math.round(H*.47):151, ci=coastImg(yc,!home); blit(ci,0,0,W,yc+3,0,offY-yc);
-    for(var s=0;s<12;s++){ var sx=(s*0.0831+0.04)%1*W, sy=((s*37)%100)/100*offY*.7; star(sx,sy,(1.6+sin(s+t*2))*1.4,'#fffad9ba'); }
     boat(home?W*.74:C-72,offY,home?1.05:.66);
     SPARK.forEach(function(p,i){ var x=p[0]*W; dot(x+7*sin(t+i),offY+p[1],p[2],abs(x-W*.76)<85?'#ffdf999e':'#a7fff980',p[3]); });
     path([0,offY,W,offY],null,'#b5fff9',3); }
   BUB.forEach(function(p,i){ var x=p[0]*W+5*sin(t+i), b=((p[1]*H*5-t*p[2]*14-z*.44)%H+H)%H; if(b>offY) dot(x,b,p[3],i%8?'#a2fffd47':'#ffffcfaa'); });
 }
 var FSPR={};
-function fish(i,x,y,s,dir,p){ dir=dir||1; p=p||0; if(i===7) return fishLive(i,x,y,s,dir,p);
+var FNAME=['clementine','puffball','ray','jelly','sawtooth','squid','crownfin'], FW=[78,80,96,66,92,86,92];
+function fish(i,x,y,s,dir,p){ dir=dir||1; p=p||0; var im=IMG[FNAME[i]];
+  if(i===7||!im||!im.complete||!im.naturalWidth) return fishLive(i,x,y,s,dir,p);
   var K=KK(), fr=((Math.floor((t*6+p)/TAU*8)%8)+8)%8, k=i+'_'+dir+'_'+fr+'_'+s, spr=FSPR[k], R=100*s;
-  if(!spr){ var keepT=t; spr=FSPR[k]=offK(2*R,2*R,function(){ t=fr/8*TAU/6; fishLive(i,R,R,s,dir,0); }); t=keepT; }
+  if(!spr) spr=FSPR[k]=offK(2*R,2*R,function(){ paintFish(i,R,R,s,dir,fr/8*TAU); });
   if(g.globalAlpha<1){ g.drawImage(spr,x-R,y-R,2*R,2*R); return; } blit(spr,0,0,2*R,2*R,x-R,y-R); }
+/* one painting per fish; the swim is a small tilt and tail squash in 8 cached steps */
+function paintFish(i,x,y,s,dir,ph){ var im=IMG[FNAME[i]], a=ART[FNAME[i]], w=FW[i]*s, h=w*a.h/a.w;
+  if(i===3){ h=Math.min(h,96*s); w=h*a.w/a.h; }
+  at(x,y); g.scale(dir,1);
+  if(i>=6) glow(0,0,70*s,colors[i]+'55');
+  if(i===3||i===5) g.scale(1-.035*sin(ph),1+.05*sin(ph)); else { g.rotate(.05*sin(ph)); g.scale(1+.03*sin(ph+1),1); }
+  g.drawImage(im,-w/2,-h/2,w,h); done(); }
 function fishLive(i,x,y,s,dir,p){ dir=dir||1; p=p||0;
   at(x,y,s); g.scale(dir,1); var c=colors[i], f=sin(t*6+p), u=i===7;
   if(i>=6) glow(0,0,77,c+'64');
