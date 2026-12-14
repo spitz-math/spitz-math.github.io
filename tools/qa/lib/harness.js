@@ -11,6 +11,9 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
   '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.wav': 'audio/wav',
   '.txt': 'text/plain', '.xml': 'application/xml', '.webmanifest': 'application/manifest+json' };
 
+/* Every .html page this process served, with the sha256 of the exact bytes sent (playtest reports prove which build was played). */
+const SERVED = new Map();
+
 const VIEWPORTS = { chromebook: { width: 1366, height: 620 }, board: { width: 1920, height: 1080 }, phone: { width: 390, height: 844 } };
 
 function serve(port) {
@@ -18,7 +21,9 @@ function serve(port) {
     const s = http.createServer((req, rsp) => {
       let p = decodeURIComponent(req.url.split('?')[0]); if (p.endsWith('/')) p += 'index.html';
       const f = path.join(ROOT, p); if (!f.startsWith(ROOT)) { rsp.writeHead(403); return rsp.end(); }
-      fs.readFile(f, (e, b) => { if (e) { rsp.writeHead(404); return rsp.end('404'); } rsp.writeHead(200, { 'Content-Type': TYPES[path.extname(f)] || 'application/octet-stream' }); rsp.end(b); });
+      fs.readFile(f, (e, b) => { if (e) { rsp.writeHead(404); return rsp.end('404'); }
+        if (/\.html$/.test(f)) { const k = path.relative(ROOT, f).split(path.sep).join('/'), h = require('crypto').createHash('sha256').update(b).digest('hex'); SERVED.set(k, [...new Set([...(SERVED.get(k) || []), h])]); }
+        rsp.writeHead(200, { 'Content-Type': TYPES[path.extname(f)] || 'application/octet-stream' }); rsp.end(b); });
     }).listen(port, () => res(s));
   });
 }
@@ -124,4 +129,4 @@ class Run {
 
 function git(args) { try { return require('child_process').execSync('git ' + args, { cwd: ROOT, stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim(); } catch (e) { return 'unknown'; } }
 
-module.exports = { Run, ROOT, VIEWPORTS, sleep, git };
+module.exports = { Run, ROOT, VIEWPORTS, SERVED, sleep, git };

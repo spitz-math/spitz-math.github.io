@@ -4,18 +4,26 @@
      node tools/qa/run.js rook_and_ruin --lane full     + the board-size viewport and the app's own full suite
      node tools/qa/run.js --changed origin/main         only the apps whose files changed since that ref
      node tools/qa/run.js --all                         every app in apps.json
+     node tools/qa/run.js burger_blaster --report json [--expect-sha256 <hex>]
+                                                        one app, plus qa-out/<app>/playtest.json: the pinned per-check report for
+                                                        the spitz.dev Playtest Loop (lib/playtest.js, studio/playtest/*.md profiles)
    Lanes: quick (baseline at Chromebook size, scenarios, app's own quick suite) | full (+ 1920x1080, full suite).
    Output: qa-out/<app>/results.json, qa-out/<app>/summary.md, screenshots, and qa-out/summary.md for everything.
    Every result is one of: pass, fail, flaky (passed only on retry), unsupported (the app has no such thing, and the adapter says why)
    or unimplemented (nothing tests it yet). Untested is never reported as passed: the headline names the gaps.
    Exit codes: 0 nothing failed, 1 a test failed (or, with --strict, something is untested), 2 the runner itself broke. */
 const fs = require('fs'), path = require('path'), { execSync, spawnSync } = require('child_process');
-const { Run, ROOT, git } = require('./lib/harness');
+const { Run, ROOT, SERVED, git } = require('./lib/harness');
 const { tier1 } = require('./lib/tier1');
 
 const CFG = JSON.parse(fs.readFileSync(path.join(__dirname, 'apps.json'), 'utf8'));
 const argv = process.argv.slice(2), flag = n => { const i = argv.indexOf(n); return i >= 0 ? (argv[i + 1] || true) : null; };
 const lane = flag('--lane') || 'quick';
+const report = flag('--report'), expectSha = flag('--expect-sha256');
+if (report && report !== 'json') { console.error('--report takes json'); process.exit(2); }
+if (expectSha !== null && (!report || typeof expectSha !== 'string' || !/^[0-9a-fA-F]{64}$/.test(expectSha))) {
+  console.error('--expect-sha256 needs 64 hex characters and --report json'); process.exit(2); }
+if (report && (argv.includes('--plan') || argv.includes('--changed') || argv.includes('--all'))) { console.error('--report json plays one named app (no --plan, --changed or --all)'); process.exit(2); }
 
 /* Which apps a change touches: an app's own paths, or every app when a shared file changed. */
 function changedApps(ref) {
@@ -78,11 +86,51 @@ async function runApp(app, i) {
   return run.write();
 }
 
+/* --report json: pin the build, play one app, write qa-out/<app>/playtest.json. Exit 0 report written and nothing failed,
+   1 report written with failures, not-run checks or did_not_run, 2 the report is invalid or errored (never a pass). */
+async function playtestRun(app) {
+  const P = require('./lib/playtest');
+  const build = app.build || app.paths.find(p => /^games\/[^/]+\.html$/.test(p));
+  if (!build) { console.error(`${app.id}: no built page in apps.json paths; add "build"`); return 2; }
+  const buildFile = path.join(ROOT, build), adapterFile = path.join(__dirname, app.adapter);
+  const where = `-- ${build} tools/qa studio/playtest`, dirtyFiles = [git('diff --name-only HEAD ' + where), git('ls-files --others --exclude-standard ' + where)].filter(Boolean).join('\n');
+  // an adapter that reads process.env.X (e.g. BB_FILE) can be pointed at another build: if X is set, the pin would lie
+  const overridden = [...new Set([...fs.readFileSync(adapterFile, 'utf8').matchAll(/process\.env\.([A-Z0-9_]+)/g)].map(m => m[1]))].filter(k => process.env[k]);
+  const pin = { commit_sha: git('rev-parse HEAD'), build_path: build,   // the checkout that is played, not the CI event's sha
+    dirty: [dirtyFiles && 'uncommitted changes in ' + dirtyFiles.split('\n').join(', '), overridden.length && 'build overridden by ' + overridden.join(', ')].filter(Boolean).join('; ') || null,
+    sha_before: fs.existsSync(buildFile) ? P.sha256File(buildFile) : null, expected_sha: expectSha ? expectSha.toLowerCase() : null,
+    runner_sha: git('log -1 --format=%H -- tools/qa'), adapter_sha256: P.sha256File(adapterFile) };
+  const profiles = [];
+  for (const f of ['universal', app.id].map(n => path.join(ROOT, 'studio', 'playtest', n + '.md')))
+    if (fs.existsSync(f)) profiles.push(P.loadProfile(f)); else if (/universal/.test(f)) { console.error('missing ' + f); return 2; }
+  const config = { set: 'mult', viewport: lane === 'full' ? '1366x620+1920x1080' : '1366x620', cpu_slowdown: 1, lane, seed: null };
+  let res = null, crash = null;
+  fs.mkdirSync(path.join(ROOT, 'qa-out'), { recursive: true });
+  const blocked = pin.dirty || (pin.expected_sha && pin.expected_sha !== pin.sha_before);
+  if (!blocked) {   // a build that is not the pinned one is never played: its results would name the wrong build
+    const rf = path.join(ROOT, 'qa-out', app.id, 'results.json'); fs.rmSync(rf, { force: true });   // never read an older run's results
+    SERVED.clear(); pin.played = true;
+    try { await runApp(app, 0); res = JSON.parse(fs.readFileSync(rf, 'utf8')); }
+    catch (e) { crash = e.stack || e; console.error(e); }
+    pin.sha_after = fs.existsSync(buildFile) ? P.sha256File(buildFile) : null;
+    pin.served = SERVED.get(build) || [];
+    pin.other_pages = [...SERVED.keys()].filter(k => k !== build && /^games\/[^/]+\.html$/.test(k));
+  }
+  const rep = P.buildReport({ app, lane, res, pin, profiles, config, crash });
+  const out = path.join(ROOT, 'qa-out', app.id, 'playtest.json'); fs.mkdirSync(path.dirname(out), { recursive: true });
+  fs.writeFileSync(out, JSON.stringify(rep, null, 1));
+  const n = s => rep.checks.filter(c => c.status === s).length;
+  console.log(`\nPlaytest ${rep.status} -> ${rep.outcome} on ${String(rep.commit_sha).slice(0, 7)} ${build} ${String(rep.build_sha256).slice(0, 12)}: ` +
+    `${n('pass')} pass, ${n('fail')} fail, ${n('flaky')} flaky, ${n('not_run')} not run, ${n('unsupported')} unsupported, ${n('errored')} errored` +
+    (rep.detail ? ` (${rep.detail})` : '') + `\nWrote ${path.relative(ROOT, out)}`);
+  return rep.status !== 'completed' ? 2 : rep.outcome === 'no_failures' ? 0 : 1;
+}
+
 (async () => {
   let apps, why = 'asked for by name', files = [];
   if (flag('--changed')) ({ apps, why, files } = changedApps(flag('--changed')));
   else if (argv.includes('--all')) { apps = CFG.apps; why = 'all apps'; }
-  else { const ids = argv.filter(a => !a.startsWith('--') && a !== lane); apps = CFG.apps.filter(a => ids.includes(a.id));
+  else { const VAL = ['--lane', '--changed', '--report', '--expect-sha256'], ids = argv.filter((a, i) => !a.startsWith('--') && !VAL.includes(argv[i - 1])); apps = CFG.apps.filter(a => ids.includes(a.id));
     const unknown = ids.filter(id => !CFG.apps.some(a => a.id === id)); if (unknown.length) { console.error('Unknown app: ' + unknown.join(', ') + '. Known: ' + CFG.apps.map(a => a.id).join(', ')); process.exit(2); } }
   /* --plan: only say what would run (CI uses it to skip installing Chrome when nothing needs playing) */
   if (argv.includes('--plan')) { const ids = apps.map(a => a.id).join(' ');
@@ -90,6 +138,8 @@ async function runApp(app, i) {
   fs.mkdirSync(path.join(ROOT, 'qa-out'), { recursive: true });
   console.log(`QA ${lane} lane: ${apps.map(a => a.id).join(', ') || 'nothing to run'} (${why})`);
   let code = 0, gaps = 0, flaky = 0; const parts = [`## Gameplay checks (${lane} lane)`, `Apps run: ${apps.map(a => a.name).join(', ') || 'none'} (${why}).`, ''];
+  if (report) { if (apps.length !== 1) { console.error('--report json plays exactly one app'); process.exit(2); }
+    const pinned = await playtestRun(apps[0]); process.exit(pinned); }
   for (const [i, app] of apps.entries()) {
     try { code = Math.max(code, await runApp(app, i));
       const res = JSON.parse(fs.readFileSync(path.join(ROOT, 'qa-out', app.id, 'results.json'), 'utf8')); gaps += res.unimplemented || 0; flaky += res.flaky || 0;

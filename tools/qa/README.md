@@ -34,6 +34,16 @@ Exit codes: **0** nothing failed, **1** a game check failed, **2** the runner it
 
 Missing coverage never counts as passing: the headline says "Nothing failed, but N things are not tested yet" and lists them.
 
+## Playtest report (spitz.dev Playtest Loop, 2026-12-13)
+
+`node tools/qa/run.js burger_blaster --report json [--expect-sha256 <hex>]` plays one app and also writes `qa-out/<app>/playtest.json`: the per-check report that spitz.dev stores (`studio_playtest_runs`). It pins the commit, the built page's sha256 (before and after the run), the runner's commit and the adapter's sha256, and lists every check as pass, fail, flaky, unsupported, not_run or errored.
+
+- Profiles: `studio/playtest/universal.md` + `studio/playtest/<app>.md`. A `(measured)` line the runner did not produce is added as **not_run**, so the outcome is "incomplete", never "no problems found". `(review)` lines are questions for the AI reviewer, never checks.
+- Outcome uses the same rule as the database: did_not_run (not completed, or nothing ran), failures, incomplete, no_failures.
+- A dirty tree, an adapter build override (e.g. `BB_FILE`), a hash that differs from `--expect-sha256`, or a build that changes during the run makes the report **invalid** and the game is not trusted. A runner crash makes it **errored**.
+- Exit codes in this mode: 0 no_failures, 1 failures/incomplete/did_not_run, 2 invalid or errored.
+- Unit tests: `node tools/qa/lib/playtest.test.js` (no browser).
+
 ## In GitHub
 
 `.github/workflows/qa.yml` ("Gameplay checks") runs on every push to a `claude/*` branch and on other pull requests. It only plays the games whose files changed, and it **always reports a status** (a change with nothing to play passes in about a minute and says so), so it can be a required check. `--plan` prints what would run; CI uses it to skip installing Chrome when nothing needs playing. A change to a shared file (`kit.js`, `scorecode.js`, `catalog.js`, `questions.js`, `sw.js`, or this folder) plays every game that has an adapter. Results show on the run's Summary page, with screenshots in the `qa-results` artifact (kept 7 days). It has read-only permissions and never comments, merges or deploys.
