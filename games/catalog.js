@@ -157,12 +157,15 @@ window.SpitzGames=[
    '<g transform="translate(155 86)"><path d="M-8 -3l-2-7 6 3zM8 -3l2-7-6 3z" fill="#A47BFF"/><circle r="8" fill="#A47BFF"/><circle cx="-3" cy="-1.5" r="2.6" fill="#fff"/><circle cx="3" cy="-1.5" r="2.6" fill="#fff"/><circle cx="-2.6" cy="-1.2" r="1.1" fill="#1A1430"/><circle cx="3.4" cy="-1.2" r="1.1" fill="#1A1430"/><ellipse cx="0" cy="4" rx="2.8" ry="2" fill="#1A1430"/></g>'}
 ];
 
-/* Order on the hub and leaderboard (Kody, Oct 2026): games added in the last NEW_DAYS days come first, newest first, with a NEW badge;
+/* Order on the hub and leaderboard (Kody, Oct 2026; remade games first since 2026-12-14): within each group, games added in the last NEW_DAYS days come first, newest first, with a NEW badge;
    then the rest in BEST order (our favorites first). When a game goes live, add it to ADDED with the time and put it somewhere in BEST
    so it has a spot once its NEW badge runs out. */
 (function(){
   var NEW_DAYS=7;
   var ADDED={ hill_climb:'2026-12-12T23:02' /* Monster Hill Climb replaced Hill Climb (NEW tag, as Shift Racer Turbo had) */, shift_racer:'2026-11-30T16:00' /* Shift Racer Turbo replaced Shift Racer: Kody 2026-11-30 wants the NEW tag */, splat_range:'2026-12-12T23:02' /* Splat Carnival replaced Splat Range (same id, save and leaderboard): Kody 2026-12-12 "Push it", NEW tag like Shift Racer Turbo */, brick_breaker:'2026-12-13T18:30' /* Brick Breaker Overdrive replaced Brick Breaker (same id 11 and leaderboard): Kody 2026-12-13 "Push this live", NEW tag like Splat Carnival */, mini_golf:'2026-10-10T20:30', burger_blaster:'2026-10-11T04:15', rocket_buds:'2026-10-11T04:25', paint_royale:'2026-10-11T04:30', snake_arena:'2026-10-11T19:20', brawl_buds:'2026-10-11T19:25', pinball:'2026-10-11T20:00', fit_check:'2026-10-24T14:30' };
+  /* Remade games (Kody, 2026-12-14): the games rebuilt from the ground up sort ahead of the older games, so new and old aren't mixed.
+     When a remake goes live, add its id here. */
+  var REMADE=['rook_and_ruin','star_swarm','burger_blaster','jump_man_multiplication','football_buds','shift_racer','hill_climb','splat_range','brick_breaker'];
   var BEST=['hoop_buds','football_buds','rocket_buds','paint_royale','snake_arena','brawl_buds','pinball','hill_climb','rook_and_ruin','fit_check','burger_blaster','burger_shop','mini_golf','skate','dash','fishing','brick_breaker','star_swarm','splat_range','shift_racer','jump_man_multiplication'];
   /* Drip release (Kody, 2026-10-11): students start with 10 games and more unlock each week. A game listed in UNLOCK is hidden from the hub
      and leaderboard until its date (UTC); null = locked until Kody says so. To unlock, set the date: the game appears then with a NEW badge.
@@ -188,8 +191,8 @@ window.SpitzGames=[
   Object.keys(UNLOCK).forEach(function(id){ if(UNLOCK[id]) ADDED[id]=UNLOCK[id]; });
   for(var k=G.length-1;k>=0;k--) if(window.SpitzLocked.indexOf(G[k].id)>=0) G.splice(k,1);
   G.forEach(function(g,i){ var t=ADDED[g.id]?Date.parse(ADDED[g.id]+'Z'):0; g.added=t; g.isNew=!!t&&now-t<NEW_DAYS*864e5;
-    var u=UPDATED[g.id], ut=u?Date.parse(u.at+'Z'):0; g.isUpd=!g.isNew&&!!ut&&ut<=now&&now-ut<NEW_DAYS*864e5; if(g.isUpd){ g.what=u.what; g.more=u.more||u.what; g.added=ut; } g.rank=BEST.indexOf(g.id)<0?BEST.length+i:BEST.indexOf(g.id); });
-  G.sort(function(a,b){ var an=a.isNew||a.isUpd, bn=b.isNew||b.isUpd; if(an!==bn) return an?-1:1; if(an) return b.added-a.added; return a.rank-b.rank; });
+    var u=UPDATED[g.id], ut=u?Date.parse(u.at+'Z'):0; g.isUpd=!g.isNew&&!!ut&&ut<=now&&now-ut<NEW_DAYS*864e5; if(g.isUpd){ g.what=u.what; g.more=u.more||u.what; g.added=ut; } g.rank=BEST.indexOf(g.id)<0?BEST.length+i:BEST.indexOf(g.id); g.remade=REMADE.indexOf(g.id)>=0; });
+  G.sort(function(a,b){ if(a.remade!==b.remade) return a.remade?-1:1; var an=a.isNew||a.isUpd, bn=b.isNew||b.isUpd; if(an!==bn) return an?-1:1; if(an) return b.added-a.added; return a.rank-b.rank; });
 })();
 
 /* Real screenshots on the cards (2026-10-24): a game listed in SHOTS shows a picture from the game itself (games/cards/<id>.webp, 400x220)
