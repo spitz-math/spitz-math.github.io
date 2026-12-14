@@ -842,6 +842,8 @@ var nextT=0, lockT=0;
 if(FAST) $('fc-q').classList.add('fast');
 function showQ(){ var q=S.q; $('fc-tag').textContent=q.topic; $('fc-prompt').innerHTML=q.prompt; $('fc-visual').innerHTML=q.visual||''; $('fc-q').classList.toggle('vis',!!q.visual);
   $('fc-choices').innerHTML=q.choices.map(function(c,i){ return '<button class="fc-ch" data-i="'+i+'"><span class="k">'+(i+1)+'</span><span class="t">'+c.html+'</span></button>'; }).join('');
+  /* a long one-word answer ("Corresponding" beside an angle picture) spilled out of its button: shrink only a button whose text does not fit (overnight check 12-14) */
+  (function(){ function fit(){ $('fc-choices').querySelectorAll('.fc-ch').forEach(function(b){ var t=b.querySelector('.t'), n=0; if(!t) return; t.style.fontSize=''; while(b.clientWidth&&b.scrollWidth>b.clientWidth+1&&n<8){ t.style.fontSize=(parseFloat(getComputedStyle(t).fontSize)*0.92)+'px'; n++; } }); } fit(); requestAnimationFrame(fit); })();
   var fb=$('fc-fb'); if(!FAST){ fb.className='fc-fb'; fb.innerHTML='Answer correctly to earn gems.'; } $('fc-next').disabled=true;
   if(S.qDone) markAnswered(S.picked,false); hud(); }
 function newQ(){ clearTimeout(nextT); if(!QS) return; S.q=QS.next(); S.qDone=false; S.picked=-1; save(); showQ(); }

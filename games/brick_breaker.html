@@ -1471,12 +1471,19 @@ function sprite(c){ var key=c.t+(c.t==='n'||c.t==='B'?c.c:'')+(c.hp0>c.hp?'d':''
   if(c.hp0>1&&c.t==='n'){ x.fillStyle='rgba('+rgb+',0.9)'; x.fillRect(X0+10,Y+h/2-2,w-20,4); }
   if(c.hp0>c.hp){ x.strokeStyle='rgba(255,255,255,0.85)'; x.lineWidth=2; x.beginPath(); x.moveTo(X0+w*0.35,Y+3); x.lineTo(X0+w*0.45,Y+h*0.5); x.lineTo(X0+w*0.3,Y+h-3); x.moveTo(X0+w*0.45,Y+h*0.5); x.lineTo(X0+w*0.62,Y+h*0.6); x.stroke(); }
   SPR[key]=cc; return cc; }
+var FLOOR=document.createElement('canvas'), FLOORK=0;
+function floorLines(k){ if(FLOORK===k) return FLOOR; FLOORK=k; FLOOR.width=Math.round(W*k); FLOOR.height=Math.round(H*k);
+  var c=FLOOR.getContext('2d'); c.setTransform(k,0,0,k,0,0); c.globalCompositeOperation='lighter'; var hor=600, vx=W/2;
+  for(var i=-24;i<=24;i++){ var xb=vx+i*170; c.strokeStyle='rgba(0,240,255,'+(0.16-Math.abs(i)*0.004)+')'; c.lineWidth=6; c.beginPath(); c.moveTo(vx+i*14,hor); c.lineTo(xb,H); c.stroke(); c.strokeStyle='rgba(120,250,255,'+(0.4-Math.abs(i)*0.01)+')'; c.lineWidth=1.5; c.stroke(); }
+  return FLOOR; }
 function draw(){ var c=cv.begin(), now=performance.now()/1000;
   c.clearRect(0,0,W,H);
   var onTitle=!(S&&S.started)||S.over; if(onTitle) c.drawImage(SCEN,0,0);
   /* Tron floor scrolling toward you (no blur: two strokes fake the glow) */
   c.save(); c.globalCompositeOperation='lighter'; var hor=600, vx=W/2, sp=reduce?0:(now*0.55)%1;
-  for(var i=-24;i<=24;i++){ var xb=vx+i*170; c.strokeStyle='rgba(0,240,255,'+(0.16-Math.abs(i)*0.004)+')'; c.lineWidth=6; c.beginPath(); c.moveTo(vx+i*14,hor); c.lineTo(xb,H); c.stroke(); c.strokeStyle='rgba(120,250,255,'+(0.4-Math.abs(i)*0.01)+')'; c.lineWidth=1.5; c.stroke(); }
+  /* the 49 perspective lines never move: drawn once per canvas size into FLOOR and copied in at whole pixels
+     (overnight check 12-14: redrawing them every frame halved the frame rate at 6x CPU) */
+  c.setTransform(1,0,0,1,0,0); c.drawImage(floorLines(cv.k),0,0); c.setTransform(cv.k,0,0,cv.k,0,0);
   for(var k=0;k<12;k++){ var z=(k+sp)/12, y=hor+(H-hor)*z*z; c.strokeStyle='rgba(0,240,255,'+(0.08+0.25*z)+')'; c.lineWidth=2+5*z; c.beginPath(); c.moveTo(0,y); c.lineTo(W,y); c.stroke(); c.strokeStyle='rgba(150,250,255,'+(0.15+0.5*z)+')'; c.lineWidth=1+z; c.stroke(); }
   c.restore();
   if(onTitle) return;
