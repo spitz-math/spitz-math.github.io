@@ -1026,7 +1026,14 @@ var SHOOTER_ART={ src:'art/shooter_bobble.webp', k:ART.k, grip:ART.grip, gripPos
       [0,685,236,332,0.378,0],[238,685,228,334,0.265,0],[468,685,239,344,0.484,0],[709,685,204,330,0.483,0],[915,685,289,334,0.256,0],[0,1031,216,342,0.382,0],[218,1031,237,336,0.392,0],[457,1031,252,344,0.485,0],[711,1031,270,337,0.417,0],[983,1031,236,339,0.343,0],[1221,1031,305,331,0.416,0]],
   palm:{ 17:[0.516,0.718], 18:[0.572,0.887], 19:[0.49,0.625], 20:[0.53,0.851], 21:[0.831,0.554], 22:[0.553,0.867] },
   ball:{ 0:[0.74,0.60], 7:[0.86,0.80], 8:[0.80,0.03], 9:[0.87,0.05], 12:[0.92,0.58], 13:[0.88,0.16], 15:[0.30,0.08] } };
-var CHARS={ hero:ART, bud:BUD_ART, shooter:SHOOTER_ART };
+/* The Bully (Rival 2): rule-card sheets (Sprite Drop task b22c69cd, approved 12-14): 12 base poses 5a110bb5 + 11 extras b6a536ba,
+   same 23 poses as the hero. Painted about as tall as the Shooter; his RIVALS tall 1.1 makes him bigger on court. */
+var BULLY_ART={ src:'art/bully_bobble.webp', k:ART.k, grip:ART.grip, gripPoses:[8,9,12,13,15],
+  fr:[[0,0,305,339,0.478,0],[307,0,277,340,0.523,0],[586,0,316,336,0.488,0],[904,0,295,304,0.487,38],[1201,0,279,337,0.529,0],[1482,0,322,338,0.515,0],[0,342,292,310,0.484,32],[294,342,342,320,0.603,0],[638,342,274,335,0.493,0],[914,342,308,338,0.493,0],[1224,342,255,342,0.464,0],[1481,342,342,265,0.552,0],
+      [0,686,254,343,0.326,0],[256,686,256,340,0.304,0],[514,686,267,334,0.523,0],[783,686,245,334,0.507,0],[1030,686,322,340,0.195,0],[0,1031,235,334,0.489,0],[237,1031,259,338,0.445,0],[498,1031,269,348,0.538,0],[769,1031,283,338,0.424,0],[1054,1031,254,337,0.317,0],[1310,1031,341,335,0.45,0]],
+  palm:{ 17:[0.491,0.708], 18:[0.55,0.871], 19:[0.441,0.639], 20:[0.521,0.845], 21:[0.821,0.539], 22:[0.526,0.861] },
+  ball:{ 0:[0.76,0.60], 7:[0.86,0.80], 8:[0.80,0.03], 9:[0.87,0.05], 12:[0.92,0.60], 13:[0.85,0.12], 15:[0.18,0.12] } };
+var CHARS={ hero:ART, bud:BUD_ART, shooter:SHOOTER_ART, bully:BULLY_ART };
 var BALL_ART={ src:'art/ball_v3.webp' };   /* painted ball, Sprite Drop d94c9e29 (task 0bbe883b, approved) */
 var STREET_ART={ src:'art/street_v3.webp', w:44, sign:0.264, signY:2.64, tint:'#b3afd2' };   /* tint: dims and cools the block so it sits back behind the play (Kody: too busy) */   /* painted block across the road, Sprite Drop ca6e41ec (task 050fd54b, approved; v1 5f81ca77 repeated too much): one long panorama shown once, w metres wide,
    sunk so its sign row (sign = fraction from the bottom) sits signY m up, above the fence; sky cut out so the game sky shows; tint dims it */
@@ -1050,7 +1057,7 @@ function poseBall(i,pose){ var A=artOf(i); if(A.map&&A.map[pose]!=null) pose=A.m
 function ballVisR(){ return C.ballR*TT.ballLook*LK.ball; }
 function loadArt(){ if(GX.artLoading) return; GX.artLoading=true; var im=new Image();
   im.onload=function(){ ART.im=im; GX.art={ img:im, sets:{} }; GX.who=''; };
-  [BUD_ART,SHOOTER_ART].forEach(function(C2){ var ib=new Image(); ib.onload=function(){ C2.im=ib; GX.who=''; }; ib.src=C2.src; }); im.onerror=function(){ console.warn('players fall back to code shapes'); }; im.src=ART.src; }
+  [BUD_ART,SHOOTER_ART,BULLY_ART].forEach(function(C2){ var ib=new Image(); ib.onload=function(){ C2.im=ib; GX.who=''; }; ib.src=C2.src; }); im.onerror=function(){ console.warn('players fall back to code shapes'); }; im.src=ART.src; }
 /* one recoloured copy of the sheet per team: green -> jersey, magenta -> trim, the rest (skin, hair, shoes) stays */
 function artSet(main,trim,CH){ CH=CH||ART; var A=GX.art, key=CH.src+main+trim; if(A.sets[key]) return A.sets[key]; var T3=GX.T, img=CH.im||A.img, c=document.createElement('canvas'); c.width=img.width; c.height=img.height;
   var x=c.getContext('2d'); x.drawImage(img,0,0); var d=x.getImageData(0,0,c.width,c.height), a=d.data, M=new T3.Color(main), R=new T3.Color(trim);
