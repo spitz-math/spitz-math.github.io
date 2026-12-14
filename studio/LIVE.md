@@ -69,6 +69,7 @@ Some files were pasted in the SQL Editor (no history row). History timestamps ar
 | 20261214170000_playtest_p5_fix_retest | playtest_p5_fix_retest | applied 2026-12-14 ~17:30 UTC with apply_migration (Kody "push", PR 414); drift schema EQUAL after (551 objects); spitz-dev PR 35 (Fixes card) merged the same day |
 | 20261214190000_playtest_p6_run_per_task | playtest_p6_run_per_task | applied 2026-12-14 ~19:00 UTC with apply_migration (Kody "Push PR 416" card, pilot fix: finished runs block reruns only on the same playtest); drift schema EQUAL after (552 objects); no function deploy |
 | 20261214200000_playtest_task_branch | playtest_task_branch | applied 2026-12-14 ~20:50 UTC with apply_migration (Kody "Push PR 418" card; pilot fix: the worker may push claude/task-<8> only); drift predeploy exit 0 before the v20 deploy |
+| 20261214220000_playtest_six_a_day | playtest_six_a_day | applied 2026-12-14 ~22:20 UTC with apply_migration (Kody "Raise to 6 a day" + "Push PR 421" cards; daily limit 3 -> 6 new playtests per Central day, retests stay 3); drift schema EQUAL after |
 
 Proof that the files equal production (2026-12-13): replaying main + the 20261118 files + the animation
 migration reproduces all 68 live `studio_*`/`void_*` function bodies and 17 triggers (md5 after stripping
