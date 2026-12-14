@@ -26,7 +26,9 @@ echo "== Playtest Loop P3: stalled runs checked every minute (20261214120000, ap
 echo "== rollback of Playtest Loop P3"; ../drift/zero_test.sh playtest_p3_rollback.sql $RB/20261214120000_playtest_p3_stalled_cron_rollback.sql | tail -1 || ok=1
 echo "== Playtest Loop P4: AI review column + Kody's Cancel (20261214150000, applied)"; ../drift/zero_test.sh playtest_p4.sql | tail -1 || ok=1
 echo "== rollback of Playtest Loop P4 (after P5)"; ../drift/zero_test.sh playtest_p4_rollback.sql $RB/20261214170000_playtest_p5_fix_retest_rollback.sql $RB/20261214150000_playtest_p4_review_cancel_rollback.sql | tail -1 || ok=1
-echo "== Playtest Loop P5: Send fixes, fix PR, run limits, review budget (20261214170000, NOT applied)"; ../drift/zero_test.sh playtest_p5.sql | tail -1 || ok=1
+echo "== Playtest Loop P5: Send fixes, fix PR, run limits, review budget (20261214170000, applied)"; ../drift/zero_test.sh playtest_p5.sql | tail -1 || ok=1
 echo "== rollback of Playtest Loop P5"; ../drift/zero_test.sh playtest_p5_rollback.sql $RB/20261214170000_playtest_p5_fix_retest_rollback.sql | tail -1 || ok=1
+echo "== Playtest Loop P6: a finished run blocks a rerun only on the same playtest (20261214190000, NOT applied)"; ../drift/zero_test.sh playtest_p6.sql | tail -1 || ok=1
+echo "== rollback of Playtest Loop P6"; ../drift/zero_test.sh playtest_p6_rollback.sql $RB/20261214190000_playtest_p6_run_per_task_rollback.sql | tail -1 || ok=1
 echo "== replay every migration from zero (drift)"; ../drift/replay_zero.sh > /tmp/replay_zero.log 2>&1 || ok=1; tail -3 /tmp/replay_zero.log
 exit $ok
