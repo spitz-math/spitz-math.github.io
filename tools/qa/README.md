@@ -48,6 +48,8 @@ Missing coverage never counts as passing: the headline says "Nothing failed, but
 
 `.github/workflows/qa.yml` ("Gameplay checks") runs on every push to a `claude/*` branch and on other pull requests. It only plays the games whose files changed, and it **always reports a status** (a change with nothing to play passes in about a minute and says so), so it can be a required check. `--plan` prints what would run; CI uses it to skip installing Chrome when nothing needs playing. A change to a shared file (`kit.js`, `scorecode.js`, `catalog.js`, `questions.js`, `sw.js`, or this folder) plays every game that has an adapter. Results show on the run's Summary page, with screenshots in the `qa-results` artifact (kept 7 days). It has read-only permissions and never comments, merges or deploys.
 
+Since 2026-12-14 the run is split in three jobs so an all-games run fits the time limit: **plan** decides the apps once, four **play** shards each take about a quarter of the play time side by side (`run.js --shard k/4`, `k` from 1 to 4; apps are split longest first using the `secs` each app took in CI, kept in `apps.json`), and **result** posts one commit status. It fails closed: a shard that failed, timed out, was cancelled or left no outcome file makes the result a failure. Screenshots are in the `qa-results-1` to `qa-results-4` artifacts. Locally, `--shard 2/4` plays the same slice CI's shard 2 plays.
+
 ## The baseline every game gets (tier 1)
 
 `lib/tier1.js` runs the same play-through for every game:

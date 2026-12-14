@@ -4,6 +4,7 @@
      node tools/qa/run.js rook_and_ruin --lane full     + the board-size viewport and the app's own full suite
      node tools/qa/run.js --changed origin/main         only the apps whose files changed since that ref
      node tools/qa/run.js --all                         every app in apps.json
+     node tools/qa/run.js --changed origin/main --shard 2/4   only the 2nd of 4 time-balanced slices of those apps (CI runs 4 shards side by side)
      node tools/qa/run.js burger_blaster --report json [--expect-sha256 <hex>]
                                                         one app, plus qa-out/<app>/playtest.json: the pinned per-check report for
                                                         the spitz.dev Playtest Loop (lib/playtest.js, studio/playtest/*.md profiles)
@@ -23,7 +24,9 @@ const report = flag('--report'), expectSha = flag('--expect-sha256');
 if (report && report !== 'json') { console.error('--report takes json'); process.exit(2); }
 if (expectSha !== null && (!report || typeof expectSha !== 'string' || !/^[0-9a-fA-F]{64}$/.test(expectSha))) {
   console.error('--expect-sha256 needs 64 hex characters and --report json'); process.exit(2); }
-if (report && (argv.includes('--plan') || argv.includes('--changed') || argv.includes('--all'))) { console.error('--report json plays one named app (no --plan, --changed or --all)'); process.exit(2); }
+const shard = flag('--shard'), SH = typeof shard === 'string' && shard.match(/^([1-9][0-9]?)\/([1-9][0-9]?)$/);
+if (shard !== null && (!SH || +SH[1] > +SH[2])) { console.error('--shard takes k/n with 1 <= k <= n, e.g. 2/4'); process.exit(2); }
+if (report && (shard !== null || argv.includes('--plan') || argv.includes('--changed') || argv.includes('--all'))) { console.error('--report json plays one named app (no --plan, --changed or --all)'); process.exit(2); }
 
 /* Which apps a change touches: an app's own paths, or every app when a shared file changed. */
 function changedApps(ref) {
@@ -130,8 +133,15 @@ async function playtestRun(app) {
   let apps, why = 'asked for by name', files = [];
   if (flag('--changed')) ({ apps, why, files } = changedApps(flag('--changed')));
   else if (argv.includes('--all')) { apps = CFG.apps; why = 'all apps'; }
-  else { const VAL = ['--lane', '--changed', '--report', '--expect-sha256'], ids = argv.filter((a, i) => !a.startsWith('--') && !VAL.includes(argv[i - 1])); apps = CFG.apps.filter(a => ids.includes(a.id));
+  else { const VAL = ['--lane', '--changed', '--report', '--expect-sha256', '--shard'], ids = argv.filter((a, i) => !a.startsWith('--') && !VAL.includes(argv[i - 1])); apps = CFG.apps.filter(a => ids.includes(a.id));
     const unknown = ids.filter(id => !CFG.apps.some(a => a.id === id)); if (unknown.length) { console.error('Unknown app: ' + unknown.join(', ') + '. Known: ' + CFG.apps.map(a => a.id).join(', ')); process.exit(2); } }
+  // --shard k/n: longest first, each app goes to the shard with the least time so far (apps.json secs, 60 when
+  // missing; ties go to the lower shard). Same input, same split, so n jobs together play every app exactly once.
+  if (SH) { const k = +SH[1], n = +SH[2], load = Array(n).fill(0), pick = new Set();
+    apps.map((a, i) => ({ a, i, s: Number.isFinite(a.secs) && a.secs > 0 ? a.secs : 60 })).sort((x, y) => y.s - x.s || x.i - y.i)
+      .forEach(({ a, s }) => { const b = load.indexOf(Math.min(...load)); load[b] += s; if (b === k - 1) pick.add(a); });
+    apps = apps.filter(a => pick.has(a)); why += ` (shard ${k} of ${n})`; }
+  const firstShard = !SH || SH[1] === '1';   // change-wide notes (review needed, untested pages) are written once, by shard 1
   /* --plan: only say what would run (CI uses it to skip installing Chrome when nothing needs playing) */
   if (argv.includes('--plan')) { const ids = apps.map(a => a.id).join(' ');
     console.log(`Would play: ${ids || 'nothing'} (${why})`); if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `apps=${ids}\n`); process.exit(0); }
@@ -147,11 +157,11 @@ async function playtestRun(app) {
     catch (e) { code = 2; parts.push(`### ${app.name}: the test runner broke`, '```', String(e.stack || e).slice(0, 1500), '```'); console.error(e); }
   }
   // shared files that need an independent ChatGPT review before "push it" (tools/review/review.json)
-  try { const { hit } = require('../review/brief'); const rv = (files || []).filter(hit);
+  if (firstShard) try { const { hit } = require('../review/brief'); const rv = (files || []).filter(hit);
     if (rv.length) parts.push('### ChatGPT review needed', 'This change touches shared files, so it gets an independent ChatGPT review before Kody says "push it" (`node tools/review/brief.js`):', ...rv.slice(0, 12).map(f => '- `' + f + '`'), ''); } catch (e) {}
-  const bare = uncovered(files);
+  const bare = firstShard ? uncovered(files) : [];
   if (bare.length) { gaps += bare.length; parts.push('### Changed pages with no gameplay tests yet', 'These get the Safety check only (loads, starts, no errors). Untested, not passed:', ...group(bare), ''); }
-  if (!apps.length && !bare.length) parts.push('No page with gameplay tests was changed, so there was nothing to play. The Safety check still applies.');
+  if (!apps.length && !bare.length && firstShard) parts.push('No page with gameplay tests was changed, so there was nothing to play. The Safety check still applies.');
   if (argv.includes('--strict') && gaps && code === 0) code = 1;
   if (flaky) parts.splice(1, 0, `**${flaky} test(s) only passed on a second try (flaky).** They count as warnings, not passes: see the rows marked flaky.`);
   parts.splice(1, 0, code === 2 ? '**The test runner itself broke.**' : code === 1 && !gaps ? '**A gameplay check failed.**'
