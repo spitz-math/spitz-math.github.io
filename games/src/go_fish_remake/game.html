@@ -25,8 +25,8 @@ button:focus-visible,a:focus-visible{ outline:4px solid var(--rk-accent); outlin
 #fh-canvas{ position:absolute; left:0; top:0; width:1920px; height:1080px; touch-action:none; }
 #fh-confetti{ position:absolute; left:0; top:0; width:1920px; height:1080px; z-index:18; pointer-events:none; }
 .fh-toast{ position:absolute; left:50%; top:150px; transform:translateX(-50%); z-index:30; padding:16px 30px; border-radius:14px; background:#FFFAE5; color:#06162E; font:800 30px/1 Inter,sans-serif; }
-.fh-logo{ display:block; width:900px; max-width:100%; height:auto; margin:0 auto -10px; }
-.rk-endlogo .fh-logo,.fh-endlogo{ width:620px; }
+.fh-logo{ display:block; width:640px; max-width:100%; height:auto; margin:0 auto -10px; }
+.rk-endlogo .fh-logo,.fh-endlogo{ width:440px; }
 /* ---- this game's look: midnight sea, cream paper card, gold coins ---- */
 html:root{ --rk-word:"Nunito","Inter",sans-serif; --rk-word-scale:1.05; --rk-num:"Spitz Digits","Nunito",sans-serif;
   --rk-ink:#06162E; --rk-text:#FFFAE5; --rk-muted:#BFE9F5; --rk-accent:#5CFFE2; --rk-gold:#FFCC51; --rk-good:#2FD08A; --rk-bad:#FF7188;
@@ -122,21 +122,11 @@ var KIT=SpitzKit.game({ ac:function(){ return RK?RK.ac():null; }, muted:function
 var RK=SpitzRemake.make({ pre:'fh', S:function(){ return S; }, save:save, next:nextQuestion, hub:'../../../arcade/', suffix:QS?QS.suffix:'', music:KIT, toast:KIT.toast });
 var CONTROLS='ARROWS/WASD=Steer | Space=Drop line | 1234=Answer';
 
-/* ================= the logo, drawn once in code (the prototype's GO FISH / MIDNIGHT TRENCH lockup) ================= */
-function makeLogo(){ var cv=document.createElement('canvas'); cv.width=1000; cv.height=330; var c=cv.getContext('2d');
-  c.translate(500,150); c.rotate(-0.06); c.transform(1,0,-0.08,1,0,0); c.lineJoin='round';
-  for(var k=0;k<3;k++){ var i=[24,12,0][k]; c.font='900 190px Nunito, Arial, sans-serif'; c.textAlign='center'; c.textBaseline='middle';
-    c.strokeStyle=i===24?'#06162e':i?'#0c415b':'#fffae5'; c.lineWidth=i===24?50:i?34:10; c.strokeText('GO FISH',0,i-20,880);
-    c.fillStyle=i?'#06162e':'#fffae5'; c.fillText('GO FISH',0,i-20,880); }
-  c.fillStyle='#06162e'; c.beginPath(); c.roundRect(-330,80,660,74,18); c.fill();
-  c.font='900 40px Nunito, Arial, sans-serif'; c.fillStyle='#ffcc51'; c.fillText('M I D N I G H T   T R E N C H',0,118,620);
-  return '<img class="fh-logo" alt="Go Fish: Midnight Trench" src="'+cv.toDataURL('image/png')+'">'; }
-var LOGO='<b style="font:900 120px/1 Nunito,sans-serif;color:#FFFAE5">GO FISH</b>';
+/* ================= the logo: painted wordmark (Sprite Drop 516dcda2, approved 12-14) ================= */
+var LOGO='<img class="fh-logo" alt="Go Fish: Midnight Trench" src="'+ART.logo.src+'">';
 
 var title=RK.title({ name:NAME, logo:LOGO, tagline:TAGLINE, controls:CONTROLS, onStart:function(name){ S=fresh(name); S.started=true; begin(); save(); play(true); } });
 $('sz-mus').addEventListener('click',function(){ KIT.musicToggle(); }); KIT.musBtn();
-/* the font must be loaded before the logo is drawn */
-(document.fonts&&document.fonts.load?document.fonts.load('900 60px Nunito'):Promise.resolve()).then(function(){ LOGO=makeLogo(); [].forEach.call(document.querySelectorAll('.rk-logo,.rk-endlogo'),function(e){ e.innerHTML=LOGO; }); });
 
 /* LEFT = the clock. RIGHT = score, line and tackle. */
 var hud=RK.hud({ left:[ {id:'time',type:'num',label:'Time'} ],

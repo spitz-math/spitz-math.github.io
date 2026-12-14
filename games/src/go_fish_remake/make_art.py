@@ -17,6 +17,7 @@ for f,w in [('whale',700),('gate',320),('coral',300),('wreck',360),('school',360
     PLAN['bg_'+f]=('bg_'+f+'.png',w,80)
 for f in ['midnight','boat']:
     if os.path.exists(os.path.join(HERE,'art',f+'.png')): PLAN[f]=(f+'.png',{'midnight':620,'boat':420}[f],86)
+PLAN['logo']=('logo.png',1000,86)
 out={}; total=0
 for k,(fn,mw,q) in PLAN.items():
     im=Image.open(os.path.join(HERE,'art',fn)); im=im.convert('RGBA' if im.mode in('RGBA','LA','P') else 'RGB')
