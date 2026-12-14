@@ -55,6 +55,8 @@ html body .rk-q .rk-qt{ color:#C8402E; }
 <script src="../../new/remake_kit/devkit.js"></script>
 <script src="../../new/remake_kit/remake_kit.js"></script>
 <script src="art.js"></script>
+<script src="gf_sound.js"></script>
+<script src="gf_music.js"></script>
 </head>
 <body>
 <div id="stage">
@@ -121,14 +123,35 @@ function freshG(){ return { phase:'dock', t:0, d:0, x:0.5, swarm:[], cat:[], wai
 function rnd(){ G.seed=G.seed*16807%2147483647; return (G.seed-1)/2147483646; }
 
 var KIT=SpitzKit.game({ ac:function(){ return RK?RK.ac():null; }, muted:function(){ return RK?RK.muted():true; }, voice:function(){}, confetti:'fh-confetti', toast:'fh-toast', card:function(){ return RK&&RK.busy(); } });
-var RK=SpitzRemake.make({ pre:'fh', S:function(){ return S; }, save:save, next:nextQuestion, hub:'../../../arcade/', suffix:QS?QS.suffix:'', music:KIT, toast:KIT.toast });
+/* sound pass 12-14: game sounds come from gf_sound.js through RK.snd (120 ms no-stack gap, M mute, effects volume) */
+var GF_SND={}; Object.keys(GS_KIT).forEach(function(n){ GF_SND[n]=function(){ gsPlay(RK.ac(),n,RK.vol('fx')); }; });
+var RK=SpitzRemake.make({ pre:'fh', snd:GF_SND, S:function(){ return S; }, save:save, next:nextQuestion, hub:'../../../arcade/', suffix:QS?QS.suffix:'', music:KIT, toast:KIT.toast });
 var CONTROLS='ARROWS/WASD=Steer | Space=Drop line | 1234=Answer';
 
 /* ================= the logo: painted wordmark (Sprite Drop 516dcda2, approved 12-14) ================= */
 var LOGO='<img class="fh-logo" alt="Go Fish: Midnight Trench" src="'+ART.logo.src+'">';
 
-var title=RK.title({ name:NAME, logo:LOGO, tagline:TAGLINE, controls:CONTROLS, onStart:function(name){ S=fresh(name); S.started=true; begin(); save(); play(true); } });
+var title=RK.title({ name:NAME, logo:LOGO, tagline:TAGLINE, controls:CONTROLS, onStart:function(name){ S=fresh(name); S.started=true; begin(); save(); play(true); RK.snd('go'); } });
 $('sz-mus').addEventListener('click',function(){ KIT.musicToggle(); }); KIT.musBtn();
+/* music (Kody 12-14: calm koto + flute lake piece, darker on deep dives, a sting when Old Midnight bites). Two 48 s loops in the same tempo and key
+   start together; their volumes cross over with depth. Backs off while a card, pick or pause is up; fades out at the end. N = music off, M = mute all. */
+var GFM={ buf:{}, src:null, gl:null, gd:null, BASE:0.2, tried:false, stung:0 };
+function gfmLoad(a){ if(GFM.tried||!window.fetch||typeof GF_MUSIC==='undefined') return; GFM.tried=true;
+  Object.keys(GF_MUSIC).forEach(function(k){ fetch(GF_MUSIC[k]).then(function(r){ return r.arrayBuffer(); }).then(function(b){ return new Promise(function(res,rej){ a.decodeAudioData(b,res,rej); }); }).then(function(d){ GFM.buf[k]=d; }).catch(function(){}); }); }
+function gfmStop(a,fade){ if(!GFM.src) return; var ss=GFM.src, gs=[GFM.gl,GFM.gd]; GFM.src=null;
+  gs.forEach(function(g){ try{ g.gain.cancelScheduledValues(a.currentTime); g.gain.setTargetAtTime(0.0001,a.currentTime,fade/3); }catch(e){} }); ss.forEach(function(s){ try{ s.stop(a.currentTime+fade+0.05); }catch(e){} }); }
+setInterval(function(){ var a=RK.ac&&RK.muted&&!RK.muted()?RK.ac():null; if(!a){ if(GFM.src&&AC0()) gfmStop(AC0(),.3); return; } gfmLoad(a);
+  var want=!!(GFM.buf.lake&&GFM.buf.deep)&&S&&S.started&&!S.over&&!KIT.musicOff()&&!document.hidden&&RK.vol('music')>0&&a.state==='running';
+  if(want&&!GFM.src){ var t0=a.currentTime+.05; GFM.src=[]; ['lake','deep'].forEach(function(k){ var s=a.createBufferSource(), g=a.createGain(); s.buffer=GFM.buf[k]; s.loop=true;
+      g.gain.setValueAtTime(0.0001,a.currentTime); s.connect(g); g.connect(a.destination); s.start(t0); GFM.src.push(s); if(k==='lake') GFM.gl=g; else GFM.gd=g; }); }
+  else if(!want&&GFM.src){ gfmStop(a,S&&S.over?1.2:0.3); }
+  if(GFM.src){ var deep=G&&G.phase!=='dock'?Math.max(0,Math.min(1,(G.d-120)/280)):0, stung=Date.now()-GFM.stung<3500,
+      v=GFM.BASE*RK.vol('music')*(RK.busy()?0.45:1)*(stung?0.35:1);
+    GFM.gl.gain.setTargetAtTime(Math.max(0.0001,v*Math.cos(deep*Math.PI/2)),a.currentTime,0.6); GFM.gd.gain.setTargetAtTime(Math.max(0.0001,v*Math.sin(deep*Math.PI/2)),a.currentTime,0.6); }
+  /* Old Midnight takes the line (the Reel card): one sting per fight */
+  if(G&&G.phase==='reel'&&GFM.stungFor!==G.dive&&GFM.buf.sting&&!KIT.musicOff()&&RK.vol('music')>0){ GFM.stungFor=G.dive; GFM.stung=Date.now();
+    var s=a.createBufferSource(), g=a.createGain(); s.buffer=GFM.buf.sting; g.gain.value=GFM.BASE*1.4*RK.vol('music'); s.connect(g); g.connect(a.destination); s.start(); } },250);
+function AC0(){ try{ return RK.ac(); }catch(e){ return null; } }
 
 /* LEFT = the clock. RIGHT = score, line and tackle. */
 var hud=RK.hud({ left:[ {id:'time',type:'num',label:'Time'} ],
@@ -153,7 +176,7 @@ var KINDS={
     rewards:['No head start: keep him in the ring.','a '+Math.round(T.reelHead*100)+'% head start and a wider ring'],
     done:function(r){ RES.push(r); S.fights++; if(r.right){ S.score+=50; S.mathPts+=50; }
       G.phase='fight'; G.fight=T.fightSecs; G.grip=r.right?T.reelHead:0; G.ring=T.ringW*(r.right?1.3:1);
-      sound(140,1,.12,'sawtooth',.25); save(); } }
+      RK.snd('fight'); save(); } }
 };
 /* tackle: the choice a right answer buys. 3 of these 5 are offered at each card; each lasts 2 dives */
 var TACKLE={
@@ -181,7 +204,7 @@ RK.idle({ after:7, text:'Press Space to drop your line', when:function(){ return
 function begin(){ G=freshG(); RK.fx.reset(); SpitzDev.reset(); keys={}; target=null; }
 function toTitle(){ hud.show(false); card.close(); pick.close(); RK.fx.clear(); G=null; title.show(); }
 function play(fromStart){ title.hide(); end.hide(); hud.show(true); if(!fromStart){ begin(); if(!card.resume()) pick.resume(); } }
-function endRun(){ if(S.over) return; S.over=true; S.card=null; save(); hud.show(false); card.close(); pick.close(); RK.fx.clear(); chord();
+function endRun(){ if(S.over) return; S.over=true; S.card=null; save(); hud.show(false); card.close(); pick.close(); RK.fx.clear(); RK.snd('over');
   var was=RK.best.keep(S.score);
   end.show({ score:S.score, headline:S.landed?'You landed Old Midnight!':S.limit>=600?'Old Midnight got away this time.':'Back to shore.',
     goal:!S.landed&&S.limit>=600?'Next run: a right answer on the Reel card gives you a head start on Old Midnight.'
@@ -189,15 +212,6 @@ function endRun(){ if(S.over) return; S.over=true; S.card=null; save(); hud.show
       :(was&&S.score<=was)?'Next run: '+(was-S.score+1).toLocaleString()+' more points beats your best today.':'New best today! Can you land him sooner next time?',
     stats:[ ['Correct',S.correct+' / '+S.answered], ['Fish caught',S.fish], ['Deepest dive',S.peak+' m'] ], topics:S.topics });
   if(S.landed) KIT.confetti(960,300,90,2.6); }
-
-/* ================= sound (code synth from the prototype, through the kit's one AudioContext) ================= */
-function sound(f,d,v,k,bend){ d=d||.13; v=v||.045; k=k||'sine'; bend=bend||1; var a=RK.ac(); if(!a||RK.muted()) return;
-  var o=a.createOscillator(), b=a.createGain(), u=a.currentTime; v*=RK.vol('fx')*1.6;
-  o.type=k; o.frequency.value=f; o.frequency.exponentialRampToValueAtTime(f*bend,u+d); b.gain.setValueAtTime(Math.max(v,.0002),u); b.gain.exponentialRampToValueAtTime(.0001,u+d); o.connect(b); b.connect(a.destination); o.start(); o.stop(u+d); }
-function chord(){ [330,495,660,990].forEach(function(f,i){ setTimeout(function(){ sound(f,.6); },i*78); }); }
-var beat=0;
-function music(dt){ if(KIT.musicOff()||RK.muted()) return; if((beat-=dt)<0){ beat=.72; var a=RK.ac(); if(!a) return; var f=[110,164.81,220,329.63,146.83,220,293.66,246.94][Math.floor(G.t/.72)%8];
-  var o=a.createOscillator(), b=a.createGain(), u=a.currentTime; o.frequency.value=f; b.gain.setValueAtTime(.03*RK.vol('music'),u); b.gain.exponentialRampToValueAtTime(.0001,u+.75); o.connect(b); b.connect(a.destination); o.start(); o.stop(u+.75); } }
 
 /* ================= input: everything becomes 3 bits (left, right, cast), so replays are exact ================= */
 var keys={}, target=null, castTap=false, liveBits=0;
@@ -226,12 +240,12 @@ function drop(){ if(G.phase!=='dock'||!S||S.over) return;
   CATV=[]; G.phase='down'; G.d=0; G.cat=[]; G.swarm=[]; G.grip=0; G.notice=''; G.dive++; G.haulPts=0;
   for(var z=39;z<lim-9;z+=13+Math.floor(rnd()*12)){ var i=rnd()<(G.lucky?.15:.06)?6:Math.min(5,Math.floor(z/100)+Math.floor(rnd()*2)+(G.lucky&&rnd()<.5?1:0));
     G.swarm.push({i:i,z:z,x:rnd(),v:(.04+rnd()*.125)*(rnd()<.5?-1:1),p:rnd()*8}); }
-  juice('cast',.5,0); sound(760,.5,.06,'sine',.15); save(); }
+  juice('cast',.5,0); RK.snd('cast'); save(); }
 var CATV=[], SNAGV=0;
 function snag(i,z){ G.cat.push(i); var n=G.cat.length, mult=(G.big?2:1)+Math.floor((n-1)/3), glow=(S.landed&&z>=300&&i<7)?2:1, pts=points[i]*mult*glow;
   S.score+=pts; G.haulPts+=pts; S.fish++; S.log[i]=(S.log[i]||0)+1; CATV.push(SNAGV); burst(fishName(i,SNAGV)+'  +'+pts,colors[i],z); SNAGV=0;
   if(i<7){ var step3=n>1&&(n-1)%3===0; juice(step3?'milestone':'catch',G.x,G.d,colors[i]); if(step3) burst('Haul ×'+mult+'!',gold,G.d-58); }
-  sound(320*Math.pow(1.1,Math.min(13,n)),.26,.05,'triangle',1.4); }
+  if(i<7) RK.snd(i===6?'golden':'catch'+Math.min(8,n)); }
 /* ================= game feel (presentation only: never touches G, S, rnd() or Math.random) ================= */
 var J={ parts:[], hk:null, seed:4242, last:0 };
 function jr(){ J.seed=J.seed*16807%2147483647; return J.seed/2147483647; }
@@ -258,11 +272,11 @@ function hookScale(){ if(!J.hk) return [1,1]; var k=Math.min(1,J.hk.t/J.hk.dur),
 function drawParts(yHook,d){ J.parts.forEach(function(p){ var y=yHook+(p.wy-d*2.1); if(y<-20||y>H+20) return; g.globalAlpha=Math.max(0,Math.min(1,p.life*2.5));
     if(p.shape==='star') star(p.x,y,p.r*2.2,p.c); else if(p.shape==='spark'){ path([p.x,y,p.x-p.vx*.04,y-p.vy*.04],null,p.c,2.5); } else dot(p.x,y,p.r,p.c); });
   g.globalAlpha=1; }
-function haul(){ G.phase='up'; sound(110,.32,.06,'triangle',3); }
+function haul(quiet){ G.phase='up'; if(!quiet) RK.snd('turn'); }
 function bossX(){ var k=T.bossSpeed; return .5+.3*Math.sin(G.t*k)+.04*Math.sin(G.t*k*2.3); }
 function step(dt,bits){
   if(!S||!S.started||S.over||!G) return;
-  G.t+=dt; S.left=Math.max(0,S.left-dt);
+  G.t+=dt; var was30=S.left>30; S.left=Math.max(0,S.left-dt); if(was30&&S.left<=30) RK.snd('hurry');
   if(S.left<=0){ endRun(); return; }
   var dir=(bits&2?1:0)-(bits&1?1:0); G.x=Math.max(.05,Math.min(.95,G.x+dir*T.steer*(G.phase==='fight'?T.fightSteer:1)*dt));
   for(var k=0;k<G.fx.length;k++) G.fx[k].life-=dt; G.fx=G.fx.filter(function(o){ return o.life>0; });
@@ -273,8 +287,8 @@ function step(dt,bits){
   G.swarm.forEach(function(o){ o.x+=o.v*dt; if(o.x>1.05||o.x<-.05) o.v*=-1; });
   if(G.phase==='fight'){
     var on=Math.abs(G.x-bossX())<G.ring; G.grip=Math.max(0,G.grip+dt*(on?T.gripIn:-T.gripOut));
-    if(G.grip>=1){ S.landed=1; snag(7,600); chord(); juice('legend',G.x,600); RK.fx.banner('Old Midnight landed!','the trench glows: deep fish pay double',{kind:'good'}); haul(); }
-    else if((G.fight-=dt)<=0){ burst('It got away!','#ff7188'); juice('escape',bossX(),600); RK.fx.banner('Old Midnight got away!','he waits at 600 m',{kind:'bad',limit:2}); haul(); }
+    if(G.grip>=1){ S.landed=1; snag(7,600); RK.snd('legend'); juice('legend',G.x,600); RK.fx.banner('Old Midnight landed!','the trench glows: deep fish pay double',{kind:'good'}); haul(1); }
+    else if((G.fight-=dt)<=0){ burst('It got away!','#ff7188'); juice('escape',bossX(),600); RK.fx.banner('Old Midnight got away!','he waits at 600 m',{kind:'bad',limit:2}); RK.snd('escape'); haul(1); }
     return; }
   var lim=G.lim, sd=safeDepth(lim), speed=T.sink+G.d*.049+(G.phase==='down'&&G.d<sd?G.d*.07:0);
   G.d+=dt*(G.phase==='down'?speed:-speed*1.13); S.peak=Math.max(S.peak,Math.floor(Math.min(lim,G.d)));
@@ -285,13 +299,13 @@ function step(dt,bits){
     if(mag&&Math.hypot(dx,dz)<T.magnetR){ o.x+=(G.x-o.x)*Math.min(1,dt*10); o.z+=(G.d-o.z)*Math.min(1,dt*10); dx=(o.x-G.x)*W; dz=(o.z-G.d)*2.1; }
     if(Math.hypot(dx,dz)<reach){
       if(G.phase==='down'){ if(G.d<sd||o.i===6||o.passed) continue;
-        if(G.ghost>0){ G.ghost--; o.passed=true; burst('Ghost!','#5cffe2'); sound(900,.18,.03,'sine',.6); juice('ghost',G.x,G.d); continue; }
-        juice('bite',G.x,G.d); haul(); }
+        if(G.ghost>0){ G.ghost--; o.passed=true; burst('Ghost!','#5cffe2'); RK.snd('ghost'); juice('ghost',G.x,G.d); continue; }
+        juice('bite',G.x,G.d); RK.snd('bite'); haul(1); }
       o.gone=true; SNAGV=vr(o); snag(o.i,o.z); } }
   if(G.d<=0&&G.phase==='up'){ G.d=0; G.phase='dock'; G.wait=3; var n=G.cat.length, prev=S.limit;
     S.limit=Math.min(600,S.limit+Math.min(T.growCap,T.growBase+n*T.growFish)); S.dives++; S.bestHaul=Math.max(S.bestHaul,G.haulPts);
     G.notice=n+' caught'+(G.haulPts?'  •  +'+G.haulPts.toLocaleString():'')+'   •   '+(prev>=600?(S.landed?'Trench glowing':'Old Midnight waits'):S.limit>=600?'Trench open: 600 m!':'Line +'+(S.limit-prev)+' m');
-    juice(n>=10?'bigland':'land',G.x,0); sound(480,.4,.05,'sine',1.6); save(); }
+    juice(n>=10?'bigland':'land',G.x,0); RK.snd(n>=10?'bigland':'land'); save(); }
 }
 
 /* ================= drawing (the prototype's code art, with the heavy parts drawn once) ================= */
@@ -478,7 +492,7 @@ function draw(){ g=view.begin(); g.scale(2,2); g.lineJoin=g.lineCap='round'; t=G
   var tkKey=ids.join(',')+'|'+tk.length+'|'+S.tangle; if(tkKey!==lastTk){ lastTk=tkKey; var tx=hud.el.querySelector('[data-id="tackle"] .tx');
     if(tx&&ids.length) tx.innerHTML=ids.map(function(k){ return ticon(TKID[k])+TACKLE[k].name; }).join(' + '); }
   hud.flag('time','warn',S.left<=30); hud.flag('tackle','hot',tk.length>0); hud.flag('tackle','warn',!tk.length&&S.tangle>0); hud.flag('line','hot',S.limit>=600); }
-var loop=RK.loop({ update:function(dt){ if(!S||!S.started||S.over||!G) return; music(dt); liveBits=readBits(); if(window.__AUTO) liveBits=window.__AUTO(G,S)|0;
+var loop=RK.loop({ update:function(dt){ if(!S||!S.started||S.over||!G) return; liveBits=readBits(); if(window.__AUTO) liveBits=window.__AUTO(G,S)|0;
   var bits=SpitzDev.step(liveBits); step(dt,bits); }, draw:draw });
 
 SpitzDev.init({ game:'go_fish_v2', canvas:cvEl, hz:60, seconds:15,
