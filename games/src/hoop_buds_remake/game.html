@@ -1005,13 +1005,15 @@ var ART={ src:'art/hero_bobble.webp', k:1.95/329,
   /* poses where the fingertips wrap over the ball's edge: the painted pixels in a ring from grip x ball radius out to the rim of the ball
      are drawn again IN FRONT of the ball (a hand mask), so the middle of the ball always shows (about 70-80% visible) */
   grip:0.72, gripPoses:[8,9,12,13,15] };
-/* Bud (your teammate): his own 12-pose bobblehead sheet, same cells as the hero's first 12 (Sprite Drop d988c468, task c8779ef3, approved).
-   He has no extra shot, dunk or dribble poses yet, so map sends those to his nearest pose (shot 8, dunk 9) and he dribbles in pose 7. */
+/* Bud (your teammate): his own bobblehead sheets, the same 23 poses in the same order as the hero's (Sprite Drop d988c468 = poses 0-11,
+   c987924b = shot/dunk steps 12-16 and dribbles 17-22; both approved). palm = cyan dots on the sheet (painted out after measuring). */
 var BUD_ART={ src:'art/bud_bobble.webp', k:ART.k*1.08,   /* x1.08: his face is painted ~8% smaller than the hero's, so heads match on court */
-  grip:ART.grip, gripPoses:[8,9], palm:{}, map:{ 12:8, 13:8, 14:8, 15:9, 16:9 },
-  fr:[[0,0,260,344,0.489,0],[262,0,253,343,0.555,0],[517,0,260,344,0.52,0],[779,0,244,311,0.531,38],[1025,0,250,335,0.553,0],[1277,0,276,335,0.532,0],[0,346,255,301,0.535,32],[257,346,307,332,0.543,0],[566,346,235,328,0.543,0],[803,346,286,324,0.483,0],[1091,346,238,344,0.507,0],[1331,346,336,292,0.485,0]],
-  ball:{ 0:[0.70,0.62], 7:[0.47,0.88], 8:[0.80,0.02], 9:[0.86,0.06] } };
-while(BUD_ART.fr.length<ART.fr.length){ var bi=BUD_ART.fr.length; BUD_ART.fr.push(BUD_ART.fr[BUD_ART.map[bi]!=null?BUD_ART.map[bi]:7]); }
+  grip:ART.grip, gripPoses:[8,9,12,13,15],
+  fr:[[0,0,260,344,0.489,0],[262,0,253,343,0.555,0],[517,0,260,344,0.52,0],[779,0,244,311,0.531,38],[1025,0,250,335,0.553,0],[1277,0,276,335,0.532,0],[0,346,255,301,0.535,32],[257,346,307,332,0.543,0],[566,346,235,328,0.543,0],[803,346,286,324,0.483,0],[1091,346,238,344,0.507,0],[1331,346,336,292,0.485,0],
+    [0,692,214,342,0.372,0],[216,692,224,331,0.412,0],[442,692,245,338,0.532,0],[689,692,224,323,0.556,0],[915,692,249,334,0.344,0],
+    [0,1036,226,342,0.511,0],[228,1036,228,342,0.349,0],[458,1036,256,343,0.451,0],[716,1036,264,339,0.412,0],[982,1036,224,338,0.42,0],[1208,1036,292,331,0.41,0]],
+  palm:{ 17:[0.207,0.581], 18:[0.562,0.807], 19:[0.819,0.586], 20:[0.652,0.735], 21:[0.79,0.553], 22:[0.534,0.88] },
+  ball:{ 0:[0.70,0.62], 7:[0.47,0.88], 8:[0.80,0.02], 9:[0.86,0.06], 12:[0.90,0.58], 13:[0.88,0.22], 15:[0.60,0.15] } };
 var CHARS={ hero:ART, bud:BUD_ART };
 var BALL_ART={ src:'art/ball_v3.webp' };   /* painted ball, Sprite Drop d94c9e29 (task 0bbe883b, approved) */
 var STREET_ART={ src:'art/street_v3.webp', w:44, sign:0.264, signY:2.64, tint:'#b3afd2' };   /* tint: dims and cools the block so it sits back behind the play (Kody: too busy) */   /* painted block across the road, Sprite Drop ca6e41ec (task 050fd54b, approved; v1 5f81ca77 repeated too much): one long panorama shown once, w metres wide,
