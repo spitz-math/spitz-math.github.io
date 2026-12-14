@@ -51,6 +51,13 @@ function fakeDb() {
     },
     studio_playtest_summary(a) { const r = T.studio_playtest_runs.find((x) => x.id === a.p_run_id); return r ? ok(summary(r)) : err('No such run') },
     studio_playtest_current_decisions() { return ok(T.decisions) },
+    studio_playtest_save_review(a) {
+      if (!claude(a.p_as)) return err('Only Claude saves a playtest review.')
+      const r = T.studio_playtest_runs.find((x) => x.id === a.p_run_id); if (!r) return err('No such run')
+      if (r.status !== 'completed') return err(`Run ${r.id} did not complete (${r.status}), so it has no AI review.`)
+      if (r.review) return err(`Run ${r.id} already has its review.`)
+      r.review = a.p_review; return ok({ run_id: r.id, findings: a.p_review.findings.length, state: a.p_review.state })
+    },
   }
   const query = (t: string) => {
     let rows = [...(T[t] ?? [])]
@@ -85,7 +92,7 @@ Deno.test('the playtest tools are listed; none can decide, and the read tools ar
   const res = await h.fetch(new Request('http://x/sprite-drop', { method: 'POST', headers, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} }) }))
   const body = await res.text(); const json = body.startsWith('{') ? JSON.parse(body) : JSON.parse(body.split('\n').find((l) => l.startsWith('data:'))!.slice(5))
   const tools = json.result.tools as Row[], names = tools.map((t) => t.name)
-  for (const n of ['start_playtest_run', 'playtest_heartbeat', 'finish_playtest_run', 'get_playtest_run', 'get_playtest_decisions']) assert(names.includes(n), n)
+  for (const n of ['start_playtest_run', 'playtest_heartbeat', 'finish_playtest_run', 'save_playtest_review', 'get_playtest_run', 'get_playtest_decisions']) assert(names.includes(n), n)
   assert(!names.some((n) => /decide|approve/.test(n) && /playtest/.test(n)), 'no playtest tool decides')
   for (const n of ['get_playtest_run', 'get_playtest_decisions']) assertEquals(tools.find((t) => t.name === n)!.annotations?.readOnlyHint, true)
   const ct = tools.find((t) => t.name === 'create_task')!
@@ -154,4 +161,22 @@ Deno.test('outcomeOf matches the database rule', () => {
   assertEquals(outcomeOf('completed', [{ status: 'pass' }, { status: 'errored' }]), 'failures')
   assertEquals(outcomeOf('completed', [{ status: 'pass' }, { status: 'not_run' }]), 'incomplete')
   assertEquals(outcomeOf('completed', [{ status: 'pass' }, { status: 'unsupported' }]), 'no_failures')
+})
+
+Deno.test('the checked AI review is saved once, only from a passing check, only on a completed run', async () => {
+  const { db, T, calls } = fakeDb(); const h = handlerFor(db as never, 'user-1')
+  const s = out(await call(h, 'start_playtest_run', { task_id: 'pt1', kind: 'baseline', pin: PIN, as: 'claude' }))
+  const finding = { fingerprint: 'r:king-fight-fair', question: 'r:king-fight-fair', verdict: 'concern', severity: 'medium', confidence: 'high', evidence: 'a1', note: 'The King bar covers the score.' }
+  fails(await call(h, 'save_playtest_review', { run_id: s.run_id, check: { ok: true, findings: [finding] }, as: 'claude' }), /did not complete/)
+  out(await call(h, 'finish_playtest_run', { run_id: s.run_id, status: 'completed', checks: [{ id: 't:baseline', status: 'pass' }], as: 'claude' }))
+  assert((await call(h, 'save_playtest_review', { run_id: s.run_id, check: { ok: false, problems: ['x'], findings: [] }, as: 'claude' })).isError, 'a failed check is refused')
+  assert((await call(h, 'save_playtest_review', { run_id: s.run_id, as: 'claude' })).isError, 'check or unusable_reason is required')
+  assert((await call(h, 'save_playtest_review', { run_id: s.run_id, check: { ok: true, findings: [finding] }, unusable_reason: 'bad twice', as: 'claude' })).isError, 'not both')
+  assertEquals(calls.filter((c) => c.fn === 'studio_playtest_save_review').length, 1)
+  const r = out(await call(h, 'save_playtest_review', { run_id: s.run_id, check: JSON.stringify({ ok: true, problems: [], findings: [finding] }), subtask_id: '11111111-2222-3333-4444-555555555555', as: 'claude' }))
+  assertEquals(r.findings, 1); assertMatch(r.next, /step 9/)
+  assertEquals(T.studio_playtest_runs[0].review.format, 'spitz-playtest-review/1'); assertEquals(T.studio_playtest_runs[0].review.state, 'ok')
+  fails(await call(h, 'save_playtest_review', { run_id: s.run_id, unusable_reason: 'second try', as: 'claude' }), /already has/)
+  const g = out(await call(h, 'get_playtest_run', { run_id: s.run_id }))
+  assertEquals(g.runs[0].review.findings[0].fingerprint, 'r:king-fight-fair')
 })

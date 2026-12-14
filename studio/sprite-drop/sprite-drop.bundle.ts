@@ -1527,7 +1527,7 @@ export function registerPlaytestTools(server: any, db: PtDb) {
   server.registerTool('start_playtest_run', {
     title: 'Start a playtest run (Claude)',
     description: 'Claude only. Record that a playtest run is starting on a playtest task, pinned to the exact build. Take every field from ' +
-      '`node tools/qa/playtest_pin.js <game>` on the checked-out commit, BEFORE playing. If the same build was already run (or is running) ' +
+      '`node tools/qa/run.js <game> --report json --lane full --pin` on the checked-out commit, BEFORE playing. If the same build was already run (or is running) ' +
       'the existing run comes back with duplicate=true: use it, do not play again. Then send playtest_heartbeat at least every 2 minutes while ' +
       'the games play (no heartbeat for 5 minutes = stalled, never passed), and finish_playtest_run at the end. ' + PT_RULE,
     inputSchema: z.object({
@@ -1599,6 +1599,32 @@ export function registerPlaytestTools(server: any, db: PtDb) {
     } catch (e) { return pFail(e) }
   })
 
+  server.registerTool('save_playtest_review', {
+    title: 'Save the checked AI review of a playtest run (Claude)',
+    description: 'Claude only, once per completed run. After `node tools/qa/playtest_review.js check` passes (exit 0), save its output here so spitz.dev ' +
+      'shows each AI opinion with Fix / Discuss / Ignore, apart from the measurements. If the reviewer failed the format twice, save ' +
+      'unusable_reason instead (no findings). Never save findings that did not pass check. ' + PT_RULE,
+    inputSchema: z.object({
+      run_id: RunId,
+      check: PJson(z.object({ ok: z.literal(true), findings: z.array(z.object({
+        fingerprint: z.string(), question: z.string().nullable(), verdict: z.enum(['ok', 'concern', 'cannot_tell']),
+        severity: z.enum(['none', 'low', 'medium', 'high']), confidence: z.enum(['low', 'medium', 'high']),
+        evidence: z.string().nullable(), note: z.string(),
+      })).max(30) })).optional().describe('The JSON printed by playtest_review.js check (ok must be true)'),
+      unusable_reason: z.string().min(3).max(500).optional().describe('Only when the review was unusable after one retry'),
+      subtask_id: z.string().regex(/^[0-9a-f-]{36}$/).optional().describe('The review subtask id'),
+      as: AsClaude,
+    }).refine((v) => !!v.check !== !!v.unusable_reason, 'Give check (a passing check result) or unusable_reason, not both'),
+  }, async (a: { run_id: number; check?: { ok: true; findings: Record<string, unknown>[] }; unusable_reason?: string; subtask_id?: string; as: string }) => {
+    try {
+      const review = { format: 'spitz-playtest-review/1', state: a.check ? 'ok' : 'unusable', findings: a.check ? a.check.findings : [],
+        ...(a.unusable_reason ? { reason: a.unusable_reason } : {}), ...(a.subtask_id ? { subtask_id: a.subtask_id } : {}) }
+      const { data, error } = await db.rpc('studio_playtest_save_review', { p_run_id: a.run_id, p_review: review, p_as: a.as })
+      if (error) throw pErr(error)
+      return pText({ ...data, next: 'Now post the report on the playtest task (playbook step 9) and set_turn spitz.' })
+    } catch (e) { return pFail(e) }
+  })
+
   server.registerTool('get_playtest_run', {
     title: 'Read a playtest run',
     annotations: { readOnlyHint: true },
@@ -1606,7 +1632,7 @@ export function registerPlaytestTools(server: any, db: PtDb) {
     inputSchema: z.object({ run_id: RunId.optional(), task_id: z.string().optional() }).refine((v) => v.run_id || v.task_id, 'Give run_id or task_id'),
   }, async (a: { run_id?: number; task_id?: string }) => {
     try {
-      let q = db.from('studio_playtest_runs').select('id, task_id, game, kind, status, status_detail, commit_sha, build_path, build_sha256, profile_version, checks, evidence, created_by, started_at, heartbeat_at, finished_at')
+      let q = db.from('studio_playtest_runs').select('id, task_id, game, kind, status, status_detail, commit_sha, build_path, build_sha256, profile_version, checks, evidence, review, created_by, started_at, heartbeat_at, finished_at')
       q = a.run_id ? q.eq('id', a.run_id) : q.eq('task_id', a.task_id).order('started_at', { ascending: false }).limit(10)
       const { data, error } = await q
       if (error) throw pErr(error)
@@ -1616,7 +1642,7 @@ export function registerPlaytestTools(server: any, db: PtDb) {
       for (const r of rows) {
         const { data: s, error: e2 } = await db.rpc('studio_playtest_summary', { p_run_id: r.id })
         if (e2) throw pErr(e2)
-        runs.push({ summary: withWords(s ?? {}), checks: r.checks, evidence: r.evidence, task_id: r.task_id, kind: r.kind, created_by: r.created_by,
+        runs.push({ summary: withWords(s ?? {}), checks: r.checks, evidence: r.evidence, review: r.review ?? null, task_id: r.task_id, kind: r.kind, created_by: r.created_by,
           started_at: r.started_at, heartbeat_at: r.heartbeat_at, finished_at: r.finished_at })
       }
       return pText({ runs, rule: PT_RULE })

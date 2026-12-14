@@ -39,6 +39,8 @@ threw = null; try { prof('swallow', '---\nprofile_version: 1\n---\n## Checks\n- 
 t('a check line with no text is refused (it can not swallow the next line)', /malformed check line/.test(threw || ''), threw);
 threw = null; try { prof('typo', '---\nprofile_version: 1\n---\n## Checks\n- `a` (measurd) typo\n'); } catch (e) { threw = e.message; }
 t('a malformed check line is refused, not skipped', /malformed/.test(threw || ''));
+threw = null; try { prof('clash', '---\nprofile_version: 1\n---\n## Checks\n- `r:king` (measured) looks like an AI fingerprint\n'); } catch (e) { threw = e.message; }
+t('a measured id that looks like an AI fingerprint (r: / ai:) is refused', /cannot start with r: or ai:/.test(threw || ''), threw);
 r = R({ res: res([test('Baseline', 'pass')]), pin: { played: true, sha_after: null } });
 t('played but no hash after the run = invalid', r.status === 'invalid' && /after the run is missing/.test(r.detail));
 r = R({ res: res([test('Baseline', 'pass')]), pin: { played: true, served: ['d'.repeat(64)] } });
