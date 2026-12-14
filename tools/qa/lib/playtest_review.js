@@ -21,13 +21,13 @@ function template(file = TEMPLATE) {
 
 const short = (s, n) => String(s || '').slice(0, n);
 /* one line, no template braces: labels and Kody's focus are data and must not add prompt lines or placeholders */
-const oneLine = (s, n) => String(s || '').replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, ' ').replace(/\{\{|\}\}/g, '').replace(/\s+/g, ' ').trim().slice(0, n);
+const oneLine = (s, n) => String(s || '').replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]+/g, ' ').replace(/\{\{|\}\}|<<<|>>>/g, '').replace(/\s+/g, ' ').trim().slice(0, n);
 /* a sentence: at least 3 letters or digits, so "..." is not an answer */
 const isSentence = s => (String(s).match(/[\p{L}\p{N}]/gu) || []).length >= 3;
 /* the report must name a full build before a brief or a BUILD line is trusted */
 function buildIds(report) {
-  if (!/^[0-9a-f]{40}$/.test(String(report.commit_sha))) throw new Error('the report has no full commit sha (40 hex)');
-  if (!/^[0-9a-f]{64}$/.test(String(report.build_sha256))) throw new Error('the report has no full build sha256 (64 hex)');
+  if (typeof report.commit_sha !== 'string' || !/^[0-9a-f]{40}$/.test(report.commit_sha)) throw new Error('the report has no full commit sha (40 hex)');
+  if (typeof report.build_sha256 !== 'string' || !/^[0-9a-f]{64}$/.test(report.build_sha256)) throw new Error('the report has no full build sha256 (64 hex)');
   return `BUILD ${report.commit_sha.slice(0, 7)} ${report.build_sha256.slice(0, 12)}`;
 }
 

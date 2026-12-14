@@ -73,7 +73,9 @@ function profileVersion(profiles) { return profiles.map(p => path.basename(p.fil
 const PIN_KEYS = ['game', 'commit_sha', 'build_path', 'build_sha256', 'runner_sha', 'adapter_sha256', 'profile_version', 'config'];
 function pinMismatch(expected, actual) {
   if (!expected || typeof expected !== 'object') return 'the expected pin is not a JSON object';
-  const diff = PIN_KEYS.filter(k => JSON.stringify(expected[k] === undefined ? null : expected[k]) !== JSON.stringify(actual[k] === undefined ? null : actual[k]));
+  // key order inside objects does not matter, array order does; a missing key never equals anything (not even null)
+  const canon = v => Array.isArray(v) ? v.map(canon) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map(k => [k, canon(v[k])])) : v;
+  const diff = PIN_KEYS.filter(k => expected[k] === undefined || actual[k] === undefined || JSON.stringify(canon(expected[k])) !== JSON.stringify(canon(actual[k])));
   return diff.length ? 'this run does not match the pin (' + diff.join(', ') + ')' : null;
 }
 

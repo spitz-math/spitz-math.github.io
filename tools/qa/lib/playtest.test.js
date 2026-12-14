@@ -79,4 +79,6 @@ t('pinMismatch: no pin file is a mismatch', !!P.pinMismatch(null, PIN));
 r = R({ res: res([test('Baseline', 'pass')]), pin: { mismatch: 'this run does not match the pin (config)' } });
 t('a pin mismatch makes the run invalid, never a pass', r.status === 'invalid' && r.outcome === 'did_not_run' && /config/.test(r.detail), r);
 
+t('pinMismatch: config key order does not matter', P.pinMismatch(PIN, { ...PIN, config: { viewport: '1366x620+1920x1080', lane: 'full' } }) === null);
+t('pinMismatch: a missing field never matches', /runner_sha/.test(P.pinMismatch({ ...PIN, runner_sha: undefined }, { ...PIN, runner_sha: undefined }) || ''));
 console.log(`--- ${bad} failing of ${n}`); process.exit(bad ? 1 : 0);
