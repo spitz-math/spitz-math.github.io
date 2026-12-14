@@ -27,6 +27,8 @@ button:focus-visible,a:focus-visible{ outline:4px solid var(--rk-accent); outlin
 .fh-toast{ position:absolute; left:50%; top:150px; transform:translateX(-50%); z-index:30; padding:16px 30px; border-radius:14px; background:#FFFAE5; color:#06162E; font:800 30px/1 Inter,sans-serif; }
 .fh-logo{ display:block; width:640px; max-width:100%; height:auto; margin:0 auto -10px; }
 .rk-endlogo .fh-logo,.fh-endlogo{ width:440px; }
+/* tagline sits on a soft ink wash so it reads over the painted boat and sky */
+#fh-start .rk-sub{ display:table; margin-left:auto; margin-right:auto; padding:8px 34px; border-radius:30px; background:rgba(6,22,46,.66); box-shadow:0 0 24px 14px rgba(6,22,46,.5); }
 /* ---- this game's look: midnight sea, cream paper card, gold coins ---- */
 html:root{ --rk-word:"Nunito","Inter",sans-serif; --rk-word-scale:1.05; --rk-num:"Spitz Digits","Nunito",sans-serif;
   --rk-ink:#06162E; --rk-text:#FFFAE5; --rk-muted:#BFE9F5; --rk-accent:#5CFFE2; --rk-gold:#FFCC51; --rk-good:#2FD08A; --rk-bad:#FF7188;
@@ -65,7 +67,7 @@ html body .rk-q .rk-qt{ color:#C8402E; }
 'use strict';
 function $(id){ return document.getElementById(id); }
 var prm={}; location.search.replace(/^\?/,'').split('&').forEach(function(kv){ var a=kv.split('='); if(a[0]) prm[a[0]]=decodeURIComponent(a[1]||''); });
-var NAME='Go <b>Fish</b>', TAGLINE='Five minutes on the water. Dodge fish going down, catch them coming up, and hook Old Midnight at 600 m.';
+var NAME='Go <b>Fish</b>', TAGLINE='Dodge fish going down, catch them coming up, and hook Old Midnight at 600 m.';
 
 /* ================= tuning: every number Kody might move (T opens the panel on test copies) ================= */
 var T=SpitzDev.tune('trench',{
@@ -434,7 +436,7 @@ function hook(xx,yy,ghost){
   else { at(xx,yy); g.scale(hs[0],hs[1]); g.drawImage(FSPR[hk],-25,-66,50,88); done(); } }
 function home(){ var y=Math.round(H*.47); sea(0,y,true);
   for(var j=0;j<10;j++) fish(j%4,((j*.317+t*.027)%1)*W,y+50+(j%5)*52,.55,1,j);
-  at(W*.82,y+150+7*sin(t),2.6,-.16); fish(7,0,0,1,-1); done(); }
+  var ov=S&&S.over; if(ov) g.globalAlpha=.5; at(W*(ov?.92:.82),y+150+7*sin(t),ov?2.1:2.6,-.16); fish(7,0,0,1,-1); done(); g.globalAlpha=1; }
 function scene(){
   var y0=151, d=G.d, y=min(H*.51,y0+d*2.1), surface=y-d*2.1, xx=G.x*W;
   sea(d,y,false);
