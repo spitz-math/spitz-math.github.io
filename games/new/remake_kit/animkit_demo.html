@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Spitz Arcade - animkit demo</title>
+<style>
+html,body{margin:0;background:#14121c;color:#eee;font:14px system-ui,sans-serif}
+#wrap{max-width:960px;margin:0 auto;padding:10px}
+canvas{width:100%;aspect-ratio:16/9;display:block;background:#1d2233;border-radius:8px}
+p{color:#b9b4c9;margin:8px 0}kbd{border:1px solid #666;border-radius:4px;padding:0 5px}
+</style>
+</head>
+<body>
+<div id="wrap">
+<canvas id="c" width="960" height="540"></canvas>
+<p>Kody's approved jump shot, played by <b>animkit.js</b> straight from the Animation Studio file. <kbd>←</kbd><kbd>→</kbd> or <kbd>A</kbd><kbd>D</kbd> run, <kbd>Space</kbd> shoot, <kbd>G</kbd> swap the ball for a football (same sheet, new gear).</p>
+</div>
+<script src="animkit.js"></script>
+<script>
+const P5 = '../../../studio/animation_studio/hoop_buds_p5/'
+const cv = document.getElementById('c'), ctx = cv.getContext('2d')
+const img = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src })
+// a football drawn in code: the gear swap needs no new character art
+function football() {
+  const c = document.createElement('canvas'); c.width = c.height = 96; const g = c.getContext('2d')
+  g.translate(48, 48); g.rotate(-0.5); g.fillStyle = '#8a4a22'; g.strokeStyle = '#2a1408'; g.lineWidth = 4
+  g.beginPath(); g.ellipse(0, 0, 42, 26, 0, 0, 7); g.fill(); g.stroke()
+  g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.moveTo(-14, 0); g.lineTo(14, 0); for (let x = -9; x <= 9; x += 6) { g.moveTo(x, -5); g.lineTo(x, 5) } g.stroke()
+  return c
+}
+const S = { x: 300, flip: false, keys: {}, balls: [], made: 0, gear: 'ball', t: 0 }
+const FEET = 470, SCALE = 0.55, HOOP = { x: 820, y: 210 }
+addEventListener('keydown', e => { S.keys[e.code] = true; if (e.code === 'Space') { e.preventDefault(); shoot() } if (e.code === 'KeyG') swap() })
+addEventListener('keyup', e => { S.keys[e.code] = false })
+let anim, hero, ballImg, fb
+function shoot() { if (hero.name !== 'jump_shot' || hero.done) hero.play('jump_shot', { restart: true, then: 'dribble' }) }
+function swap() { S.gear = S.gear === 'ball' ? 'football' : 'ball'; hero.setGear('basketball', S.gear === 'ball' ? ballImg : fb) }
+Promise.all([img(P5 + 'hoop_bud_hero_jump_shot_sheet_v2.png'), img(P5 + 'hoop_bud_ball_96.png'), fetch(P5 + 'hoop_bud_jump_shot.animation.json').then(r => r.json())])
+  .then(([sheet, ball, doc]) => {
+    ballImg = ball; fb = football()
+    anim = SpitzAnim.load(doc, sheet, { basketball: ball })
+    hero = anim.player({ scale: SCALE })
+    // the game takes over the ball at the release frame: aim the launch at the hoop, keep the art's arc height
+    hero.on('ball_release', e => {
+      const w = e.world(S.x, FEET, { flip: S.flip })
+      const T = 0.9, vx = (HOOP.x - w.x) / T, vy = (HOOP.y - w.y - 0.5 * w.g * T * T) / T
+      S.balls.push({ x: w.x, y: w.y, vx, vy, g: w.g, t: 0, T, img: S.gear === 'ball' ? ballImg : fb })
+    })
+    hero.on('land', () => { S.shake = 0.12 })
+    hero.play('dribble')
+    window.__demo = { S, hero, anim }
+    let last = performance.now()
+    requestAnimationFrame(function loop(now) { const dt = Math.min(0.05, (now - last) / 1000); last = now; step(dt); draw(); requestAnimationFrame(loop) })
+  }).catch(e => { ctx.fillStyle = '#fff'; ctx.fillText('Could not load the animation: ' + e, 20, 30) })
+
+function step(dt) {
+  S.t += dt
+  const dir = (S.keys.ArrowRight || S.keys.KeyD ? 1 : 0) - (S.keys.ArrowLeft || S.keys.KeyA ? 1 : 0)
+  if (hero.name !== 'jump_shot' || hero.done) {
+    if (dir) { S.flip = dir < 0; S.x = Math.max(80, Math.min(880, S.x + dir * 260 * dt)); hero.play('run') } else hero.play('dribble')
+  }
+  hero.update(dt)
+  for (const b of S.balls) { b.t += dt; b.x += b.vx * dt; b.vy += b.g * dt; b.y += b.vy * dt; if (!b.scored && b.t >= b.T) { b.scored = true; S.made++ } }
+  S.balls = S.balls.filter(b => b.y < 700)
+  if (S.shake) S.shake = Math.max(0, S.shake - dt)
+}
+function draw() {
+  ctx.setTransform(1, 0, 0, 1, 0, S.shake ? Math.sin(S.t * 90) * 3 : 0)
+  ctx.fillStyle = '#1d2233'; ctx.fillRect(0, 0, 960, 540)
+  ctx.fillStyle = '#c8874a'; ctx.fillRect(0, FEET, 960, 70); ctx.fillStyle = '#a86c37'; ctx.fillRect(0, FEET, 960, 4)
+  // hoop
+  ctx.fillStyle = '#e6e6ee'; ctx.fillRect(HOOP.x + 40, HOOP.y - 70, 8, 90); ctx.fillRect(HOOP.x + 20, HOOP.y - 80, 60, 50)
+  ctx.strokeStyle = '#ff5a1f'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(HOOP.x - 26, HOOP.y); ctx.lineTo(HOOP.x + 26, HOOP.y); ctx.stroke()
+  ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(S.x, FEET + 2, 60, 10, 0, 0, 7); ctx.fill()
+  hero.draw(ctx, S.x, FEET, { flip: S.flip })
+  for (const b of S.balls) ctx.drawImage(b.img, b.x - 48 * SCALE, b.y - 48 * SCALE, 96 * SCALE, 96 * SCALE)
+  ctx.fillStyle = '#fff'; ctx.font = 'bold 22px system-ui'; ctx.fillText('Made: ' + S.made, 20, 36)
+  ctx.font = '15px system-ui'; ctx.fillStyle = '#b9b4c9'; ctx.fillText(hero.name + ' · gear: ' + (S.gear === 'ball' ? 'basketball' : 'football'), 20, 60)
+}
+</script>
+</body>
+</html>
