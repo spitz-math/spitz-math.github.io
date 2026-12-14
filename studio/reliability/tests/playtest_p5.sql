@@ -37,7 +37,7 @@ create function t.turn(tk uuid) returns text language sql as $$ select turn from
 create function t.give_back(tk uuid) returns void language sql as $$ update public.studio_tasks set turn = 'spitz', version = version + 1 where id = tk $$;
 
 do $$
-declare tk uuid; tk2 uuid; tk3 uuid; tk4 uuid; tk5 uuid; tk6 uuid; r1 bigint; r2 bigint; o1 bigint; e text; r jsonb; m text; c1 text := repeat('1', 40); c2 text := repeat('2', 40);
+declare n integer; i integer; tk uuid; tk2 uuid; tk3 uuid; tk4 uuid; tk5 uuid; tk6 uuid; r1 bigint; r2 bigint; o1 bigint; e text; r jsonb; m text; c1 text := repeat('1', 40); c2 text := repeat('2', 40);
 begin
   tk := t.task('playtest', 'claude'); tk2 := t.task('playtest', 'claude');
   perform t.who('claude');
@@ -116,7 +116,7 @@ begin
   e := t.err(format($q$ select public.studio_playtest_record_fix_pr(%L, 2, 'https://github.com/spitz-math/spitz-math.github.io/pull/9', null, 'claude') $q$, tk6));
   perform t.check(e like '%round 1''s draft PR first%', 'round 2 cannot record a PR before round 1 has one', e);
 
-  -- 4. Limits on runs: 3 retests per playtest, 3 playtests started a day
+  -- 4. Limits on runs: 3 retests per playtest, 6 playtests started a day
   perform t.who('claude');
   perform t.start(tk, 'retest', repeat('4', 40)); perform t.start(tk, 'retest', repeat('5', 40));
   e := t.err(format($q$ select t.start(%L, 'retest', %L) $q$, tk, repeat('6', 40)));
@@ -125,10 +125,15 @@ begin
   insert into public.studio_playtest_runs (task_id, user_id, game, kind, commit_sha, build_path, build_sha256, config, runner_sha, profile_version, created_by, started_at, heartbeat_at)
   values (tk5, '00000000-0000-0000-0000-00000000000a', 'burger_blaster', 'baseline', repeat('e', 40), 'games/burger_blaster.html', repeat('c', 64), t.cfg(), repeat('a', 40), 'v1', 'claude', now() - interval '2 days', now() - interval '2 days');
   perform t.start(tk5, 'retest', repeat('f', 40));
-  tk3 := t.task('playtest', 'claude'); tk4 := t.task('playtest', 'claude');
+  tk3 := t.task('playtest', 'claude');
   perform t.start(tk3, 'baseline', repeat('7', 40));
+  -- fill today's remaining slots (6 a day since 20261214220000), then one more is refused
+  n := (select count(*) from (select task_id from public.studio_playtest_runs group by task_id
+          having min(started_at) >= date_trunc('day', now() at time zone 'America/Chicago') at time zone 'America/Chicago') x);
+  for i in n + 1 .. 6 loop perform t.start(t.task('playtest', 'claude'), 'baseline', lpad(to_hex(4096 + i), 40, 'b')); end loop;
+  tk4 := t.task('playtest', 'claude');
   e := t.err(format($q$ select t.start(%L, 'baseline', %L) $q$, tk4, repeat('8', 40)));
-  perform t.check(e like '%Three playtests were started today%', 'a 4th playtest in one day is refused (a retest of an older playtest used no slot)', e);
+  perform t.check(e like '%Six playtests were started today%', 'a 7th playtest in one day is refused (a retest of an older playtest used no slot)', e);
   e := t.err(format($q$ select t.start(%L, 'retest', %L) $q$, tk3, repeat('9', 40)));
   perform t.check(e = 'none', 'a playtest already started today can still retest', e);
 
