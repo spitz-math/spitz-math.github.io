@@ -1005,6 +1005,13 @@ var ART={ src:'art/hero_bobble.webp', k:1.95/329,
   /* poses where the fingertips wrap over the ball's edge: the painted pixels in a ring from grip x ball radius out to the rim of the ball
      are drawn again IN FRONT of the ball (a hand mask), so the middle of the ball always shows (about 70-80% visible) */
   grip:0.72, gripPoses:[8,9,12,13,15] };
+/* Bud (your teammate): his own 12-pose bobblehead sheet, same cells as the hero's first 12 (Sprite Drop d988c468, task c8779ef3, approved).
+   He has no extra shot, dunk or dribble poses yet, so map sends those to his nearest pose (shot 8, dunk 9) and he dribbles in pose 7. */
+var BUD_ART={ src:'art/bud_bobble.webp', k:ART.k, grip:ART.grip, gripPoses:[8,9], palm:{}, map:{ 12:8, 13:8, 14:8, 15:9, 16:9 },
+  fr:[[0,0,260,344,0.489,0],[262,0,253,343,0.555,0],[517,0,260,344,0.52,0],[779,0,244,311,0.531,38],[1025,0,250,335,0.553,0],[1277,0,276,335,0.532,0],[0,346,255,301,0.535,32],[257,346,307,332,0.543,0],[566,346,235,328,0.543,0],[803,346,286,324,0.483,0],[1091,346,238,344,0.507,0],[1331,346,336,292,0.485,0]],
+  ball:{ 0:[0.70,0.62], 7:[0.47,0.88], 8:[0.80,0.02], 9:[0.86,0.06] } };
+while(BUD_ART.fr.length<ART.fr.length){ var bi=BUD_ART.fr.length; BUD_ART.fr.push(BUD_ART.fr[BUD_ART.map[bi]!=null?BUD_ART.map[bi]:7]); }
+var CHARS={ hero:ART, bud:BUD_ART };
 var BALL_ART={ src:'art/ball_v3.webp' };   /* painted ball, Sprite Drop d94c9e29 (task 0bbe883b, approved) */
 var STREET_ART={ src:'art/street_v3.webp', w:44, sign:0.264, signY:2.64, tint:'#b3afd2' };   /* tint: dims and cools the block so it sits back behind the play (Kody: too busy) */   /* painted block across the road, Sprite Drop ca6e41ec (task 050fd54b, approved; v1 5f81ca77 repeated too much): one long panorama shown once, w metres wide,
    sunk so its sign row (sign = fraction from the bottom) sits signY m up, above the fence; sky cut out so the game sky shows; tint dims it */
@@ -1015,34 +1022,36 @@ var POSE={ ready:0, run:1, reach:2, drib:7, shoot:8, dunk:9, block:10, down:11, 
 /* the pictures face the camera, which looks down about 20 degrees: "up the picture" is up and a little away from the camera */
 var CAM_UP={ y:Math.cos(CAM_PITCH), z:-Math.sin(CAM_PITCH) };
 /* one hand-mask picture per gripping pose (sprite pixels in the ball's outer ring), for one team colour and one body size */
-function gripSet(c,scale){ var T3=GX.T, out={}, k=ART.k*(TT.artSize*LK.art)*(scale||1), rp=ballVisR()/k;
-  ART.gripPoses.forEach(function(p){ var f=ART.fr[p], b=ART.ball[p], cv=document.createElement('canvas'); cv.width=f[2]; cv.height=f[3]; var x=cv.getContext('2d');
+function gripSet(c,scale,A){ A=A||ART; var T3=GX.T, out={}, k=A.k*(TT.artSize*LK.art)*(scale||1), rp=ballVisR()/k;
+  A.gripPoses.forEach(function(p){ var f=A.fr[p], b=A.ball[p], cv=document.createElement('canvas'); cv.width=f[2]; cv.height=f[3]; var x=cv.getContext('2d');
     x.drawImage(c,f[0],f[1],f[2],f[3],0,0,f[2],f[3]); var d=x.getImageData(0,0,f[2],f[3]), a=d.data, cx=b[0]*f[2], cy=b[1]*f[3];
-    for(var yy=0;yy<f[3];yy++) for(var xx=0;xx<f[2];xx++){ var r=Math.hypot(xx+0.5-cx,yy+0.5-cy); if(r<ART.grip*rp||r>rp*1.03) a[(yy*f[2]+xx)*4+3]=0; }
+    for(var yy=0;yy<f[3];yy++) for(var xx=0;xx<f[2];xx++){ var r=Math.hypot(xx+0.5-cx,yy+0.5-cy); if(r<A.grip*rp||r>rp*1.03) a[(yy*f[2]+xx)*4+3]=0; }
     x.putImageData(d,0,0); var tx=new T3.CanvasTexture(cv); tx.colorSpace=T3.SRGBColorSpace; out[p]=new T3.MeshBasicMaterial({ map:tx, alphaTest:0.5, side:T3.DoubleSide }); });
   return out; }
 /* the ball centre in a pose, in metres from the player's feet (x along where he faces); the shot leaves from the jump-shot spot */
 function artScale(i){ var g=GX&&GX.ballers&&GX.ballers[i]; return (g&&g.userData.scale)||1; }
-function poseBall(i,pose){ var fr=ART.fr[pose], p=ART.ball[pose], k=ART.k*(TT.artSize*LK.art)*artScale(i), up=fr[5]*k+(1-p[1])*fr[3]*k; return { x:(p[0]-fr[4])*fr[2]*k, y:up*CAM_UP.y, z:up*CAM_UP.z, up:up }; }
+function artOf(i){ var g=GX&&GX.ballers&&GX.ballers[i]; return (g&&g.userData.ch)||ART; }
+function poseBall(i,pose){ var A=artOf(i); if(A.map&&A.map[pose]!=null) pose=A.map[pose]; var fr=A.fr[pose], p=A.ball[pose]||ART.ball[pose], k=A.k*(TT.artSize*LK.art)*artScale(i), up=fr[5]*k+(1-p[1])*fr[3]*k; return { x:(p[0]-fr[4])*fr[2]*k, y:up*CAM_UP.y, z:up*CAM_UP.z, up:up }; }
 function ballVisR(){ return C.ballR*TT.ballLook*LK.ball; }
 function loadArt(){ if(GX.artLoading) return; GX.artLoading=true; var im=new Image();
-  im.onload=function(){ GX.art={ img:im, sets:{} }; GX.who=''; }; im.onerror=function(){ console.warn('players fall back to code shapes'); }; im.src=ART.src; }
+  im.onload=function(){ ART.im=im; GX.art={ img:im, sets:{} }; GX.who=''; };
+  var ib=new Image(); ib.onload=function(){ BUD_ART.im=ib; GX.who=''; }; ib.src=BUD_ART.src; im.onerror=function(){ console.warn('players fall back to code shapes'); }; im.src=ART.src; }
 /* one recoloured copy of the sheet per team: green -> jersey, magenta -> trim, the rest (skin, hair, shoes) stays */
-function artSet(main,trim){ var A=GX.art, key=main+trim; if(A.sets[key]) return A.sets[key]; var T3=GX.T, img=A.img, c=document.createElement('canvas'); c.width=img.width; c.height=img.height;
+function artSet(main,trim,CH){ CH=CH||ART; var A=GX.art, key=CH.src+main+trim; if(A.sets[key]) return A.sets[key]; var T3=GX.T, img=CH.im||A.img, c=document.createElement('canvas'); c.width=img.width; c.height=img.height;
   var x=c.getContext('2d'); x.drawImage(img,0,0); var d=x.getImageData(0,0,c.width,c.height), a=d.data, M=new T3.Color(main), R=new T3.Color(trim);
   for(var i=0;i<a.length;i+=4){ if(a[i+3]<8) continue; var r=a[i], g=a[i+1], b=a[i+2];
     if(g>r+50&&g>b+50){ var l=Math.min(1.15,g/217); a[i]=Math.min(255,M.r*255*l); a[i+1]=Math.min(255,M.g*255*l); a[i+2]=Math.min(255,M.b*255*l); }
     else if(r>g+60&&b>g+60){ var m=Math.min(1.1,r/241); a[i]=Math.min(255,R.r*255*m); a[i+1]=Math.min(255,R.g*255*m); a[i+2]=Math.min(255,R.b*255*m); } }
   x.putImageData(d,0,0); var base=new T3.CanvasTexture(c); base.colorSpace=T3.SRGBColorSpace; base.anisotropy=4;
-  var W=c.width, H=c.height, set=ART.fr.map(function(f){ var t=base.clone(); t.repeat.set(f[2]/W,f[3]/H); t.offset.set(f[0]/W,1-(f[1]+f[3])/H); t.needsUpdate=true;
+  var W=c.width, H=c.height, set=CH.fr.map(function(f){ var t=base.clone(); t.repeat.set(f[2]/W,f[3]/H); t.offset.set(f[0]/W,1-(f[1]+f[3])/H); t.needsUpdate=true;
     return new T3.MeshBasicMaterial({ map:t, alphaTest:0.5, side:T3.DoubleSide }); });
   set.canvas=c; set.grips={}; A.sets[key]=set; return set; }
-function artBaller(g,jersey,trim,scale){ var T3=GX.T; if(!GX.planeGeo){ GX.planeGeo=new T3.PlaneGeometry(1,1); GX.planeGeo.translate(0,0.5,0);
+function artBaller(g,jersey,trim,scale,ch){ var CH=(ch&&CHARS[ch]&&CHARS[ch].im)?CHARS[ch]:ART; var T3=GX.T; if(!GX.planeGeo){ GX.planeGeo=new T3.PlaneGeometry(1,1); GX.planeGeo.translate(0,0.5,0);
     GX.blobGeo=new T3.CircleGeometry(0.5,20); GX.blobMat=new T3.MeshBasicMaterial({ color:'#000', transparent:true, opacity:0.32, depthWrite:false }); }
-  var set=artSet(jersey,trim), m=new T3.Mesh(GX.planeGeo,set[0]); m.renderOrder=1; GX.scene.add(m);
-  var gk=String(scale||1), grips=set.grips[gk]||(set.grips[gk]=gripSet(set.canvas,scale)), ov=new T3.Mesh(GX.planeGeo,grips[8]); ov.renderOrder=3; ov.visible=false; GX.scene.add(ov);
+  var set=artSet(jersey,trim,CH), m=new T3.Mesh(GX.planeGeo,set[0]); m.renderOrder=1; GX.scene.add(m);
+  var gk=String(scale||1), grips=set.grips[gk]||(set.grips[gk]=gripSet(set.canvas,scale,CH)), ov=new T3.Mesh(GX.planeGeo,grips[8]); ov.renderOrder=3; ov.visible=false; GX.scene.add(ov);
   var blob=new T3.Mesh(GX.blobGeo,GX.blobMat); blob.rotation.x=-Math.PI/2; blob.position.y=0.015; blob.scale.set(1,0.55,1); g.add(blob);
-  Object.assign(g.userData,{ art:true, spr:m, set:set, ov:ov, grips:grips, blob:blob, dir:1, pose:-1, run:0, scale:scale||1 }); }
+  Object.assign(g.userData,{ art:true, spr:m, set:set, ov:ov, grips:grips, blob:blob, ch:CH, dir:1, pose:-1, run:0, scale:scale||1 }); }
 /* pick the painted pose from what the body is doing; the run plays its 6 frames in order, faster when he runs faster */
 function artPose(g,d,s,dt,hold,dk,now){ var u=g.userData, o=PL.B[s], sp=Math.hypot(d.vx||0,d.vz||0), air=d.j>0.05, f=Math.sin(GX.facing[s]), fl=PL.ball.f;
   /* face where he is running (sideways speed), else where the body faces; flip only after it holds for 0.2 s so he never twitches.
@@ -1060,11 +1069,13 @@ function artPose(g,d,s,dt,hold,dk,now){ var u=g.userData, o=PL.B[s], sp=Math.hyp
   else if(s===hold&&(air||d.a===3)){ var tj=o.shooting&&o.j>0?(PL.t-o.jumpAt)/PEAK:1; pose=tj<0.18?POSE.gather:tj<0.42?POSE.load:POSE.shoot; }
   else if(air&&u.relT&&now-u.relT<700) pose=POSE.follow;
   else if(air||d.a===3) pose=POSE.block; else if(d.a===2) pose=POSE.reach;
-  else if(sp>0.8&&s===hold){ u.drun=((u.drun||0)+dt*(5+sp*1.1)*TT.artRun*0.8)%3; pose=POSE.rdA+Math.floor(u.drun); u.dph=u.drun/3; }   /* running dribble A (hip) -> B (push) -> C (rising) */
+  else if(sp>0.8&&s===hold&&!u.ch.map){ u.drun=((u.drun||0)+dt*(5+sp*1.1)*TT.artRun*0.8)%3; pose=POSE.rdA+Math.floor(u.drun); u.dph=u.drun/3; }   /* running dribble A (hip) -> B (push) -> C (rising) */
   else if(sp>0.8){ u.run=(u.run+dt*(5+sp*1.1)*TT.artRun)%6; pose=POSE.run+Math.floor(u.run); }
+  else if(s===hold&&u.ch.map) pose=POSE.drib;
   else if(s===hold){ var tt=(now/1000)*8.5+s, ph=(tt%Math.PI)/Math.PI; u.dph=ph; pose=ph<0.3?POSE.dribLo:POSE.dribHi; }   /* standing: push down as the ball leaves, hand back up for the catch */
   else pose=POSE.ready;
-  var fr=ART.fr[pose], k=ART.k*(TT.artSize*LK.art)*u.scale, m=u.spr, prevPose=u.pose; if(pose!==u.pose){ m.material=u.set[pose]; u.pose=pose; }
+  var A=u.ch||ART; if(A.map&&A.map[pose]!=null) pose=A.map[pose];   /* a player with fewer painted poses uses his nearest one */
+  var fr=A.fr[pose], k=A.k*(TT.artSize*LK.art)*u.scale, m=u.spr, prevPose=u.pose; if(pose!==u.pose){ m.material=u.set[pose]; u.pose=pose; }
   if(!GX.camR){ GX.camR=new GX.T.Vector3(); GX.camU=new GX.T.Vector3(); GX.camF=new GX.T.Vector3(); }
   GX.camR.set(1,0,0).applyQuaternion(GX.camera.quaternion); GX.camU.set(0,1,0).applyQuaternion(GX.camera.quaternion); GX.camF.set(0,0,-1).applyQuaternion(GX.camera.quaternion);
   /* small squash and stretch, short and never more than about 10%: push-off, landing, the slam */
@@ -1077,7 +1088,7 @@ function artPose(g,d,s,dt,hold,dk,now){ var u=g.userData, o=PL.B[s], sp=Math.hyp
   function pic(px,py,fx,fy,fz,ff,ww,hh){ ff=ff||fr; ww=ww||w; hh=hh||h; var a=(px-ff[4])*ww, b=ff[5]*k+(1-py)*hh; return { x:fx+a*R.x+b*U.x, y:fy+a*R.y+b*U.y, z:fz+a*R.z+b*U.z }; }
   var bx=d.x, bj=d.j, bz=d.z+0.05;
   if(dk){ /* the dunk: the body hangs from the ball's path at the reach-pose hand, the same anchor all the way, so it never jumps */
-    var bp=flightPos(fl,Math.min(PL.t-fl.t0,fl.T)), F9=ART.fr[POSE.dunk], q=ART.ball[POSE.dunk], at0=pic(q[0],q[1],0,0,0,F9,F9[2]*k*u.dir,F9[3]*k);
+    var bp=flightPos(fl,Math.min(PL.t-fl.t0,fl.T)), F9=A.fr[POSE.dunk], q=A.ball[POSE.dunk], at0=pic(q[0],q[1],0,0,0,F9,F9[2]*k*u.dir,F9[3]*k);
     bx=bp.x-at0.x; bj=Math.max(0,bp.y-at0.y); bz=bp.z-at0.z; u.dunkVis={ x:bx, j:bj, z:bz }; u.slamT=now; u.visOff=null; }
   else if(u.dunkVis){ /* the release: hang on the rim a moment, then drop to the real body over about 0.3 s (landing) */
     u.visOff={ x:u.dunkVis.x-d.x, j:u.dunkVis.j-d.j, z:u.dunkVis.z-(d.z+0.05), t:now }; u.dunkVis=null; }
@@ -1093,16 +1104,16 @@ function artPose(g,d,s,dt,hold,dk,now){ var u=g.userData, o=PL.B[s], sp=Math.hyp
      the ball travels from the old spot to the new one over 0.08 s with the hand instead of jumping. */
   u.ballPt=null; u.handPt=null; u.ov.visible=false;
   if(s===hold||dk){
-    var BR=ballVisR(), P, q2=ART.ball[pose];
+    var BR=ballVisR(), P, q2=A.ball[pose];
     if(q2&&pose!==POSE.drib&&pose!==POSE.ready){ P=pic(q2[0],q2[1],bx,bj,bz);
       if(lean){ var c0=m.position, dx0=P.x-c0.x, dy0=P.y-c0.y, cl=Math.cos(lean), sl=Math.sin(lean); P={ x:c0.x+dx0*cl-dy0*sl, y:c0.y+dx0*sl+dy0*cl, z:P.z }; } }
-    else if(ART.palm[pose]){ /* dribble: the ball leaves the palm, hits the floor half way through the beat and comes back up to the palm */
-      var pa=ART.palm[pose], tp=pic(pa[0],pa[1],bx,bj,bz), bb=Math.sin(Math.PI*(u.dph||0)), py=BR+(Math.max(BR,tp.y-BR*0.9)-BR)*(1-bb), dr=(tp.y-py)*Math.tan(CAM_PITCH)+0.1, Fh=GX.camF, fl=Math.hypot(Fh.x,Fh.z)||1;
+    else if(A.palm[pose]){ /* dribble: the ball leaves the palm, hits the floor half way through the beat and comes back up to the palm */
+      var pa=A.palm[pose], tp=pic(pa[0],pa[1],bx,bj,bz), bb=Math.sin(Math.PI*(u.dph||0)), py=BR+(Math.max(BR,tp.y-BR*0.9)-BR)*(1-bb), dr=(tp.y-py)*Math.tan(CAM_PITCH)+0.1, Fh=GX.camF, fl=Math.hypot(Fh.x,Fh.z)||1;
       /* the picture leans back with the camera, so a ball dropping straight down would slip behind his legs: bring it toward the camera as it drops */
       P={ x:tp.x-Fh.x/fl*dr, y:py, z:tp.z-Fh.z/fl*dr }; }
-    else if(pose===POSE.drib){ var tp=pic(ART.ball[7][0],ART.ball[7][1],bx,bj,bz), bb=Math.abs(Math.sin((now/1000)*8.5+s)); P={ x:tp.x, y:BR+(Math.max(BR,tp.y-BR*0.55)-BR)*(1-bb), z:tp.z }; }
-    else { var bb2=Math.abs(Math.sin((now/1000)*8.5+s)), sc=k/ART.k; P={ x:bx+u.dir*0.42*sc, y:BR+(0.85*sc-BR)*(1-bb2), z:bz }; }
-    if(prevPose!==pose&&u.lastBall&&q2&&ART.ball[prevPose]) u.tw={ x:u.lastBall.x, y:u.lastBall.y, z:u.lastBall.z, t:now };
+    else if(pose===POSE.drib){ var tp=pic(A.ball[7][0],A.ball[7][1],bx,bj,bz), bb=Math.abs(Math.sin((now/1000)*8.5+s)); P={ x:tp.x, y:BR+(Math.max(BR,tp.y-BR*0.55)-BR)*(1-bb), z:tp.z }; }
+    else { var bb2=Math.abs(Math.sin((now/1000)*8.5+s)), sc=k/A.k; P={ x:bx+u.dir*0.42*sc, y:BR+(0.85*sc-BR)*(1-bb2), z:bz }; }
+    if(prevPose!==pose&&u.lastBall&&q2&&A.ball[prevPose]) u.tw={ x:u.lastBall.x, y:u.lastBall.y, z:u.lastBall.z, t:now };
     if(u.tw){ var tw=(now-u.tw.t)/80; if(tw>=1||!q2) u.tw=null; else { var e2=tw*tw*(3-2*tw); P={ x:lerp(u.tw.x,P.x,e2), y:lerp(u.tw.y,P.y,e2), z:lerp(u.tw.z,P.z,e2) }; } }
     u.lastBall=P; u.handPt={ x:P.x, y:P.y, z:P.z }; var F=GX.camF; u.ballPt={ x:P.x-F.x*0.16, y:P.y-F.y*0.16, z:P.z-F.z*0.16 };
     /* the hand mask: the same picture drawn again just in front of the ball, only its fingertip ring */
@@ -1134,7 +1145,7 @@ function styleCourt(){ if(!GX||!S) return; var r=RV(), key=r.court+'|'+r.id+'|'+
   GX.who=''; }
 function matOf(color){ return GX.mats[color]||(GX.mats[color]=new GX.T.MeshStandardMaterial({ color:color, roughness:0.65 })); }
 /* the ballers: big heads, team jerseys, a headband, shoes and a ring (gold for you) */
-function makeBaller(jersey,dark,own,skin,label,mine,scale,trim){ var T3=GX.T, g=new T3.Group(), rig=new T3.Group(); g.add(rig);
+function makeBaller(jersey,dark,own,skin,label,mine,scale,trim,ch){ var T3=GX.T, g=new T3.Group(), rig=new T3.Group(); g.add(rig);
   var jm=matOf(jersey), sm=matOf(dark), om=matOf(own), km=matOf(skin);
   var torso=new T3.Mesh(new T3.CapsuleGeometry(0.3,0.42,4,10),jm); torso.position.y=1.32; torso.scale.z=0.72;
   var hips=new T3.Mesh(new T3.BoxGeometry(0.58,0.3,0.36),sm); hips.position.y=0.96;
@@ -1149,10 +1160,10 @@ function makeBaller(jersey,dark,own,skin,label,mine,scale,trim){ var T3=GX.T, g=
   var sp=null; if(label){ var c=document.createElement('canvas'); c.width=256; c.height=64; var x=c.getContext('2d'); x.font='400 38px Righteous, Inter, sans-serif'; x.textAlign='center'; x.lineWidth=8; x.strokeStyle='rgba(0,0,0,.75)'; x.strokeText(label,128,46); x.fillStyle=mine?'#FFC23D':'#fff'; x.fillText(label,128,46);
     var tt=new T3.CanvasTexture(c); tt.colorSpace=T3.SRGBColorSpace; var sp=new T3.Sprite(new T3.SpriteMaterial({ map:tt, depthTest:false, transparent:true })); sp.renderOrder=5; sp.position.y=2.85; sp.scale.set(1.5,0.375,1); g.add(sp); }
   g.scale.setScalar(scale||1); g.userData={ rig:rig, legs:legs, arms:arms, ring:ring, lab:sp, run:0, fall:0, roll:0 }; GX.scene.add(g);
-  if(GX.art){ rig.visible=false; artBaller(g,jersey,trim||'#ffffff',scale); } return g; }
+  if(GX.art){ rig.visible=false; artBaller(g,jersey,trim||'#ffffff',scale,ch); } return g; }
 function buildBallers(){ var r=RV(), key=r.id+'|'+((S&&S.jersey)||0)+(GX.rig?'|gl':''); if(GX.who===key) return; GX.who=key;
   GX.ballers.forEach(function(g){ GX.scene.remove(g); if(g.userData.spr) GX.scene.remove(g.userData.spr); if(g.userData.ov) GX.scene.remove(g.userData.ov); });
-  GX.ballers=[ makeBaller(myCol(),myDark(),'#FFC23D','#f1c9a5','YOU',true,1,'#ffffff'), makeBaller(myCol(),myDark(),'#ffffff','#8d5a3b',LK.labels?'':'BUD',false,1,'#ffffff'),
+  GX.ballers=[ makeBaller(myCol(),myDark(),'#FFC23D','#f1c9a5','YOU',true,1,'#ffffff'), makeBaller(myCol(),myDark(),'#ffffff','#8d5a3b',LK.labels?'':'BUD',false,1,'#ffffff','bud'),
     makeBaller(r.col,r.dark,'#111111','#c68a5a',LK.labels?'':r.short,false,r.tall,r.dark), makeBaller(r.col,r.dark,'#ffffff','#e8b48a','',false,r.tall>1?1.05:1,r.dark) ]; }
 function emit(x,y,z,color,n,speed,up,g,life,size){ if(REDUCE) n=Math.ceil(n/3); for(var k=0;k<n;k++){ var p=GX.parts[GX.nextPart], i=GX.nextPart; GX.nextPart=(GX.nextPart+1)%GX.parts.length;
     var a=Math.random()*Math.PI*2, s=speed*(0.3+Math.random()); p.life=(life||1)*(0.6+Math.random()*0.6); p.max=p.life; p.x=x; p.y=y; p.z=z; p.vx=Math.cos(a)*s; p.vy=(up==null?2:up)*(0.4+Math.random()); p.vz=Math.sin(a)*s; p.g=g==null?9:g; p.s=size||1;
