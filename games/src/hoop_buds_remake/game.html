@@ -62,6 +62,12 @@ button:focus-visible,a:focus-visible{ outline:4px solid var(--rk-accent); outlin
 #hb-vs img{ display:block; height:100%; filter:drop-shadow(0 10px 0 rgba(10,7,18,.6)); } #hb-vs .vs-r img{ transform:scaleX(-1); }
 #hb-vs b{ position:absolute; bottom:84px; left:50%; transform:translateX(-50%) rotate(-3deg); padding:4px 20px; border:4px solid #0A0712; border-radius:10px; font:400 40px/1.1 Righteous,sans-serif; color:#fff; -webkit-text-stroke:2px #0A0712; box-shadow:0 5px 0 #0A0712; white-space:nowrap; }
 #hb-vs .lost img{ filter:grayscale(1) brightness(.6) drop-shadow(0 10px 0 rgba(10,7,18,.6)); } #hb-vs .lost b{ background:#4a4458!important; }
+#hb-ladder{ display:flex; justify-content:center; gap:28px; margin:8px 0 0; }
+#hb-ladder>div{ position:relative; display:flex; flex-direction:column; align-items:center; }
+#hb-ladder img{ height:120px; transform:scaleX(-1); filter:drop-shadow(0 5px 0 rgba(10,7,18,.6)); }
+#hb-ladder b{ position:relative; z-index:1; display:block; white-space:nowrap; line-height:1.1!important; font-size:24px!important; margin-top:-18px; padding:2px 12px; border:3px solid #0A0712; border-radius:8px; background:#7CE04A; color:#0A0712; font:400 24px/1.1 Righteous,"Spitz Digits",sans-serif; }
+#hb-ladder span{ margin-top:4px; font:800 20px Inter,sans-serif; color:#C9BBE0; letter-spacing:.04em; }
+#hb-ladder .lost img{ filter:grayscale(1) brightness(.6) drop-shadow(0 5px 0 rgba(10,7,18,.6)); } #hb-ladder .lost b{ background:#FF7A7A; }
 #hb-hint{ bottom:64px; left:0; right:0; text-align:center; font:700 24px Inter,sans-serif; color:#FFF6EE; transition:opacity 1s; }
 #hb-tag{ font:400 30px Righteous,sans-serif; transform:translate(-50%,-100%); white-space:nowrap; opacity:0; transition:opacity .2s; }
 #hb-tag.on{ opacity:1; }
@@ -158,7 +164,8 @@ var TT=SpitzDev.tune('hoops3d',{
   perfectWin:{v:0.06,min:0.02,max:0.12,step:0.005,label:'Perfect release window (s)',group:'Shooting'},
   contestX:{v:0.65,min:0.3,max:1,step:0.05,label:'Covered shot (x)',group:'Shooting'},
   dunkMake:{v:0.85,min:0.5,max:1,step:0.01,label:'Dunk goes down',group:'Shooting'},
-  dunkCont:{v:0.55,min:0.3,max:1,step:0.02,label:'Covered dunk (x)',group:'Shooting'},
+  dunkTurbo:{v:50,min:0,max:100,step:5,label:'Turbo needed for a long dunk (uses 70% of it)',group:'Shooting'},
+  dunkCont:{v:0.35,min:0.3,max:1,step:0.02,label:'Covered dunk (x)',group:'Shooting'},
   rim:{v:0.72,min:0.3,max:0.95,step:0.01,label:'Rim bounce',group:'Rebounds'},
   board:{v:0.8,min:0.3,max:0.95,step:0.01,label:'Backboard bounce',group:'Rebounds'},
   wild:{v:1,min:0,max:2.5,step:0.1,label:'Wild rebounds (x)',group:'Rebounds'},
@@ -303,7 +310,7 @@ RK=SpitzRemake.make({ pre:'hb', S:function(){ return S; }, save:save, next:nextQ
 var CONTROLS='ARROWS/WASD=Run | Space=Jump + shoot (let go at the top) | X=Pass, steal | Shift=Turbo (with X on defense: shove)';
 
 var title=RK.title({ name:NAME, tagline:TAGLINE, controls:CONTROLS, onStart:function(name){ S=fresh(name); S.started=true; save(); play(true); openHuddle('pre'); } });
-(function(){ var st=$('hb-start'); if(st) st.style.background='linear-gradient(90deg,rgba(10,7,18,0) 18%,rgba(10,7,18,.62) 33%,rgba(10,7,18,.62) 67%,rgba(10,7,18,0) 82%),linear-gradient(rgba(10,7,18,.15),rgba(10,7,18,.45)),url('+TITLE_ART.src+') center/cover no-repeat #0A0712'; })();
+
 $('sz-mus').addEventListener('click',function(){ KIT.musicToggle(); }); KIT.musBtn();
 /* jersey picker (cosmetic; remembered) */
 (function(){ var box=document.querySelector('#hb-start .rk-box'), go=$('hb-go'); if(!box||!go) return; var row=document.createElement('div'); row.className='hb-jersey';
@@ -330,6 +337,7 @@ var pick=RK.pick({ title:'Pick a move', options:function(){ return (S.offer||[])
   done:function(){ S.offer=[]; afterHuddle(); } });
 
 var end=RK.end({ name:NAME, onAgain:function(){ S=fresh(S.name); save(); toTitle(); } });
+(function(){ ['hb-start','hb-end'].forEach(function(id){ var st=$(id); if(st) st.style.background='linear-gradient(90deg,rgba(10,7,18,0) 18%,rgba(10,7,18,.62) 33%,rgba(10,7,18,.62) 67%,rgba(10,7,18,0) 82%),linear-gradient(rgba(10,7,18,.15),rgba(10,7,18,.45)),url('+TITLE_ART.src+') center/cover no-repeat #0A0712'; }); })();
 RK.ask({ when:function(){ return S&&S.started&&!S.over; }, onYes:function(){ S=fresh(S.name); save(); toTitle(); } });
 RK.pause({ when:function(){ return S&&S.started&&!S.over; }, controls:CONTROLS, stats:function(){ return [['Points',S.score],['Game',(S.game+1)+' of 4'],['Buckets',S.makes]]; }, onPause:function(){ keys={}; } });
 RK.idle({ after:6, text:'Run with the arrows! Hold Space to shoot', when:function(){ return S&&S.started&&!S.over&&live(); } });
@@ -358,7 +366,13 @@ function endRun(){ if(S.over) return; S.over=true; S.card=null; S.pick=null; S.p
   var wins=S.res.filter(function(x){ return x.w; }).length, was=RK.best.keep(S.score);
   end.show({ score:S.score, headline:S.crown?'King of the Court! You beat all '+wins+'.':'You beat '+wins+' of 4 Rival teams.', goal:RK.goal({ score:S.score, was:was, streak:S.best }),
     stats:[ ['Record',wins+'-'+(4-wins)], ['Correct',S.correct+' / '+S.answered], ['Buckets',S.makes] ], topics:S.topics, code:'' });   /* at go-live: pass gameId to RK.end and drop this */
+  ladderRow();
   if(S.crown&&!MANUAL()) KIT.confetti(960,300,140,3); }
+/* end screen: the four Rivals you played, in order, each with the score; the ones you beat in colour, the ones who beat you grey */
+function ladderRow(){ var nm=$('hb-endname'); if(!nm) return; var old=$('hb-ladder'); if(old) old.remove(); var row=document.createElement('div'); row.id='hb-ladder';
+  row.innerHTML=RIVALS.map(function(r,i){ var x=S.res[i], src=portrait(r.id,r.col,r.dark); if(!src) return '';
+    return '<div class="'+(x?(x.w?'won':'lost'):'none')+'"><img alt="" src="'+src+'"><b>'+(x?(x.w?'W ':'L ')+x.b+'-'+x.r:'-')+'</b><span>'+r.short+'</span></div>'; }).join('');
+  nm.parentNode.insertBefore(row,nm.nextSibling); }
 
 /* ======================= POINTS (run score: your own plays only, so standing still scores nothing) ======================= */
 function addPts(n,at,kind){ if(!S||S.over||!(n>0)) return 0; n=Math.round(n*(crunch()?2:1)); S.score+=n; if(!MANUAL()) popAt(at,'+'+n,kind||'good'); return n; }
@@ -489,9 +503,9 @@ function blocked(by,shooter,x,y,z){ var b=PL.ball, team=PL.B[shooter].team; b.at
   say(pickOne(CALLS.block),by===0?'You swat it! +150':by===1?'Your Bud blocks it':PL.B[by].team===1?RV().short+' blocks you':'',by<2?'#7CE04A':'#FF7A7A',1.2); sfx('crash'); }
 function launchDunk(i){ var o=PL.B[i], team=o.team, d=rimDist(o.x,o.z,team), T=lerp(C.dunkS[0],C.dunkS[1],clamp((d-1)/(C.dunkRangeTurbo-1),0,1)), rim=rimXOf(team);
   var contested=opp(team).some(function(p){ return !(p.rag>0)&&(Math.hypot(p.x-o.x,p.z-o.z)<1.3||Math.hypot(p.x-rim,p.z)<1.6); });
-  var made=rnd()<TT.dunkMake*(contested?TT.dunkCont:1)*(i>=2?adj():1);
+  var made=rnd()<TT.dunkMake*(contested?TT.dunkCont:1)*(i>=2?adj():1)*(i===0&&S.cold>0?0.8:1);
   PL.ball.f={ k:'dunk', by:i, team:team, made:made?1:0, pts:2, t0:PL.t, T:T, x0:o.x, z0:o.z }; PL.ball.st='flight'; PL.ball.own=-1; PL.ball.at=1; PL.ball.last=i;
-  if(i===0) S.shots++; sfx('jump'); }
+  if(i===0){ S.shots++; if(S.cold>0) S.cold--; } sfx('jump'); }
 function dunkRange(i,turbo){ var r=turbo?C.dunkRangeTurbo:C.dunkRange; return i===0?r+1.4*mv('oop'):r; }
 function passBall(from,to){ var a=PL.B[from], team=a.team, t0=PL.B[to], dx=t0.x-a.x, dz=t0.z-a.z;
   for(var k=0;k<4;k++){ var o=PL.B[k]; if(o.team===team||o.rag>0) continue;
@@ -529,7 +543,7 @@ function scored(team,pts,by,kind,f){ var t=PL.t, buzz=!S.ot&&S.clock<=0, o=PL.B[
   text=pickOne(CALLS[kind==='dunk'?'dunk':kind==='tip'?'tip':pts>=3?'three':'two']);
   if(team===0){ var at={ x:rimXOf(0)-0.7, y:C.rimY+0.9, z:0 };
     if(by===0){ S.makes++; if(pts>=3) S.threes++; if(kind==='dunk') S.dunks++;
-      var base=kind==='dunk'?250:kind==='tip'?200:pts===4?600:pts===3?400:200, bonus=(f&&f.q>=1?100:0)+(f&&f.open&&kind==='shot'?100:0)+(buzz?300:0), n=base+bonus; if(isFire(0)) n=Math.round(n*1.5);
+      var base=kind==='dunk'?200:kind==='tip'?200:pts===4?900:pts===3?600:200, bonus=(f&&f.q>=1?100:0)+(f&&f.open&&kind==='shot'?100:0)+(buzz?300:0), n=base+bonus; if(isFire(0)) n=Math.round(n*1.5);
       n=addPts(n,at,pts>=3||buzz?'gold':'good'); sub=sub||('+'+n+(f&&f.q>=1?' · perfect release':'')+(f&&f.open&&kind==='shot'?' · open look':'')); }
     else if(by===1&&PL.t<PL.assist){ S.assists++; var na=addPts(150,at,'good'); sub=sub||'Assist! +'+na; }
     else sub=sub||(by===1?'Your Bud scores':'');
@@ -579,7 +593,8 @@ function cutCheck(me,inp,turbo){ var t=PL.t, a=Math.atan2(inp.iz,inp.ix), sp=Mat
       if(rnd()<ch){ knock(def.i,-Math.cos(a)*0.4,-Math.sin(a)*0.4,1.2,1.2); S.ankles++; addPts(100,def,'good'); say(pickOne(CALLS.ankle),'He hits the floor! +100','#7CE04A',1.1); sfx('ankles'); } } }
   if(da>0.3) me.ida=a; me.idAt=t; }
 function shootDown(turbo){ var me=PL.B[0], t=PL.t; if(me.j>0||t<me.gather||me.rag>0) return;
-  if(holder()===0){ if(rimDist(me.x,me.z,0)<dunkRange(0,turbo)){ if(turbo&&!isFire(0)) me.turbo=Math.max(0,me.turbo-10); me.gather=t+0.7; launchDunk(0); return; }
+  if(holder()===0){ var dd=rimDist(me.x,me.z,0), far=dd>=dunkRange(0,false), tOk=turbo&&(isFire(0)||me.turbo>=TT.dunkTurbo);
+    if(dd<dunkRange(0,tOk)){ if(far&&!isFire(0)) me.turbo=Math.max(0,me.turbo-TT.dunkTurbo*0.7); me.gather=t+0.7; launchDunk(0); return; }
     me.shooting=true; me.vx*=0.3; me.vz*=0.3; }
   me.vj=C.jumpV; me.jumpAt=t; sfx('jump'); }
 function shootUp(){ var me=PL.B[0]; if(me.shooting&&me.j>0) myRelease(); }
@@ -1131,6 +1146,7 @@ function artPose(g,d,s,dt,hold,dk,now){ var u=g.userData, o=PL.B[s], sp=Math.hyp
   else if(s===hold&&(air||d.a===3)){ var tj=o.shooting&&o.j>0?(PL.t-o.jumpAt)/PEAK:1; pose=tj<0.18?POSE.gather:tj<0.42?POSE.load:POSE.shoot; }
   else if(air&&u.relT&&now-u.relT<700) pose=POSE.follow;
   else if(air||d.a===3) pose=POSE.block; else if(d.a===2) pose=POSE.reach;
+  else if(s===hold&&o.cutAt!=null&&PL.t-o.cutAt<0.32&&(u.ch||ART).palm[POSE.cross]){ pose=POSE.cross; u.dph=0.5+0.5*(PL.t-o.cutAt)/0.32; }   /* a hard cut: the crossover, ball snapped low across his body */
   else if(sp>0.8&&s===hold&&!u.ch.map){ u.drun=((u.drun||0)+dt*(5+sp*1.1)*TT.artRun*0.8)%3; pose=POSE.rdA+Math.floor(u.drun); u.dph=u.drun/3; }   /* running dribble A (hip) -> B (push) -> C (rising) */
   else if(sp>0.8){ u.run=(u.run+dt*(5+sp*1.1)*TT.artRun)%6; pose=POSE.run+Math.floor(u.run); }
   else if(s===hold&&u.ch.map) pose=POSE.drib;
