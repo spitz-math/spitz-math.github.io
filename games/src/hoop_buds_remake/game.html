@@ -759,11 +759,11 @@ function myCol(){ return JERSEYS[(S&&S.jersey)||0]; } function myDark(){ return 
 function initGfx(){ if(GX||!window.THREE) return; var T3=window.THREE;
   var cv=$('hb-canvas'), renderer;
   try{ renderer=new T3.WebGLRenderer({ canvas:cv, antialias:true, powerPreference:'high-performance' }); }catch(e){ $('hb-load').textContent='This computer cannot draw the 3D court.'; return; }
-  renderer.shadowMap.enabled=true; renderer.shadowMap.type=T3.PCFShadowMap;
+  renderer.shadowMap.enabled=LOOK!=='C'; renderer.shadowMap.type=T3.PCFShadowMap;   /* painted look: players carry blob shadows, so no shadow map (it halved the frame rate on weak graphics chips) */
   var scene=new T3.Scene(), camera=new T3.PerspectiveCamera(LK.fov,16/9,0.1,200);
   scene.background=new T3.Color('#0d0f1e'); scene.fog=new T3.Fog('#0d0f1e',34,80);
   var hemi=new T3.HemisphereLight('#e8eeff','#40301e',1.2); scene.add(hemi);
-  var sun=new T3.DirectionalLight('#fff4e2',1.9); sun.position.set(3,20,9); sun.castShadow=true; sun.shadow.mapSize.set(1024,512);
+  var sun=new T3.DirectionalLight('#fff4e2',1.9); sun.position.set(3,20,9); sun.castShadow=LOOK!=='C'; sun.shadow.mapSize.set(1024,512);
   Object.assign(sun.shadow.camera,{ left:-18, right:18, top:11, bottom:-11, near:1, far:50 }); scene.add(sun);
   function canvasTex(w,h,paint){ var c=document.createElement('canvas'); c.width=w; c.height=h; paint(c.getContext('2d'),w,h); var t=new T3.CanvasTexture(c); t.colorSpace=T3.SRGBColorSpace; t.anisotropy=4; return t; }
   var FLOOR_L=34, FLOOR_W=21, PX=36;
@@ -1249,7 +1249,7 @@ function artPose(g,d,s,dt,hold,dk,now){ var u=g.userData, o=PL.B[s], sp=Math.hyp
 function artHand(){ return null; }
 /* render size = the stage's size on screen (capped), and lower when the computer is slow */
 function fitGL(){ if(!GX) return; var r=$('stage').getBoundingClientRect(), sc=Math.max(0.3,r.width/1920), dpr=Math.min(window.devicePixelRatio||1,1.5);
-  var w=Math.round(Math.min(1920,1920*sc*dpr)*GX.q), h=Math.round(w*9/16); GX.renderer.setPixelRatio(1); GX.renderer.setSize(w,h,false); $('hb-canvas').style.width='1920px'; $('hb-canvas').style.height='1080px'; }
+  var w=Math.round(Math.min(1280,1920*sc*dpr)*GX.q), h=Math.round(w*9/16); GX.renderer.setPixelRatio(1); GX.renderer.setSize(w,h,false); $('hb-canvas').style.width='1920px'; $('hb-canvas').style.height='1080px'; }
 /* each Rival team plays on its own court */
 function styleCourt(){ if(!GX||!S) return;
   if(LK.courtArt&&!COURT_ART.im&&!COURT_ART.loading){ COURT_ART.loading=true; var ci=new Image(); ci.onload=function(){ COURT_ART.im=ci; GX.court=''; }; ci.src=COURT_ART.src; } var r=RV(), key=r.court+'|'+r.id+'|'+((S&&S.jersey)||0); if(GX.court===key) return; GX.court=key;
@@ -1390,8 +1390,10 @@ function tickCars(dt,now){ var cs=GX.cars; cs.next-=dt;
     if(Math.abs(c.x)>54){ GX.street.remove(c.g); return false; } return true; }); }
 /* slow computer: lower the render size, then drop the shadows */
 function speedCheck(dt){ if(!live()) { GX.frames=0; GX.slow=0; return; } GX.frames++; GX.slow+=dt;
-  if(GX.frames>=90){ var fps=GX.frames/GX.slow; GX.frames=0; GX.slow=0; GX.fps=Math.round(fps);
-    if(fps<42&&GX.q>0.55){ GX.q=Math.max(0.55,GX.q-0.15); fitGL(); if(GX.q<0.8&&GX.renderer.shadowMap.enabled){ GX.renderer.shadowMap.enabled=false; GX.sun.castShadow=false; GX.scene.traverse(function(o){ if(o.material) o.material.needsUpdate=true; }); } } } }
+  if(GX.frames>=30){ var fps=GX.frames/GX.slow; GX.frames=0; GX.slow=0; GX.fps=Math.round(fps);
+    if(GX.renderer.shadowMap.enabled&&fps<45){ GX.renderer.shadowMap.enabled=false; GX.sun.castShadow=false; GX.scene.traverse(function(o){ if(o.material) [].concat(o.material).forEach(function(m){ m.needsUpdate=true; }); }); return; }
+    if(fps<45&&GX.q>0.5){ GX.q=Math.max(0.5,GX.q-(fps<30?0.25:0.1)); fitGL(); }
+    else if(fps>58&&GX.q<1){ GX.up=(GX.up||0)+1; if(GX.up>=6){ GX.up=0; GX.q=Math.min(1,GX.q+0.1); fitGL(); } } else GX.up=0; } }
 function clockText(s){ s=Math.max(0,Math.ceil(s)); return Math.floor(s/60)+':'+('0'+(s%60)).slice(-2); }
 function drawHud(now){ var me=PL.B[0], t=PL.t;
   $('hb-s0').textContent=S.buds; $('hb-s1').textContent=S.rivals; $('hb-h0').hidden=!isFire(0);
