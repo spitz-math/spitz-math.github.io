@@ -5,6 +5,8 @@
      node tools/qa/run.js --changed origin/main         only the apps whose files changed since that ref
      node tools/qa/run.js --all                         every app in apps.json
      node tools/qa/run.js --changed origin/main --shard 2/4   only the 2nd of 4 time-balanced slices of those apps (CI runs 4 shards side by side)
+     node tools/qa/run.js burger_blaster --report json --lane full --pin   print the pin (commit, build sha256, runner, profile, config) as
+                                                         one JSON line and play nothing: Sprite Drop start_playtest_run records it first
      node tools/qa/run.js burger_blaster --report json [--expect-sha256 <hex>]
                                                         one app, plus qa-out/<app>/playtest.json: the pinned per-check report for
                                                         the spitz.dev Playtest Loop (lib/playtest.js, studio/playtest/*.md profiles)
@@ -26,6 +28,7 @@ if (expectSha !== null && (!report || typeof expectSha !== 'string' || !/^[0-9a-
   console.error('--expect-sha256 needs 64 hex characters and --report json'); process.exit(2); }
 const shard = flag('--shard'), SH = typeof shard === 'string' && shard.match(/^([1-9][0-9]?)\/([1-9][0-9]?)$/);
 if (shard !== null && (!SH || +SH[1] > +SH[2])) { console.error('--shard takes k/n with 1 <= k <= n, e.g. 2/4'); process.exit(2); }
+if (argv.includes('--pin') && (!report || expectSha !== null)) { console.error('--pin goes with --report json (and no --expect-sha256): it prints the pin and plays nothing'); process.exit(2); }
 if (report && (shard !== null || argv.includes('--plan') || argv.includes('--changed') || argv.includes('--all'))) { console.error('--report json plays one named app (no --plan, --changed or --all)'); process.exit(2); }
 
 /* Which apps a change touches: an app's own paths, or every app when a shared file changed. */
@@ -107,6 +110,14 @@ async function playtestRun(app) {
   for (const f of ['universal', app.id].map(n => path.join(ROOT, 'studio', 'playtest', n + '.md')))
     if (fs.existsSync(f)) profiles.push(P.loadProfile(f)); else if (/universal/.test(f)) { console.error('missing ' + f); return 2; }
   const config = { set: 'mult', viewport: lane === 'full' ? '1366x620+1920x1080' : '1366x620', cpu_slowdown: 1, lane, seed: null };
+  if (argv.includes('--pin')) {   // what Sprite Drop start_playtest_run records BEFORE playing; plays nothing
+    const p = { game: app.id, name: app.name, commit_sha: pin.commit_sha, build_path: build, build_sha256: pin.sha_before, runner_sha: pin.runner_sha,
+      adapter_sha256: pin.adapter_sha256, profile_version: P.profileVersion(profiles), config };
+    const bad = P.validate({ ...p, status: 'completed', checks: [{ id: 'pin', status: 'not_run' }] });
+    if (pin.dirty) bad.unshift(pin.dirty);
+    if (bad.length) { console.error('Cannot pin this build: ' + bad.join('; ')); return 2; }
+    console.log(JSON.stringify(p)); return 0;
+  }
   let res = null, crash = null;
   fs.mkdirSync(path.join(ROOT, 'qa-out'), { recursive: true });
   const blocked = pin.dirty || (pin.expected_sha && pin.expected_sha !== pin.sha_before);
@@ -146,7 +157,7 @@ async function playtestRun(app) {
   if (argv.includes('--plan')) { const ids = apps.map(a => a.id).join(' ');
     console.log(`Would play: ${ids || 'nothing'} (${why})`); if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `apps=${ids}\n`); process.exit(0); }
   fs.mkdirSync(path.join(ROOT, 'qa-out'), { recursive: true });
-  console.log(`QA ${lane} lane: ${apps.map(a => a.id).join(', ') || 'nothing to run'} (${why})`);
+  if (!argv.includes('--pin')) console.log(`QA ${lane} lane: ${apps.map(a => a.id).join(', ') || 'nothing to run'} (${why})`);
   let code = 0, gaps = 0, flaky = 0; const parts = [`## Gameplay checks (${lane} lane)`, `Apps run: ${apps.map(a => a.name).join(', ') || 'none'} (${why}).`, ''];
   if (report) { if (apps.length !== 1) { console.error('--report json plays exactly one app'); process.exit(2); }
     const pinned = await playtestRun(apps[0]); process.exit(pinned); }

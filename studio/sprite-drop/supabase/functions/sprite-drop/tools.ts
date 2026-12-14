@@ -4,6 +4,7 @@ import { z } from 'npm:zod@^4.3.6'
 import { decode as decodePngLib } from 'npm:fast-png@6.3.0'
 import { registerTaskTools } from './tasks.ts'
 import { registerAnimationTools } from './animations.ts'
+import { registerPlaytestTools } from './playtest.ts'
 import { decodePng, type Frames, prove, type Proof } from './proof.ts'
 import { assetPath, BUCKET, cleanTaskId, describeFile, dimensions, fromBase64, INLINE_LIMIT, MAX_BYTES, sniff, toBase64 } from './image.ts'
 
@@ -261,6 +262,8 @@ export function handlerFor(supabase: Db, userId: string, who?: Who, opts: { reco
     registerTaskTools(server, supabase)
     // Animation Studio: list/create/get/update/validate_animation, get_animation_preview, request_animation_review (animations.ts).
     registerAnimationTools(server, supabase)
+    // Playtest Loop: start_playtest_run, playtest_heartbeat, finish_playtest_run, get_playtest_run, get_playtest_decisions (playtest.ts).
+    registerPlaytestTools(server, supabase)
 
     return server
   })

@@ -66,6 +66,9 @@ function mergeProfiles(rows, profiles) {
   return out;
 }
 
+/* "universal@1+burger_blaster@1": runs only compare within one profile version. */
+function profileVersion(profiles) { return profiles.map(p => path.basename(p.file, '.md') + '@' + p.version).join('+'); }
+
 /* Same rule as studio_playtest_summary(). */
 function outcome(status, checks) {
   const n = s => checks.filter(c => c.status === s).length;
@@ -124,7 +127,7 @@ function buildReport({ app, lane, res, pin, profiles, config, crash }) {
     schema: 'spitz-playtest/1', game: app.id, name: app.name, lane, status, detail,
     commit_sha: pin.commit_sha, build_path: pin.build_path, build_sha256: pin.sha_before,
     runner_sha: pin.runner_sha, adapter_sha256: pin.adapter_sha256,
-    profile_version: profiles.map(p => path.basename(p.file, '.md') + '@' + p.version).join('+'),
+    profile_version: profileVersion(profiles),
     config, checks, review_questions: profiles.flatMap(p => p.review.map(r => ({ id: r.id, text: r.text }))),
     evidence: res ? res.tests.flatMap(t => Array.isArray(t && t.shots) ? t.shots : []).map(f => ({ kind: 'screenshot', file: `qa-out/${app.id}/${f}` })) : [],
     generated_at: new Date().toISOString()
@@ -135,4 +138,4 @@ function buildReport({ app, lane, res, pin, profiles, config, crash }) {
   return rep;
 }
 
-module.exports = { STATUSES, slug, sha256File, checksFromResults, loadProfile, mergeProfiles, outcome, validate, buildReport };
+module.exports = { STATUSES, slug, sha256File, checksFromResults, loadProfile, mergeProfiles, profileVersion, outcome, validate, buildReport };
