@@ -257,20 +257,23 @@ var HB_HORN={"defense":"data:audio/ogg;base64,T2dnUwACAAAAAAAAAADpNH8lAAAAANAU5k
 function ac(){ return RK.ac(); }
 /* every game sound and the music go through one limiter, so a basket + crowd + horn landing together never clip */
 function sndOut(a){ if(!a.__hbLim){ var c=a.createDynamicsCompressor(); c.threshold.value=-8; c.knee.value=6; c.ratio.value=20; c.attack.value=0.002; c.release.value=0.15; c.connect(a.destination); a.__hbLim=c; } return a.__hbLim; }
+/* effects go through their own volume (Kody 12-14: effects far too loud over the song); the song goes straight to the limiter */
+var FX_LEVEL=0.38;
+function fxOut(a){ if(!a.__hbFx){ var g=a.createGain(); g.gain.value=FX_LEVEL; g.connect(sndOut(a)); a.__hbFx=g; } return a.__hbFx; }
 function tone(f1,f2,t0,dur,type,vol){ var a=ac(); if(!a||RK.muted()) return; var o=a.createOscillator(), g=a.createGain(), t=a.currentTime+t0;
   o.type=type||'sine'; o.frequency.setValueAtTime(f1,t); if(f2&&f2!==f1) o.frequency.exponentialRampToValueAtTime(f2,t+dur);
   g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(vol||0.25,t+0.006); g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
-  o.connect(g); g.connect(sndOut(a)); o.start(t); o.stop(t+dur+0.03); }
+  o.connect(g); g.connect(fxOut(a)); o.start(t); o.stop(t+dur+0.03); }
 function noise(t0,vol,ms,hp,lp,bp,q){ var a=ac(); if(!a||RK.muted()) return; var n=Math.floor(a.sampleRate*(ms||35)/1000), buf=a.createBuffer(1,n,a.sampleRate), d=buf.getChannelData(0);
   for(var i=0;i<n;i++) d[i]=(Math.random()*2-1)*Math.pow(1-i/n,2);
   var s=a.createBufferSource(), f=a.createBiquadFilter(), g=a.createGain(); s.buffer=buf; f.type=bp?'bandpass':lp?'lowpass':'highpass'; f.frequency.value=bp||lp||hp||1800; if(bp) f.Q.value=q||1; g.gain.value=vol||0.5;
-  s.connect(f); f.connect(g); g.connect(sndOut(a)); s.start(a.currentTime+t0); }
+  s.connect(f); f.connect(g); g.connect(fxOut(a)); s.start(a.currentTime+t0); }
 var HB_HORN_BUF={};
 /* the horn lines are small OGGs: decoded once, then played like any other sound */
 function horn(name,vol){ var a=ac(); if(!a||RK.muted()||!HB_HORN[name]) return; var b=HB_HORN_BUF[name];
   if(b===undefined){ HB_HORN_BUF[name]=null; try{ var bin=atob(HB_HORN[name].split(',')[1]), u=new Uint8Array(bin.length); for(var i=0;i<bin.length;i++) u[i]=bin.charCodeAt(i);
     a.decodeAudioData(u.buffer,function(d){ HB_HORN_BUF[name]=d; horn(name,vol); },function(){}); }catch(e){} return; }
-  if(!b) return; var src=a.createBufferSource(), g=a.createGain(); src.buffer=b; g.gain.value=(vol||1)*RK.vol('fx'); src.connect(g); g.connect(sndOut(a)); src.start(); }
+  if(!b) return; var src=a.createBufferSource(), g=a.createGain(); src.buffer=b; g.gain.value=(vol||1)*RK.vol('fx'); src.connect(g); g.connect(fxOut(a)); src.start(); }
 function hornWarm(){ var a=ac(); if(!a) return; Object.keys(HB_HORN).forEach(function(k){ if(HB_HORN_BUF[k]===undefined){ HB_HORN_BUF[k]=null; try{ var bin=atob(HB_HORN[k].split(',')[1]), u=new Uint8Array(bin.length); for(var i=0;i<bin.length;i++) u[i]=bin.charCodeAt(i);
   a.decodeAudioData(u.buffer,function(d){ HB_HORN_BUF[k]=d; },function(){}); }catch(e){} } }); }
 var HB_PCM_RATE=22050, HB_PCM_LAST={};
@@ -281,7 +284,7 @@ function pcmBufs(a,name){ var c=a.__hbPcm||(a.__hbPcm={}); if(c[name]||!HB_PCM[n
 function pcm(name,vol,t0,rate){ var a=ac(), takes=HB_PCM[name]; if(!a||RK.muted()||!takes) return; var bufs=pcmBufs(a,name);
   var k=Math.floor(Math.random()*takes.length); if(takes.length>1&&k===HB_PCM_LAST[name]) k=(k+1)%takes.length; HB_PCM_LAST[name]=k;
   var src=a.createBufferSource(), g=a.createGain(); src.buffer=bufs[k]; src.playbackRate.value=(rate||1)*(0.97+Math.random()*0.06); g.gain.value=vol;
-  src.connect(g); g.connect(sndOut(a)); src.start(a.currentTime+(t0||0)); }
+  src.connect(g); g.connect(fxOut(a)); src.start(a.currentTime+(t0||0)); }
 /* decode every recorded sound and horn line while the huddle card is up, so play never waits on it */
 function soundWarm(){ var a=ac(); if(!a) return; Object.keys(HB_PCM).forEach(function(k){ pcmBufs(a,k); }); hornWarm(); if(!MANUAL()) musLoad(a); }
 function swish(t0,vol){ noise(t0,vol||0.3,260,0,5200); noise(t0+0.04,(vol||0.3)*0.6,200,3000); }
@@ -321,7 +324,7 @@ var HB_KICK=[1,0,0,0, 0,0,0,0, 0,0,1,0, 0,0,0,0, 1,0,0,1, 0,0,0,0, 0,0,1,0, 0,1,
 /* MUSIC: "Fuggit, We Ballin'" by HenceFox (OpenGameArt, CC BY 4.0), cut to its 44-bar loop (130 BPM, 81.23 s) and loudness-matched.
    Plays during a run only; N turns it off, M mutes; it dips while a card or the pause box is open. Kody picked it 2026-12-14. */
 var HB_MUSIC={ src:'audio/hb_music.ogg', credit:'Music: HenceFox (CC BY 4.0) · Crowd: Gregor Quendel (CC BY 4.0)' };
-var MUSB={ buf:null, src:null, g:null, tried:false, loading:false, LEVEL:0.3 }; window.__HBM=MUSB;
+var MUSB={ buf:null, src:null, g:null, tried:false, loading:false, LEVEL:0.36 }; window.__HBM=MUSB;
 function musLoad(a){ if(MUSB.tried) return; MUSB.tried=true; MUSB.loading=true;
   fetch(HB_MUSIC.src).then(function(r){ return r.arrayBuffer(); }).then(function(b){ a.decodeAudioData(b,function(d){ MUSB.buf=d; MUSB.loading=false; },function(){ MUSB.loading=false; }); }).catch(function(){ MUSB.loading=false; }); }
 function musFrame(){ if(MANUAL()) return; var a=RK.ac&&RK.ac(); if(!a||a.state!=='running') return; musLoad(a); if(!MUSB.buf) return; var t=a.currentTime;
@@ -740,7 +743,19 @@ function sim(dt,bits){ var pb=PL.pb||0; PL.pb=bits; PL.ev.length=0;
   else if(PL.phase==='period'&&t>=PL.phaseEnd) afterPeriod();
   else if(PL.phase==='post'&&t>=PL.phaseEnd){ PL.phase='gone'; nextGame(); } }
 function step(dt){ if(!S||!S.started||S.over||!PL) return; if(SpitzDev.busy&&SpitzDev.busy()) return; if(card.isOpen()||pick.isOpen()) return;
-  var bits=SpitzDev.step(liveBits()); sim(dt,bits); }
+  snapPrev(); var bits=SpitzDev.step(liveBits()); sim(dt,bits); }
+/* smooth drawing: the game steps 60 times a second, but screens don't tick in step with it. Remember where everyone was one step
+   ago and draw them part way to where they are now, so movement glides instead of hitching (0 or 2 steps in one frame). */
+function snapPrev(){ var b=PL.ball, P=PL.prev||(PL.prev={ B:[[],[],[],[]], b:[] }); P.t=PL.t; P.ok=true;
+  for(var i=0;i<4;i++){ var o=PL.B[i], q=P.B[i]; q[0]=o.x; q[1]=o.z; q[2]=o.j; } P.b[0]=b.x; P.b[1]=b.y; P.b[2]=b.z; P.st=b.st; }
+var LERP={ a:1, acc:0, last:0, STEP:1/60 };
+function lerpOn(a){ var P=PL&&PL.prev; if(!P||!P.ok||a>=1) return null; var keep={ t:PL.t, B:[], b:[PL.ball.x,PL.ball.y,PL.ball.z] }, b=PL.ball;
+  for(var i=0;i<4;i++){ var o=PL.B[i], q=P.B[i]; keep.B.push([o.x,o.z,o.j]); if(Math.abs(o.x-q[0])+Math.abs(o.z-q[1])>1.5) continue;   /* a jump to a new spot (inbound) is not slid */
+    o.x=q[0]+(o.x-q[0])*a; o.z=q[1]+(o.z-q[1])*a; o.j=q[2]+(o.j-q[2])*a; }
+  if(P.st===b.st&&Math.abs(b.x-P.b[0])+Math.abs(b.y-P.b[1])+Math.abs(b.z-P.b[2])<1.5){ b.x=P.b[0]+(b.x-P.b[0])*a; b.y=P.b[1]+(b.y-P.b[1])*a; b.z=P.b[2]+(b.z-P.b[2])*a; }
+  PL.t=P.t+(PL.t-P.t)*a; return keep; }
+function lerpOff(k){ if(!k) return; PL.t=k.t; for(var i=0;i<4;i++){ var o=PL.B[i]; o.x=k.B[i][0]; o.z=k.B[i][1]; o.j=k.B[i][2]; } PL.ball.x=k.b[0]; PL.ball.y=k.b[1]; PL.ball.z=k.b[2]; }
+
 addEventListener('keydown',function(e){ if(e.target&&e.target.tagName==='INPUT') return; keys[e.key.toLowerCase()]=true; if(/^Arrow| $/.test(e.key)) e.preventDefault(); });
 addEventListener('keyup',function(e){ keys[e.key.toLowerCase()]=false; });
 addEventListener('blur',function(){ keys={}; });
@@ -1392,8 +1407,7 @@ function tickCars(dt,now){ var cs=GX.cars; cs.next-=dt;
 function speedCheck(dt){ if(!live()) { GX.frames=0; GX.slow=0; return; } GX.frames++; GX.slow+=dt;
   if(GX.frames>=30){ var fps=GX.frames/GX.slow; GX.frames=0; GX.slow=0; GX.fps=Math.round(fps);
     if(GX.renderer.shadowMap.enabled&&fps<45){ GX.renderer.shadowMap.enabled=false; GX.sun.castShadow=false; GX.scene.traverse(function(o){ if(o.material) [].concat(o.material).forEach(function(m){ m.needsUpdate=true; }); }); return; }
-    if(fps<45&&GX.q>0.5){ GX.q=Math.max(0.5,GX.q-(fps<30?0.25:0.1)); fitGL(); }
-    else if(fps>58&&GX.q<1){ GX.up=(GX.up||0)+1; if(GX.up>=6){ GX.up=0; GX.q=Math.min(1,GX.q+0.1); fitGL(); } } else GX.up=0; } }
+    if(fps<45&&GX.q>0.5){ GX.q=Math.max(0.5,GX.q-(fps<30?0.25:0.1)); fitGL(); } } }   /* one way only: going back up and down again made a hitch every few seconds */
 function clockText(s){ s=Math.max(0,Math.ceil(s)); return Math.floor(s/60)+':'+('0'+(s%60)).slice(-2); }
 function drawHud(now){ var me=PL.B[0], t=PL.t;
   $('hb-s0').textContent=S.buds; $('hb-s1').textContent=S.rivals; $('hb-h0').hidden=!isFire(0);
@@ -1424,7 +1438,10 @@ function drawHud(now){ var me=PL.B[0], t=PL.t;
       mtx.innerHTML=Object.keys(S.mv).map(function(id){ return '<span class="hb-mvb">'+moveIcon(id,60)+(S.mv[id]>1?'<b>x'+S.mv[id]+'</b>':'')+'</span>'; }).join('')||'none yet'; } }
   hud.set(Object.assign(LK.moveArt?{}:{ moves:mvTxt||'none yet' },{ score:S.score, tag:isFire(0)?'ON FIRE x1.5':S.cold>0?'COLD HANDS':'' })); hud.flag('tag','hot',isFire(0)); }
 if(window.THREE) initGfx(); else addEventListener('hb-three',initGfx);
-var loop=RK.loop({ update:function(dt){ if(!MANUAL()) step(dt); }, draw:function(){ if(!MANUAL()) draw(); } });   /* bots step the game themselves (fast, no drawing) */
+var loop=RK.loop({ draw:function(){ if(MANUAL()) return; var now=(document.timeline&&document.timeline.currentTime)||performance.now(), dt=LERP.last?Math.min(0.1,(now-LERP.last)/1000):0; LERP.last=now;
+  if(RK.busy()||RK.fx.frozen()){ LERP.acc=0; LERP.a=1; }
+  else { LERP.acc+=dt; var n=0; while(LERP.acc>=LERP.STEP&&n<6){ step(LERP.STEP); LERP.acc-=LERP.STEP; n++; } if(n===6) LERP.acc=0; LERP.a=LERP.acc/LERP.STEP; }
+  var k=lerpOn(LERP.a); try{ draw(); } finally{ lerpOff(k); } } });   /* bots step the game themselves (fast, no drawing) */
 
 SpitzDev.init({ game:'hoop_buds', canvas:$('hb-canvas'), hz:60, seconds:15, getState:function(){ return { S:S, PL:PL }; }, setState:function(o){ S=o.S; PL=o.PL; }, pause:function(){}, info:function(){ return { when:S?'game '+(S.game+1)+', '+clockText(S.clock)+' left':'' }; } });
 
