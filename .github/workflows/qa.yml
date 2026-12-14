@@ -13,8 +13,11 @@ name: Gameplay checks
 #   draft-PR Action wait for approval, never start, and end "failed" or "action required". A push run shows on its PR.
 # - The run itself stays green; the real result is the commit status "Gameplay checks result" (red X on the PR),
 #   plus a FAILED line in the Summary and an error note.
-# - No concurrency group (a replaced run ends "cancelled", which emails), and 60 minutes, because a full play of
-#   every game takes about 38 minutes and two runs were cut off at the old 40-minute limit.
+# - No concurrency group (a replaced run ends "cancelled", which emails).
+# Shards (2026-12-14): a full play of every game grew past 60 minutes, so every shared-file change was cut off
+#   ("cancelled") and never got a result. Now "plan" decides the apps once, 4 "play" jobs each take every 4th app
+#   side by side (run.js --shard k/4), and "result" posts ONE commit status. It fails closed: a shard that timed out,
+#   was cancelled or left no outcome file makes the result a failure, never a pass.
 on:
   push:
     branches-ignore: [main]
@@ -30,10 +33,14 @@ permissions:
   contents: read
   statuses: write
 jobs:
-  play:
-    name: Gameplay checks
+  plan:
+    name: Gameplay checks (plan)
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 10
+    outputs:
+      apps: ${{ steps.plan.outputs.apps }}
+      plan: ${{ steps.plan.outcome }}
+      notes: ${{ steps.notes.outcome }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -53,49 +60,109 @@ jobs:
           else
             node tools/qa/run.js --changed origin/main --plan
           fi
+      - name: Notes when nothing needs playing (untested pages, review needed)
+        id: notes
+        if: steps.plan.outputs.apps == ''
+        continue-on-error: true
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT" != "workflow_dispatch" ]; then node tools/qa/run.js --changed origin/main; fi
+  play:
+    name: Gameplay checks (shard ${{ matrix.shard }} of 4)
+    needs: plan
+    if: needs.plan.outputs.apps != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
       - name: Install Chrome for the checks
-        if: steps.plan.outputs.apps != ''
         run: |
           npm init -y > /dev/null
           npm install --no-save playwright@1.49.1
           npx playwright install --with-deps chromium
-      - name: Play the changed games
+      - name: Play this shard's games
         id: play
         continue-on-error: true
         env:
           EVENT: ${{ github.event_name }}
           LANE: ${{ inputs.lane }}
           APPS: ${{ inputs.apps }}
+          SHARD: ${{ matrix.shard }}/4
         run: |
           set -o pipefail
           if [ "$EVENT" = "workflow_dispatch" ]; then
-            if [ "$APPS" = "all" ]; then node tools/qa/run.js --all --lane "$LANE"; else node tools/qa/run.js $APPS --lane "$LANE"; fi
+            if [ "$APPS" = "all" ]; then node tools/qa/run.js --all --lane "$LANE" --shard "$SHARD"; else node tools/qa/run.js $APPS --lane "$LANE" --shard "$SHARD"; fi
           else
-            node tools/qa/run.js --changed origin/main
+            node tools/qa/run.js --changed origin/main --shard "$SHARD"
           fi
+      - name: Write this shard's outcome
+        if: always()
+        env:
+          PLAY: ${{ steps.play.outcome }}
+          K: ${{ matrix.shard }}
+        run: mkdir -p qa-out && echo "$PLAY" > "qa-out/outcome-$K.txt"
       - name: Keep screenshots and results
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: qa-results
+          name: qa-results-${{ matrix.shard }}
           path: qa-out/
           retention-days: 7
           if-no-files-found: ignore
+  result:
+    name: Gameplay checks
+    needs: [plan, play]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Collect the shards' outcomes
+        if: needs.plan.outputs.apps != ''
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          pattern: qa-results-*
+          path: shards
       - name: Report the result
-        if: ${{ !cancelled() }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          PLAN: ${{ steps.plan.outcome }}
-          PLAY: ${{ steps.play.outcome }}
+          APPS: ${{ needs.plan.outputs.apps }}
+          PLAN: ${{ needs.plan.outputs.plan }}
+          NOTES: ${{ needs.plan.outputs.notes }}
+          PLAN_JOB: ${{ needs.plan.result }}
+          PLAY_JOB: ${{ needs.play.result }}
         run: |
           url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
-          if [ "$PLAN" = success ] && [ "$PLAY" = success ]; then
-            state=success; desc="Passed (see the Summary for what was played)"
+          why=""
+          [ "$PLAN_JOB" = success ] && [ "$PLAN" = success ] || why="plan: $PLAN_JOB/$PLAN"
+          if [ -z "$why" ] && [ -z "$APPS" ]; then
+            [ -z "$NOTES" ] || [ "$NOTES" = success ] || [ "$NOTES" = skipped ] || why="notes: $NOTES"
+          elif [ -z "$why" ]; then
+            # every shard must have finished AND left an outcome file that says success: missing = failure (fail closed)
+            for k in 1 2 3 4; do
+              o=$(cat "shards/qa-results-$k/outcome-$k.txt" 2>/dev/null || echo missing)
+              [ "$o" = success ] || why="$why shard $k: $o;"
+            done
+            [ "$PLAY_JOB" = success ] || why="$why play jobs: $PLAY_JOB"
+          fi
+          if [ -z "$why" ]; then
+            state=success; desc="Passed (see each shard's Summary for what was played)"
+            [ -z "$APPS" ] && desc="Passed: nothing to play for this change"
             echo "## Gameplay checks PASSED" >> "$GITHUB_STEP_SUMMARY"
           else
-            state=failure; desc="FAILED (plan: $PLAN, play: $PLAY). See the Summary and log."
-            echo "## Gameplay checks FAILED (plan: $PLAN, play: $PLAY)" >> "$GITHUB_STEP_SUMMARY"
-            echo "::error::Gameplay checks FAILED (plan: $PLAN, play: $PLAY). See the steps above."
+            state=failure; desc=$(echo "FAILED ($why). See the shard Summaries." | cut -c1-140)
+            echo "## Gameplay checks FAILED ($why)" >> "$GITHUB_STEP_SUMMARY"
+            echo "::error::Gameplay checks FAILED ($why). See the shard jobs."
           fi
           gh api "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" -f state="$state" -f context="Gameplay checks result" \
             -f description="$desc" -f target_url="$url" > /dev/null || echo "::warning::Could not post the commit status."
