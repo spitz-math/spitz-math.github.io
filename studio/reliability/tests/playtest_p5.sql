@@ -37,7 +37,7 @@ create function t.turn(tk uuid) returns text language sql as $$ select turn from
 create function t.give_back(tk uuid) returns void language sql as $$ update public.studio_tasks set turn = 'spitz', version = version + 1 where id = tk $$;
 
 do $$
-declare tk uuid; tk2 uuid; tk3 uuid; tk4 uuid; r1 bigint; r2 bigint; o1 bigint; e text; r jsonb; m text; c1 text := repeat('1', 40); c2 text := repeat('2', 40);
+declare tk uuid; tk2 uuid; tk3 uuid; tk4 uuid; tk5 uuid; tk6 uuid; r1 bigint; r2 bigint; o1 bigint; e text; r jsonb; m text; c1 text := repeat('1', 40); c2 text := repeat('2', 40);
 begin
   tk := t.task('playtest', 'claude'); tk2 := t.task('playtest', 'claude');
   perform t.who('claude');
@@ -66,7 +66,7 @@ begin
   end loop;
   perform t.who('kody');
   r := public.studio_playtest_send_fixes(tk);
-  perform t.check(r ->> 'round' = '1' and r -> 'fingerprints' = '["t:king"]'::jsonb, 'round 1 sends only his current Fix taps on this playtest (not a later Ignore, not another playtest)', r::text);
+  perform t.check(r ->> 'round' = '1' and r -> 'fingerprints' = '["t:king"]'::jsonb, 'round 1 sends only his current Fix taps on this run (not a later Ignore, not another playtest)', r::text);
   perform t.check(t.turn(tk) = 'claude', 'Send fixes hands the task to Claude');
   m := (select body from public.studio_messages where task_id = tk order by seq desc limit 1);
   perform t.check(m like 'Send fixes (round 1 of 2): run % on commit 1111111. Fix: t:king. Branch claude/playtest-' || left(tk::text, 8) || '%', 'the message names the round, run, commit, fixes and branch', m);
@@ -94,12 +94,13 @@ begin
   perform t.who('kody');
   e := t.err(format($q$ select public.studio_playtest_send_fixes(%L) $q$, tk));
   perform t.check(e like '%Tap Fix%', 'round 2 needs new Fix taps (round 1''s are not sent again)', e);
+  perform public.studio_playtest_decide('burger_blaster', 'u:old-run', 'fix', null, r1);
   perform public.studio_playtest_decide('burger_blaster', 't:end', 'fix', null, r2);
   r := public.studio_playtest_send_fixes(tk);
-  perform t.check(r ->> 'round' = '2' and r ->> 'run_id' = r2::text and r -> 'fingerprints' = '["t:end"]'::jsonb, 'round 2 fixes the newest completed run (the retest)', r::text);
+  perform t.check(r ->> 'round' = '2' and r ->> 'run_id' = r2::text and r -> 'fingerprints' = '["t:end"]'::jsonb, 'round 2 fixes the newest completed run (the retest), not a Fix tapped on an older run', r::text);
   perform t.who('claude');
   e := t.err(format($q$ select public.studio_playtest_record_fix_pr(%L, 2, 'https://github.com/spitz-math/spitz-math.github.io/pull/777', null, 'claude') $q$, tk));
-  perform t.check(e like '%must reuse the draft PR%', 'round 2 reuses round 1''s PR', e);
+  perform t.check(e like '%must reuse the draft PR of round 1%', 'round 2 reuses round 1''s PR', e);
   perform public.studio_playtest_record_fix_pr(tk, 2, 'https://github.com/spitz-math/spitz-math.github.io/pull/500', null, 'claude');
   perform t.give_back(tk);
   perform t.who('kody');
@@ -107,15 +108,27 @@ begin
   e := t.err(format($q$ select public.studio_playtest_send_fixes(%L) $q$, tk));
   perform t.check(e like '%already had 2 fix rounds%', 'at most 2 fix rounds per playtest', e);
 
+  -- round 2's PR cannot come before round 1's
+  tk6 := t.task('playtest', 'spitz');
+  insert into public.studio_playtest_fix_rounds (task_id, user_id, round, run_id, commit_sha, fingerprints, decision_ids)
+  values (tk6, '00000000-0000-0000-0000-00000000000a', 1, r1, c1, '{t:a}', '{1}'), (tk6, '00000000-0000-0000-0000-00000000000a', 2, r1, c1, '{t:b}', '{2}');
+  perform t.who('claude');
+  e := t.err(format($q$ select public.studio_playtest_record_fix_pr(%L, 2, 'https://github.com/spitz-math/spitz-math.github.io/pull/9', null, 'claude') $q$, tk6));
+  perform t.check(e like '%round 1''s draft PR first%', 'round 2 cannot record a PR before round 1 has one', e);
+
   -- 4. Limits on runs: 3 retests per playtest, 3 playtests started a day
   perform t.who('claude');
   perform t.start(tk, 'retest', repeat('4', 40)); perform t.start(tk, 'retest', repeat('5', 40));
   e := t.err(format($q$ select t.start(%L, 'retest', %L) $q$, tk, repeat('6', 40)));
   perform t.check(e like '%3 retests%', 'a 4th retest on one playtest is refused', e);
+  tk5 := t.task('playtest', 'claude');
+  insert into public.studio_playtest_runs (task_id, user_id, game, kind, commit_sha, build_path, build_sha256, config, runner_sha, profile_version, created_by, started_at, heartbeat_at)
+  values (tk5, '00000000-0000-0000-0000-00000000000a', 'burger_blaster', 'baseline', repeat('e', 40), 'games/burger_blaster.html', repeat('c', 64), t.cfg(), repeat('a', 40), 'v1', 'claude', now() - interval '2 days', now() - interval '2 days');
+  perform t.start(tk5, 'retest', repeat('f', 40));
   tk3 := t.task('playtest', 'claude'); tk4 := t.task('playtest', 'claude');
   perform t.start(tk3, 'baseline', repeat('7', 40));
   e := t.err(format($q$ select t.start(%L, 'baseline', %L) $q$, tk4, repeat('8', 40)));
-  perform t.check(e like '%Three playtests were started today%', 'a 4th playtest in one day is refused', e);
+  perform t.check(e like '%Three playtests were started today%', 'a 4th playtest in one day is refused (a retest of an older playtest used no slot)', e);
   e := t.err(format($q$ select t.start(%L, 'retest', %L) $q$, tk3, repeat('9', 40)));
   perform t.check(e = 'none', 'a playtest already started today can still retest', e);
 
@@ -131,7 +144,7 @@ begin
 
   -- 6. nobody writes fix rounds directly
   perform t.who('kody');
-  e := t.err(format($q$ set role authenticated; insert into public.studio_playtest_fix_rounds (task_id, user_id, round, run_id, commit_sha, fingerprints, last_decision_id) values (%L, '00000000-0000-0000-0000-00000000000a', 2, %s, %L, '{x}', 1) $q$, tk3, r1, c1));
+  e := t.err(format($q$ set role authenticated; insert into public.studio_playtest_fix_rounds (task_id, user_id, round, run_id, commit_sha, fingerprints, decision_ids) values (%L, '00000000-0000-0000-0000-00000000000a', 2, %s, %L, '{x}', '{1}') $q$, tk3, r1, c1));
   reset role;
   perform t.check(e <> 'none', 'the page cannot insert a fix round directly', e);
 end $$;

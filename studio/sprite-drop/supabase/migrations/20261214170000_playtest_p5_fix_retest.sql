@@ -17,7 +17,7 @@ create table if not exists public.studio_playtest_fix_rounds (
   run_id bigint not null references public.studio_playtest_runs(id),
   commit_sha text not null check (commit_sha ~ '^[0-9a-f]{40}$'),
   fingerprints text[] not null check (cardinality(fingerprints) between 1 and 30),
-  last_decision_id bigint not null,   -- newest decision row this round saw: the next round only takes Fix taps after it
+  decision_ids bigint[] not null check (cardinality(decision_ids) between 1 and 30),   -- the exact Fix rows sent; never sent twice
   branch text check (branch ~ '^claude/playtest-[0-9a-f]{8}$'),
   pr_url text check (pr_url ~ '^https://github\.com/spitz-math/spitz-math\.github\.io/pull/[0-9]{1,6}$'),
   test_copy text check (length(test_copy) between 3 and 300 and test_copy !~ '\.\.'),
@@ -32,11 +32,11 @@ create policy studio_playtest_fix_rounds_owner_read on public.studio_playtest_fi
 revoke insert, update, delete, truncate on public.studio_playtest_fix_rounds from anon, authenticated, service_role;
 grant select on public.studio_playtest_fix_rounds to authenticated;
 
--- Kody's "Send fixes": the findings he tapped Fix on (on this playtest's runs, since the last round) go to Claude as
--- one round. Only his own sign-in. At most 2 rounds; not while Claude still holds the task.
+-- Kody's "Send fixes": the findings he tapped Fix on in the newest completed run of this playtest (not sent before) go
+-- to Claude as one round. Only his own sign-in. At most 2 rounds; not while Claude still holds the task.
 create or replace function public.studio_playtest_send_fixes(p_task_id uuid)
 returns jsonb language plpgsql security definer set search_path = '' as $$
-declare t record; r record; prev bigint; top bigint; n integer; fps text[]; res jsonb; body text;
+declare t record; r record; n integer; fps text[]; ids bigint[]; res jsonb; body text;
 begin
   perform public.studio_human_session();
   select * into t from public.studio_tasks where id = p_task_id and user_id = auth.uid() for update;
@@ -44,24 +44,24 @@ begin
   if t.job_type is distinct from 'playtest' then raise exception 'Task % is not a playtest task.', p_task_id using errcode = '22023'; end if;
   if t.status <> 'open' then raise exception 'This playtest was cancelled or is finished.' using errcode = '22023'; end if;
   if t.turn in ('claude', 'claude_thread') then raise exception 'Claude is still working on this playtest. Send fixes once it hands it back.' using errcode = '22023'; end if;
-  select count(*), max(last_decision_id) into n, prev from public.studio_playtest_fix_rounds where task_id = p_task_id;
+  select count(*) into n from public.studio_playtest_fix_rounds where task_id = p_task_id;
   if n >= 2 then raise exception 'This playtest already had 2 fix rounds. Start a new playtest for more fixes.' using errcode = '22023'; end if;
   -- fixes come from the newest completed run: that is the build Claude fixes and the retest compares against
   select * into r from public.studio_playtest_runs where task_id = p_task_id and status = 'completed' order by started_at desc, id desc limit 1;
   if not found then raise exception 'No completed run on this playtest, so there is nothing to fix yet.' using errcode = '22023'; end if;
-  select array_agg(x.fingerprint order by x.fingerprint) into fps
+  -- his NEWEST decision per finding (any playtest of this game) must be Fix, made on THIS run, and not sent before
+  select array_agg(x.fingerprint order by x.fingerprint), array_agg(x.id order by x.fingerprint) into fps, ids
     from (select distinct on (d.fingerprint) d.id, d.fingerprint, d.decision, d.run_id
             from public.studio_playtest_decisions d
            where d.user_id = auth.uid() and d.game = r.game
            order by d.fingerprint, d.decided_at desc, d.id desc) x
    where x.decision = 'fix'
-     and x.run_id in (select id from public.studio_playtest_runs where task_id = p_task_id)
-     and (prev is null or x.id > prev);
-  select max(id) into top from public.studio_playtest_decisions where user_id = auth.uid() and game = r.game;
+     and x.run_id = r.id
+     and not exists (select 1 from public.studio_playtest_fix_rounds f where f.task_id = p_task_id and x.id = any(f.decision_ids));
   if fps is null then raise exception 'Tap Fix on at least one finding first.' using errcode = '22023'; end if;
   if cardinality(fps) > 30 then raise exception 'Send at most 30 fixes in one round.' using errcode = '22023'; end if;
-  insert into public.studio_playtest_fix_rounds (task_id, user_id, round, run_id, commit_sha, fingerprints, last_decision_id)
-  values (p_task_id, auth.uid(), n + 1, r.id, r.commit_sha, fps, top);
+  insert into public.studio_playtest_fix_rounds (task_id, user_id, round, run_id, commit_sha, fingerprints, decision_ids)
+  values (p_task_id, auth.uid(), n + 1, r.id, r.commit_sha, fps, ids);
   body := format('Send fixes (round %s of 2): run %s on commit %s. Fix: %s. Branch claude/playtest-%s, one draft PR, then retest (playbook "Playtest tasks", step 11).',
                  n + 1, r.id, left(r.commit_sha, 7), array_to_string(fps, ', '), left(p_task_id::text, 8));
   res := public.studio_post_message(p_task_id, format('kody-sendfixes-%s-%s', p_task_id, n + 1), 'decision', body, '[]'::jsonb, null, 'claude', t.version);
@@ -73,12 +73,16 @@ end $$;
 create or replace function public.studio_playtest_record_fix_pr(p_task_id uuid, p_round integer, p_pr_url text,
   p_test_copy text default null, p_as text default null)
 returns jsonb language plpgsql security definer set search_path = '' as $$
-declare me text := public.studio_resolve_author(p_as); f record; earlier text;
+declare me text := public.studio_resolve_author(p_as); f record; first text;
 begin
   if me is null or me not in ('claude', 'claude_thread') then raise exception 'Only Claude records a fix PR.' using errcode = '42501'; end if;
-  select pr_url into earlier from public.studio_playtest_fix_rounds where task_id = p_task_id and user_id = auth.uid() and round < p_round and pr_url is not null order by round desc limit 1;
-  if earlier is not null and earlier is distinct from p_pr_url then
-    raise exception 'Round % must reuse the draft PR of the earlier round (%).', p_round, earlier using errcode = '22023'; end if;
+  -- one recorder at a time per playtest (row locks on all its rounds), so rounds 1 and 2 cannot record different PRs
+  perform 1 from public.studio_playtest_fix_rounds where task_id = p_task_id and user_id = auth.uid() order by round for update;
+  if p_round > 1 then
+    select pr_url into first from public.studio_playtest_fix_rounds where task_id = p_task_id and user_id = auth.uid() and round = 1;
+    if first is null then raise exception 'Record round 1''s draft PR first.' using errcode = '22023'; end if;
+    if first <> p_pr_url then raise exception 'Round % must reuse the draft PR of round 1 (%).', p_round, first using errcode = '22023'; end if;
+  end if;
   update public.studio_playtest_fix_rounds
      set pr_url = p_pr_url, test_copy = nullif(trim(p_test_copy), ''), branch = 'claude/playtest-' || left(p_task_id::text, 8), pr_at = now()
    where task_id = p_task_id and user_id = auth.uid() and round = p_round and pr_url is null
@@ -96,12 +100,16 @@ create or replace function public.studio_playtest_runs_limits()
 returns trigger language plpgsql security definer set search_path = '' as $$
 declare n integer; day_start timestamptz := date_trunc('day', now() at time zone 'America/Chicago') at time zone 'America/Chicago';
 begin
+  -- one admission at a time per owner, so two starts at once cannot both slip under a limit
+  perform pg_advisory_xact_lock(hashtextextended('studio_playtest_runs_limits:' || new.user_id::text, 0));
   if new.kind = 'retest' then
     select count(*) into n from public.studio_playtest_runs where task_id = new.task_id and kind = 'retest';
     if n >= 3 then raise exception 'This playtest already had 3 retests. Ask Kody before testing again.' using errcode = '22023'; end if;
   end if;
   if not exists (select 1 from public.studio_playtest_runs where task_id = new.task_id) then
-    select count(distinct task_id) into n from public.studio_playtest_runs where user_id = new.user_id and started_at >= day_start;
+    -- playtests whose FIRST run started today (Central): a retest of an older playtest does not use a slot
+    select count(*) into n from (select task_id from public.studio_playtest_runs where user_id = new.user_id
+                                   group by task_id having min(started_at) >= day_start) x;
     if n >= 3 then raise exception 'Three playtests were started today already (the daily limit). Try again tomorrow or ask Kody to raise it.' using errcode = '22023'; end if;
   end if;
   return new;
