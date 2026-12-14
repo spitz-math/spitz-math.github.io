@@ -828,7 +828,7 @@ function bbCoach(){ var tg=munchers.filter(function(m){ return m.state==='hungry
   var tx=best.m.position.x, ty=best.m.position.y, pts=path(pick[0],pick[1],420), cut=pts.length;
   for(var i=0;i<pts.length;i++) if(Math.hypot(pts[i][0]-tx,pts[i][1]-ty)<62){ cut=i+1; break; }
   return {a:pick[0],pw:pick[1],tx:tx,ty:ty,pts:pts.slice(0,cut)}; }
-function bbDrawCoach(c){ if(!S||!S.started||S.over||S.clearing||S.tray||S.trayDue||(S.lvDry||0)<5||flying.length||!haveBurger()) return;
+function bbDrawCoach(c){ if(!S||!S.started||S.over||S.clearing||S.tray||S.trayDue||(S.lvDry||0)<(S.level<3?2:5)||flying.length||!haveBurger()) return;
   if(!J.coach){ J.coach=bbCoach(); if(!J.coach.none) toast('Here is a shot that works: match the green path!'); }
   var co=J.coach; if(co.none) return; var t=now();
   c.save(); co.pts.forEach(function(p,i){ c.globalAlpha=0.9; c.beginPath(); c.arc(p[0],p[1],7,0,7); c.fillStyle='#9BE87A'; c.fill(); c.lineWidth=2.5; c.strokeStyle='#2B1B14'; c.stroke(); });

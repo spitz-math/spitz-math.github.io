@@ -709,7 +709,8 @@ var CFG={
   shipSpeed:640, dashDist:250, dashTime:0.18, dashSafe:0.38, dashCool:1.4,
   fireGap:0.17, beamSpeed:1500, hitSafe:2.0, hitSafeLight:1.3,
   // v12 hull bar: 6 blocks. A light hit costs 1 block, a heavy hit 2 (and a gun level). A right hangar answer repairs `fix` blocks.
-  hull:6, fix:3, escFix:2, revHull:2, bothPicks:1, bothPts:1500,   // v71: bothPicks = upgrades when both hangar answers are right (1 = one upgrade + bothPts points)
+  hull:6, fix:3, escFix:2, partFix:1,   // 12-14 deep pass: partFix = free hull blocks each time a boss part breaks (struck or by force), so zero-right players live past boss 1
+  revHull:2, bothPicks:1, bothPts:1500,   // v71: bothPicks = upgrades when both hangar answers are right (1 = one upgrade + bothPts points)
     // v71: revHull = hull blocks after the one rebuild a run
   dmg:{shot:1,shard:1,dive:2,rock:2,bolt:1,beam:2}, chainSecs:2.5,
   // heat 1..5: how hard the swarm pushes. It follows how the student is doing; it never moves the timeline.
@@ -1361,6 +1362,7 @@ function strikeMiss(){ var B=S.bossHp; if(!B||!boss||boss.dead) return; S.pend='
 function breakStage(struck){ var B=S.bossHp; if(!B||!boss||boss.dead) return; boss.busy=false; var ps=stageParts(), d=BOSS[B.id];
   if(!struck){ var b=pts(150); addScore(b); ps.forEach(function(p){ var q=bpos(p); burst(q[0],q[1],'#FF9A2E',20,340,9); pfx('k_bomb',q[0],q[1],3); light(q[0],q[1],'orange',420,0.4); }); pop(W/2,580,'+'+b,'BROKEN BY FORCE',1.2); SND.thunk(); SND.rock(); shake(0.4); }
   B.done=(B.done||[]).concat(ps); B.st++;
+  if(CFG.partFix&&hp()<CFG.hull){ S.hp=Math.min(CFG.hull,hp()+CFG.partFix); later(0.9,function(){ if(!S.over) pop(ship.x,SHIP_Y-110,'REPAIR','+'+CFG.partFix+' HULL',1.2); }); }   /* 12-14 deep pass: a broken part patches the ship */
   if(B.st>=d.stages.length){ bossDeath(); return; }
   armStage(); var o=d.open[B.st]; if(o) later(1.3,function(){ if(boss&&!boss.dead&&S.bossHp&&S.bossHp.st===B.st) banner(o[0],o[1],'#FF4F6D'); });   /* v64 (final check #6): the next-stage banner waits until the strike points have faded */ boss.beamT=3; boss.cool.b=Math.max(boss.cool.b,3); shots=shots.filter(function(q){ return !q.pat; }); save(); hud(); }
 function bossDeath(){ var b=boss, d=BOSS[b.id], si=S.bossHp.si; b.dead=true; b.deadAt=gt; S.bossDown++; S.beat[si]=1; shots=[]; haz=[]; S.bossHp=null; if(wv) wv.done=true; var big=pts((si===2?4000:2000)*(DANGER[b.id]||1))+Math.round(S.score*0.06); addScore(big);   /* v86: the harder bosses on each fork pay more (DANGER) */
