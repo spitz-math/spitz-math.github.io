@@ -34,7 +34,7 @@ async function tier1(run, A, viewport = 'chromebook') {
     const pg = await r.page(viewport);
     r.cap('start');
     await A.open(pg);
-    await sleep(800); await r.shot(pg, `${viewport}_0_title`);   // the title screen, before the run starts (some games open a card at once)
+    if (PT()) { await sleep(800); await r.shot(pg, `${viewport}_0_title`); }   // playtests: the title screen before the run starts (some games open a card at once)
     await A.start(pg);
     const s0 = await A.snapshot(pg);
     r.check('run started and is playable', true, s0.started && A.playable(s0));
@@ -123,10 +123,14 @@ async function fps6x(run, A) {
     const pg = await r.page('chromebook', FPS_CPU);
     r.cap('fps');
     await A.open(pg); await A.start(pg); await sleep(1500);
+    const s0 = await A.snapshot(pg);
     const fps = await pg.evaluate(ms => new Promise(done => { let n = 0; const t0 = performance.now();
       const tick = t => { n++; if (t - t0 < ms) requestAnimationFrame(tick); else done(Math.round(n * 10000 / (t - t0)) / 10); };
       requestAnimationFrame(tick); }), 4000);
-    r.note(`${fps} fps at ${FPS_CPU}x CPU (floor ${FPS_MIN})`);
+    const s1 = await A.snapshot(pg);
+    // the frames only count if the game was really running the whole time (not a title screen, pause or game over)
+    r.check('the run was playable while frames were counted', true, !!(A.playable(s0) && A.playable(s1)));
+    r.note(`${fps} fps at ${FPS_CPU}x CPU (floor ${FPS_MIN}): browser frames while the game ran; a heavy game loop lowers it`);
     r.check(`frame rate at ${FPS_CPU}x CPU is playable: ${fps} fps`, Object.assign(v => v >= FPS_MIN, { label: `at least ${FPS_MIN} fps` }), fps);
     await pg.context().close();
   }, { retry: 0, id: 'u:fps-6x-cpu' });

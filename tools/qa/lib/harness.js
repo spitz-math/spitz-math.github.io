@@ -108,9 +108,11 @@ class Run {
     await sheet.setContent(`<body style="margin:0;padding:2px;background:#111;display:grid;grid-template-columns:repeat(3,${w}px);gap:2px">` +
       frames.map(f => `<div style="position:relative;width:${w}px;height:${h}px"><img src="${f.src}" style="width:100%;height:100%;display:block">` +
         `<b style="position:absolute;left:6px;top:4px;font:bold 16px sans-serif;color:#fff;background:#000c;padding:1px 6px">${(f.ms / 1000).toFixed(1)} s</b></div>`).join('') + '</body>');
-    await sheet.waitForTimeout(100);
-    const f = this.app.id + '_' + name.replace(/[^a-z0-9_-]+/gi, '_') + '.png';
-    await sheet.screenshot({ path: path.join(this.out, f), fullPage: true }).catch(() => {}); await sheet.close();
+    const f = this.app.id + '_' + name.replace(/[^a-z0-9_-]+/gi, '_') + '.png', file = path.join(this.out, f);
+    fs.rmSync(file, { force: true });   // never list an older strip under the same name
+    try { await sheet.waitForTimeout(100); await sheet.screenshot({ path: file, fullPage: true }); }
+    catch (e) { this.note('motion strip not saved: ' + String(e.message || e).split('\n')[0].slice(0, 120)); return null; }
+    finally { await sheet.close().catch(() => {}); }
     this.cur.shots.push(f); return f;
   }
 
