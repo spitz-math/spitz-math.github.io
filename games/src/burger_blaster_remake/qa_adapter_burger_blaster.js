@@ -174,6 +174,10 @@ const A = {
       await pg.waitForFunction(() => !!__G.state().tray, null, { timeout: 4000 }).catch(() => {});
       const k = await pg.evaluate(() => ({ king: __G.world().munchers.length > 0 && __G.state().level === 10, card: !!__G.state().tray }));
       r.check('the King level then opens with a question card', JSON.stringify({ king: true, card: true }), JSON.stringify(k));
+      await sleep(500);   /* v42 (playtest Fix r:question-card-readable): the King's card sits below his FEED HIM meter, on the screen */
+      const kc = await pg.evaluate(() => { const el = document.getElementById('bb-tray'), R = el.getBoundingClientRect(), cv = document.getElementById('bl-canvas').getBoundingClientRect(), st = document.getElementById('stage').getBoundingClientRect();
+        return { belowMeter: R.top >= cv.top + 222 / 936 * cv.height, onScreen: R.bottom <= st.bottom && R.top >= st.top }; });
+      r.check('the King\'s card leaves his meter and the screen edge clear', JSON.stringify({ belowMeter: true, onScreen: true }), JSON.stringify({ belowMeter: kc.belowMeter, onScreen: kc.onScreen }));
       await r.shot(pg, 'king_card'); await pg.context().close();
     } },
 
