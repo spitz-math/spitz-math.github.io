@@ -83,4 +83,14 @@ t('a pin mismatch makes the run invalid, never a pass', r.status === 'invalid' &
 
 t('pinMismatch: config key order does not matter', P.pinMismatch(PIN, { ...PIN, config: { viewport: '1366x620+1920x1080', lane: 'full' } }) === null);
 t('pinMismatch: a missing field never matches', /runner_sha/.test(P.pinMismatch({ ...PIN, runner_sha: undefined }, { ...PIN, runner_sha: undefined }) || ''));
+
+{ // a test can answer a profile id (u:...) directly; anything else falls back to t:<name>, so a test can't claim an r:/ai: id
+  const rows = P.checksFromResults({ tests: [
+    { name: 'frame rate at 6x CPU slowdown', id: 'u:fps-6x-cpu', status: 'fail', checks: [{ what: 'frame rate: 12 fps', ok: false, expected: 'at least 20 fps', actual: 12 }] },
+    { name: 'sneaky', id: 'r:end-screen', status: 'pass', checks: [{ what: 'x', ok: true }] },
+    { name: 'speed ok', id: 'u:fps2', status: 'pass', checks: [{ what: 'frame rate: 44 fps', ok: true }] }] });
+  t('a test with id u:... is reported under that id', rows[0].id === 'u:fps-6x-cpu' && rows[0].status === 'fail', rows);
+  t('a test cannot claim an AI fingerprint id', rows[1].id === 't:sneaky', rows);
+  t('an id test that passed shows what it measured', rows[2].detail === 'frame rate: 44 fps', rows);
+}
 console.log(`--- ${bad} failing of ${n}`); process.exit(bad ? 1 : 0);
