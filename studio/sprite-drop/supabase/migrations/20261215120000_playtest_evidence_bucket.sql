@@ -24,9 +24,9 @@ for insert to authenticated
 with check (
   bucket_id = 'studio-playtest'
   and (storage.foldername(name))[1] = (select auth.uid())::text
-  and name ~ '^[0-9a-f-]{36}/run-[0-9]{1,12}/[a-z0-9][a-z0-9_-]{0,79}\.(png|jpg|json)$'
+  and name ~ '^[0-9a-f-]{36}/run-[1-9][0-9]{0,11}/[a-z0-9][a-z0-9_-]{0,79}\.(png|jpg|json)$'
   and exists (select 1 from public.studio_playtest_runs r
-              where r.id = (substring(name from '/run-([0-9]{1,12})/'))::bigint and r.status in ('running', 'completed'))
+              where r.id::text = substring(name from '/run-([1-9][0-9]{0,11})/') and r.status in ('running', 'completed'))
 );
 
 commit;

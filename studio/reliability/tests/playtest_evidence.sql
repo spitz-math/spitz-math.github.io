@@ -38,6 +38,7 @@ select t.check(t.try_put('00000000-0000-0000-0000-00000000000b/run-10/x.png') li
 select t.check(t.try_put('00000000-0000-0000-0000-00000000000a/notes/x.png') like '%row-level security%', 'only the canonical run-<id>/ folder');
 select t.check(t.try_put('00000000-0000-0000-0000-00000000000a/run-10/sub/x.png') like '%row-level security%', 'no sub-folders');
 select t.check(t.try_put('00000000-0000-0000-0000-00000000000a/run-10/X.html') like '%row-level security%', 'only lowercase png/jpg/json names');
+select t.check(t.try_put('00000000-0000-0000-0000-00000000000a/run-010/x.png') like '%row-level security%', 'one path per run: no zero-padded run number');
 select t.check(t.try_put('00000000-0000-0000-0000-00000000000a/run-99/x.png') like '%row-level security%', 'only for a run that exists');
 select t.check(t.try_put('00000000-0000-0000-0000-00000000000a/run-11/x.png') like '%row-level security%', 'not for a cancelled run');
 select t.check(t.try_put('00000000-0000-0000-0000-00000000000a/run-10/x.png') = 'none', 'a screenshot for the running run is accepted');

@@ -1778,11 +1778,13 @@ export function registerPlaytestTools(server: any, db: PtDb, userId?: string) {
       const folder = `${userId}/run-${a.run_id}`
       // every page, so nothing is silently left out; a list error is an error, never "no evidence"
       const all: { name: string }[] = []
+      let complete = true
       for (let offset = 0; ; offset += 100) {
         const { data: page, error } = await db.storage!.from(PT_BUCKET).list(folder, { limit: 100, offset, sortBy: { column: 'name', order: 'asc' } })
         if (error) throw pErr(error)
         all.push(...((page ?? []) as { name: string }[]))
-        if (!page || page.length < 100 || offset >= 1000) break
+        if (!page || page.length < 100) break
+        if (offset >= 1000) { complete = false; break }
       }
       const files = []
       for (const o of all) {
@@ -1795,6 +1797,7 @@ export function registerPlaytestTools(server: any, db: PtDb, userId?: string) {
         const signed = await db.storage!.from(PT_BUCKET).createSignedUrl(path, 900)
         files.push({ name: o.name, ok: true, size_bytes: bytes.length, sha256: await hex(bytes), url: signed.error ? null : signed.data?.signedUrl ?? null })
       }
+      if (!complete) files.push({ name: '(listing incomplete)', ok: false, error: 'the run folder holds over 1,100 objects; this list may miss evidence' })
       return pText({ run_id: a.run_id, files, note: files.length ? 'Links expire in 15 minutes; call again for fresh ones.' : 'No evidence stored for this run yet.' })
     } catch (e) { return pFail(e) }
   })
