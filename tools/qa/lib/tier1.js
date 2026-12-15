@@ -33,7 +33,9 @@ async function tier1(run, A, viewport = 'chromebook') {
   await run.test(`baseline play-through (${viewport})`, async (r) => {
     const pg = await r.page(viewport);
     r.cap('start');
-    await A.open(pg); await A.start(pg);
+    await A.open(pg);
+    await sleep(800); await r.shot(pg, `${viewport}_0_title`);   // the title screen, before the run starts (some games open a card at once)
+    await A.start(pg);
     const s0 = await A.snapshot(pg);
     r.check('run started and is playable', true, s0.started && A.playable(s0));
     await r.shot(pg, `${viewport}_1_start`);
@@ -80,6 +82,10 @@ async function tier1(run, A, viewport = 'chromebook') {
       if (A.act) await A.act(pg); else await press(pg, A, 'action');
       const a1 = await settle(A, pg, s => A.acted(a0, s), within);
       r.check('the main action works (' + (A.actName || (A.intents.action === ' ' ? 'Space' : A.intents.action)) + ')', true, !!A.acted(a0, a1));
+      if (PLAYTEST && viewport === 'chromebook') {   // playtests only: a motion strip of the action playing out (CI stays fast)
+        if (A.act) await A.act(pg); else await press(pg, A, 'action');
+        await r.strip(pg, `${viewport}_5_motion`);
+      }
     } else skip(r, A, 'action', 'act/intents.action/acted');
 
     // make the run "dirty" (coins, score, upgrades) so the restart check proves something
@@ -105,6 +111,24 @@ async function tier1(run, A, viewport = 'chromebook') {
     await r.shot(pg, `${viewport}_4_restart`);
     await pg.context().close();
   });
+  if (PLAYTEST && viewport === 'chromebook') await fps6x(run, A);
+}
+
+/* u:fps-6x-cpu (playtests only): frame rate of real play at 6x CPU slowdown. It counts frames the page itself draws
+   (requestAnimationFrame) for 4 s after the run starts, after a 1.5 s warm-up. FPS_MIN is the playable floor. */
+const PLAYTEST = process.env.QA_PLAYTEST === '1', FPS_CPU = 6, FPS_MIN = 20;
+async function fps6x(run, A) {
+  await run.test(`frame rate at ${FPS_CPU}x CPU slowdown`, async (r) => {
+    const pg = await r.page('chromebook', FPS_CPU);
+    r.cap('fps');
+    await A.open(pg); await A.start(pg); await sleep(1500);
+    const fps = await pg.evaluate(ms => new Promise(done => { let n = 0; const t0 = performance.now();
+      const tick = t => { n++; if (t - t0 < ms) requestAnimationFrame(tick); else done(Math.round(n * 10000 / (t - t0)) / 10); };
+      requestAnimationFrame(tick); }), 4000);
+    r.note(`${fps} fps at ${FPS_CPU}x CPU (floor ${FPS_MIN})`);
+    r.check(`frame rate at ${FPS_CPU}x CPU is playable: ${fps} fps`, Object.assign(v => v >= FPS_MIN, { label: `at least ${FPS_MIN} fps` }), fps);
+    await pg.context().close();
+  }, { retry: 0, id: 'u:fps-6x-cpu' });
 }
 
 module.exports = { tier1, CAPS };

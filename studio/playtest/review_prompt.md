@@ -45,7 +45,9 @@ END
 Rules for each Q line: Q <question id> | <ok, concern or cannot_tell> | <severity: none, low, medium or high> |
 <confidence: low, medium or high> | <screenshot id, or none> | <one sentence>.
 - concern needs a severity of low, medium or high and a screenshot id that shows it.
-- ok and cannot_tell take severity none. Use cannot_tell when the screenshots do not show enough; never guess.
+- ok and cannot_tell take severity none. Use cannot_tell when the screenshots do not show enough; never guess. A
+  cannot_tell sentence names the picture or moment that would answer it (e.g. "needs a frame of the roar warning").
+- A picture whose frames carry times (0.0 s, 0.2 s ...) is a motion strip: frames of one moment of play, in order.
 Up to 5 extra findings the questions did not cover, each on its own line before END:
 F <short-slug-in-lowercase-with-dashes> | <severity low, medium or high> | <confidence> | <screenshot id> | <one sentence>.
 

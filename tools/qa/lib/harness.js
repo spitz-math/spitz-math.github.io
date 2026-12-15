@@ -53,10 +53,10 @@ class Run {
   }
 
   /* One test: a name, then checks. A thrown error or a page error fails the test with the log attached. */
-  async test(name, fn, { retry = 1 } = {}) {
+  async test(name, fn, { retry = 1, id = null } = {}) {
     let attempt = 0, t;
     while (true) {
-      t = { name, status: 'pass', checks: [], shots: [], log: [], cover: [], ms: 0, attempts: attempt + 1 };
+      t = { name, status: 'pass', checks: [], shots: [], log: [], cover: [], ms: 0, attempts: attempt + 1 }; if (id) t.id = id;   // id: the profile check this test answers (u:...)
       this.cur = t; const t0 = Date.now();
       try { await fn(this); } catch (e) { t.checks.push({ what: 'test finished without crashing', ok: false, expected: 'no error', actual: String(e.message || e).split('\n')[0].slice(0, 300) }); }
       if (t.log.some(l => /^script error/.test(l))) t.checks.push({ what: 'no script errors on the page', ok: false, expected: 'none', actual: t.log.filter(l => /^script error/.test(l)).length + ' error(s)' });
@@ -94,6 +94,24 @@ class Run {
   async shot(pg, name) {
     const f = this.app.id + '_' + name.replace(/[^a-z0-9_-]+/gi, '_') + '.png';
     await pg.screenshot({ path: path.join(this.out, f) }).catch(() => {}); this.cur.shots.push(f); return f;
+  }
+  /* A motion strip: n frames gap ms apart, tiled 3 across into ONE picture with the time on each frame, so a reviewer
+     who only sees still pictures can still judge movement (one picture, because the review sees at most 4). */
+  async strip(pg, name, { n = 6, gap = 200 } = {}) {
+    const frames = [], t0 = Date.now();
+    for (let i = 0; i < n; i++) { const b = await pg.screenshot({ type: 'jpeg', quality: 80 }).catch(() => null);
+      if (b) frames.push({ ms: Date.now() - t0, src: 'data:image/jpeg;base64,' + b.toString('base64') });
+      if (i < n - 1) await sleep(gap); }
+    if (!frames.length) return null;
+    const vp = pg.viewportSize() || { width: 1366, height: 620 }, w = Math.round(vp.width / 2), h = Math.round(vp.height / 2);
+    const sheet = await this.browser.newPage({ viewport: { width: 3 * w + 8, height: Math.ceil(frames.length / 3) * h + 8 } });
+    await sheet.setContent(`<body style="margin:0;padding:2px;background:#111;display:grid;grid-template-columns:repeat(3,${w}px);gap:2px">` +
+      frames.map(f => `<div style="position:relative;width:${w}px;height:${h}px"><img src="${f.src}" style="width:100%;height:100%;display:block">` +
+        `<b style="position:absolute;left:6px;top:4px;font:bold 16px sans-serif;color:#fff;background:#000c;padding:1px 6px">${(f.ms / 1000).toFixed(1)} s</b></div>`).join('') + '</body>');
+    await sheet.waitForTimeout(100);
+    const f = this.app.id + '_' + name.replace(/[^a-z0-9_-]+/gi, '_') + '.png';
+    await sheet.screenshot({ path: path.join(this.out, f), fullPage: true }).catch(() => {}); await sheet.close();
+    this.cur.shots.push(f); return f;
   }
 
   /* results.json (machine) + summary.md (people). Returns the exit code: 0 pass, 1 a test failed. */

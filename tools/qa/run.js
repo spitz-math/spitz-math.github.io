@@ -130,7 +130,7 @@ async function playtestRun(app) {
   const blocked = pin.dirty || pin.mismatch || (pin.expected_sha && pin.expected_sha !== pin.sha_before);
   if (!blocked) {   // a build that is not the pinned one is never played: its results would name the wrong build
     const rf = path.join(ROOT, 'qa-out', app.id, 'results.json'); fs.rmSync(rf, { force: true });   // never read an older run's results
-    SERVED.clear(); pin.played = true;
+    SERVED.clear(); pin.played = true; process.env.QA_PLAYTEST = '1';   // tier1 adds a motion strip and the 6x frame-rate test
     try { await runApp(app, 0); res = JSON.parse(fs.readFileSync(rf, 'utf8')); }
     catch (e) { crash = e.stack || e; console.error(e); }
     pin.sha_after = fs.existsSync(buildFile) ? P.sha256File(buildFile) : null;

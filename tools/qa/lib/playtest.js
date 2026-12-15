@@ -29,7 +29,7 @@ function checksFromResults(res) {
     const status = t.status === 'fail' ? 'fail' : t.status === 'flaky' ? 'flaky' : t.status === 'pass' ? 'pass' : 'errored';
     // a test with zero checks proved nothing: it did not run, whatever its label says
     const st = (t.checks || []).length === 0 && status === 'pass' ? 'not_run' : status;
-    add('t:' + slug(t.name), st, bad.length ? bad.map(c => `${c.what}: expected ${short(c.expected)}, got ${short(c.actual)}`).join('; ')
+    add(t.id && /^u:[a-z0-9][a-z0-9-]{0,79}$/.test(t.id) ? t.id : 't:' + slug(t.name), st, bad.length ? bad.map(c => `${c.what}: expected ${short(c.expected)}, got ${short(c.actual)}`).join('; ')
       : st === 'not_run' ? 'test recorded no checks' : (t.checks || []).length + ' checks');
   }
   for (const c of (res && res.coverage) || []) {

@@ -1,5 +1,5 @@
 ---
-profile_version: 1
+profile_version: 2
 ---
 # Universal playtest profile (every Arcade game)
 
@@ -9,13 +9,13 @@ Spec: https://claude.ai/artifact/G7b7Kx2PKsUS9fMGSsuPWS ("Testing profiles and m
 How a line works:
 - `(measured)`: a check the report MUST contain. If no runner check produced that id, the report adds it as
   **not_run**, so the playtest reads "incomplete", never "no problems found". Ids are `t:<slug of the test name>`.
-- `(review)`: a question for the AI reviewer about the screenshots and clip. An opinion, never a pass or fail.
+- `(review)`: a question for the AI reviewer about the screenshots and the motion strip (6 frames 0.2 s apart in one picture). An opinion, never a pass or fail.
 - Bump `profile_version` when a line is added, removed or its meaning changes. Runs only compare within one version.
 
 ## Checks
 
 - `t:baseline-play-through-chromebook` (measured) Start, answer with the number key, act with real input, game over, end screen, Play again resets, at 1366x620. Includes the dead-key self-test (F9 must not count as moving or acting).
-- `u:fps-6x-cpu` (measured) Frame rate at 6x CPU slowdown stays playable (not wired into the runner yet).
+- `u:fps-6x-cpu` (measured) Frame rate at 6x CPU slowdown stays playable: at least 20 fps over 4 s of real play (tools/qa/lib/tier1.js fps6x, playtests only).
 - `u:shift-r-restart-box` (measured) Shift+R box never wipes a run on one Y or a mash of clicks (adapters/_common.js "ask"; not in every adapter yet).
 - `u:readability-start-screen` (measured) No new text under 11 px or below AA contrast (tools/qa/readability.js runs in the Safety check, not here yet).
 - `u:no-flashing` (measured) Nothing flashes more than 3 times a second (not measured yet).
