@@ -31,9 +31,10 @@ const As = z.enum(['claude', 'claude_thread']).optional().describe(
   'Claude only, required for Claude: "claude" if you are the automated Claude worker, "claude_thread" if you are a Claude project thread. ' +
   'The server cannot check this, so it is stored as declared. ChatGPT and the dashboard leave it out.')
 
-const JobType = z.enum(['new', 'refine', 'pixel_edit', 'composite', 'text']).describe(
+const JobType = z.enum(['new', 'refine', 'pixel_edit', 'composite', 'text', 'playtest']).describe(
   'new = fresh art. refine = change existing art (needs a source ref and a spec). pixel_edit = exact edit of existing pixels (source + spec; never the API worker). ' +
-  'composite = build from existing pieces (base + at least one more ref, spec; never the API worker). text = no art.')
+  'composite = build from existing pieces (base + at least one more ref, spec; never the API worker). text = no art. ' +
+  'playtest = play one Arcade game on a pinned build and report (turn claude only; ChatGPT reviews its evidence in a separate text task).')
 const RequiredRef = z.object({
   asset_id: z.string().describe('Sprite Drop asset id'),
   role: z.enum(['source', 'style', 'size', 'layout', 'other']).describe('source = the image the job starts from'),

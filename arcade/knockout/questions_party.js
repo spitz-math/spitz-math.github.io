@@ -55,7 +55,7 @@ function makeMult(PFX){
     var cand=(special||Math.random()<0.5)? [[a+b,addWhy]].concat(near) : near.concat([[a+b,addWhy]]), skip=(a===0||b===0)? addWhy : 'Skip-count by '+Math.max(a,b)+', '+Math.min(a,b)+' times.';
     cand=cand.concat([[ans+10,skip],[ans-10,skip],[ans+2,skip],[ans-2,skip],[ans+1,skip],[ans-1,skip]]);
     var ch=[C(''+ans,ans)].concat(spread(ans,cand).map(function(c){ return C(''+c[0],c[0],c[1]); }));
-    return { topic:topic, prompt:eq(fact(a,b)+' = ?'), data:{a:a,b:b}, choices:ch, explain:eq(fact(a,b)+' = <span class="c-ans">'+ans+'</span>')+' '+tip(a,b),
+    return { topic:topic, prompt:eq(fact(a,b)+' = ?'), data:{a:a,b:b}, choices:ch, explain:eq(fact(a,b)+' = <span class="c-ans">'+ans+'</span>')+'. <br>'+tip(a,b),   /* v50: the answer and the tip on two lines (ChatGPT play test 2026-12-13: they ran together) */
       check:function(v){ var t=0; for(var i=0;i<a;i++) t+=b; return v===t; } }; }                      /* repeated addition, separate from a*b */
   /* 2026-12-13 (ChatGPT playtest: "Answer: 66 · 11 × 6 = 66" gives no way to work it out next time): one short strategy per fact */
   function tip(a,b){ var has=function(k){ return a===k||b===k; }, oth=function(k){ return a===k?b:a; }, n, t=a*b;
@@ -3671,7 +3671,7 @@ var TOPICS=window.SpitzTopics=window.SpitzTopics||(function(){
   /* a copy fetched in the last minute is used as is (switching games on slow Wi-Fi doesn't wait on the site again; 2026-10-24) */
   try{ if(Date.now()-(+localStorage.getItem(K+'_at')||0)<60e3) t=JSON.parse(localStorage.getItem(K)); }catch(e){ t=null; }
   if(!t||typeof t!=='object') try{ var x=new XMLHttpRequest(), src=document.currentScript&&document.currentScript.src||location.href;
-    x.open('GET',new URL('../data/topics.json',src).href+'?v='+Math.floor(Date.now()/60000),false); x.send();
+    x.open('GET',new URL('../../data/topics.json',src).href+'?v='+Math.floor(Date.now()/60000),false); x.send();
     if(x.status===200){ t=JSON.parse(x.responseText); try{ localStorage.setItem(K,x.responseText); localStorage.setItem(K+'_at',String(Date.now())); }catch(e){} } }catch(e){ t=null; }
   if(!t||typeof t!=='object') try{ t=JSON.parse(localStorage.getItem(K)); }catch(e){ t=null; }
   if(!t||typeof t!=='object') t=DEF;

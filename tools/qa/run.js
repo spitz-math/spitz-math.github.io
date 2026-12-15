@@ -4,7 +4,11 @@
      node tools/qa/run.js rook_and_ruin --lane full     + the board-size viewport and the app's own full suite
      node tools/qa/run.js --changed origin/main         only the apps whose files changed since that ref
      node tools/qa/run.js --all                         every app in apps.json
+     node tools/qa/run.js --changed origin/main --shard 2/4   only the 2nd of 4 time-balanced slices of those apps (CI runs 4 shards side by side)
+     node tools/qa/run.js burger_blaster --report json --lane full --pin   print the pin (commit, build sha256, runner, profile, config) as
+                                                         one JSON line and play nothing: Sprite Drop start_playtest_run records it first
      node tools/qa/run.js burger_blaster --report json [--expect-sha256 <hex>]
+     node tools/qa/run.js burger_blaster --report json --lane full --expect-pin /tmp/pin.json   play only if EVERY pinned field matches
                                                         one app, plus qa-out/<app>/playtest.json: the pinned per-check report for
                                                         the spitz.dev Playtest Loop (lib/playtest.js, studio/playtest/*.md profiles)
    Lanes: quick (baseline at Chromebook size, scenarios, app's own quick suite) | full (+ 1920x1080, full suite).
@@ -23,7 +27,12 @@ const report = flag('--report'), expectSha = flag('--expect-sha256');
 if (report && report !== 'json') { console.error('--report takes json'); process.exit(2); }
 if (expectSha !== null && (!report || typeof expectSha !== 'string' || !/^[0-9a-fA-F]{64}$/.test(expectSha))) {
   console.error('--expect-sha256 needs 64 hex characters and --report json'); process.exit(2); }
-if (report && (argv.includes('--plan') || argv.includes('--changed') || argv.includes('--all'))) { console.error('--report json plays one named app (no --plan, --changed or --all)'); process.exit(2); }
+const shard = flag('--shard'), SH = typeof shard === 'string' && shard.match(/^([1-9][0-9]?)\/([1-9][0-9]?)$/);
+if (shard !== null && (!SH || +SH[1] > +SH[2])) { console.error('--shard takes k/n with 1 <= k <= n, e.g. 2/4'); process.exit(2); }
+const expectPinFile = flag('--expect-pin');
+if (expectPinFile !== null && (!report || typeof expectPinFile !== 'string')) { console.error('--expect-pin takes a pin JSON file (from --pin) and --report json'); process.exit(2); }
+if (argv.includes('--pin') && (!report || expectSha !== null || expectPinFile !== null)) { console.error('--pin goes with --report json (and no --expect-sha256 / --expect-pin): it prints the pin and plays nothing'); process.exit(2); }
+if (report && (shard !== null || argv.includes('--plan') || argv.includes('--changed') || argv.includes('--all'))) { console.error('--report json plays one named app (no --plan, --changed or --all)'); process.exit(2); }
 
 /* Which apps a change touches: an app's own paths, or every app when a shared file changed. */
 function changedApps(ref) {
@@ -104,12 +113,24 @@ async function playtestRun(app) {
   for (const f of ['universal', app.id].map(n => path.join(ROOT, 'studio', 'playtest', n + '.md')))
     if (fs.existsSync(f)) profiles.push(P.loadProfile(f)); else if (/universal/.test(f)) { console.error('missing ' + f); return 2; }
   const config = { set: 'mult', viewport: lane === 'full' ? '1366x620+1920x1080' : '1366x620', cpu_slowdown: 1, lane, seed: null };
+  const p = { game: app.id, name: app.name, commit_sha: pin.commit_sha, build_path: build, build_sha256: pin.sha_before, runner_sha: pin.runner_sha,
+    adapter_sha256: pin.adapter_sha256, profile_version: P.profileVersion(profiles), config };
+  if (expectPinFile !== null) {   // the run must be the pinned playtest in every field, not just the same build bytes
+    let want = null; try { want = JSON.parse(fs.readFileSync(expectPinFile, 'utf8')); } catch (e) { want = null; }
+    pin.mismatch = want ? P.pinMismatch(want, p) : `cannot read the pin file ${expectPinFile}`;
+  }
+  if (argv.includes('--pin')) {   // what Sprite Drop start_playtest_run records BEFORE playing; plays nothing
+    const bad = P.validate({ ...p, status: 'completed', checks: [{ id: 'pin', status: 'not_run' }] });
+    if (pin.dirty) bad.unshift(pin.dirty);
+    if (bad.length) { console.error('Cannot pin this build: ' + bad.join('; ')); return 2; }
+    console.log(JSON.stringify(p)); return 0;
+  }
   let res = null, crash = null;
   fs.mkdirSync(path.join(ROOT, 'qa-out'), { recursive: true });
-  const blocked = pin.dirty || (pin.expected_sha && pin.expected_sha !== pin.sha_before);
+  const blocked = pin.dirty || pin.mismatch || (pin.expected_sha && pin.expected_sha !== pin.sha_before);
   if (!blocked) {   // a build that is not the pinned one is never played: its results would name the wrong build
     const rf = path.join(ROOT, 'qa-out', app.id, 'results.json'); fs.rmSync(rf, { force: true });   // never read an older run's results
-    SERVED.clear(); pin.played = true;
+    SERVED.clear(); pin.played = true; process.env.QA_PLAYTEST = '1';   // tier1 adds a motion strip and the 6x frame-rate test
     try { await runApp(app, 0); res = JSON.parse(fs.readFileSync(rf, 'utf8')); }
     catch (e) { crash = e.stack || e; console.error(e); }
     pin.sha_after = fs.existsSync(buildFile) ? P.sha256File(buildFile) : null;
@@ -130,13 +151,20 @@ async function playtestRun(app) {
   let apps, why = 'asked for by name', files = [];
   if (flag('--changed')) ({ apps, why, files } = changedApps(flag('--changed')));
   else if (argv.includes('--all')) { apps = CFG.apps; why = 'all apps'; }
-  else { const VAL = ['--lane', '--changed', '--report', '--expect-sha256'], ids = argv.filter((a, i) => !a.startsWith('--') && !VAL.includes(argv[i - 1])); apps = CFG.apps.filter(a => ids.includes(a.id));
+  else { const VAL = ['--lane', '--changed', '--report', '--expect-sha256', '--expect-pin', '--shard'], ids = argv.filter((a, i) => !a.startsWith('--') && !VAL.includes(argv[i - 1])); apps = CFG.apps.filter(a => ids.includes(a.id));
     const unknown = ids.filter(id => !CFG.apps.some(a => a.id === id)); if (unknown.length) { console.error('Unknown app: ' + unknown.join(', ') + '. Known: ' + CFG.apps.map(a => a.id).join(', ')); process.exit(2); } }
+  // --shard k/n: longest first, each app goes to the shard with the least time so far (apps.json secs, 60 when
+  // missing; ties go to the lower shard). Same input, same split, so n jobs together play every app exactly once.
+  if (SH) { const k = +SH[1], n = +SH[2], load = Array(n).fill(0), pick = new Set();
+    apps.map((a, i) => ({ a, i, s: Number.isFinite(a.secs) && a.secs > 0 ? a.secs : 60 })).sort((x, y) => y.s - x.s || x.i - y.i)
+      .forEach(({ a, s }) => { const b = load.indexOf(Math.min(...load)); load[b] += s; if (b === k - 1) pick.add(a); });
+    apps = apps.filter(a => pick.has(a)); why += ` (shard ${k} of ${n})`; }
+  const firstShard = !SH || SH[1] === '1';   // change-wide notes (review needed, untested pages) are written once, by shard 1
   /* --plan: only say what would run (CI uses it to skip installing Chrome when nothing needs playing) */
   if (argv.includes('--plan')) { const ids = apps.map(a => a.id).join(' ');
     console.log(`Would play: ${ids || 'nothing'} (${why})`); if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `apps=${ids}\n`); process.exit(0); }
   fs.mkdirSync(path.join(ROOT, 'qa-out'), { recursive: true });
-  console.log(`QA ${lane} lane: ${apps.map(a => a.id).join(', ') || 'nothing to run'} (${why})`);
+  if (!argv.includes('--pin')) console.log(`QA ${lane} lane: ${apps.map(a => a.id).join(', ') || 'nothing to run'} (${why})`);
   let code = 0, gaps = 0, flaky = 0; const parts = [`## Gameplay checks (${lane} lane)`, `Apps run: ${apps.map(a => a.name).join(', ') || 'none'} (${why}).`, ''];
   if (report) { if (apps.length !== 1) { console.error('--report json plays exactly one app'); process.exit(2); }
     const pinned = await playtestRun(apps[0]); process.exit(pinned); }
@@ -147,11 +175,11 @@ async function playtestRun(app) {
     catch (e) { code = 2; parts.push(`### ${app.name}: the test runner broke`, '```', String(e.stack || e).slice(0, 1500), '```'); console.error(e); }
   }
   // shared files that need an independent ChatGPT review before "push it" (tools/review/review.json)
-  try { const { hit } = require('../review/brief'); const rv = (files || []).filter(hit);
+  if (firstShard) try { const { hit } = require('../review/brief'); const rv = (files || []).filter(hit);
     if (rv.length) parts.push('### ChatGPT review needed', 'This change touches shared files, so it gets an independent ChatGPT review before Kody says "push it" (`node tools/review/brief.js`):', ...rv.slice(0, 12).map(f => '- `' + f + '`'), ''); } catch (e) {}
-  const bare = uncovered(files);
+  const bare = firstShard ? uncovered(files) : [];
   if (bare.length) { gaps += bare.length; parts.push('### Changed pages with no gameplay tests yet', 'These get the Safety check only (loads, starts, no errors). Untested, not passed:', ...group(bare), ''); }
-  if (!apps.length && !bare.length) parts.push('No page with gameplay tests was changed, so there was nothing to play. The Safety check still applies.');
+  if (!apps.length && !bare.length && firstShard) parts.push('No page with gameplay tests was changed, so there was nothing to play. The Safety check still applies.');
   if (argv.includes('--strict') && gaps && code === 0) code = 1;
   if (flaky) parts.splice(1, 0, `**${flaky} test(s) only passed on a second try (flaky).** They count as warnings, not passes: see the rows marked flaky.`);
   parts.splice(1, 0, code === 2 ? '**The test runner itself broke.**' : code === 1 && !gaps ? '**A gameplay check failed.**'

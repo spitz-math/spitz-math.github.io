@@ -131,6 +131,7 @@ const A = {
       release: async pg => { for (const k of ['ArrowLeft', 'ArrowRight', 'Space']) await pg.keyboard.up(k); },
       moments: { min: 3, max: 5, gap: 7 },
       cap: 120, idleSecs: 45,
+      runs: 3,   /* overnight check 12-14: with 2 runs a lucky 'always 1' or an unlucky all-right run failed promise 2 now and then (CI 12-13, 12-14) */
     }),
   ],
 };

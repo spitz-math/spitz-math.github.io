@@ -1143,7 +1143,7 @@ html[data-theme="dark"] .rtbox{background:var(--card);color:var(--ink)}
 </header>
 <div class="herow">
 <div class="tiles" id="tiles"></div>
-  <div class="vctl" id="vctl"><div class="grp" id="expGrp"><button class="btn" id="vRep" title="One page per student: score, standards to work on, and each missed question with how to solve it">Student reports</button></div><div class="grp" id="layGrp"><div class="seg" id="laySeg" aria-label="Layout"><button data-v="room">Room</button><button data-v="grid">Grid</button></div></div>
+  <div class="vctl" id="vctl"><div class="grp" id="expGrp"><button class="btn" id="vRep" title="One page per student: score, standards to work on, and each missed question with how to solve it">Student reports</button><button class="btn" id="vDeid" title="Scores, every answer, STAAR levels and question summaries with students as numbers: no names or emails">Print without names</button></div><div class="grp" id="layGrp"><div class="seg" id="laySeg" aria-label="Layout"><button data-v="room">Room</button><button data-v="grid">Grid</button></div></div>
     <div class="grp" id="sortGrp"><span class="lab">Sort</span><select id="sort"><option value="needs">Needs you first</option><option value="name">First name</option><option value="last">Last name</option><option value="period">Period</option><option value="status">Status</option><option value="progress">Progress</option><option value="score">Score</option><option value="input">Last activity</option></select></div></div>
 </div>
 <div class="main">
@@ -1789,7 +1789,7 @@ function rpRender(){ const out=$('#rpOut'), test=RP.test, m=meta(test), sub=$('#
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change',lkPaint); lkPaint();
   document.addEventListener('click',e=>{ if(!m.hidden&&!m.contains(e.target)) set(false); });
   document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&!m.hidden){ set(false); b.focus(); } }); })();
-$('#vRep').onclick=()=>printReports(shown()); $('#rptBtn').onclick=rpOpen; $('#rptBack').onclick=()=>closePage('#rppage');
+$('#vRep').onclick=()=>printReports(shown()); $('#vDeid').onclick=()=>printDeid(shown()); $('#rptBtn').onclick=rpOpen; $('#rptBack').onclick=()=>closePage('#rppage');
 $('#rpTest').onchange=rpLoad; $('#rpSub').onchange=rpRender; $('#rpBy').onchange=()=>{ rpTeaVis(); rpRender(); }; $('#rpTea').onchange=rpRender;
 $('#rpScores').onclick=()=>{ if(RP.L&&RP.L.length) gradebook(RP.L); };
 $('#rpCsv').onclick=()=>{ if(!RP.csv) return; const q=v=>{ v=String(v); return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v; };
@@ -3248,14 +3248,16 @@ function renderLive(L,tests){
       <div class="qnav" id="qnav" hidden><span class="lab">Questions</span><button class="btn" data-qnav="-1" title="Earlier questions" aria-label="Earlier questions">◀</button><button class="btn" data-qnav="1" title="Later questions" aria-label="Later questions">▶</button></div>
       <div class="mng exp"><button class="btn" id="expBtn" aria-haspopup="menu" aria-expanded="${EXP.open}">Export <span aria-hidden="true">&#9662;</span></button><div class="mngpanel" id="expPanel" role="menu"${EXP.open?'':' hidden'}>
       <button class="btn" id="rptPrint" role="menuitem" title="One page per student: score, standards to work on, and each missed question with how to solve it">Student reports</button>
-      <button class="btn" id="gbCsv" role="menuitem" title="Each student's score and STAAR level (the students shown now), for your gradebook">Download scores</button></div></div>
+      <button class="btn" id="gbCsv" role="menuitem" title="Each student's score and STAAR level (the students shown now), for your gradebook">Download scores</button>
+      <button class="btn" id="dePrint" role="menuitem" title="Scores, every answer, STAAR levels and question summaries with students as numbers: no names or emails">Print without names</button>
+      <button class="btn" id="deCsv" role="menuitem" title="The same as a spreadsheet: one row per student, every answer and its points, no names or emails">Download without names</button></div></div>
       <div class="grp"><span class="lab">Cells show</span><div class="seg" id="cellSeg"><button data-v="score" aria-pressed="${cellMode==='score'}">Correctness</button><button data-v="time" aria-pressed="${cellMode==='time'}">Time</button><button data-v="ans" aria-pressed="${cellMode==='ans'}" title="Wrong and partly right cells show the answer the student picked">Answers</button></div></div></div>
     <table class="grid${cellMode==='time'?' tmode':''}${cellMode==='ans'?' amode':''}"><thead>${head}</thead><tbody>${rows}</tbody><tfoot>${foot}</tfoot></table>`;
   const all=$('#allBox'); all.checked=L.length>0&&L.every(s=>sel.has(s.key)); all.indeterminate=!all.checked&&L.some(s=>sel.has(s.key));
   all.onchange=()=>{ L.forEach(s=>all.checked?sel.add(s.key):sel.delete(s.key)); render(); };
   document.querySelectorAll('.rowBox').forEach(b=>b.onchange=()=>{ b.checked?sel.add(b.dataset.k):sel.delete(b.dataset.k); renderBulk(); const a=$('#allBox'); a.checked=L.every(s=>sel.has(s.key)); a.indeterminate=!a.checked&&sel.size>0; });
   document.querySelectorAll('#cellSeg button').forEach(b=>b.onclick=()=>{ cellMode=b.dataset.v; render(); if(cellMode==='ans'&&!DATA.ansReq) load(); });
-  pinCols(); qnavSet(); $('#gbCsv').onclick=()=>{ EXP.set(false); gradebook(L); }; $('#rptPrint').onclick=()=>{ EXP.set(false); printReports(L); };
+  pinCols(); qnavSet(); $('#gbCsv').onclick=()=>{ EXP.set(false); gradebook(L); }; $('#rptPrint').onclick=()=>{ EXP.set(false); printReports(L); }; $('#dePrint').onclick=()=>{ EXP.set(false); printDeid(L); }; $('#deCsv').onclick=()=>{ EXP.set(false); csvDeid(L); };
   $('#expBtn').onclick=e=>{ e.stopPropagation(); EXP.set(!EXP.open); };
   liveFx(L);
 }
@@ -4143,6 +4145,111 @@ async function printReports(L){ L=L.filter(s=>s.submitted||s.answered>0); if(!L.
     if(!f.contentWindow.__spitzPrintReady) throw new Error('The reports could not be drawn.');
     $('#pvNote').textContent=plural(list.length,'student')+', one page each, with the questions they missed and how to solve them. Press Print (or Save as PDF).'; $('#pvPrint').disabled=false; $('#pvPrint').focus(); }
   catch(e){ $('#pvNote').textContent='Could not make the reports: '+errText(e); } }
+/* ---------- results without names (12/14, Kody): scores, every answer, levels and question summaries for the students shown, with each
+   student as "Student 1, 2, …" (numbered by period, then highest score first). No names, emails, Session IDs or teacher names. ---------- */
+async function deidData(L){ L=L.filter(s=>s.submitted||s.answered>0); if(!L.length) throw new Error('Nobody shown has answered yet.');
+  const tests=[...new Set(L.map(s=>s.test))], test=tests[0]; L=L.filter(s=>s.test===test);
+  let ans={}; const need=L.filter(s=>!s.q.some(q=>q&&q[8]));
+  if(need.length){ const r=await call('stcDash',{sessions:[...new Set(need.map(s=>s.session))],answers:true,archive:arc},90000); (r&&r.students||[]).forEach(x=>{ ans[x.key]=x.q.map(q=>q&&q[8]||''); }); }
+  const td=await metaOf(test), its=td&&td.items?td.items.map(it=>{ try{ return Object.assign(JSON.parse(it.body),JSON.parse(it.key),{type:it.type,teks:it.teks,rs:it.rs,max:it.max||1}); }catch(e){ return {type:it.type,teks:it.teks,rs:it.rs}; } }):[];
+  const perOrd=p=>p==='G'?'zz':String(p).padStart(4,'0');
+  L=L.slice().sort((a,b)=>perOrd(a.period).localeCompare(perOrd(b.period))||(b.pct||0)-(a.pct||0)||(b.score||0)-(a.score||0)||String(a.key).localeCompare(String(b.key)));
+  const n=Math.max(its.length,...L.map(s=>s.q.length));
+  const S=L.map((s,k)=>{ const raw=ans[s.key]||s.q.map(q=>q&&q[8]||''), l=sLvl(s), w=toScore(s);
+    return {label:'Student '+(k+1),num:k+1,period:perName(s.period),submitted:!!s.submitted,date:s.submitted?new Date(s.submitted).toLocaleDateString():'',
+      score:s.score||0,max:s.max||0,pct:s.pct||0,level:s.submitted?(w?'Score '+w+' written first':l[1]+(l[3]?' (est.)':'')):'',band:s.submitted&&!w?l[4]:'',
+      minutes:s.minutes!==''&&s.minutes!=null?Math.round(s.minutes):'',answered:s.answered||0,
+      q:Array.from({length:n},(_,i)=>{ const q=s.q[i]; if(!q) return null; let a=null; const r=raw[i]; if(r){ try{ a=JSON.parse(r); }catch(e){ a=r; } }
+        return {pts:q[0],max:q[1],seen:!!q[3],wr:!!q[9],a,has:!!r,ms:q[2]||0}; })}; });
+  return {test,title:testTitle(test),others:tests.length-1,its,n,S}; }
+/* what a student answered, short enough for one cell of the grid (multiple choice letters, short numbers) */
+function deidShort(it,a){ if(a==null) return ''; const t=it&&it.type;
+  try{ if(t==='mc') return L8[a]||''; if(t==='ms') return [].concat(a).map(k=>L8[k]).join('');
+    if(t==='twopart') return (a.a==null?'–':L8[a.a])+'/'+((a.b||[]).map(k=>L8[k]).join('')||'–');
+    if(t==='num'||t==='eq'||t==='word'){ const v=String(a).replace(/\^\{([^{}]*)\}/g,'^$1').replace(/-/g,'−').replace(/\s/g,''); return v.length>8?v.slice(0,7)+'…':v; } }catch(e){}
+  return ''; }
+function deidKey(it){ const t=it&&it.type, A=it&&it.answer; if(A==null) return '';
+  try{ if(t==='mc') return L8[A]||''; if(t==='ms') return [].concat(A).map(k=>L8[k]).join('');
+    if(t==='twopart') return L8[A.a]+'/'+(A.b||[]).map(k=>L8[k]).join('');
+    if(t==='num'||t==='eq'||t==='word'){ const f=[].concat(A)[0]; if(typeof f!=='string'&&typeof f!=='number') return ''; const v=String(f).replace(/-/g,'−'); return v.length>8?v.slice(0,7)+'…':v; } }catch(e){}
+  return ''; }
+const deidText=(it,x)=>{ if(it&&it.type==='text'){ const p=(new DOMParser().parseFromString(String(x.a||''),'text/html').body.textContent||'').replace(/\s+/g,' ').trim(); return p||'No answer'; }
+  try{ return qvAns(it,x.a); }catch(e){ return typeof x.a==='string'?x.a:JSON.stringify(x.a); } };
+const deidCls=x=>!x?'un':x.wr?'wr':x.pts==null?(x.seen?'bl':'un'):x.pts>=x.max?'ok':x.pts>0?'part':'no';
+function deidHtml(D){ const {its,n,S}=D, sub=S.filter(s=>s.submitted), pc=(e,m)=>m?Math.round(100*e/m):null;
+  const P=[...new Set(S.map(s=>s.period))], groups=[['All students',S]].concat(P.length>1?P.map(p=>['Period '+p,S.filter(s=>s.period===p)]):[]);
+  const bands=['Masters','Meets','Approaches','Did Not Meet'];
+  const sum=groups.map(([nm,G])=>{ const g=G.filter(s=>s.submitted), avg=g.length?Math.round(g.reduce((t,s)=>t+s.pct,0)/g.length):'', c=b=>g.filter(s=>s.band===b).length;
+    return `<tr><td><b>${esc(nm)}</b></td><td>${G.length}</td><td>${g.length}</td><td>${avg===''?'–':avg+'%'}</td>${bands.map(b=>`<td>${g.length?c(b)+' <span class="sm">('+Math.round(100*c(b)/g.length)+'%)</span>':'–'}</td>`).join('')}</tr>`; }).join('');
+  const qinf=i=>{ const it=its[i]||{}; return {teks:it.teks||'',rs:it.rs||'',type:it.type?(QV_TYPES[it.type]||(it.type==='text'?'Written':it.type)):''}; };
+  const qpts=i=>{ let e=0,m=0,cnt=0,bl=0; S.forEach(s=>{ const x=s.q[i]; if(!x) return; if(x.pts==null){ if(s.submitted){ m+=x.max; bl++; } return; } e+=x.pts; m+=x.max; cnt++; }); return {e,m,cnt,bl,p:pc(e,m)}; };
+  const QP=Array.from({length:n},(_,i)=>qpts(i));
+  /* by standard */
+  const T={}; for(let i=0;i<n;i++){ const k=qinf(i).teks||'(no TEKS)'; (T[k]||(T[k]={teks:k,rs:qinf(i).rs,qs:[],e:0,m:0})); T[k].qs.push(i+1); T[k].e+=QP[i].e; T[k].m+=QP[i].m; }
+  const std=Object.values(T).sort((a,b)=>(pc(a.e,a.m)??101)-(pc(b.e,b.m)??101)).map(t=>`<tr><td><b>${esc(t.teks)}</b> <span class="sm">${esc(t.rs)}</span></td><td>${t.qs.join(', ')}</td><td class="r">${t.m?pc(t.e,t.m)+'%':'–'}</td></tr>`).join('');
+  /* students */
+  const stu=S.map(s=>`<tr><td><b>${s.label}</b></td><td>${esc(s.period)}</td><td>${s.submitted?'Submitted':'Still testing'}</td><td>${esc(s.date)}</td><td class="r">${s.answered} of ${n}</td><td class="r">${s.score} of ${s.max}</td><td class="r">${s.submitted||s.answered?s.pct+'%':''}</td><td>${esc(s.level)}</td><td class="r">${s.minutes===''?'':s.minutes<1?'under 1 min':s.minutes+' min'}</td></tr>`).join('');
+  /* answer grid, 20 questions to a block */
+  let grid=''; for(let a=0;a<n;a+=20){ const I=Array.from({length:Math.min(20,n-a)},(_,k)=>a+k);
+    grid+=`<table class="g"><thead><tr><th class="l">Question</th>${I.map(i=>`<th>${i+1}</th>`).join('')}</tr><tr class="sm2"><th class="l">TEKS</th>${I.map(i=>`<th>${esc(qinf(i).teks)}</th>`).join('')}</tr><tr class="key"><th class="l">Answer key</th>${I.map(i=>`<th>${esc(deidKey(its[i]))}</th>`).join('')}</tr></thead><tbody>`
+      +S.map(s=>`<tr><td class="l">${s.num}</td>${I.map(i=>{ const x=s.q[i], c=deidCls(x), t=c==='wr'?'✎':x&&x.pts!=null?deidShort(its[i],x.a)||(c==='part'?x.pts:''):c==='bl'?'–':''; return `<td class="${c}">${esc(t)}</td>`; }).join('')}</tr>`).join('')
+      +`</tbody><tfoot><tr><td class="l">% of points</td>${I.map(i=>`<td>${QP[i].p==null?'':QP[i].p}</td>`).join('')}</tr></tfoot></table>`; }
+  /* by question: every different answer and who gave it (by number) */
+  const byq=Array.from({length:n},(_,i)=>{ const it=its[i], qi=qinf(i), g={}; let blank=[];
+    S.forEach(s=>{ const x=s.q[i]; if(!x) return; if(x.pts==null&&!x.wr){ if(s.submitted||x.seen) blank.push(s.num); return; }
+      const k=x.has?JSON.stringify(x.a):'?'; (g[k]||(g[k]={x,nums:[],pts:x.pts,wr:x.wr})).nums.push(s.num); });
+    const G=Object.values(g).sort((a,b)=>b.nums.length-a.nums.length);
+    let dist=''; if(it&&(it.type==='mc'||it.type==='ms')&&it.choices){ const c=it.choices.map(()=>0), ok=it.type==='mc'?[it.answer]:[].concat(it.answer||[]);
+      G.forEach(r=>{ if(r.x.has&&r.x.a!=null) [].concat(r.x.a).forEach(k=>{ if(k>=0&&k<c.length) c[k]+=r.nums.length; }); });
+      dist=`<div class="dist">${c.map((v,k)=>`<span${ok.includes(k)?' class="okc"':''}>${L8[k]}${ok.includes(k)?' ✓':''}: <b>${v}</b></span>`).join('')}</div>`; }
+    const row=r=>{ const c=r.wr?'wr':r.pts>=r.x.max?'ok':r.pts>0?'part':'no', mk={ok:'✓',part:'◐',no:'✗',wr:'✎'}[c];
+      return `<tr class="${c}"><td class="mk">${mk}</td><td>${r.x.has?esc(deidText(it,r.x)):'<i>Answer not available</i>'}${c==='part'?` <span class="sm">(${r.pts} of ${r.x.max})</span>`:c==='wr'?' <span class="sm">(not scored yet)</span>':''}</td><td class="r">${r.nums.length}</td><td class="who">${r.nums.join(', ')}</td></tr>`; };
+    return `<div class="q"><h3>Question ${i+1} <span class="sm">${esc(qi.teks)}${qi.rs?' · '+esc(qi.rs):''}${qi.type?' · '+esc(qi.type):''} · ${QP[i].p==null?'no answers':QP[i].p+'% of points'}${QP[i].bl?' · '+QP[i].bl+' blank':''}</span></h3>${dist}
+      <table class="a"><colgroup><col style="width:24px"><col><col style="width:70px"><col style="width:34%"></colgroup><tr><th></th><th>${it&&it.type==='text'?'Written answer':'Answer'}</th><th class="r">Students</th><th>Student numbers</th></tr>${G.map(row).join('')}${blank.length?`<tr class="bl"><td class="mk">–</td><td><i>No answer</i></td><td class="r">${blank.length}</td><td class="who">${blank.join(', ')}</td></tr>`:''}</table></div>`; }).join('');
+  const css=`@page{size:letter landscape;margin:.45in} *{box-sizing:border-box} body{font:12px/1.35 Arial,Helvetica,sans-serif;color:#111;margin:16px}
+  h1{font-size:20px;margin:0 0 2px} h2{font-size:15px;margin:18px 0 6px;border-bottom:2px solid #c8102e;padding-bottom:2px;break-after:avoid} h3{font-size:13px;margin:0 0 4px}
+  .sub{color:#444;margin:0 0 4px} .note{background:#f4f6f8;border:1px solid #d5dbe1;border-radius:6px;padding:6px 10px;margin:8px 0 4px}
+  table{border-collapse:collapse;margin:0 0 10px} th,td{border:1px solid #b9c2cc;padding:3px 6px;text-align:left;vertical-align:top} th{background:#eef1f4}
+  .r{text-align:right} .sm{color:#555;font-size:10.5px;font-weight:normal}
+  table.g{table-layout:fixed;font-size:10.5px;break-inside:auto} table.g th,table.g td{width:36px;padding:2px 1px;text-align:center;white-space:nowrap;overflow:hidden} table.g .l{width:84px;text-align:left;padding-left:4px}
+  table.g thead{display:table-header-group} table.g tr{break-inside:avoid} table.g .sm2 th{font-weight:normal;font-size:8.5px;color:#333} table.g .key th{background:#e6f2ea}
+  td.ok{background:#d6f0dd} td.part{background:#fff0c2} td.no{background:#f9d4d0} td.bl{background:#eceff2;color:#666} td.wr{background:#e4dcf7} td.un{background:#fff}
+  tr.ok td.mk{color:#1b6e3a} tr.no td.mk{color:#b03a2e} tr.part td.mk{color:#9a6b00} td.mk{font-weight:bold;width:22px;text-align:center}
+  .q{break-inside:avoid;margin:0 0 12px} table.a{width:100%;table-layout:fixed} table.a td{overflow-wrap:anywhere} table.a td.who{font-size:10.5px} .dist{margin:0 0 4px} .dist span{display:inline-block;margin-right:14px} .dist .okc{color:#1b6e3a;font-weight:bold}
+  .legend span{display:inline-block;margin-right:12px} .legend i{display:inline-block;width:12px;height:12px;border:1px solid #b9c2cc;vertical-align:-2px;margin-right:4px}
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact} .pb{break-before:page}`;
+  return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(D.title)} · results without names</title><style>${css}</style></head><body>
+  <h1>${esc(D.title)}: results without names</h1>
+  <p class="sub">Printed ${esc(new Date().toLocaleDateString())} · ${S.length} student${S.length===1?'':'s'} (${sub.length} submitted)${P.length?' · Period'+(P.length>1?'s ':' ')+esc(P.join(', ')):''}</p>
+  <p class="note">Student names, emails and Session IDs are left out. Each student is a number, given in period order and then highest score first, so the same number can be a different student on another printout.${D.others?' Only one test is shown; pick sessions for one test at a time to print the others.':''}</p>
+  <h2>Summary</h2><table><tr><th></th><th>Students</th><th>Submitted</th><th>Average score</th>${bands.map(b=>`<th>${b}</th>`).join('')}</tr>${sum}</table>
+  <p class="sm">Average score and STAAR levels count submitted tests only.</p>
+  <h2>Students</h2><table><tr><th>Student</th><th>Period</th><th>Status</th><th>Submitted</th><th>Answered</th><th>Points</th><th>Score</th><th>STAAR level</th><th>Time</th></tr>${stu}</table>
+  <h2 class="pb">Answers, question by question</h2>
+  <p class="legend"><span><i style="background:#d6f0dd"></i>Correct</span><span><i style="background:#fff0c2"></i>Partly correct</span><span><i style="background:#f9d4d0"></i>Incorrect</span><span><i style="background:#eceff2"></i>Blank (–)</span><span><i style="background:#e4dcf7"></i>Written, not scored yet (✎)</span><span><i></i>Not reached</span></p>
+  <p class="sm">Each row is one student. Letters and short numbers are what the student entered; for other question types the color shows the result and the full answer is under “Every answer”.</p>
+  ${grid}
+  <h2 class="pb">By standard</h2><table><tr><th>TEKS</th><th>Questions</th><th>% of points</th></tr>${std}</table>
+  <h2 class="pb">Every answer</h2><p class="sm">Each different answer, how many students gave it and which student numbers.</p>${byq}
+  </body></html>`; }
+async function printDeid(L){ const t0=L.find(s=>s.submitted||s.answered>0);
+  $('#pvTitle').textContent=(t0?testTitle(t0.test)+' · ':'')+'Results without names'; $('#pvNote').textContent='Getting the results ready…'; $('#pvPrint').hidden=false; $('#pvPrint').disabled=true; $('#pvRA').hidden=$('#pvCA').hidden=true;
+  $('#pvf').srcdoc='<p style="font:15px sans-serif;padding:20px">Getting the results ready…</p>'; $('#pv').hidden=false;
+  try{ const D=await deidData(L); $('#pvf').srcdoc=deidHtml(D); await new Promise(z=>setTimeout(z,400));
+    $('#pvNote').textContent=plural(D.S.length,'student')+', no names. Press Print (or Save as PDF).'; $('#pvPrint').disabled=false; $('#pvPrint').focus(); }
+  catch(e){ $('#pvNote').textContent='Could not make the printout: '+errText(e); } }
+/* the same, as a spreadsheet: one row per student, then each question's answer and points */
+async function csvDeid(L){ say0('Getting the results ready…'); try{ const D=await deidData(L), {its,n,S}=D, q=v=>{ v=v==null?'':String(v); return /[",\n\r]/.test(v)||/^[=+\-@]/.test(v)?'"'+(/^[=+\-@]/.test(v)?"'":'')+v.replace(/"/g,'""')+'"':v; };
+    const head=['Student','Period','Status','Submitted','Answered','Points','Max points','Percent','STAAR level','Minutes'];
+    for(let i=0;i<n;i++) head.push('Q'+(i+1)+' answer','Q'+(i+1)+' points (of '+(((its[i]||{}).max)||(S.find(s=>s.q[i])||{q:[]}).q[i]?.max||1)+')');
+    const rows=[[D.title+' · results without names · '+new Date().toLocaleDateString()],['TEKS','','','','','','','','','']
+      .concat(Array.from({length:n},(_,i)=>[(its[i]||{}).teks||'','']).flat()),head];
+    S.forEach(s=>{ const r=[s.label,s.period,s.submitted?'Submitted':'Still testing',s.date,s.answered,s.score,s.max,s.submitted||s.answered?s.pct:'',s.level,s.minutes];
+      for(let i=0;i<n;i++){ const x=s.q[i]; r.push(x&&x.has&&(x.pts!=null||x.wr)?deidText(its[i],x):x&&x.pts==null&&(s.submitted||x.seen)?'(blank)':'', x&&x.pts!=null?x.pts:x&&x.wr?'not scored':''); }
+      rows.push(r); });
+    const blob=new Blob(['﻿'+rows.map(r=>r.map(q).join(',')).join('\r\n')],{type:'text/csv'}), a=document.createElement('a');
+    a.href=URL.createObjectURL(blob); a.download=(D.title+' results without names '+new Date().toISOString().slice(0,10)).replace(/[\\/:*?"<>|]+/g,'-')+'.csv'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),60000); say0(''); }
+  catch(e){ say0('Could not make the file: '+errText(e)); } }
 $('#pvPrint').onclick=()=>{ try{ $('#pvf').contentWindow.focus(); $('#pvf').contentWindow.print(); }catch(e){ dlg('Could not print',errText(e)); } };
 const prGo=withKey=>async()=>{ const id=$('#prTest').value; if(!id) return say($('#prMsg'),'Choose a test first.','err');
   const bs=[$('#prPlain'),$('#prKey')]; bs.forEach(b=>b.disabled=true); say($('#prMsg'),'Getting the test ready to print…','');

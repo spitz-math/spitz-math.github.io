@@ -282,8 +282,13 @@ h1{font-family:var(--display);font-weight:400;margin:0;line-height:1;text-align:
   </section>
 
   <section id="all">
-    <h2 class="lab2">All games <small>Pick one to choose your questions.</small></h2>
+    <h2 class="lab2" id="all-h">All games <small>Pick one to choose your questions.</small></h2>
     <div class="games" id="games"></div>
+  </section>
+
+  <section id="classic" hidden>
+    <h2 class="lab2">Classics <small>The original Spitz Arcade games.</small></h2>
+    <div class="games" id="games2"></div>
   </section>
 
   <p class="ideas" id="ideas" hidden>Found a bug, or have an idea for a new game? Only Mr. Spitz sees what you send. <a id="idea-bug" target="_blank" rel="noopener" href="#">Report a bug</a> <a id="idea-game" target="_blank" rel="noopener" href="#">Suggest a game</a></p>
@@ -417,8 +422,14 @@ function esc(v){ return String(v).replace(/[&<>"]/g,function(c){ return {'&':'&a
 function card(g){ return '<button class="game" type="button" style="--acc:'+g.acc+';--gpanel:'+g.panel+'" data-g="'+g.id+'" aria-haspopup="dialog">'+'<span class="face">'+(g.isNew?'<span class="new">NEW</span>':g.isUpd?'<span class="new upd">UPDATED</span>':'')+'<svg class="art" viewBox="0 0 200 110" aria-hidden="true">'+g.art+'</svg><b>'+g.name+'</b>'+(g.isUpd?'<small class="what" title="'+esc(g.more)+'">'+esc(g.what)+'</small>':'<small>'+g.d+'</small>')+'</span></button>'; }
 /* new and updated games lead the one grid with their badge (2026-11-19: the separate bigger row pushed All games below
    the first screen on a 1366x620 Chromebook, so students scrolled every visit) */
-var FEAT=GAMES.filter(function(g){ return g.isNew||g.isUpd; });
-$('games').innerHTML=FEAT.concat(GAMES.filter(function(g){ return !(g.isNew||g.isUpd); })).map(card).join('');
+/* 2026-12-14 (Kody): remade games first, then the older ones under their own Classics label, so new and old aren't mixed.
+   catalog.js already sorts remade first; inside each group new and updated games still lead. */
+var SPLIT=true;
+function lead(list){ return list.filter(function(g){ return g.isNew||g.isUpd; }).concat(list.filter(function(g){ return !(g.isNew||g.isUpd); })); }
+var REM=GAMES.filter(function(g){ return g.remade; }), OLD=GAMES.filter(function(g){ return !g.remade; });
+if(SPLIT&&REM.length&&OLD.length){ $('games').innerHTML=lead(REM).map(card).join(''); $('games2').innerHTML=lead(OLD).map(card).join(''); $('classic').hidden=false;
+  $('all-h').innerHTML='Remade games <small>Rebuilt from the ground up. Pick one to choose your questions.</small>'; }
+else $('games').innerHTML=lead(REM).concat(lead(OLD)).map(card).join('');
 /* long game names (Football Buds BLITZ) fit their card: tighten and shrink a little (never under 13px); on narrow phone cards wrap to two lines instead */
 function fitNames(){ document.querySelectorAll('.game b').forEach(function(b){ b.style.fontSize=b.style.letterSpacing=b.style.whiteSpace='';
   if(b.scrollWidth<=b.clientWidth) return; b.style.letterSpacing='.01em';

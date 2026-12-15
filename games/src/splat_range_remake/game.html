@@ -117,6 +117,7 @@ var TT=SpitzDev.tune('splat',{
   quota:{v:1.2,min:0.5,max:1.5,step:0.05,label:'Quota size (x)',group:'Run'},
   speed:{v:1,min:0.5,max:1.6,step:0.05,label:'Target speed (x)',group:'Run'},
   rate:{v:3,min:1.5,max:6,step:0.25,label:'Shots a second (pump)',group:'Shooting'},
+  magnet:{v:45,min:0,max:120,step:5,label:'Free aim help for everyone (px)',group:'Shooting'},
   hitPad:{v:1,min:0.6,max:1.6,step:0.05,label:'Hit size (x)',group:'Shooting'},
   goldPts:{v:1.6,min:1,max:3,step:0.1,label:'Gold paint points (x)',group:'Math'},
   goldPad:{v:1.35,min:1,max:2,step:0.05,label:'Gold paint splat size (x)',group:'Math'},
@@ -635,7 +636,7 @@ function bomb(){ if(!canShoot()||S.bombs<=0) return; if(DEF[G.id].alley){ RK.fx.
   if(G.id==='canvas'){ cvPaint(aim.x,aim.y,CFG.bombR,GOLD); }
   RK.fx.banner('PAINT BOMB!',n?n+' hit':'',{ms:900}); }
 function land(s){ if(G.id==='canvas'){ cvLand(s); return; } var d=DEF[G.id], pr=CFG.paint*TT.hitPad*(1+0.3*upL('big')); s.pr=pr; var best=null, bd=1e9;
-  if(!d.alley&&upL('homing')) homeIn(s,d);
+  if(!d.alley) homeIn(s,d);   /* 12-14 deep pass: everyone gets a small aim magnet; Homing Paint reaches further */
   G.T.forEach(function(t){ if(!t.alive||(d.live&&!d.live(t))) return; if(t.k==='wheel'||t.k==='pic'){ if(Math.hypot(s.x-t.x,s.y-t.y)<t.r&&!best){ best=t; bd=0; } return; }
     var ty=d.hitY?d.hitY(t):t.y, dd=Math.hypot(s.x-t.x,s.y-ty); if(G.id==='goldonly'&&!t.gold) dd+=1000; if(dd<t.r+pr*0.5+(G.id==='goldonly'&&!t.gold?1000:0)&&dd<bd){ best=t; bd=dd; } });
   if(G.id==='night'&&best&&!DEF.night.inLight(best.x)){ best=null; RK.fx.pop(s.x,s.y-120,'Too dark! Shoot in the light','bad'); }
@@ -645,7 +646,7 @@ function land(s){ if(G.id==='canvas'){ cvLand(s); return; } var d=DEF[G.id], pr=
   var hitR=d.hit(best,s); score(best,hitR,s.x,s.y,s);
   if(!d.alley&&upL('chain')&&hitR&&!hitR.breaks&&!hitR.neutral&&hitR.flat==null&&best.k!=='pic'&&best.k!=='wheel'&&!s.chained) chainSplash(best,s,d); }
 /* Homing Paint: a blob that would miss bends to the nearest live target within reach (never a Bud) */
-function homeIn(s,d){ var reach=[0,70,120,175][upL('homing')], best=null, bd=1e9;
+function homeIn(s,d){ var reach=Math.max(TT.magnet||0,[0,70,120,175][upL('homing')]), best=null, bd=1e9; if(!reach) return;
   if(G.id==='wheel'){ var wt=G.T[0]; if(!wt) return; var p=DEF.wheel.aim(wt), dd0=Math.hypot(s.x-p.x,s.y-p.y); if(dd0<120+reach){ var k=Math.min(1,reach/Math.max(1,dd0)); s.x+=(p.x-s.x)*k; s.y+=(p.y-s.y)*k; } return; }   /* v19: homing finds the lit wedge */
   G.T.forEach(function(t){ if(!t.alive||t.bud||t.k==='wheel'||t.k==='pic'||(d.live&&!d.live(t))||(G.id==='goldonly'&&!t.gold)) return; if(G.id==='night'&&!DEF.night.inLight(t.x)) return;
     var ty=d.hitY?d.hitY(t):t.y, dd=Math.hypot(s.x-t.x,s.y-ty); if(dd<bd){ bd=dd; best=t; } });

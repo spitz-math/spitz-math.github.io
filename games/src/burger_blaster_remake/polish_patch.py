@@ -435,7 +435,7 @@ rep("if(traySpecials()<=SPEC_MAX&&S.spec.length<Math.max(0,S.burgers)){ S.spec.p
     "if(traySpecials()<=SPEC_MAX){ if(S.spec.length<Math.max(0,S.burgers)){ S.spec.push(SPECS[S.specN++%3]); setTimeout(SND.special,200); } else t.owed=(t.owed||0)+1; } SND.correct(); }")
 rep("if(perfect){ var pb=giveBurgers(1); toast(pb.g?'2 for 2! +1 burger':'2 for 2! Pile full: +'+pb.pts+' points'); }",
     "if(perfect){ var pb=giveBurgers(1); toast(pb.g?'2 for 2! +1 burger':'2 for 2! Pile full: +'+pb.pts+' points'); }\n  while(t.owed>0&&S.spec.length<S.burgers){ S.spec.push(SPECS[S.specN++%3]); t.owed--; }")
-# 3. Shot coach: after 5 burgers in a fort without feeding or bonking a Muncher, a green dotted path shows one shot that
+# 3. Shot coach (12-14 deep pass: after 2 dry shots on forts 1-3, 5 after that): after 5 burgers in a fort without feeding or bonking a Muncher, a green dotted path shows one shot that
 #    really reaches a hungry Muncher (wind included, around brick platforms, boulders and stone), with a ghost pouch to match.
 #    It teaches the shot; it never breaks anything for you. It goes away once a Muncher goes down.
 rep("S.lvShots=0; S.lvPar=d.par;", "S.lvShots=0; S.lvDry=0; J.coach=null; S.lvPar=d.par;")
@@ -461,7 +461,7 @@ function bbCoach(){ var tg=munchers.filter(function(m){ return m.state==='hungry
   var tx=best.m.position.x, ty=best.m.position.y, pts=path(pick[0],pick[1],420), cut=pts.length;
   for(var i=0;i<pts.length;i++) if(Math.hypot(pts[i][0]-tx,pts[i][1]-ty)<62){ cut=i+1; break; }
   return {a:pick[0],pw:pick[1],tx:tx,ty:ty,pts:pts.slice(0,cut)}; }
-function bbDrawCoach(c){ if(!S||!S.started||S.over||S.clearing||S.tray||S.trayDue||(S.lvDry||0)<5||flying.length||!haveBurger()) return;
+function bbDrawCoach(c){ if(!S||!S.started||S.over||S.clearing||S.tray||S.trayDue||(S.lvDry||0)<(S.level<3?2:5)||flying.length||!haveBurger()) return;
   if(!J.coach){ J.coach=bbCoach(); if(!J.coach.none) toast('Here is a shot that works: match the green path!'); }
   var co=J.coach; if(co.none) return; var t=now();
   c.save(); co.pts.forEach(function(p,i){ c.globalAlpha=0.9; c.beginPath(); c.arc(p[0],p[1],7,0,7); c.fillStyle='#9BE87A'; c.fill(); c.lineWidth=2.5; c.strokeStyle='#2B1B14'; c.stroke(); });
@@ -497,5 +497,16 @@ rep("</style>", ".bb-tray .foot b.fix{ display:block; margin-top:6px; font-weigh
 # 7. The King gets a real entrance: he drops in, roars "BRING ME BURGERS!" with a stomp, then his card comes in (2.5 s, was 1.15 s).
 rep("if(!FASTSIM){ var lv0=S.level; S.tray=null; S.trayDue=1; save(); setTimeout(function(){ if(!S.over&&!S.won&&!S.clearing&&!S.tray&&S.trayDue&&S.level===lv0) trayOpen(); },code==='king'?1150:1100); }",
     "if(!FASTSIM){ var lv0=S.level; S.tray=null; S.trayDue=1; save(); if(code==='king') setTimeout(bbKingRoar,1250); setTimeout(function(){ if(!S.over&&!S.won&&!S.clearing&&!S.tray&&S.trayDue&&S.level===lv0) trayOpen(); },code==='king'?2500:1100); }")
+
+# ---- v42 (Kody 2026-12-15, playtest a4aec94f run 7, Fix r:question-card-readable) ----
+# The King's card covered his "FEED HIM 4 MORE" meter and sat over the half-faded "THE KING!" banner.
+# 1. On the King's fort the card starts just below the meter pill (canvas y 150-220), so the goal stays readable.
+#    A card too tall for that still shrinks and moves up exactly as before (bbFitTray), so it never leaves the screen.
+rep("function bbFitTray(el){ try{ el.style.removeProperty('transform'); el.style.removeProperty('top'); var par=el.offsetParent; if(!par) return;\n",
+    "function bbFitTray(el){ try{ el.style.removeProperty('transform'); el.style.removeProperty('top'); var par=el.offsetParent; if(!par) return;\n"
+    "  if(S&&!S.won&&fortOf(S.level).d==='king'){ var kcv=$('bl-canvas'), ktop=Math.round(kcv.offsetTop+238*kcv.offsetHeight/H); if(ktop>el.offsetTop) el.style.setProperty('top',ktop+'px','important'); }\n")
+# 2. The King's name banner has had its 2.5 s (drop-in and roar); it goes when his card comes in instead of fading behind it.
+rep("function trayOpen(){ if(banner&&!banner.stars&&banner.t<110) banner.t=110; S.trayDue=0;",
+    "function trayOpen(){ if(banner&&!banner.stars&&banner.t<110) banner.t=110; if(banner&&!banner.stars&&fortOf(S.level).d==='king') banner=null; S.trayDue=0;")
 
 open(dst, 'w').write(h); print('polish_patch ok', len(h))

@@ -39,6 +39,8 @@ threw = null; try { prof('swallow', '---\nprofile_version: 1\n---\n## Checks\n- 
 t('a check line with no text is refused (it can not swallow the next line)', /malformed check line/.test(threw || ''), threw);
 threw = null; try { prof('typo', '---\nprofile_version: 1\n---\n## Checks\n- `a` (measurd) typo\n'); } catch (e) { threw = e.message; }
 t('a malformed check line is refused, not skipped', /malformed/.test(threw || ''));
+threw = null; try { prof('clash', '---\nprofile_version: 1\n---\n## Checks\n- `r:king` (measured) looks like an AI fingerprint\n'); } catch (e) { threw = e.message; }
+t('a measured id that looks like an AI fingerprint (r: / ai:) is refused', /cannot start with r: or ai:/.test(threw || ''), threw);
 r = R({ res: res([test('Baseline', 'pass')]), pin: { played: true, sha_after: null } });
 t('played but no hash after the run = invalid', r.status === 'invalid' && /after the run is missing/.test(r.detail));
 r = R({ res: res([test('Baseline', 'pass')]), pin: { played: true, served: ['d'.repeat(64)] } });
@@ -70,4 +72,25 @@ t('outcome matches the database rule', P.outcome('completed', [{ status: 'errore
   && P.outcome('cancelled', [{ status: 'pass' }]) === 'did_not_run' && P.outcome('completed', [{ status: 'flaky' }]) === 'no_failures');
 t('validate catches an unknown status', P.validate({ ...R({ res: res([test('B', 'pass')]) }), checks: [{ id: 'x', status: 'ok' }] }).includes('unknown check status'));
 fs.rmSync(dir, { recursive: true, force: true });
+// --expect-pin (ChatGPT review round 1, PR 403): every pinned field must match, not just the build bytes
+const PIN = { game: 'g', commit_sha: 'a'.repeat(40), build_path: 'games/g.html', build_sha256: 'b'.repeat(64), runner_sha: 'c'.repeat(40), adapter_sha256: 'd'.repeat(64), profile_version: 'universal@1', config: { lane: 'full', viewport: '1366x620+1920x1080' } };
+t('pinMismatch: the same pin matches', P.pinMismatch(PIN, { ...PIN, name: 'extra fields are fine' }) === null);
+t('pinMismatch: a quick-lane run under a full-lane pin does not', /config/.test(P.pinMismatch(PIN, { ...PIN, config: { lane: 'quick', viewport: '1366x620' } }) || ''));
+t('pinMismatch: another runner or profile does not', /runner_sha, adapter_sha256, profile_version/.test(P.pinMismatch(PIN, { ...PIN, runner_sha: 'x', adapter_sha256: 'y', profile_version: 'z' }) || ''));
+t('pinMismatch: no pin file is a mismatch', !!P.pinMismatch(null, PIN));
+r = R({ res: res([test('Baseline', 'pass')]), pin: { mismatch: 'this run does not match the pin (config)' } });
+t('a pin mismatch makes the run invalid, never a pass', r.status === 'invalid' && r.outcome === 'did_not_run' && /config/.test(r.detail), r);
+
+t('pinMismatch: config key order does not matter', P.pinMismatch(PIN, { ...PIN, config: { viewport: '1366x620+1920x1080', lane: 'full' } }) === null);
+t('pinMismatch: a missing field never matches', /runner_sha/.test(P.pinMismatch({ ...PIN, runner_sha: undefined }, { ...PIN, runner_sha: undefined }) || ''));
+
+{ // a test can answer a profile id (u:...) directly; anything else falls back to t:<name>, so a test can't claim an r:/ai: id
+  const rows = P.checksFromResults({ tests: [
+    { name: 'frame rate at 6x CPU slowdown', id: 'u:fps-6x-cpu', status: 'fail', checks: [{ what: 'frame rate: 12 fps', ok: false, expected: 'at least 20 fps', actual: 12 }] },
+    { name: 'sneaky', id: 'r:end-screen', status: 'pass', checks: [{ what: 'x', ok: true }] },
+    { name: 'speed ok', id: 'u:fps2', status: 'pass', checks: [{ what: 'frame rate: 44 fps', ok: true }] }] });
+  t('a test with id u:... is reported under that id', rows[0].id === 'u:fps-6x-cpu' && rows[0].status === 'fail', rows);
+  t('a test cannot claim an AI fingerprint id', rows[1].id === 't:sneaky', rows);
+  t('an id test that passed shows what it measured', rows[2].detail === 'frame rate: 44 fps', rows);
+}
 console.log(`--- ${bad} failing of ${n}`); process.exit(bad ? 1 : 0);

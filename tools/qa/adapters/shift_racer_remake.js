@@ -88,19 +88,28 @@ const A = {
     } },
     { name: 'a crash costs speed and never time; a bumper shield blocks one', async run(r) {
       const pg = await r.page('chromebook'); await A.open(pg); await A.start(pg); await pit(pg, 'RR'); await toDrive(pg);
-      await pg.evaluate(() => { __G.cfg.own = 0; __G.cfg.plan[0].gap = 99999; __G.traffic().length = 0; }); await sleep(2500);
-      await pg.evaluate(() => { __G.state().r.nitro = 0; });   /* a perfect pit launches on nitro, and nitro smashes traffic instead of crashing (v32) */
-      const put = (nitro) => pg.evaluate((nitro) => { const S = __G.state(); if (!nitro) S.r.nitro = 0; __G.traffic().push({ d: S.r.pd + 150, lane: S.r.lane, x: __G.car().x, col: '#7C86A8', truck: 0, len: 74, v0: 40, v: 40, out: 0, rot: 0, pass: 0, hit: 0, th: 0 }); }, nitro);
-      const a = await snap(pg); await put(); await waitFor(pg, s => s.crashes > a.crashes, 4000); await sleep(350); const b = await snap(pg);
+      await pg.evaluate(() => { __G.cfg.own = 0; __G.cfg.plan[0].gap = 99999; __G.traffic().length = 0; __G.patches().length = 0; }); await sleep(2500);
+      /* a perfect pit launches on nitro (or keeps a launch for the first shift, or a full boost bar fires it), and nitro smashes
+         traffic instead of crashing (v32); a ramp jump makes the car pass through. Clear all of them (flaky ~1 in 8, 2026-12-14) */
+      await pg.evaluate(() => { const S = __G.state(); S.r.nitro = 0; S.launch = 0; S.boost = 0; });
+      const put = (nitro) => pg.evaluate((nitro) => { const S = __G.state(); if (!nitro) { S.r.nitro = 0; S.launch = 0; S.boost = 0; } __G.patches().length = 0; __G.traffic().push({ d: S.r.pd + 150, lane: S.r.lane, x: __G.car().x, col: '#7C86A8', truck: 0, len: 74, v0: 40, v: 40, out: 0, rot: 0, pass: 0, hit: 0, th: 0 }); }, nitro);
+      /* the car is put in the lane the player is in; if the player drifts a lane before reaching it (it happened ~1 in 15), put another, up to 3 */
+      const a = await snap(pg), t0 = Date.now(); for (let t = 0; t < 3; t++) { await put(); if ((await waitFor(pg, s => s.crashes > a.crashes, 2500)).crashes > a.crashes) break; r.note('the test car was missed, putting another'); }
+      await sleep(350); const b = await snap(pg);
       r.check('driving into a car is a crash', a.crashes + 1, b.crashes);
       r.check('the crash drops the speed', true, b.v < a.v * 0.5);
-      r.check('the crash takes no time off the clock beyond the seconds that passed', true, a.left - b.left < 2.5);
+      r.check('the crash takes no time off the clock beyond the seconds that passed', true, a.left - b.left < (Date.now() - t0) / 1000 + 0.5);
       await sleep(2600); await pg.evaluate(() => { __G.state().shield = 1; }); const c = await snap(pg); await put();
       /* wait for the hit itself, not a fixed 1.5 s: after the crash the car is slow and can take longer to reach the car 150 ahead (flaky ~1 in 3) */
       const d = await waitFor(pg, s => s.shield === 0 || s.crashes > c.crashes, 6000); await sleep(150);
       r.check('with a shield the next hit is not a crash and the shield is used up', JSON.stringify([c.crashes, 0]), JSON.stringify([d.crashes, d.shield]));
-      await sleep(1200); await pg.evaluate(() => { __G.state().r.nitro = 3; __G.state().r.nitT = 3; }); const e = await snap(pg); await put(true); await sleep(900); const f = await snap(pg);
-      const sm = await pg.evaluate(() => __G.state().smashes || 0);
+      await sleep(1200); await pg.evaluate(() => { __G.state().r.nitro = 3; __G.state().r.nitT = 3; }); const e = await snap(pg);
+      /* count only this hit's smash (an earlier one in the run once made it read 2 in CI, 2026-12-14) */
+      const sm0 = await pg.evaluate(() => __G.state().smashes || 0), smN = () => pg.evaluate(() => __G.state().smashes || 0);
+      for (let t = 0; t < 3; t++) { if (t) { r.note('the nitro test car was missed, putting another'); await pg.evaluate(() => { __G.state().r.nitro = 3; __G.state().r.nitT = 3; }); }
+        await put(true); const t1 = Date.now(); while (await smN() === sm0 && Date.now() - t1 < 2000) await sleep(80); if (await smN() > sm0) break; }
+      await sleep(300); const f = await snap(pg);
+      const sm = await pg.evaluate(() => __G.state().smashes || 0) - sm0;
       r.check('on nitro, hitting a car smashes it out of the way: no crash, a smash, the car keeps its speed', JSON.stringify([e.crashes, 1, true]), JSON.stringify([f.crashes, sm, f.v > e.v * 0.7]));
       await pg.context().close();
     } },
