@@ -1304,11 +1304,12 @@ function draw(t){ var c=cx; c.setTransform(1,0,0,1,0,0); c.clearRect(0,0,W,H); b
 
 
 /* ================= THE TRAY: 2 questions before each fort (+1 spare after a miss) ================= */
-function trayOpen(){ if(banner&&!banner.stars&&banner.t<110) banner.t=110; S.trayDue=0; S.tray={res:[],q:QS?QS.next():null,done:false,picked:-1,n:0}; drag=null; trayShownAt=now(); trayReadyAt=now()+450; save(); trayRender(); }
+function trayOpen(){ if(banner&&!banner.stars&&banner.t<110) banner.t=110; if(banner&&!banner.stars&&fortOf(S.level).d==='king') banner=null; S.trayDue=0; S.tray={res:[],q:QS?QS.next():null,done:false,picked:-1,n:0}; drag=null; trayShownAt=now(); trayReadyAt=now()+450; save(); trayRender(); }
 function bbPlaceTray(){ var el=$('bb-tray'); if(!el||el.hidden||!engine) return; el.style.removeProperty('left'); var par=el.offsetParent; if(!par) return; var k=par.clientWidth/W, fl=1e9;
   blocks.forEach(function(b){ fl=Math.min(fl,b.position.x-(b.w||40)/2); }); munchers.forEach(function(m){ if(m.state==='hungry') fl=Math.min(fl,m.position.x-(m.king?KING_R:MUNCH_R)-6); }); if(fl>=1e9) return;
   var half=el.offsetWidth*0.8/2+12, maxC=fl*k-24-half, minC=half+14; if(el.offsetLeft>maxC) el.style.setProperty('left',Math.round(Math.max(minC,maxC))+'px','important'); }
 function bbFitTray(el){ try{ el.style.removeProperty('transform'); el.style.removeProperty('top'); var par=el.offsetParent; if(!par) return;
+  if(S&&!S.won&&fortOf(S.level).d==='king'){ var kcv=$('bl-canvas'), ktop=Math.round(kcv.offsetTop+238*kcv.offsetHeight/H); if(ktop>el.offsetTop) el.style.setProperty('top',ktop+'px','important'); }
   var gap=24, top=el.offsetTop, h=el.offsetHeight, room=par.clientHeight-gap-top; if(h*0.8<=room) return;
   var k=Math.max(0.69,room/h); if(h*k>room){ top=Math.max(20,par.clientHeight-gap-h*k); el.style.setProperty('top',Math.round(top)+'px','important'); room=par.clientHeight-gap-top; k=Math.max(0.6,Math.min(k,room/h)); }
   el.style.setProperty('transform','translate(-50%,0) rotate(-1deg) scale('+k.toFixed(3)+')','important'); }catch(err){} }

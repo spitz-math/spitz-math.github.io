@@ -498,4 +498,15 @@ rep("</style>", ".bb-tray .foot b.fix{ display:block; margin-top:6px; font-weigh
 rep("if(!FASTSIM){ var lv0=S.level; S.tray=null; S.trayDue=1; save(); setTimeout(function(){ if(!S.over&&!S.won&&!S.clearing&&!S.tray&&S.trayDue&&S.level===lv0) trayOpen(); },code==='king'?1150:1100); }",
     "if(!FASTSIM){ var lv0=S.level; S.tray=null; S.trayDue=1; save(); if(code==='king') setTimeout(bbKingRoar,1250); setTimeout(function(){ if(!S.over&&!S.won&&!S.clearing&&!S.tray&&S.trayDue&&S.level===lv0) trayOpen(); },code==='king'?2500:1100); }")
 
+# ---- v42 (Kody 2026-12-15, playtest a4aec94f run 7, Fix r:question-card-readable) ----
+# The King's card covered his "FEED HIM 4 MORE" meter and sat over the half-faded "THE KING!" banner.
+# 1. On the King's fort the card starts just below the meter pill (canvas y 150-220), so the goal stays readable.
+#    A card too tall for that still shrinks and moves up exactly as before (bbFitTray), so it never leaves the screen.
+rep("function bbFitTray(el){ try{ el.style.removeProperty('transform'); el.style.removeProperty('top'); var par=el.offsetParent; if(!par) return;\n",
+    "function bbFitTray(el){ try{ el.style.removeProperty('transform'); el.style.removeProperty('top'); var par=el.offsetParent; if(!par) return;\n"
+    "  if(S&&!S.won&&fortOf(S.level).d==='king'){ var kcv=$('bl-canvas'), ktop=Math.round(kcv.offsetTop+238*kcv.offsetHeight/H); if(ktop>el.offsetTop) el.style.setProperty('top',ktop+'px','important'); }\n")
+# 2. The King's name banner has had its 2.5 s (drop-in and roar); it goes when his card comes in instead of fading behind it.
+rep("function trayOpen(){ if(banner&&!banner.stars&&banner.t<110) banner.t=110; S.trayDue=0;",
+    "function trayOpen(){ if(banner&&!banner.stars&&banner.t<110) banner.t=110; if(banner&&!banner.stars&&fortOf(S.level).d==='king') banner=null; S.trayDue=0;")
+
 open(dst, 'w').write(h); print('polish_patch ok', len(h))
