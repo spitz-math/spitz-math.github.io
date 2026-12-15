@@ -1,8 +1,13 @@
--- Rollback of 20261215120000_playtest_evidence_bucket.sql. Removes the policies; the bucket is removed only when empty
--- (stored evidence is kept: delete it in the dashboard first if Kody wants it gone).
+-- Rollback of 20261215120000_playtest_evidence_bucket.sql. Stops new uploads; the owner can still READ stored evidence
+-- (select policy kept), and the bucket is removed only when empty. To remove everything: delete the files in the dashboard,
+-- then drop "studio_playtest_select_own" and the bucket row.
 begin;
-drop policy if exists "studio_playtest_select_own" on storage.objects;
 drop policy if exists "studio_playtest_insert_own" on storage.objects;
 drop policy if exists "studio_playtest_delete_own" on storage.objects;
-delete from storage.buckets b where b.id = 'studio-playtest' and not exists (select 1 from storage.objects o where o.bucket_id = 'studio-playtest');
+do $$ begin
+  if not exists (select 1 from storage.objects where bucket_id = 'studio-playtest') then
+    drop policy if exists "studio_playtest_select_own" on storage.objects;
+    delete from storage.buckets where id = 'studio-playtest';
+  end if;
+end $$;
 commit;

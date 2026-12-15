@@ -1776,11 +1776,18 @@ export function registerPlaytestTools(server: any, db: PtDb, userId?: string) {
     try {
       await readableRun(a.run_id)
       const folder = `${userId}/run-${a.run_id}`
-      const { data: list, error } = await db.storage!.from(PT_BUCKET).list(folder, { limit: 100, sortBy: { column: 'name', order: 'asc' } })
-      if (error) throw pErr(error)
+      // every page, so nothing is silently left out; a list error is an error, never "no evidence"
+      const all: { name: string }[] = []
+      for (let offset = 0; ; offset += 100) {
+        const { data: page, error } = await db.storage!.from(PT_BUCKET).list(folder, { limit: 100, offset, sortBy: { column: 'name', order: 'asc' } })
+        if (error) throw pErr(error)
+        all.push(...((page ?? []) as { name: string }[]))
+        if (!page || page.length < 100 || offset >= 1000) break
+      }
       const files = []
-      for (const o of (list ?? []) as { name: string }[]) {
+      for (const o of all) {
         if (!o.name || !EVIDENCE_NAME.test(o.name)) continue
+        if (files.length >= 50) { files.push({ name: '(more files)', ok: false, error: 'over 50 evidence files on this run; only the first 50 are listed' }); break }
         const path = `${folder}/${o.name}`
         const dl = await db.storage!.from(PT_BUCKET).download(path)
         if (dl.error || !dl.data) { files.push({ name: o.name, ok: false, error: dl.error?.message || 'could not be read' }); continue }

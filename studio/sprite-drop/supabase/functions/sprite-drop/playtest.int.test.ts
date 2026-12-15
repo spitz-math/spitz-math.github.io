@@ -80,9 +80,11 @@ function fakeDb() {
   }
   // Fake private storage: files[bucket/path] = bytes. An upload link is only handed out; the test "uploads" by writing files directly.
   const files: Record<string, Uint8Array> = {}
+  let listFail = false
   const bucket = (b: string) => ({
     createSignedUploadUrl: (path: string) => Promise.resolve(files[b + '/' + path] ? err('The resource already exists') : ok({ signedUrl: `https://sb.test/storage/v1/object/upload/sign/${b}/${path}?token=t`, path })),
-    list: (folder: string) => Promise.resolve(ok(Object.keys(files).filter((k) => k.startsWith(b + '/' + folder + '/')).map((k) => ({ name: k.split('/').pop() })))),
+    list: (folder: string, o: { limit: number; offset?: number }) => Promise.resolve(listFail ? err('storage is down') : ok(Object.keys(files).filter((k) => k.startsWith(b + '/' + folder + '/')).sort()
+      .slice(o.offset ?? 0, (o.offset ?? 0) + o.limit).map((k) => ({ name: k.split('/').pop() })))),
     download: (path: string) => Promise.resolve(files[b + '/' + path] ? ok(new Blob([files[b + '/' + path] as BlobPart])) : err('Object not found')),
     createSignedUrl: (path: string, secs: number) => Promise.resolve(ok({ signedUrl: `https://sb.test/storage/v1/object/sign/${b}/${path}?token=d&s=${secs}` })),
   })
@@ -90,7 +92,7 @@ function fakeDb() {
     from: (t: string) => query(t), storage: { from: (b: string) => bucket(b) },
     rpc: (fn: string, a: Row = {}) => { calls.push({ fn, ...a }); return Promise.resolve(rpcs[fn] ? rpcs[fn](a) : err('no rpc ' + fn)) },
   }
-  return { db, T, calls, files }
+  return { db, T, calls, files, failList: () => { listFail = true } }
 }
 
 async function call(h: { fetch: (r: Request) => Promise<Response> }, name: string, args: Row) {
@@ -247,4 +249,15 @@ Deno.test('evidence off git: playtest_files lists what arrived with the sha256 o
   assertEquals(f.files[0].name, 'playtest.json'); assertEquals(f.files[0].size_bytes, 3)
   assertEquals(f.files[0].sha256, 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad')
   assertMatch(f.files[0].url, /s=900$/)
+})
+
+Deno.test('evidence off git: playtest_files pages through every file and a storage error is an error, not "no evidence"', async () => {
+  const { db, files, failList } = fakeDb(); const h = handlerFor(db as never, 'user-1')
+  const s = out(await call(h, 'start_playtest_run', { task_id: 'pt1', kind: 'baseline', pin: PIN, as: 'claude' }))
+  for (let i = 0; i < 130; i++) files[`studio-playtest/user-1/run-1/a${String(i).padStart(3, '0')}.png`] = new Uint8Array([i])
+  files['studio-playtest/user-1/run-1/playtest.json'] = new Uint8Array([1])
+  const f = out(await call(h, 'playtest_files', { run_id: s.run_id }))
+  assertEquals(f.files.length, 51); assertMatch(f.files[50].error, /over 50/)
+  failList()
+  fails(await call(h, 'playtest_files', { run_id: s.run_id }), /storage is down/)
 })

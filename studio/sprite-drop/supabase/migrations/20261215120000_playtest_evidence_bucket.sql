@@ -3,7 +3,8 @@
 -- playtest's screenshots and playtest.json now go to this PRIVATE bucket through one-use signed upload links
 -- (Sprite Drop tool playtest_upload_links) instead of a git branch. Nothing here is public.
 -- Folder = <owner id>/run-<run id>/<file>; the tools only hand out links for a run the caller can read.
--- No update policy: a stored file is never replaced. Rollback: rollback/20261215120000_playtest_evidence_bucket_rollback.sql
+-- No update or delete policy: a stored file is never replaced or removed by a signed-in caller (cleanup = dashboard only).
+-- Insert only at the canonical path <uid>/run-<id>/<name> for a run the caller can read (ChatGPT review 2026-12-15). Rollback: rollback/20261215120000_playtest_evidence_bucket_rollback.sql
 begin;
 
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
@@ -20,10 +21,12 @@ using (bucket_id = 'studio-playtest' and (storage.foldername(name))[1] = (select
 
 create policy "studio_playtest_insert_own" on storage.objects
 for insert to authenticated
-with check (bucket_id = 'studio-playtest' and (storage.foldername(name))[1] = (select auth.uid())::text);
-
-create policy "studio_playtest_delete_own" on storage.objects
-for delete to authenticated
-using (bucket_id = 'studio-playtest' and (storage.foldername(name))[1] = (select auth.uid())::text);
+with check (
+  bucket_id = 'studio-playtest'
+  and (storage.foldername(name))[1] = (select auth.uid())::text
+  and name ~ '^[0-9a-f-]{36}/run-[0-9]{1,12}/[a-z0-9][a-z0-9_-]{0,79}\.(png|jpg|json)$'
+  and exists (select 1 from public.studio_playtest_runs r
+              where r.id = (substring(name from '/run-([0-9]{1,12})/'))::bigint and r.status in ('running', 'completed'))
+);
 
 commit;
