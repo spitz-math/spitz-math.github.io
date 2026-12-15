@@ -262,8 +262,8 @@ export function handlerFor(supabase: Db, userId: string, who?: Who, opts: { reco
     registerTaskTools(server, supabase)
     // Animation Studio: list/create/get/update/validate_animation, get_animation_preview, request_animation_review (animations.ts).
     registerAnimationTools(server, supabase)
-    // Playtest Loop: start_playtest_run, playtest_heartbeat, finish_playtest_run, get_playtest_run, get_playtest_decisions (playtest.ts).
-    registerPlaytestTools(server, supabase)
+    // Playtest Loop: start/heartbeat/finish/get run, decisions, fix rounds, review budget, evidence upload links + files (playtest.ts).
+    registerPlaytestTools(server, supabase, userId)
 
     return server
   })

@@ -73,15 +73,24 @@ function fakeDb() {
     const q: Row = {
       select: () => q, eq: (k: string, v: unknown) => (rows = rows.filter((r) => r[k] === v), q),
       order: () => q, limit: (n: number) => (rows = rows.slice(0, n), q),
+      maybeSingle: () => Promise.resolve({ data: rows[0] ? structuredClone(rows[0]) : null, error: null }),
       then: (res: (v: unknown) => unknown) => res({ data: structuredClone(rows), error: null }),
     }
     return q
   }
+  // Fake private storage: files[bucket/path] = bytes. An upload link is only handed out; the test "uploads" by writing files directly.
+  const files: Record<string, Uint8Array> = {}
+  const bucket = (b: string) => ({
+    createSignedUploadUrl: (path: string) => Promise.resolve(files[b + '/' + path] ? err('The resource already exists') : ok({ signedUrl: `https://sb.test/storage/v1/object/upload/sign/${b}/${path}?token=t`, path })),
+    list: (folder: string) => Promise.resolve(ok(Object.keys(files).filter((k) => k.startsWith(b + '/' + folder + '/')).map((k) => ({ name: k.split('/').pop() })))),
+    download: (path: string) => Promise.resolve(files[b + '/' + path] ? ok(new Blob([files[b + '/' + path] as BlobPart])) : err('Object not found')),
+    createSignedUrl: (path: string, secs: number) => Promise.resolve(ok({ signedUrl: `https://sb.test/storage/v1/object/sign/${b}/${path}?token=d&s=${secs}` })),
+  })
   const db = {
-    from: (t: string) => query(t), storage: { from: () => ({}) },
+    from: (t: string) => query(t), storage: { from: (b: string) => bucket(b) },
     rpc: (fn: string, a: Row = {}) => { calls.push({ fn, ...a }); return Promise.resolve(rpcs[fn] ? rpcs[fn](a) : err('no rpc ' + fn)) },
   }
-  return { db, T, calls }
+  return { db, T, calls, files }
 }
 
 async function call(h: { fetch: (r: Request) => Promise<Response> }, name: string, args: Row) {
@@ -101,10 +110,10 @@ Deno.test('the playtest tools are listed; none can decide, and the read tools ar
   const res = await h.fetch(new Request('http://x/sprite-drop', { method: 'POST', headers, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} }) }))
   const body = await res.text(); const json = body.startsWith('{') ? JSON.parse(body) : JSON.parse(body.split('\n').find((l) => l.startsWith('data:'))!.slice(5))
   const tools = json.result.tools as Row[], names = tools.map((t) => t.name)
-  for (const n of ['start_playtest_run', 'playtest_heartbeat', 'finish_playtest_run', 'save_playtest_review', 'get_playtest_run', 'get_playtest_decisions', 'get_playtest_fix_rounds', 'record_playtest_fix_pr', 'playtest_review_budget']) assert(names.includes(n), n)
+  for (const n of ['start_playtest_run', 'playtest_heartbeat', 'finish_playtest_run', 'save_playtest_review', 'get_playtest_run', 'get_playtest_decisions', 'get_playtest_fix_rounds', 'record_playtest_fix_pr', 'playtest_review_budget', 'playtest_upload_links', 'playtest_files']) assert(names.includes(n), n)
   assert(!names.some((n) => /send_fixes|merge|deploy/.test(n)), 'Send fixes stays on Kody\'s page; nothing merges or deploys')
   assert(!names.some((n) => /decide|approve/.test(n) && /playtest/.test(n)), 'no playtest tool decides')
-  for (const n of ['get_playtest_run', 'get_playtest_decisions', 'get_playtest_fix_rounds', 'playtest_review_budget']) assertEquals(tools.find((t) => t.name === n)!.annotations?.readOnlyHint, true)
+  for (const n of ['get_playtest_run', 'get_playtest_decisions', 'get_playtest_fix_rounds', 'playtest_review_budget', 'playtest_files']) assertEquals(tools.find((t) => t.name === n)!.annotations?.readOnlyHint, true)
   const ct = tools.find((t) => t.name === 'create_task')!
   assert(JSON.stringify(ct.inputSchema).includes('playtest'), 'create_task offers job_type playtest')
 })
@@ -204,4 +213,38 @@ Deno.test('P5: Claude reads the fix rounds, records the draft PR once, and sees 
   fails(await call(h, 'record_playtest_fix_pr', { task_id: TK, round: 1, pr_url: 'https://github.com/spitz-math/spitz-math.github.io/pull/500', as: 'claude' }), /already has/)
   const b = out(await call(h, 'playtest_review_budget', {}))
   assertEquals(b.ok, false)
+})
+
+Deno.test('evidence off git: upload links only for a readable running/completed run, safe names, one quoted command each', async () => {
+  const { db, T, files } = fakeDb(); const h = handlerFor(db as never, 'user-1')
+  fails(await call(h, 'playtest_upload_links', { run_id: 9, files: ['a_title.png'], as: 'claude' }), /No playtest run 9/)
+  const s = out(await call(h, 'start_playtest_run', { task_id: 'pt1', kind: 'baseline', pin: PIN, as: 'claude' }))
+  for (const bad of ['../x.png', 'a/../../b.png', 'Title.png', 'x.html', 'shot.png;rm -rf', "it's.png"])
+    fails(await call(h, 'playtest_upload_links', { run_id: s.run_id, files: [bad], as: 'claude' }), /not an evidence file name/)
+  fails(await call(h, 'playtest_upload_links', { run_id: s.run_id, files: ['a_title.png', 'a_title.png'], as: 'claude' }), /twice/)
+  assert((await call(h, 'playtest_upload_links', { run_id: s.run_id, files: ['a_title.png'] })).isError, 'as is required')
+  const u = out(await call(h, 'playtest_upload_links', { run_id: s.run_id, files: ['fishing_chromebook_0_title.png', 'playtest.json'], as: 'claude' }))
+  assertEquals(u.files.map((f: Row) => f.ok), [true, true])
+  assertEquals(u.files[0].command, "curl -sS --fail -X PUT -H 'Content-Type: image/png' --data-binary @'fishing_chromebook_0_title.png' 'https://sb.test/storage/v1/object/upload/sign/studio-playtest/user-1/run-1/fishing_chromebook_0_title.png?token=t'")
+  assertMatch(u.files[1].command, /Content-Type: application\/json/)
+  // a stored file is kept, never replaced
+  files['studio-playtest/user-1/run-1/playtest.json'] = new TextEncoder().encode('{"ok":1}')
+  const again = out(await call(h, 'playtest_upload_links', { run_id: s.run_id, files: ['playtest.json'], as: 'claude' }))
+  assertEquals(again.files[0].ok, false); assertMatch(again.files[0].error, /already stored/)
+  T.studio_playtest_runs[0].status = 'cancelled'
+  fails(await call(h, 'playtest_upload_links', { run_id: s.run_id, files: ['b.png'], as: 'claude' }), /cancelled/)
+})
+
+Deno.test('evidence off git: playtest_files lists what arrived with the sha256 of the stored bytes and a 15-minute link', async () => {
+  const { db, files } = fakeDb(); const h = handlerFor(db as never, 'user-1')
+  const s = out(await call(h, 'start_playtest_run', { task_id: 'pt1', kind: 'baseline', pin: PIN, as: 'claude' }))
+  assertEquals(out(await call(h, 'playtest_files', { run_id: s.run_id })).files, [])
+  files['studio-playtest/user-1/run-1/playtest.json'] = new TextEncoder().encode('abc')
+  files['studio-playtest/user-1/run-1/odd name.png'] = new Uint8Array([1])
+  files['studio-playtest/user-2/run-1/other.png'] = new Uint8Array([2])
+  const f = out(await call(h, 'playtest_files', { run_id: s.run_id }))
+  assertEquals(f.files.length, 1, 'only this owner\'s run folder, only valid names')
+  assertEquals(f.files[0].name, 'playtest.json'); assertEquals(f.files[0].size_bytes, 3)
+  assertEquals(f.files[0].sha256, 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad')
+  assertMatch(f.files[0].url, /s=900$/)
 })
