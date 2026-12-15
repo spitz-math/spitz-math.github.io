@@ -82,7 +82,7 @@ async function tier1(run, A, viewport = 'chromebook') {
       if (A.act) await A.act(pg); else await press(pg, A, 'action');
       const a1 = await settle(A, pg, s => A.acted(a0, s), within);
       r.check('the main action works (' + (A.actName || (A.intents.action === ' ' ? 'Space' : A.intents.action)) + ')', true, !!A.acted(a0, a1));
-      if (PLAYTEST && viewport === 'chromebook') {   // playtests only: a motion strip of the action playing out (CI stays fast)
+      if (PT() && viewport === 'chromebook') {   // playtests only: a motion strip of the action playing out (CI stays fast)
         if (A.act) await A.act(pg); else await press(pg, A, 'action');
         await r.strip(pg, `${viewport}_5_motion`);
       }
@@ -111,12 +111,13 @@ async function tier1(run, A, viewport = 'chromebook') {
     await r.shot(pg, `${viewport}_4_restart`);
     await pg.context().close();
   });
-  if (PLAYTEST && viewport === 'chromebook') await fps6x(run, A);
+  if (PT() && viewport === 'chromebook') await fps6x(run, A);
 }
 
 /* u:fps-6x-cpu (playtests only): frame rate of real play at 6x CPU slowdown. It counts frames the page itself draws
    (requestAnimationFrame) for 4 s after the run starts, after a 1.5 s warm-up. FPS_MIN is the playable floor. */
-const PLAYTEST = process.env.QA_PLAYTEST === '1', FPS_CPU = 6, FPS_MIN = 20;
+const FPS_CPU = 6, FPS_MIN = 20;
+const PT = () => process.env.QA_PLAYTEST === '1';   // read when played: run.js sets it after this file loads
 async function fps6x(run, A) {
   await run.test(`frame rate at ${FPS_CPU}x CPU slowdown`, async (r) => {
     const pg = await r.page('chromebook', FPS_CPU);
