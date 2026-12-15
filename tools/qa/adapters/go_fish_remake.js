@@ -123,7 +123,7 @@ const A = {
       await pg.context().close();
     } },
     ...mathRule({
-      open: pg => A.open(pg, 'mult', '&secs=100'),
+      open: pg => A.open(pg, 'mult', '&secs=150'),   /* 100 s rounds were too few dives: on CI always-wrong once came within 9% of all-right on fish luck */
       start: pg => A.start(pg),
       peek: pg => pg.evaluate(() => { const S = __G.state(), G = __G.g(), up = __G.card.isOpen(), q = S.q, pk = document.getElementById('fh-pick');
         let pick = false; if (pk && !pk.hidden) { const i = [...document.querySelectorAll('#fh-cards .rk-card')].findIndex(c => !c.disabled && !c.classList.contains('off')); pick = Math.max(0, i); }
@@ -132,8 +132,8 @@ const A = {
           pick }; }),
       drive: pg => drive(pg),
       release: async pg => { for (const k of ['ArrowLeft', 'ArrowRight', 'Space']) await pg.keyboard.up(k); },
-      moments: { min: 2, max: 8, gap: 5 },
-      cap: 200, idleSecs: 100,
+      moments: { min: 2, max: 10, gap: 5 },
+      cap: 260, idleSecs: 150, runs: 3,
     }),
   ],
 };
