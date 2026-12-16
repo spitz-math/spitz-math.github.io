@@ -30,6 +30,7 @@ button:focus-visible,a:focus-visible{ outline:4px solid var(--rk-accent); outlin
 .rk-endlogo .fh-logo,.fh-endlogo{ width:440px; }
 /* tagline sits on a soft ink wash so it reads over the painted boat and sky */
 #stage .rk-go{ text-transform:uppercase; letter-spacing:.06em; font-weight:900; }
+#fh-endgoal{ display:table; margin-left:auto; margin-right:auto; padding:4px 22px; border-radius:20px; background:rgba(6,22,46,.62); box-shadow:0 0 18px 10px rgba(6,22,46,.4); }   /* launch pass 12-16: the tip crossed the waterline */
 #fh-start .rk-sub{ display:table; margin-left:auto; margin-right:auto; padding:8px 34px; border-radius:30px; background:rgba(6,22,46,.66); box-shadow:0 0 24px 14px rgba(6,22,46,.5); }
 /* ---- this game's look: midnight sea, cream paper card, gold coins ---- */
 html:root{ --rk-word:"Nunito","Inter",sans-serif; --rk-word-scale:1.05; --rk-num:"Spitz Digits","Nunito",sans-serif;
@@ -1098,6 +1099,7 @@ var T=SpitzDev.tune('trench',{
   missRing:{v:0.75,min:0.4,max:1,step:0.05,label:'Ring size after 0 right (x)',group:'Old Midnight'},
   missSecs:{v:2,min:0,max:5,step:1,label:'Fight seconds lost after 0 right',group:'Old Midnight'},
   missSwim:{v:1.2,min:1,max:2,step:0.05,label:'Swim speed after 0 right (x)',group:'Old Midnight'},
+  stillSecs:{v:1.2,min:0.5,max:3,step:0.1,label:'Still hook stops reeling after (s)',group:'Old Midnight'},
   reelHead:{v:0.35,min:0,max:0.7,step:0.05,label:'Head start for a right answer',group:'Old Midnight'}
 });
 SpitzDev.use('trench');
@@ -1167,13 +1169,13 @@ var TKID={ghost:'ghost',magnet:'magnet',deep:'anchor',lucky:'lure',haul:'bucket'
 var RES=[];
 var KINDS={
   tackle:{ title:'Load your tackle!', safe:'Docked: the clock is stopped.', icon:'🎣',
-    rewards:['No tackle this trip.','pick 1 piece of tackle','pick 2 pieces of tackle'],
+    rewards:['No tackle this trip, and the line tangles: −'+(2*T.tangle)+' m next dive.','pick 1 piece of tackle','pick 2 pieces of tackle'],
     done:function(r){ RES.push(r); S.cardFor=S.dives; S.tangle=Math.min(2,r.missed)*T.tangle;
       S.score+=50*r.right; S.mathPts+=50*r.right;
       G.notice=S.tangle?'Tangled line: −'+S.tangle+' m this dive':''; G.wait=2.2;
       if(r.right>0){ S.offer=offerTackle(); save();
         if(window.__SIMPICK){ for(var k=0;k<r.right;k++) takeTackle(window.__SIMPICK(S.offer.filter(function(id){ return S.tk[id]<T.tackleDives; }))); afterPick(); }
-        else pick.open(r.right,r.right>1?'2 right! Pick 2 for the next '+T.tackleDives+' dives.':'1 right. Pick 1 for the next '+T.tackleDives+' dives.'); }
+        else pick.open(r.right,(r.right>1?'2 right! Pick 2 for the next '+T.tackleDives+' dives.':'1 right. Pick 1 for the next '+T.tackleDives+' dives.')+(S.tangle?' The miss tangled your line: −'+S.tangle+' m next dive.':'')); }
       else { RK.snd('next'); save(); } } },
   reel:{ title:'Reel him in!', safe:'Old Midnight is on the line.', need:1, spare:0, icon:'💪',
     rewards:['He fights harder: a small ring and a short fight.','a '+Math.round(T.reelHead*100)+'% head start and a wider ring'],
@@ -1209,11 +1211,12 @@ function toTitle(){ hud.show(false); card.close(); pick.close(); RK.fx.clear(); 
 function play(fromStart){ title.hide(); end.hide(); hud.show(true); if(!fromStart){ begin(); if(!card.resume()) pick.resume(); } }
 function endRun(){ if(S.over) return; S.over=true; S.card=null; save(); hud.show(false); card.close(); pick.close(); RK.fx.clear(); RK.snd('over');
   var was=RK.best.keep(S.score);
-  end.show({ score:S.score, headline:S.landed?'You landed Old Midnight!':S.limit>=600?'Old Midnight got away this time.':'Back to shore.',
-    goal:!S.landed&&S.limit>=600?'Next run: a right answer on the Reel card gives you a head start on Old Midnight.'
+  end.show({ score:S.score, headline:S.landed?'You landed Old Midnight!':S.fights?'Old Midnight got away this time.':S.limit>=600?'The trench was open. Old Midnight waited.':'Back to shore.',
+    goal:!S.landed&&S.fights?'Next run: a right answer on the Reel card gives you a head start, and you reel by moving with him.'
+      :!S.landed&&S.limit>=600?'Next run: dive all the way to 600 m to meet Old Midnight.'
       :!S.landed?'Next run: 2 right on a Tackle card lets you pick 2 pieces of tackle. Try Deep Line or Ghost Line to get deeper faster.'
       :(was&&S.score<=was)?'Next run: '+(was-S.score+1).toLocaleString()+' more points beats your best today.':'New best today! Can you land him sooner next time?',
-    stats:[ ['Correct',S.correct+' / '+S.answered], ['Fish caught',S.fish], ['Deepest dive',S.peak+' m'] ], topics:S.topics });
+    stats:[ ['Correct',S.correct+' / '+S.answered], ['Fish caught',S.fish], ['Deepest dive',S.peak+' m'], ['Best haul',(S.bestHaul||0).toLocaleString()] ], topics:S.topics });
   if(S.landed) KIT.confetti(960,300,90,2.6); }
 
 /* ================= input: everything becomes 3 bits (left, right, cast), so replays are exact ================= */
@@ -1228,7 +1231,8 @@ function cx(e){ var r=cvEl.getBoundingClientRect(); return (e.clientX-r.left)/r.
 cvEl.addEventListener('pointerdown',function(e){ if(!S||!S.started||S.over||RK.busy()) return; RK.ac(); if(G&&G.phase==='dock') castTap=true; target=cx(e); try{ cvEl.setPointerCapture(e.pointerId); }catch(_){} });
 cvEl.addEventListener('pointermove',function(e){ if(target!==null&&cvEl.hasPointerCapture&&cvEl.hasPointerCapture(e.pointerId)) target=cx(e); });
 cvEl.addEventListener('pointerup',function(){ target=null; }); cvEl.addEventListener('pointercancel',function(){ target=null; });
-function readBits(){ var b=0, l=keys.arrowleft||keys.a, r=keys.arrowright||keys.d;
+var lastSteer=0;   /* launch pass 12-16: when to show the steering keys (presentation only) */
+function readBits(){ var b=0, l=keys.arrowleft||keys.a, r=keys.arrowright||keys.d; if(l||r||target!==null) lastSteer=performance.now();
   if(!l&&!r&&target!==null&&G){ if(target<G.x-.012) l=true; else if(target>G.x+.012) r=true; }
   if(l&&!r) b|=1; if(r&&!l) b|=2; if(castTap){ b|=4; castTap=false; } return b; }
 
@@ -1237,7 +1241,7 @@ var W=960, H=540, C=480;
 function safeDepth(lim){ return Math.min(lim-35,Math.round(lim*T.safePct/100)); }
 function burst(msg,col,zz){ G.fx.push({msg:msg,c:col,xx:G.x,zz:zz==null?G.d:zz,life:1}); if(G.fx.length>8) G.fx.shift(); }
 function drop(){ if(G.phase!=='dock'||!S||S.over) return;
-  var tk=S.tk, lim=Math.min(600,Math.max(100,S.limit-S.tangle)+(tk.deep>0?T.deepM:0)); G.lim=lim; S.tangle=0;
+  var tk=S.tk, lim=Math.min(600,Math.max(100,S.limit-S.tangle)+(tk.deep>0?T.deepM:0)); G.lim=lim; S.diveTangle=S.tangle; S.inDive=1; S.tangle=0;   /* launch pass 12-16: a reload mid-dive keeps the tangle (it used to wash it out) */
   G.ghost=tk.ghost>0?T.ghostFish:0; G.mag=tk.magnet>0; G.lucky=tk.lucky>0; G.big=tk.haul>0; G.deep=tk.deep>0;
   Object.keys(tk).forEach(function(k){ if(tk[k]>0) tk[k]--; });
   CATV=[]; G.phase='down'; G.d=0; G.cat=[]; G.swarm=[]; G.grip=0; G.notice=''; G.dive++; G.haulPts=0;
@@ -1279,7 +1283,8 @@ function haul(quiet){ G.phase='up'; if(!quiet) RK.snd('turn'); }
 function bossX(){ var k=T.bossSpeed*(G.bs||1); return .5+.3*Math.sin(G.t*k)+.04*Math.sin(G.t*k*2.3); }
 function step(dt,bits){
   if(!S||!S.started||S.over||!G) return;
-  G.t+=dt; var was30=S.left>30; S.left=Math.max(0,S.left-dt); if(was30&&S.left<=30) RK.snd('hurry');
+  G.t+=dt; var was30=S.left>30, sv=Math.ceil(S.left/3); S.left=Math.max(0,S.left-dt); if(was30&&S.left<=30) RK.snd('hurry');
+  if(G.phase!=='dock'&&Math.ceil(S.left/3)!==sv) save();   /* launch pass 12-16: the clock is saved during a dive, so a reload can't rewind it */
   if(S.left<=0){ endRun(); return; }
   var dir=(bits&2?1:0)-(bits&1?1:0); G.x=Math.max(.05,Math.min(.95,G.x+dir*T.steer*(G.phase==='fight'?T.fightSteer:1)*dt));
   for(var k=0;k<G.fx.length;k++) G.fx[k].life-=dt; G.fx=G.fx.filter(function(o){ return o.life>0; });
@@ -1289,7 +1294,7 @@ function step(dt,bits){
     if((G.wait-=dt)<=0) drop(); return; }
   G.swarm.forEach(function(o){ o.x+=o.v*dt; if(o.x>1.05||o.x<-.05) o.v*=-1; });
   if(G.phase==='fight'){
-    var on=Math.abs(G.x-bossX())<G.ring; G.grip=Math.max(0,G.grip+dt*(on?T.gripIn:-T.gripOut));
+    var on=Math.abs(G.x-bossX())<G.ring; G.still=dir?0:(G.still||0)+dt; G.grip=Math.max(0,G.grip+dt*(on?(G.still<T.stillSecs?T.gripIn:0):-T.gripOut));   /* launch pass 12-16: a parked hook landed him 70-80% of the time; now you reel by moving with him */
     if(G.grip>=1){ S.landed=1; snag(7,600); RK.snd('legend'); juice('legend',G.x,600); RK.fx.banner('Old Midnight landed!','the trench glows: deep fish pay double',{kind:'good'}); haul(1); }
     else if((G.fight-=dt)<=0){ burst('It got away!','#ff7188'); juice('escape',bossX(),600); RK.fx.banner('Old Midnight got away!','he waits at 600 m',{kind:'bad',limit:2}); RK.snd('escape'); haul(1); }
     return; }
@@ -1306,7 +1311,7 @@ function step(dt,bits){
         juice('bite',G.x,G.d); RK.snd('bite'); haul(1); }
       o.gone=true; SNAGV=vr(o); snag(o.i,o.z); } }
   if(G.d<=0&&G.phase==='up'){ G.d=0; G.phase='dock'; G.wait=3; var n=G.cat.length, prev=S.limit;
-    S.limit=Math.min(600,S.limit+Math.min(T.growCap,T.growBase+n*T.growFish)); S.dives++; S.bestHaul=Math.max(S.bestHaul,G.haulPts);
+    S.limit=Math.min(600,S.limit+Math.min(T.growCap,T.growBase+n*T.growFish)); S.dives++; S.inDive=0; S.bestHaul=Math.max(S.bestHaul,G.haulPts);
     G.notice=n+' caught'+(G.haulPts?'  •  +'+G.haulPts.toLocaleString():'')+'   •   '+(prev>=600?(S.landed?'Trench glowing':'Old Midnight waits'):S.limit>=600?'Trench open: 600 m!':'Line +'+(S.limit-prev)+' m');
     juice(n>=10?'bigland':'land',G.x,0); RK.snd(n>=10?'bigland':'land'); save(); }
 }
@@ -1481,8 +1486,8 @@ function scene(){
     txt(f.msg,bx,by,18,f.c,'center',200,4);
     for(var j=0;j<7;j++) star(bx+cos(j*TAU/7)*68*(1-f.life),by+25+sin(j*TAU/7)*35*(1-f.life),6*f.life,gold); g.globalAlpha=1; });
   /* the one line that says what to do right now: on the water, no box */
-  var tip=G.phase==='down'?(ghost?'Ghost Line: slip through '+G.ghost+' more fish':d<safeDepth(G.lim)?'Safe dive to '+safeDepth(G.lim)+' m':'Dodge fish to go deeper')
-    :G.phase==='up'?(mag?'Magnet on: sweep up fish!':'Catch fish on the way up!'):G.phase==='fight'?'Keep the hook in the ring!   '+Math.ceil(G.fight)+'s':'';
+  var tip=G.phase==='down'?(ghost?'Ghost Line: slip through '+G.ghost+' more fish':d<safeDepth(G.lim)?'Safe dive to '+safeDepth(G.lim)+' m':performance.now()-lastSteer>4000?'Steer with ← → or A / D to dodge fish':'Dodge fish to go deeper')
+    :G.phase==='up'?(mag?'Magnet on: sweep up fish!':'Catch fish on the way up!'):G.phase==='fight'?((G.still||0)>=T.stillSecs?'Move with him to reel him in!':'Keep the hook in the ring!')+'   '+Math.ceil(G.fight)+'s':'';
   if(tip){ var tyy=G.phase==='up'?H-112:150;   /* art audit 12-14: on the way up the catch stack hangs above the hook, so the tip moves down out of its way */
     g.font='900 20px Nunito, sans-serif'; var tw=min(600,g.measureText(tip).width); box(C-tw/2-18,tyy-16,tw+36,32,'#06162eb0',16); txt(tip,C,tyy,20,ghost||mag?mint:white,'center',600,5); }   /* readability 12-14: a soft ink wash so mint text reads on teal water */
   if(G.phase==='fight'){ box(C-160,172,320,14,ink,7); box(C-160,172,320*min(1,G.grip),14,gold,7); }
@@ -1512,7 +1517,7 @@ SpitzDev.init({ game:'go_fish_v2', canvas:cvEl, hz:60, seconds:15,
   pause:function(){}, info:function(){ return { when:G?('dive '+G.dive+', '+G.phase+' at '+Math.floor(G.d)+' m, '+clock(S.left)+' left'):'title' }; } });
 
 /* a reload mid-run lands back at the dock (a dive in progress starts over; a card comes back on the same question) */
-var saved=load(); if(saved){ S=saved; play(false); } else S=fresh('');
+var saved=load(); if(saved){ S=saved; if(S.inDive){ S.tangle=S.diveTangle||0; S.inDive=0; } play(false); } else S=fresh('');
 loop.start();
 
 /* test hooks (Gameplay checks + bots) */
