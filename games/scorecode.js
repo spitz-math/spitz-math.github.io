@@ -15,9 +15,10 @@
 'use strict';
 
 var GAMES={                     /* id: [number in the code, display name, how it is ranked, optional score unit] — never renumber */
-  splat_range:[1,'Splat Range','points'],
+                                /* display names follow the hub (catalog.js) since 2026-12-16: the end screen's board line said "Hill Climb" / "Shift Racer" / "Burger Blaster" for the remakes */
+  splat_range:[1,'Splat Carnival','points'],
   star_swarm_v1:[2,'Star Swarm (before HD)','points',1,'star_swarm_v2'],   /* codes from before 2026-11-17: points capped at 1,048,575 and the #1 run hit it. A 5th entry = the board it joins (teacher.html), so both kinds of old Star Swarm code share one board */
-  shift_racer:[3,'Shift Racer','points'],
+  shift_racer:[3,'Shift Racer Turbo','points'],
   jump_man_v1:[4,'Jump Man (before Super)','points'],   /* codes from before Super Jump Man went live */
   football_buds_v1:[5,'Football Buds (classic)','versus'],   /* codes from before 2026-10-30, when Football Buds scored Buds vs Rivals */
   hoop_buds_v1:[6,'Hoop Buds (classic)','versus'],   /* codes from before 2026-10-30, when Hoop Buds scored Buds vs Rivals */
@@ -25,15 +26,15 @@ var GAMES={                     /* id: [number in the code, display name, how it
   skate:[8,'Skate','points'],
   mini_golf:[9,'Mini Golf','points'],
   fishing:[10,'Go Fish','points'],
-  brick_breaker:[11,'Brick Breaker','points'],
+  brick_breaker:[11,'Brick Breaker Overdrive','points'],
   burger_shop:[12,'Burger Shop','points'],
-  burger_blaster:[13,'Burger Blaster','points'],   /* the 2026-11 remake keeps id 13: the code holds the game in 5 bits (1 to 31) and every id is taken, so old and new Burger Blaster codes share one board. A new game id needs a wider code layout first. */
+  burger_blaster:[13,'Burger Blaster Deluxe','points'],   /* the 2026-11 remake keeps id 13: the code holds the game in 5 bits (1 to 31) and every id is taken, so old and new Burger Blaster codes share one board. A new game id needs a wider code layout first. */
   rocket_buds_v1:[14,'Rocket Buds (classic)','versus'],   /* codes from before 2026-11-02, when Rocket Buds scored Buds vs Rivals */
   paint_royale:[15,'Paint Royale','points'],
   snake_arena:[16,'Snake Arena','points'],
   brawl_buds_v1:[17,'Brawl Buds (classic)','versus'],   /* codes from before 2026-11-02, when Brawl Buds scored Buds vs Rivals */
   pinball_v1:[18,'Pinball (classic)','points'],   /* codes from before 2026-11-07: points capped at 1,048,575 and top runs hit it */
-  hill_climb:[19,'Hill Climb','points'],   /* Monster Hill Climb (2026-12 remake) keeps id 19, like Burger Blaster and Shift Racer: old and new codes share one board */
+  hill_climb:[19,'Monster Hill Climb','points'],   /* Monster Hill Climb (2026-12 remake) keeps id 19, like Burger Blaster and Shift Racer: old and new codes share one board */
   fit_check:[20,'Fit Check','points'],
   football_buds_v2:[21,'Football Buds (before BLITZ)','points'],   /* codes from 2026-10-30 until Football Buds BLITZ went live (top scores ~30,000); id 5 was the Buds vs Rivals score */
   hoop_buds:[22,'Hoop Buds','points'],   /* points since 2026-10-30 (id 6 was the Buds vs Rivals score) */

@@ -1916,7 +1916,7 @@ function makeSys(PFX){
      A line in standard form is {A, B, C} for Ax + By = C, all whole numbers. Wrong choices: the x-coefficient used as the slope without
      moving it, a sign slip on b, forgetting to divide by B; parallel vs same line when the x-coefficients look alike. */
   function stdStr(A,B,C){ var h=(A===1?'':A===-1?MINUS:num(A))+'x'; h+=B>0? ' + '+(B===1?'':B)+'y' : ' '+MINUS+' '+(B===-1?'':-B)+'y'; return h+' = '+num(C); }
-  function siW(m,b){ return 'y = '+(m===1?'':m===-1?MINUS:num(m))+'x'+sgn(b); }
+  function siW(m,b){ return m===0? 'y = '+num(b) : 'y = '+(m===1?'':m===-1?MINUS:num(m))+'x'+sgn(b); }   /* 2026-12-16: a swapped wrong choice read "y = 0x + 20" */
   function stdLine(m,b,Bk){ var A=-m*Bk, C=b*Bk; if(A<0){ A=-A; Bk=-Bk; C=-C; } return {A:A,B:Bk,C:C}; }   /* x-term written first and positive */
   function kindStd(p,q){ var det=p.A*q.B-q.A*p.B; if(det!==0) return 'one'; return (p.A*q.C===q.A*p.C&&p.B*q.C===q.B*p.C)? 'inf' : 'none'; }
   function sysPair(e1,e2){ return eq(e1)+'<br>'+eq(e2); }
@@ -1933,7 +1933,7 @@ function makeSys(PFX){
       return { topic:'Standard form first', prompt:'Rewrite in y = mx + b. Which system do you get? '+eq(stdStr(L.A,L.B,L.C))+' and '+eq(e2), data:{m:m1,b:b1},
         check:function(v){ return !!v&&v.m!==undefined&&v.m*L.B===-L.A&&v.b*L.B===L.C; },
         choices:fill([T(sysPair(right,e2),{m:m1,b:b1})],cand),
-        explain:L.B===1?'Slide: <span class="c-ans">'+right+'</span>. It is already solved for y, so there is nothing to slice.':'Slide: '+eq(num(L.B)+'y = '+num(-L.A)+'x'+sgn(L.C))+'. Slice by '+num(L.B)+': <span class="c-ans">'+right+'</span>.' }; }   /* 2026-12-13: no "slice by 1" step (ChatGPT playtest) */
+        explain:L.B===1?'Slide: <span class="c-ans">'+right+'</span>. It is already solved for y, so there is nothing to slice.':'Slide: '+eq((L.B===-1?MINUS:num(L.B))+'y = '+(L.A===-1?'':L.A===1?MINUS:num(-L.A))+'x'+sgn(L.C))+'. Slice by '+num(L.B)+': <span class="c-ans">'+right+'</span>.' }; }   /* 2026-12-13: no "slice by 1" step (ChatGPT playtest) */
     /* how many solutions, with standard form in the mix */
     var kind=pick(['one','one','none','inf']), Q, e2b, mQ=m1, bQ=b1;
     if(kind==='one'){ mQ= Math.random()<0.5&&L.A/L.B!==m1&&L.A%L.B===0? L.A/L.B : nz(-3,3); if(mQ===m1) return null; bQ=ri(-6,6); e2b=siW(mQ,bQ); Q=stdLine(mQ,bQ,1); }
@@ -3141,7 +3141,7 @@ function makeIneq(PFX){
     return { topic:'Flip the sign', prompt:'Solve. '+eq(L+' '+op+' '+num(c)), data:{}, check:solveCheck(a,b,op,c),
       choices:K.out(right,[ X(op,s,'You divided by '+num(a)+', a negative number, so flip the sign: '+op+' becomes '+FLIP[op]+'.'), s!==0? X(FLIP[op],-s,'Check the sign: '+num(c-b)+' ÷ '+num(a)+' = '+num(s)+'.') : null,
         s!==0? X(op,-s,'Dividing by a negative flips the sign: '+op+' becomes '+FLIP[op]+'. And '+num(c-b)+' ÷ '+num(a)+' = '+num(s)+'.') : null, X(STRICT[FLIP[op]],s,'Flip '+op+' to '+FLIP[op]+', not '+STRICT[FLIP[op]]+'.') ]),
-      explain:(b>0?'Subtract ':'Add ')+Math.abs(b)+': '+num(a)+'x '+op+' '+num(c-b)+'. Divide by '+num(a)+'. It’s negative, so flip the sign: '+ans('x '+FLIP[op]+' '+num(s))+'.' }; },
+      explain:(b>0?'Subtract ':'Add ')+Math.abs(b)+': '+(a===-1?MINUS:num(a))+'x '+op+' '+num(c-b)+'. Divide by '+num(a)+'. It’s negative, so flip the sign: '+ans('x '+FLIP[op]+' '+num(s))+'.' }; },
   inStory:function(){ var T=pick([
       ['Tickets cost ${A} each. You have ${C}. Which shows how many tickets, t, you can buy?','t','≤',0],
       ['A box can hold at most {C} pounds. Each book weighs {A} pounds. Which shows how many books, b, fit?','b','≤',0],
