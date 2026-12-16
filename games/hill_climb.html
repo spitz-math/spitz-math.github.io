@@ -44,6 +44,7 @@ html:root .rk-win .c-ans{ font-weight:900; }
 html:root .rk-unlock{ color:#FFE2A0; }
 /* the title and end screens show the live hill scene behind them */
 #hc-start{ background:#2A1036 center/cover no-repeat; }
+html body .rk-q{ --rk-q-x:340px; } html body .rk-q.vis{ --rk-q-x:270px; }   /* v26 playtest (task 8483baa5): the flag card sits right of centre so the bike and road stay in view on the left */
 html body .rk-over .sz-credit{ background:rgba(26,10,20,.82); padding:8px 14px; border-radius:10px; }   /* v19: dark backing so "Made by Spitz" reads over the bright painted scene (Safety check contrast 2.3 -> pass) */
 #hc-start .rk-box{ width:960px; }
 /* the card, laid out like Rook & Ruin and Super Jump Man: set name, three how-to tiles, Your name, a wide Start bar, keys.
@@ -148,7 +149,7 @@ return [
 '.rk-fb{ min-height:74px; font:700 28px/1.3 var(--rk-body); color:var(--rk-muted); } .rk-fb .h{ font-weight:800; margin-right:10px; } .rk-fb.ok .h{ color:var(--rk-good); } .rk-fb.bad .h{ color:var(--rk-bad); } .rk-fb b{ color:var(--rk-text); }',
 /* "Space or Enter" is the last words of the footer line, not a big button. It shows once the card can move on. */
 '.rk-next{ float:right; margin:0 0 0 24px; padding:0; border:0; background:none; box-shadow:none; height:auto; color:var(--rk-text); font:800 28px/1.3 var(--rk-body); cursor:pointer; animation:rkNx 1.1s ease-in-out 3s infinite alternate; } @keyframes rkNx{ to{ color:var(--rk-accent); } }',
-'.rk-next:disabled{ display:none; } .rk-foot.hold .rk-next:disabled{ display:block; visibility:hidden; }',
+'.rk-next:disabled{ display:none; } .rk-foot.hold .rk-next:disabled{ display:block; color:var(--rk-muted); animation:none; cursor:default; }',   /* 2026-12-16: during a miss's reading hold the hint shows in grey (it was hidden for 2-4.5 s, so students thought the card was stuck) */
 '.rk-q.vis '+p+'graph{ width:384px; height:384px; } .rk-q.vis .rk-ch{ min-height:92px; } .rk-q.vis .rk-choices{ gap:22px; }',
 '@media (prefers-reduced-motion: reduce){ .rk-q.nudge,.rk-next,.rk-pip.popin{ animation:none; } }',
 '.rk-qp{ font:800 48px/1.2 var(--rk-body); min-height:116px; margin:0 0 6px; } .rk-q.fast .rk-qp{ font-size:92px; line-height:1.1; min-height:0; text-align:center; padding:0 0 12px; } .rk-q.vis .rk-qp{ min-height:0; font-size:42px; }',
@@ -362,7 +363,7 @@ function make(env){
      a game-flavoured title, reward slots that fill top right (kind.icon = what a right answer puts in a slot), coin-numbered chunky answers,
      one footer line. A miss waits for Space or Enter; a right answer moves on by itself; 15 s idle makes the card bob with a sticker. */
   RK.card=function(o){
-    var kinds=o.kinds, kind='', openAt=0, nextT=0, lockT=0, wrongRun=0, FAST=!!o.fast, lastIn=Date.now(), popAt=0;
+    var kinds=o.kinds, kind='', openAt=0, nextT=0, lockT=0, wrongRun=0, FAST=!!o.fast, lastIn=Date.now(), popAt=0, numGuard=0;
     var dim=add('<div class="rk-dim" id="'+P+'-qdim" hidden><div class="rk-win rk-q" id="'+P+'-q" role="dialog" aria-modal="true" aria-label="Question. The game is paused.">'+
       '<div class="rk-qhead"><span class="rk-qt" id="'+P+'-qtitle"></span><span class="rk-sp"></span><span class="rk-pips" id="'+P+'-qpips"></span></div>'+
       '<div class="rk-qline" id="'+P+'-qline"><span><span class="pre">Question </span><span class="rk-qn" id="'+P+'-qn"></span></span><span class="rk-qs" id="'+P+'-qsafe"></span></div>'+
@@ -440,7 +441,10 @@ function make(env){
     /* while the card is up it owns the keyboard: 1-4 answer, Space or Enter go on. The game never sees those presses. */
     document.addEventListener('keydown',function(e){ if(!isOpen()||e.ctrlKey||e.metaKey||e.altKey||idOpen('confirm')||idOpen('pause')) return;
       var k=e.key, n='1234'.indexOf(k);
-      if(n>=0&&k.length===1){ e.preventDefault(); e.stopImmediatePropagation(); if(!e.repeat) answer(n); }
+      if(n>=0&&k.length===1){ e.preventDefault(); e.stopImmediatePropagation(); if(e.repeat) return; var s=S();
+        /* 2026-12-16: once an answered card can move on, 1-4 move on too (students pressed them after a miss and nothing happened).
+           The next question then ignores 1-4 for 0.7 s, so the same press can't also answer it. */
+        if(s&&s.qDone){ if(!$('next').disabled){ proceed(); numGuard=Date.now()+700; } } else if(Date.now()>=numGuard) answer(n); }
       else if(k===' '||k==='Enter'){ e.preventDefault(); e.stopImmediatePropagation(); if(!e.repeat) proceed(); }
       else if(/^(Arrow|[wasdxkj]$)/i.test(k)){ e.stopImmediatePropagation(); if(/^Arrow/.test(k)) e.preventDefault(); } },true);
     return { open:open, isOpen:isOpen, answer:answer, proceed:proceed, close:close, kind:function(){ return kind; },
@@ -1155,7 +1159,7 @@ function chHit(k){ var d=chDef(), c=ch(); if(!d||d.k!==k||c.done||c.fail) return
 function chDone(){ var c=ch(); if(c.done) return; c.done=1; var p=Math.round(TV.chPts*mult()); addPts('chal',p); S.chals=(S.chals||0)+1; if(!window.__SIM){ RK.fx.banner('CHALLENGE DONE!',chDef().t+'  +'+p.toLocaleString(),{kind:'good'}); } sfx('perfect'); }
 function featName(L){ return L.land==='mega'?'One giant jump. Save your turbo!':L.land==='stars'?'Easy downhill. Grab everything.':L.land==='moon'?'Low gravity. Flip it!':FEATURES[L.feat]||''; }
 
-var end=RK.end({ name:NAME, onAgain:function(){ S=fresh(S.name); save(); toTitle(); } });
+var end=RK.end({ name:NAME, gameId:'hill_climb', onAgain:function(){ S=fresh(S.name); save(); toTitle(); } });
 RK.ask({ when:function(){ return S&&S.started&&!S.over; }, onYes:function(){ S=fresh(S.name); save(); toTitle(); } });
 RK.pause({ when:function(){ return S&&S.started&&!S.over; }, controls:CONTROLS, stats:function(){ return [['Score',score().toLocaleString()],['Leg',S.leg+' of '+ROAD.legs.length],['Best streak',S.best]]; }, onPause:function(){ keys={}; } });
 RK.idle({ after:6, text:'Hold ↑ (or W) to ride!', when:function(){ return S&&S.started&&!S.over&&S.phase==='drive'&&S.T&&truckSpeed(S.T)<40; } });
@@ -1628,9 +1632,13 @@ function hud(){ var L=leg(), T=S.T;
   g.font=ifont(800,22); g.fillStyle='#FFE2A0'; g.fillText('GAS',cx,cy-58);
   var low=S.gas<tk*0.2; g.strokeStyle=low&&Math.floor(gt*2)%2?'#FF5A40':'#FFF6EA'; g.lineWidth=7; g.lineCap='round'; g.beginPath(); g.moveTo(cx,cy); g.lineTo(cx+Math.cos(ang)*(R-20),cy+Math.sin(ang)*(R-20)); g.stroke();
   g.fillStyle='#FFF6EA'; g.beginPath(); g.arc(cx,cy,12,0,6.283); g.fill(); g.restore();
-  for(var i=0;i<5;i++){ var bx=300+i*58, by=H-100, has=i<S.cans; if(i>=3&&!has) continue; g.save(); var cb=bump(J.canPop[i],0.35); if(cb!==1){ g.translate(bx+20,by+31); g.scale(cb,cb); g.translate(-bx-20,-by-31); } g.globalAlpha=has?1:0.35; g.fillStyle=has?'#FF7A2E':'#4A3040'; g.strokeStyle='#1A0A14'; g.lineWidth=4; rr(g,bx,by,40,62,10); g.fill(); g.stroke();
-    g.fillStyle=has?'#FFE2A0':'#7A6070'; g.fillRect(bx+12,by-10,16,12); g.strokeRect(bx+12,by-10,16,12); g.fillStyle='#1A0A14'; g.font=font(22); g.textAlign='center'; g.textBaseline='middle'; g.fillText('T',bx+20,by+33); g.restore(); }
+  var nc=Math.max(3,Math.min(5,S.cans)); g.fillStyle='rgba(20,10,24,.78)'; rr(g,284,H-124,Math.max(250,nc*58+16),118,14); g.fill();   /* v26 playtest: dark cans were lost on the dark road, so they sit on the same backing as the gas dial */
+  for(var i=0;i<5;i++){ var bx=300+i*58, by=H-100, has=i<S.cans; if(i>=3&&!has) continue; g.save(); var cb=bump(J.canPop[i],0.35); if(cb!==1){ g.translate(bx+20,by+31); g.scale(cb,cb); g.translate(-bx-20,-by-31); }
+    if(!has){ g.fillStyle='rgba(255,246,234,.10)'; g.strokeStyle='#C9B8A8'; g.lineWidth=3; g.setLineDash([7,6]); rr(g,bx,by,40,62,10); g.fill(); g.stroke(); g.setLineDash([]); g.restore(); continue; }   /* empty slot: a dashed outline you can see */
+    g.fillStyle='#FF7A2E'; g.strokeStyle='#FFF6EA'; g.lineWidth=4; rr(g,bx,by,40,62,10); g.fill(); g.stroke();
+    g.fillStyle='#FFE2A0'; g.fillRect(bx+12,by-10,16,12); g.strokeRect(bx+12,by-10,16,12); g.fillStyle='#1A0A14'; g.font=font(22); g.textAlign='center'; g.textBaseline='middle'; g.fillText('T',bx+20,by+33); g.restore(); }
   outlined(S.cans?'SPACE = TURBO':'Right answers = turbo',300,H-22,22,'#FFF6EA','left',ifont(800,22));
+  if(S.leg<=2||S.gas<tk*0.5) outlined('⛽ Red cans, flags and clean flips refill gas',36,H-208,22,'#FFE2A0','left',ifont(800,22));   /* v26 playtest: nothing said what fills the tank (shown on legs 1-2, then whenever it is under half) */
   if(low&&S.phase==='drive') outlined(S.gas<=0?'Out of gas!':'Low gas! Grab a can or reach the flag',W/2,H-150,30,'#FF8A6A','center');
   if(S.phase==='crash'&&S.crashT>0.35) outlined(S.respX!=null?'Shake it off!':'Back to the checkpoint…',W/2,H*0.42,44,'#FFE2A0','center'); }
 /* v20 smooth drawing (Kody 12-10: "choppy and jarring"): the rules step at a fixed 60 a second, but screens draw when they like, so 1 frame
@@ -1654,7 +1662,7 @@ function drawPlay(){
   var now=performance.now(), rdt=J.last?Math.min(0.05,(now-J.last)/1000):1/60, cdt=J.last?Math.min(0.1,(now-J.last)/1000):1/60; J.last=now; feelStep(rdt);
   /* v15: the camera closes the gap by real time, not by a fixed share each drawn frame. With the fixed share a slow Chromebook (15-20 fps)
      let the truck run 200-500 px ahead of where a fast machine draws it, so the kids with the slowest machines saw the least road. At 60 fps this is the old feel (0.0645 a frame, was 0.0667). */
-  var tx=T.x+Math.max(-120,Math.min(260,T.vx*0.35)), ty=T.y-40, kk=1-Math.exp(-4*cdt); cam.x+=(tx-cam.x)*kk; cam.y+=(ty-cam.y)*(1-Math.exp(-4.8*cdt));
+  var tx=T.x+Math.max(-120,Math.min(260,T.vx*0.35))+((card.isOpen()||pick.isOpen())?0.17*W/Z:0), ty=T.y-40, kk=1-Math.exp(-4*cdt); cam.x+=(tx-cam.x)*kk; cam.y+=(ty-cam.y)*(1-Math.exp(-4.8*cdt));
   if(Math.abs(cam.x-tx)>1500){ cam.x=tx; cam.y=ty; }
   scenery(id); var off=RK.fx.offset(); g.save(); g.translate(off[0],off[1]); var xr=road(Lk);
   ROAD.legs.forEach(function(L2){ if(L2.end*PPM<xr[0]||L2.at*PPM>xr[1]) return; if(L2.land==='moon'||L2.land==='mega') moonBits(L2,xr); if(L2.land==='mega') megaStage(L2,xr); });

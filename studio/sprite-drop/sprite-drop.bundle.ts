@@ -1484,7 +1484,23 @@ export function registerAnimationTools(server: any, db: AnimDb) {
 // How a run is played and reported: studio/playbook.md "Playtest tasks" (spitz-arcade repo).
 
 // deno-lint-ignore no-explicit-any
-export type PtDb = { from: (t: string) => any; rpc: (fn: string, args?: Record<string, unknown>) => any }
+export type PtDb = { from: (t: string) => any; rpc: (fn: string, args?: Record<string, unknown>) => any; storage?: { from: (b: string) => any } }
+
+// ---------- Evidence files off git (2026-12-15): screenshots + playtest.json go to a private bucket, not to a git push ----------
+// migrations/20261215120000_playtest_evidence_bucket.sql. Folder = <owner id>/run-<run id>/<file name>; the run must be one the caller can read.
+export const PT_BUCKET = 'studio-playtest'
+export const EVIDENCE_MIME: Record<string, string> = { png: 'image/png', jpg: 'image/jpeg', json: 'application/json' }
+export const EVIDENCE_NAME = /^[a-z0-9][a-z0-9_-]{0,79}\.(png|jpg|json)$/
+export const MAX_EVIDENCE_FILES = 12
+export const evidencePath = (userId: string, runId: number, name: string) => `${userId}/run-${runId}/${name}`
+export function evidenceName(name: string): { name: string; mime: string } {
+  const n = name.trim()
+  const m = EVIDENCE_NAME.exec(n)
+  if (!m) throw new Error(`"${name}" is not an evidence file name: lowercase letters, digits, _ and -, ending .png, .jpg or .json (e.g. fishing_chromebook_0_title.png).`)
+  return { name: n, mime: EVIDENCE_MIME[m[1]] }
+}
+const shQuote = (s: string) => "'" + s.replace(/'/g, "'\\''") + "'"
+const hex = async (b: Uint8Array) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', b as BufferSource))].map((x) => x.toString(16).padStart(2, '0')).join('')
 
 const pText = (v: unknown) => ({ content: [{ type: 'text' as const, text: typeof v === 'string' ? v : JSON.stringify(v, null, 2) }] })
 const pFail = (e: unknown) => ({ isError: true, content: [{ type: 'text' as const, text: e instanceof Error ? e.message : String(e) }] })
@@ -1523,7 +1539,7 @@ export function outcomeOf(status: string, checks: { status: string }[]) {
 const withWords = (s: Record<string, unknown>): Record<string, unknown> & { headline: string } => ({ ...s, headline: OUTCOME_WORDS[String(s.outcome)] ?? String(s.outcome) })
 
 // deno-lint-ignore no-explicit-any
-export function registerPlaytestTools(server: any, db: PtDb) {
+export function registerPlaytestTools(server: any, db: PtDb, userId?: string) {
   server.registerTool('start_playtest_run', {
     title: 'Start a playtest run (Claude)',
     description: 'Claude only. Record that a playtest run is starting on a playtest task, pinned to the exact build. Take every field from ' +
@@ -1710,6 +1726,79 @@ export function registerPlaytestTools(server: any, db: PtDb) {
       const { data, error } = await db.rpc('studio_playtest_review_budget')
       if (error) throw pErr(error)
       return pText(data ?? {})
+    } catch (e) { return pFail(e) }
+  })
+
+  // ---------- Evidence files (no git push needed) ----------
+  async function readableRun(runId: number) {
+    const { data, error } = await db.from('studio_playtest_runs').select('id, task_id, status').eq('id', runId).maybeSingle()
+    if (error) throw pErr(error)
+    if (!data) throw new Error(`No playtest run ${runId}.`)
+    if (!userId || !db.storage) throw new Error('Evidence storage is not available on this server.')
+    return data as { id: number; task_id: string; status: string }
+  }
+
+  server.registerTool('playtest_upload_links', {
+    title: 'Get upload links for playtest evidence (Claude)',
+    description: 'Claude only. One-use upload links (2 hours) that store a run\'s screenshots and playtest.json in spitz.dev\'s private playtest storage, so ' +
+      'evidence never needs a git push. Run each returned command as ONE plain shell command from the folder that holds the files. Then playtest_files lists ' +
+      'what arrived, with checksums and short-lived download links for drop_asset. A file already stored for this run cannot be replaced. ' +
+      'Never paste a link into a task message, a commit or a PR: links are temporary keys.',
+    inputSchema: z.object({
+      run_id: RunId,
+      files: z.array(z.string().min(5).max(100)).min(1).max(MAX_EVIDENCE_FILES).describe('File names only, e.g. ["fishing_chromebook_0_title.png", "playtest.json"]'),
+      as: AsClaude,
+    }),
+  }, async (a: { run_id: number; files: string[]; as: string }) => {
+    try {
+      const run = await readableRun(a.run_id)
+      if (!['running', 'completed'].includes(run.status)) throw new Error(`Run ${a.run_id} is ${run.status}: evidence is only stored for a running or completed run.`)
+      const names = a.files.map(evidenceName)
+      if (new Set(names.map((n) => n.name)).size !== names.length) throw new Error('A file name is listed twice.')
+      const out = []
+      for (const f of names) {
+        const { data, error } = await db.storage!.from(PT_BUCKET).createSignedUploadUrl(evidencePath(userId!, a.run_id, f.name))
+        if (error) out.push({ name: f.name, ok: false, error: error.message?.includes('exists') ? 'already stored for this run (kept as is)' : error.message })
+        else out.push({ name: f.name, ok: true, command: `curl -sS --fail -X PUT -H ${shQuote('Content-Type: ' + f.mime)} --data-binary @${shQuote(f.name)} ${shQuote(data.signedUrl)}` })
+      }
+      return pText({ run_id: a.run_id, files: out, next: 'Run each command once (plain, one per shell call), then call playtest_files(run_id) to check what arrived.' })
+    } catch (e) { return pFail(e) }
+  })
+
+  server.registerTool('playtest_files', {
+    title: 'List a playtest run\'s stored evidence',
+    annotations: { readOnlyHint: true },
+    description: 'The evidence files stored for a run (playtest_upload_links): name, size, sha256 of the stored bytes, and a download link valid 15 minutes. ' +
+      'Give a screenshot\'s link to drop_asset (url) on the review subtask; fetch playtest.json with `curl -sS --fail -o playtest.json \'<link>\'`. ' +
+      'Never paste a link into a task message, a commit or a PR.',
+    inputSchema: z.object({ run_id: RunId }),
+  }, async (a: { run_id: number }) => {
+    try {
+      await readableRun(a.run_id)
+      const folder = `${userId}/run-${a.run_id}`
+      // every page, so nothing is silently left out; a list error is an error, never "no evidence"
+      const all: { name: string }[] = []
+      let complete = true
+      for (let offset = 0; ; offset += 100) {
+        const { data: page, error } = await db.storage!.from(PT_BUCKET).list(folder, { limit: 100, offset, sortBy: { column: 'name', order: 'asc' } })
+        if (error) throw pErr(error)
+        all.push(...((page ?? []) as { name: string }[]))
+        if (!page || page.length < 100) break
+        if (offset >= 1000) { complete = false; break }
+      }
+      const files = []
+      for (const o of all) {
+        if (!o.name || !EVIDENCE_NAME.test(o.name)) continue
+        if (files.length >= 50) { files.push({ name: '(more files)', ok: false, error: 'over 50 evidence files on this run; only the first 50 are listed' }); break }
+        const path = `${folder}/${o.name}`
+        const dl = await db.storage!.from(PT_BUCKET).download(path)
+        if (dl.error || !dl.data) { files.push({ name: o.name, ok: false, error: dl.error?.message || 'could not be read' }); continue }
+        const bytes = new Uint8Array(await dl.data.arrayBuffer())
+        const signed = await db.storage!.from(PT_BUCKET).createSignedUrl(path, 900)
+        files.push({ name: o.name, ok: true, size_bytes: bytes.length, sha256: await hex(bytes), url: signed.error ? null : signed.data?.signedUrl ?? null })
+      }
+      if (!complete) files.push({ name: '(listing incomplete)', ok: false, error: 'the run folder holds over 1,100 objects; this list may miss evidence' })
+      return pText({ run_id: a.run_id, files, note: files.length ? 'Links expire in 15 minutes; call again for fresh ones.' : 'No evidence stored for this run yet.' })
     } catch (e) { return pFail(e) }
   })
 }
@@ -1971,8 +2060,8 @@ export function handlerFor(supabase: Db, userId: string, who?: Who, opts: { reco
     registerTaskTools(server, supabase)
     // Animation Studio: list/create/get/update/validate_animation, get_animation_preview, request_animation_review (animations.ts).
     registerAnimationTools(server, supabase)
-    // Playtest Loop: start_playtest_run, playtest_heartbeat, finish_playtest_run, get_playtest_run, get_playtest_decisions (playtest.ts).
-    registerPlaytestTools(server, supabase)
+    // Playtest Loop: start/heartbeat/finish/get run, decisions, fix rounds, review budget, evidence upload links + files (playtest.ts).
+    registerPlaytestTools(server, supabase, userId)
 
     return server
   })
