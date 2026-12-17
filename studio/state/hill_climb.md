@@ -2,7 +2,7 @@
 
 Remake v26 · Score ID 19 · Reviewed December 17, 2026
 
-- **Owner** — Assignment unconfirmed.
+- **Owner** — Unassigned. Ask Kody before editing.
 - **Catalog build** — [games/hill_climb.html](https://github.com/spitz-math/spitz-math.github.io/blob/ad546e07f7693dc950f91ac510a3f5f8d7f58df2/games/hill_climb.html)
 - **Git blob** — `a582591d74d56d7d13fc65da04b42ef6639e37fb`
 

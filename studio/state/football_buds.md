@@ -2,7 +2,7 @@
 
 Remake v92 · Score ID 29 · Reviewed December 17, 2026
 
-- **Owner** — Assignment unconfirmed.
+- **Owner** — Unassigned. Ask Kody before editing.
 - **Catalog build** — [games/football_buds.html](https://github.com/spitz-math/spitz-math.github.io/blob/ad546e07f7693dc950f91ac510a3f5f8d7f58df2/games/football_buds.html)
 - **Git blob** — `0fbb1967e3c6ddfa2e10379d0c650fc405023171`
 

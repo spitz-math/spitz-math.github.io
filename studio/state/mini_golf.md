@@ -2,7 +2,7 @@
 
 Classic · Score ID 9 · Reviewed December 17, 2026
 
-- **Owner** — Assignment unconfirmed.
+- **Owner** — Unassigned. Ask Kody before editing.
 - **Catalog build** — [games/mini_golf.html](https://github.com/spitz-math/spitz-math.github.io/blob/ad546e07f7693dc950f91ac510a3f5f8d7f58df2/games/mini_golf.html)
 - **Git blob** — `73b28320f07231645cd75ef308952294e5fd9fa3`
 

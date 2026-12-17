@@ -2,7 +2,7 @@
 
 Classic · Score ID 24 · Reviewed December 17, 2026
 
-- **Owner** — Assignment unconfirmed.
+- **Owner** — Unassigned. Ask Kody before editing.
 - **Catalog build** — [games/brawl_buds.html](https://github.com/spitz-math/spitz-math.github.io/blob/ad546e07f7693dc950f91ac510a3f5f8d7f58df2/games/brawl_buds.html)
 - **Git blob** — `7194afb4ef7a8eedbcf644c98c8a3cf3a362da0b`
 

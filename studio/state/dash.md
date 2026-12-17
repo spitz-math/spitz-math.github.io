@@ -2,7 +2,7 @@
 
 Classic · Score ID 7 · Reviewed December 17, 2026
 
-- **Owner** — Assignment unconfirmed.
+- **Owner** — Unassigned. Ask Kody before editing.
 - **Catalog build** — [games/dash.html](https://github.com/spitz-math/spitz-math.github.io/blob/ad546e07f7693dc950f91ac510a3f5f8d7f58df2/games/dash.html)
 - **Git blob** — `d69fa2755d0a25e100ee5b8bcaea1ab203319938`
 

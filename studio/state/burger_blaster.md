@@ -2,7 +2,7 @@
 
 Remake v42 · Score ID 13 · Reviewed December 17, 2026
 
-- **Owner** — Assignment unconfirmed.
+- **Owner** — Unassigned. Ask Kody before editing.
 - **Catalog build** — [games/burger_blaster.html](https://github.com/spitz-math/spitz-math.github.io/blob/ad546e07f7693dc950f91ac510a3f5f8d7f58df2/games/burger_blaster.html)
 - **Git blob** — `15e38349d7944625c8d5fc5cc966a166dbbe0d2e`
 

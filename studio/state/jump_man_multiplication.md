@@ -2,7 +2,7 @@
 
 Remake v50 · Score ID 31 · Reviewed December 17, 2026
 
-- **Owner** — Assignment unconfirmed.
+- **Owner** — Unassigned. Ask Kody before editing.
 - **Catalog build** — [games/jump_man_multiplication.html](https://github.com/spitz-math/spitz-math.github.io/blob/ad546e07f7693dc950f91ac510a3f5f8d7f58df2/games/jump_man_multiplication.html)
 - **Git blob** — `a23aa2bf6c208a1eb15bdb6e8ed699eaf610d5d0`
 

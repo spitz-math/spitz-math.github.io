@@ -2,7 +2,7 @@
 
 Classic · Score ID 12 · Reviewed December 17, 2026
 
-- **Owner** — Assignment unconfirmed.
+- **Owner** — Unassigned. Ask Kody before editing.
 - **Catalog build** — [games/burger_shop.html](https://github.com/spitz-math/spitz-math.github.io/blob/ad546e07f7693dc950f91ac510a3f5f8d7f58df2/games/burger_shop.html)
 - **Git blob** — `d3e4d4ba7ef67109ee2a9e570f0754d00b7ea977`
 

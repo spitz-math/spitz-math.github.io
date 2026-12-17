@@ -2,7 +2,7 @@
 
 Overdrive v13 with Race entry · Score ID 11 · Reviewed December 17, 2026
 
-- **Owner** — Claude authored the latest solo and race updates. Confirm before editing.
+- **Owner** — Claude for solo and 1v1 Race.
 - **Catalog build** — [games/brick_breaker.html](https://github.com/spitz-math/spitz-math.github.io/blob/dc361efc28d450724a93ee1ed01650f805048cc3/games/brick_breaker.html)
 - **Git blob** — `57b472f6f860ffa90d368ad98a56dbef274c5ad3`
 

@@ -2,7 +2,7 @@
 
 Remake v20 · Score ID 1 · Reviewed December 17, 2026
 
-- **Owner** — Assignment unconfirmed.
+- **Owner** — Unassigned. Ask Kody before editing.
 - **Catalog build** — [games/splat_range.html](https://github.com/spitz-math/spitz-math.github.io/blob/ad546e07f7693dc950f91ac510a3f5f8d7f58df2/games/splat_range.html)
 - **Git blob** — `9220eed5b0bca731f99663f3f1794db8f9395bd0`
 

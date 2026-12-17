@@ -2,7 +2,7 @@
 
 Remake v84 · Score ID 26 · Reviewed December 17, 2026
 
-- **Owner** — Assignment unconfirmed.
+- **Owner** — Unassigned. Ask Kody before editing.
 - **Catalog build** — [games/rook_and_ruin.html](https://github.com/spitz-math/spitz-math.github.io/blob/ad546e07f7693dc950f91ac510a3f5f8d7f58df2/games/rook_and_ruin.html)
 - **Git blob** — `34cc1f3ce86e681453347a8d5e8c14c274618a8f`
 

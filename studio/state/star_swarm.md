@@ -2,7 +2,7 @@
 
 Remake v88 · Score ID 30 · Reviewed December 17, 2026
 
-- **Owner** — Assignment unconfirmed.
+- **Owner** — Unassigned. Ask Kody before editing.
 - **Catalog build** — [games/star_swarm.html](https://github.com/spitz-math/spitz-math.github.io/blob/ad546e07f7693dc950f91ac510a3f5f8d7f58df2/games/star_swarm.html)
 - **Git blob** — `cbd6dec37a54c6f3c141e7314b3f86e90d5c7302`
 
