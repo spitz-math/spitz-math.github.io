@@ -26,6 +26,12 @@ Open the game’s record before changing it. The catalog ID is also the filename
 | [Star Swarm HD](star_swarm.md) | `star_swarm` | 30 |
 | [Super Jump Man](jump_man_multiplication.md) | `jump_man_multiplication` | 31 |
 
+## Ownership trial
+
+Starting December 17, 2026, either developer can take the lead on a new game. Existing assignments continue. One developer edits a game’s code at a time. Both can propose designs, contribute art, test builds and challenge decisions.
+
+When switching owners, the outgoing developer records the exact build, outstanding changes, test results, unresolved questions and next step. The incoming developer confirms the handoff before editing. Keep private builds and notes in the agreed private channel.
+
 ## How to maintain a record
 
 - The developer working on a game updates its record with the build in the same PR. Confirm ownership before editing. An empty assignment does not establish that nobody is working on the game.
