@@ -331,7 +331,8 @@ body.coin dialog{opacity:.85;transition:opacity .3s}
 @media(min-width:901px) and (max-width:1150px){
  .D .brand{font-size:17px}.D .logo{width:52px}
  .D .grid .tile:not(.lettered) .title{font-size:12px}
- .D .strip strong{display:none}
+ .D .strip strong{display:inline}
+ .D .strip{font-size:12px}
 }
 @media(min-width:901px) and (max-width:950px){
  .D .wrap{display:grid}
@@ -352,6 +353,36 @@ body.coin dialog{opacity:.85;transition:opacity .3s}
  .D .extra b{font-size:calc(17 * var(--scale))}
  .D .extra .info{font-size:calc(12 * var(--scale))}
 }
+/* picker fixes from the 12-17 play test: Start always visible, teacher pick pinned, clear summary */
+dialog[open]{display:flex;flex-direction:column;overflow:hidden}
+dialog .dh{flex:none}
+dialog .cols{flex:1 1 auto;min-height:0}
+dialog .cols .col{overflow:auto;min-height:0;display:flex;flex-direction:column}
+dialog .cols .col:first-child .sets{flex:1 1 auto;min-height:90px;height:auto;max-height:350px}
+.df{flex:none;display:flex;align-items:center;gap:12px;padding:12px 18px;border-top:1px solid #704b9b;background:#160f29}
+.df .sum{flex:1;min-width:0;font-size:14px;line-height:1.3}
+.df .sum small{display:block;font-size:12px;color:#c9bfe6;font-weight:700}
+.df .sum b{color:#fff}
+.df .sum i,.tbtn i{font-style:normal;background:#ffe14a;color:#251220;border-radius:5px;padding:2px 6px;font-weight:800;font-size:12px}
+.df .play{width:auto;min-width:190px;height:46px;margin:0;justify-content:center;font:16px Bun;letter-spacing:.5px}
+.df .back{flex:none;background:transparent;border:1px solid #704b9b;color:#e8e2ff;padding:10px 12px;border-radius:8px;font-weight:700}
+.tbtn{width:100%;display:flex;align-items:center;gap:9px;text-align:left;padding:9px 11px;margin-bottom:10px;border-radius:9px;background:#2a1d10;border:1px solid #a8822a;color:#ffe9a8}
+.tbtn svg{flex:none;color:#ffe14a}
+.tbtn span{flex:1;min-width:0;font-weight:700}
+.tbtn small{display:block;font-size:12px;color:#ffd970;font-weight:800}
+.tbtn.active{background:#3a2a0d;border-color:#ffe14a}
+.tbtn b{color:#ffe14a}
+.sets .miss{font-size:13px;color:#ffd970;background:#2a1d10;border-radius:7px;padding:8px 10px;margin:0 0 8px}
+.allin{margin-top:12px;padding:12px;border-radius:8px;background:#19363b;color:var(--fg);font-weight:700;line-height:1.5}
+dialog input::placeholder{color:#b9b0d6;opacity:1}
+.idealine{margin:calc(var(--space,14px) * .5) 0 0;line-height:1.2;font-size:13px;color:#b9b0d6;text-align:center}
+.idealine a{color:#d9d0ff;text-decoration:underline;text-underline-offset:3px}
+@media(max-width:650px){dialog .cols{overflow:auto}dialog .cols .col{overflow:visible}dialog .cols .col:first-child .sets{flex:none;max-height:170px}.df{flex-wrap:wrap;padding:10px}.df .sum{flex-basis:100%;order:-1}.df .play{flex:1;min-width:0}}
+@media(max-height:560px){dialog{max-height:98vh}.dh{padding:8px 16px}.col{padding:10px 14px}.df{padding:8px 14px}.df .play,.detail .opt{height:auto}.opt{padding:8px;margin:4px 0}}
+@media(min-width:901px) and (max-height:600px){.C header,.D header{min-height:0}.D .nav>*{padding-block:calc(9 * var(--scale))}.D .brand{margin-bottom:calc(10 * var(--scale))}}
+@media(max-width:1150px){.hook{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}}
+@media(max-width:640px){.badge{font-size:11px}}
+@media(prefers-reduced-motion:reduce){.stack img:first-child{transform:translate(-43%,9%) rotate(-13deg)!important}.stack img:nth-child(2){transform:translate(43%,9%) rotate(13deg)!important}}
 /* real <img> covers (srcset) fill the same box the svg covers did */
 img.cover,.fast img,.dh img.art{display:block;object-fit:cover}
 .dh img.art{width:85px;height:47px;border-radius:6px}
@@ -439,6 +470,7 @@ var paths={
  news:"M4 4h14v14q0 2 2 2H5q-2 0-2-2V4zM21 8v10q0 2-1 2M7 8h7M7 12h7M7 16h3",
  trophy:"M6 4h12v5a6 6 0 0 1-12 0zM6 6H2q0 6 5 6M18 6h4q0 6-5 6M12 15v5M7 21h10",
  audio:"M3 9h4l5-5v16l-5-5H3zM16 8q4 4 0 8M19 5q7 7 0 14",
+ muted:"M3 9h4l5-5v16l-5-5H3zM16 9l6 6M22 9l-6 6",
  go:"M9 6l6 6-6 6",back:"M20 12H4m6-6-6 6 6 6",bolt:"M14 2L4 14h7l-1 8 10-12h-7z"};
 function ic(k){ return '<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+paths[k]+'"/></svg>'; }
 function $(s){ return document.querySelector(s); }
@@ -527,7 +559,7 @@ function render(){
   var nav=btn('go:games',ic('games')+'Games',view==='games'?'active':'')+(OLD.length?btn('go:classic',ic('bolt')+'Classics',view==='classic'?'active':''):'')+
     '<a href="../../leaderboard.html">'+ic('trophy')+'Leaderboard</a>'+btn('go:news',ic('news')+'News'+(view!=='news'&&unread()?'<span class="ndot" aria-hidden="true"></span><span class="sr">, new posts</span>':''),view==='news'?'active':'');
   var pg=pin&&G(pin), fast=pg?btn('pick:'+pin,art(pg,'',1)+'<span>★ Pinned</span><b>'+esc(pg.name)+'</b>','fast'):'';
-  var audio='<button type="button" class="mute" data-act="mute" aria-label="'+(mute?'Turn hub sounds on':'Turn hub sounds off')+'" aria-pressed="'+mute+'">'+(mute?'Muted':ic('audio'))+'</button>';
+  var audio='<button type="button" class="mute" data-act="mute" aria-label="'+(mute?'Turn hub sounds on':'Turn hub sounds off')+'" aria-pressed="'+mute+'">'+(mute?ic('muted'):ic('audio'))+'</button>';
   var header='<header class="line"><a class="brand" href="./" aria-label="Spitz Arcade">'+logo+'<div>Spitz <span>Arcade</span></div></a><nav class="nav">'+nav+'</nav>'+fast+
     '<div class="sidefoot"><div class="line"><a class="home" href="/">'+ic('back')+'Spitz Math</a>'+audio+'</div></div></header>';
   var c='';
@@ -535,9 +567,9 @@ function render(){
     var rest=REM.filter(function(g){ return !SPOT||g.id!==SPOT.id; }), sg=SPOT&&G(SPOT.id), five=rest.length>8;
     CARD_SIZES=five?CARD_SIZES5:CARD_SIZES4;
     c='<div class="section line"><h2>Pick a game</h2>'+strip()+'</div>'+
-      (sg?'<button type="button" class="spot" data-act="pick:'+sg.id+'" aria-haspopup="dialog">'+badge(sg)+'<img class="backdrop" src="'+SPOT.bg+'" alt=""><img class="backdrop side left" src="'+SPOT.bg+'" alt=""><img class="backdrop side right" src="'+SPOT.bg+'" alt=""><img class="word" alt="'+esc(sg.name)+'" src="'+SPOT.word+'"'+(SPOT.word2?' srcset="'+SPOT.word+' 1100w, '+SPOT.word2+' 2200w" sizes="37vw"':'')+'><span class="play">Choose questions '+ic('go')+'</span></button>':'')+
+      (sg?'<button type="button" class="spot" data-act="pick:'+sg.id+'" aria-haspopup="dialog">'+badge(sg)+'<img class="backdrop" src="'+SPOT.bg+'" alt=""><img class="backdrop side left" src="'+SPOT.bg+'" alt=""><img class="backdrop side right" src="'+SPOT.bg+'" alt=""><img class="word" alt="'+esc(sg.name)+'" src="'+SPOT.word+'"'+(SPOT.word2?' srcset="'+SPOT.word+' 1100w, '+SPOT.word2+' 2200w" sizes="37vw"':'')+'><span class="play">Play now '+ic('go')+'</span></button>':'')+
       '<div class="grid'+(five?' five':'')+'">'+rest.map(card).join('')+
-      (OLD.length&&rest.length%(five?5:4)?'<button type="button" class="tile extra" style="--ink:#ffd04d" data-act="go:classic"><div class="stack">'+OLD.slice(0,3).map(function(g){ return art(g,'',1); }).join('')+'</div><b>Browse classics</b><div class="info">'+OLD.length+' original games →</div></button>':'')+'</div>';
+      (OLD.length&&rest.length%(five?5:4)?'<button type="button" class="tile extra" style="--ink:#ffd04d" data-act="go:classic"><div class="stack">'+OLD.slice(0,3).map(function(g){ return art(g,'',1); }).join('')+'</div><b>Browse classics</b><div class="info">'+OLD.length+' original games →</div></button>':'')+'</div>'+ideaLinks();
   }else if(view==='classic'){
     c='<div class="section line"><h2>Classics</h2>'+btn('go:games','← Remade games','pill')+'</div><div class="grid">'+OLD.map(card).join('')+'</div>';
   }else c=newsHtml();
@@ -548,6 +580,7 @@ function go(v){ view=v; if(v==='news') markRead(); sound('tick'); history.replac
 
 /* ---------- news (data/news.json, written on news.html) ---------- */
 var NEWS=null;
+function ideaLinks(){ return '<p class="idealine"><a target="_blank" rel="noopener" href="'+SUGGEST.url+'?usp=pp_url&'+SUGGEST.bug+'">Report a bug</a> · <a target="_blank" rel="noopener" href="'+SUGGEST.url+'?usp=pp_url&'+SUGGEST.idea+'">Suggest a game</a></p>'; }
 var SUGGEST={url:'https://docs.google.com/forms/d/e/1FAIpQLSfJp4VJRFwsSnooAHdo0IaZJ6xIkwfvS65QXhhmjwP0glgwQQ/viewform',bug:'entry.93708501=Bug+Report',idea:'entry.634051978=New+game'};
 function nmedia(u){ u=String(u||'').trim(); if(!u) return ''; if(/^https:\/\//i.test(u)) return u; if(/^[\w\-\/\.]+$/.test(u)&&!/\.\./.test(u)) return '../../'+u.replace(/^\/+/,''); return ''; }
 function nday(d){ var t=Date.parse(d+'T12:00:00'); return isNaN(t)?'':new Date(t).toLocaleDateString([],{month:'short',day:'numeric'}); }
@@ -557,7 +590,7 @@ function newsHtml(){
   if(NEWS===null) h+='<p class="empty">Loading news…</p>';
   else if(!NEWS.length) h+='<p class="empty">No news yet.</p>';
   else h+=NEWS.slice(0,8).map(function(n,i){ var v=nmedia(n.video), g=G(n.game);
-    return '<details'+(i?'':' open')+'><summary>'+esc(n.title)+' <span class="info"> · '+(g?esc(g.name)+' · ':'')+nday(n.date)+'</span></summary><p>'+ntext(n.text||'')+'</p>'+(v?'<a class="pill" href="'+esc(v)+'" target="_blank" rel="noopener">Watch trailer →</a>':'')+'</details>'; }).join('');
+    return '<details'+(i?'':' open')+'><summary>'+esc(n.title)+' <span class="info"> · '+(g?esc(g.name)+' · ':'')+nday(n.date)+'</span></summary><p>'+ntext(n.text||'')+'</p>'+(v?'<a class="pill" href="'+esc(v)+'" target="_blank" rel="noopener">Watch trailer →</a>':'')+(g?btn('pick:'+g.id,'▶ Play '+esc(g.name),'pill'):'')+'</details>'; }).join('');
   return h+'<div class="ideas"><a class="pill" target="_blank" rel="noopener" href="'+SUGGEST.url+'?usp=pp_url&'+SUGGEST.bug+'">Report a bug</a><a class="pill" target="_blank" rel="noopener" href="'+SUGGEST.url+'?usp=pp_url&'+SUGGEST.idea+'">Suggest a game</a></div></div>'; }
 /* unread dot (Kody 12-17): a post from the last 14 days that this browser hasn't seen (same rule and saved key as the live hub's
    news cards, so a post read on either page counts). Opening News marks every post as seen. */
@@ -579,17 +612,18 @@ var draft=null;
 function begin(){ if(draft===null) draft=JSON.stringify({set:st.set,t:st.t}); }
 function commit(){ draft=null; save(); }
 function discard(){ if(draft===null) return; var d=JSON.parse(draft); draft=null; st.set=d.set; st.t=d.t; }
-function pick(id){ begin(); game=id; if(id) st.game=id;
+var opener=null;
+function pick(id){ begin(); if(!modal.open) opener=document.activeElement; game=id; if(id) st.game=id;
   sound('game');
   var g=G(id);
   modal.innerHTML='<div class="line dh"><div class="row">'+(g?art(g,'art',1):'')+'<div><div class="kicker">Choose questions</div><h2>'+(g?esc(g.name):esc(LEAD[0]&&LEAD[0].as?'Assigned by Mr. Spitz':'Mr. Spitz’s pick'))+'</h2></div></div>'+
     (g?btn('pin','☆ Pin game','saveGame'):'')+btn('close','×','close',' aria-label="Close"')+'</div>'+
-    '<div class="cols"><div class="col"><input aria-label="Find a question set" placeholder="Search question sets" autocomplete="off">'+
-    (ASSIGN.length?'<p class="lock">📌 Mr. Spitz picked these sets for class.</p>':'')+'<div class="sets"></div></div><div class="col detail"></div></div>';
+    '<div class="cols"><div class="col"><div class="tpick"></div><input aria-label="Find a question set" placeholder="Search question sets" autocomplete="off">'+
+    (ASSIGN.length?'<p class="lock">📌 Mr. Spitz picked these sets for class.</p>':'')+'<div class="sets"></div></div><div class="col detail"></div></div><div class="df"></div>';
   if(!modal.open) modal.showModal();
   drawSets(); detail(); updatePin(); warm();
   var on=$('.sets .active'); if(on) on.scrollIntoView({block:'nearest'});
-  $('.detail .play').focus({preventScroll:true}); }
+  var pb=$('.df .play'); if(pb) pb.focus({preventScroll:true}); }
 function rowBtn(s,k,i){ var bn=k?bonusFor(s.id,want(k)):0, sub=k&&k.t.length?k.t.map(function(t){ return (s.topics.filter(function(y){ return y[0]===t; })[0]||[,''])[1]; }).join(', '):s.unit;
   var on=k?(st.set===s.id&&same(want(k),st.t[s.id])):(st.set===s.id&&!activeLead());
   return '<button type="button" class="'+(on?'active':'')+'" aria-pressed="'+on+'" '+(k?'data-lead="'+i+'"':'data-set="'+s.id+'"')+'><span class="nm">'+esc(s.name)+'<small>'+esc(sub)+'</small></span>'+(bn?'<span class="bonus">+'+bn+'%</span>':'')+'</button>'; }
@@ -600,28 +634,35 @@ function drawSets(){ var q=($('dialog input')||{value:''}).value.toLowerCase().t
   if(lead) h+='<p class="grp">'+(LEAD.some(function(k){ return k.as; })?'From Mr. Spitz':'Suggested by Mr. Spitz')+'</p>'+lead;
   var rest=SETS.filter(function(s){ return ids.indexOf(s.id)<0&&hit(s); }).map(function(s){ return rowBtn(s,null); }).join('');
   if(rest) h+=(lead?'<p class="grp">All question sets</p>':'')+rest;
-  $('.sets').innerHTML=h||'<p class="info">No sets found. Try another name.</p>'; }
+  var tp=$('.tpick'); if(tp){ var k=LEAD[0], tb=k?bonusFor(k.s.id,want(k)):0, ton=k&&st.set===k.s.id&&same(want(k),st.t[k.s.id]);
+    tp.innerHTML=k?'<button type="button" class="tbtn'+(ton?' active':'')+'" aria-pressed="'+!!ton+'" data-lead="0">'+ic('bolt')+'<span><small>'+(k.as?'Assigned by Mr. Spitz':'Mr. Spitz’s pick')+'</small>'+esc(k.s.name)+'</span>'+(tb?'<i>+'+tb+'%</i>':'')+(ton?'<b>✓</b>':'')+'</button>':''; }
+  var cs=cur(), miss=q&&!hit(cs)?'<p class="miss">Still playing <b>'+esc(cs.name)+'</b>. Click a set below to switch.</p>':'';
+  $('.sets').innerHTML=miss+(h||'<p class="info">No sets found. Try another name.</p>'); }
 function detail(){ var s=cur(), a=st.t[s.id], bn=bonusFor(s.id,a), g=G(game);
   var href=g&&a.length?'../../games/'+g.id+'.html?set='+s.id+'&topics='+a.join(','):'';
   $('.detail').innerHTML='<div class="kicker">'+(bn?'Bonus set · +'+bn+'% score':'Question set')+'</div><h2>'+esc(s.name)+'</h2><p class="info">'+esc(s.whole||'Choose one or more topics.')+'</p>'+
-    '<div style="margin-top:10px">'+s.topics.map(function(t){ var on=a.indexOf(t[0])>=0;
-      return '<button type="button" class="opt '+(on?'active':'')+'" aria-pressed="'+on+'" data-topic="'+t[0]+'" id="topic-'+t[0]+'"'+(s.whole?' disabled':'')+'>'+(on?'✓':'○')+'　'+esc(t[1])+'</button>'; }).join('')+'</div><div class="spacer"></div>'+
-    (TOPICS.suggest.note.trim()&&bn?'<p class="info">'+esc(TOPICS.suggest.note.trim())+'</p>':'')+
+    (s.whole?'<p class="allin">✓ '+esc(s.topics.map(function(t){ return t[1]; }).join(' · '))+'</p>':
+    '<div class="topics" role="group" aria-label="Topics">'+s.topics.map(function(t){ var on=a.indexOf(t[0])>=0;
+      return '<button type="button" class="opt '+(on?'active':'')+'" aria-pressed="'+on+'" data-topic="'+t[0]+'" id="topic-'+t[0]+'">'+(on?'✓':'○')+'　'+esc(t[1])+'</button>'; }).join('')+'</div>')+
+    (TOPICS.suggest.note.trim()&&bn?'<p class="info">'+esc(TOPICS.suggest.note.trim())+'</p>':'');
+  var nt=s.whole?s.unit:(a.length===s.topics.length?'all topics':a.length+' of '+s.topics.length+' topics');
+  $('.df').innerHTML='<button type="button" class="back" data-act="close">← Back to games</button><div class="sum" aria-live="polite"><small>'+(g?'Playing':'Questions')+'</small><b>'+esc(s.name)+'</b> · '+esc(nt)+(bn?' <i>+'+bn+'%</i>':'')+'</div>'+
     (href?'<a class="play" href="'+href+'">▶　Press Start</a>':'<button type="button" class="play" data-act="'+(a.length?'choose':'none')+'"'+(a.length?'':' disabled')+'>'+(a.length?'Choose a game':'Pick a topic')+'</button>'); }
 function updatePin(){ var b=$('.saveGame'); if(!b) return; b.innerHTML=pin===game?'★ Pinned':'☆ Pin game'; b.setAttribute('aria-pressed',pin===game); }
 /* while the picker is open, quietly fetch the game and its shared files so Press Start is instant (same as the live hub) */
 var warmed={};
-function warm(){ var a=$('.detail a.play'), c=navigator.connection; if(!a||(c&&c.saveData)) return;
+function warm(){ var a=$('.df a.play'), c=navigator.connection; if(!a||(c&&c.saveData)) return;
   ['../../games/kit.js','../../games/questions.js','../../games/scorecode.js',a.href].forEach(function(u){ if(warmed[u]) return; warmed[u]=1; var l=document.createElement('link'); l.rel='prefetch'; l.href=u; document.head.appendChild(l); }); }
+function toTopics(){ var f=$('.detail .opt')||$('.df .play'); if(f) f.focus({preventScroll:false}); }
 function closeBox(){ if(modal.open){ modal.close(); sound('back'); } }
 
 /* ---------- clicks ---------- */
 document.addEventListener('click',function(e){
-  var t=e.target.closest('[data-act],[data-g],[data-lead],[data-set],[data-topic],.detail a.play'); if(!t) return;
-  if(t.matches('.detail a.play')){ commit(); if(e.ctrlKey||e.metaKey||e.shiftKey||e.button) return; e.preventDefault(); var href=t.href, rm=matchMedia('(prefers-reduced-motion: reduce)').matches; sound(rm?'quick':'start'); document.body.classList.add('coin'); setTimeout(function(){ location.href=href; },rm?120:380); return; }
+  var t=e.target.closest('[data-act],[data-g],[data-lead],[data-set],[data-topic],.df a.play'); if(!t) return;
+  if(t.matches('.df a.play')){ commit(); if(e.ctrlKey||e.metaKey||e.shiftKey||e.button) return; e.preventDefault(); var href=t.href, rm=matchMedia('(prefers-reduced-motion: reduce)').matches; sound(rm?'quick':'start'); document.body.classList.add('coin'); setTimeout(function(){ location.href=href; },rm?120:380); return; }
   if(t.dataset.g){ pick(t.dataset.g); return; }
-  if(t.dataset.lead!=null){ var k=LEAD[+t.dataset.lead]; st.set=k.s.id; st.t[k.s.id]=want(k); sound(); drawSets(); detail(); warm(); return; }
-  if(t.dataset.set){ st.set=t.dataset.set; sound(); drawSets(); detail(); warm(); return; }
+  if(t.dataset.lead!=null){ var k=LEAD[+t.dataset.lead]; st.set=k.s.id; st.t[k.s.id]=want(k); sound(); drawSets(); detail(); warm(); toTopics(); return; }
+  if(t.dataset.set){ st.set=t.dataset.set; sound(); drawSets(); detail(); warm(); toTopics(); return; }
   if(t.dataset.topic){ var a=st.t[st.set], id=t.dataset.topic; if(a.indexOf(id)>=0) a.splice(a.indexOf(id),1); else a.push(id); sound(); drawSets(); detail(); warm(); var f=document.getElementById('topic-'+id); if(f) f.focus(); return; }
   var act=t.dataset.act;
   if(act.indexOf('go:')===0) go(act.slice(3));
@@ -634,7 +675,7 @@ document.addEventListener('click',function(e){
 });
 document.addEventListener('input',function(e){ if(e.target.matches('dialog input')) drawSets(); });
 modal.addEventListener('click',function(e){ if(e.target!==modal) return; var r=modal.getBoundingClientRect(); if(e.clientY<r.top||e.clientY>r.bottom||e.clientX<r.left||e.clientX>r.right) closeBox(); });
-modal.addEventListener('close',function(){ discard(); var c=document.querySelector('[data-g="'+game+'"],[data-act="pick:'+game+'"]'); if(c) c.focus({preventScroll:true}); });
+modal.addEventListener('close',function(){ discard(); var c=(opener&&document.contains(opener)&&opener)||document.querySelector('main [data-g="'+game+'"],main [data-act="pick:'+game+'"]')||document.querySelector('[data-act="pick:'+game+'"]'); opener=null; if(c) c.focus({preventScroll:true}); });
 addEventListener('pageshow',function(e){ if(e.persisted){ document.body.classList.remove('coin'); } });
 
 /* settings: use this browser's copy right away, then fetch the current file and redraw if it changed (same as the live hub) */
