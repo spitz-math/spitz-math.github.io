@@ -487,6 +487,81 @@ img.cover,.dh img.art{display:block;object-fit:cover}
 }
 @media(min-width:901px) and (max-height:580px){.D .favorite .pthumb{max-height:50px}.D .favorite::before{bottom:8px}.D .pinhint{margin-top:12px;padding-block:8px}.D .pinhint::before{top:9px}}
 @media(min-width:901px) and (max-height:445px){.D .favorite .pthumb,.D .pinhint{display:none}}
+/* Sidebar v4 (ChatGPT landing + sidebar package, Kody approved 12-17): uppercase arcade menu, "Pin a game" quick picker,
+   pinned cover, Feedback panel. Locker + student Sign in exist only in the local preview build (preview.js), never on the site. */
+.D header .nav>*{text-transform:uppercase}
+.D .sidefoot,.keep,.pinPick,.instant,.player,.feedback,.oldName{font:calc(13 * var(--u))/1.2 Bun,Inter,sans-serif}
+.D .sidefoot{gap:calc(4 * var(--u))}
+.D .player,.D .feedback,.D .pinPick,.pinTitle,.oldName{transform:skew(-6deg);text-transform:uppercase}
+.D .feedback,.D .player,.D .pinPick{justify-content:start;min-height:calc(34 * var(--u));font-size:calc(13 * var(--u));color:#c3b9db;padding-left:var(--indent);position:relative}
+.D .player{font-size:calc(15 * var(--u));color:#f7f2ff}
+.player .face,.player .guest{position:absolute;left:calc(3 * var(--u));width:calc(18 * var(--u));transform:skew(6deg)}
+.player .face{width:calc(22 * var(--u));left:0}
+.D .sidefoot .line{margin-top:calc(6 * var(--u))}
+.keep{display:flex;flex-direction:column;margin-top:calc(12 * var(--u));align-items:stretch}
+.D .pinPick,.pinTitle{color:#ffda63}
+.pinPick::before,.pinTitle::before{content:"";position:absolute;top:50%;transform:translateY(-50%) skew(6deg);left:calc(3 * var(--u));width:calc(16 * var(--u));height:calc(16 * var(--u));background:currentColor;clip-path:polygon(63% 0,100% 37%,92% 45%,86% 42%,68% 63%,68% 84%,60% 89%,39% 68%,3% 97%,32% 61%,11% 40%,16% 32%,37% 32%,58% 14%,55% 8%)}
+.instant{position:relative;display:flex;flex-direction:column;gap:calc(7 * var(--u));align-items:start}
+.pinTitle{padding-left:var(--indent);position:relative}
+.pinPic{height:auto;aspect-ratio:20/11;width:calc(100% - var(--indent));margin-left:var(--indent);border-radius:calc(6 * var(--u))}
+.oldName{position:absolute;bottom:0;left:var(--indent);right:0;background:#100924e8;border-radius:0 0 5px 5px;padding:3px 0;font-size:calc(11 * var(--u))}
+.D .instant:hover .pinPic{outline:2px solid var(--fg)}
+.D header :is(.feedback,.pinPick,.player):hover{color:var(--fg)}
+@media(min-width:901px){
+.D header{padding-block:calc(16 * var(--u)) calc(10 * var(--u))}
+.D header .brand{margin-bottom:calc(16 * var(--u))}
+.D .nav>*{min-height:calc(43 * var(--u))}
+}
+@media(min-width:901px) and (max-height:580px){
+.D header{padding-block:9px 7px}
+.D header .brand{margin-bottom:10px}
+.D .nav>*{min-height:36px}
+.D .sidefoot{gap:0}
+.D .sidefoot .line{margin-top:2px}
+.D .keep{margin-top:9px}
+.D .feedback,.D .player{min-height:30px}
+}
+@media(min-width:901px) and (max-height:454px){
+.D .nav>*{min-height:32px}
+.D header .brand{margin-bottom:5px}
+.D .keep{margin-top:4px}
+.pinPic{width:87px}
+}
+@media(max-width:900px){
+.D .sidefoot{display:contents}
+.D .player{order:7;font-size:12px}
+.D .feedback{display:none}
+.D .nav>*{font-size:clamp(11px,2.9vw,16px);padding:1px;letter-spacing:-.022em}
+.D .keep{order:6;margin:0 auto 0 0}
+.D .pinPick,.pinTitle{font-size:12px}
+.instant{flex-direction:row;align-items:center}
+.pinPic{width:58px;margin:0}.oldName{display:none}
+}
+@media(max-width:385px){.D .nav{flex-wrap:wrap;justify-content:space-evenly;column-gap:8px}.D .nav>*{min-height:32px}}
+#study{width:min(92vw,460px);height:auto;max-height:92dvh;overflow:auto;padding:clamp(17px,3vw,28px);border-radius:14px;gap:16px;line-height:1.45;background:#201633}
+#study.wide{width:min(94vw,860px)}
+#study h2{font:clamp(20px,4vw,29px)/1 Bun;transform:skew(-6deg);text-shadow:0 3px #902678}
+#study .x{width:34px;height:34px;font-size:26px}
+#study p{font-size:16px;color:#e6defa}
+#study .option,#study .confirm{font:15px Bun;padding:13px;border-radius:7px;background:#392951;color:white}
+#study .confirm{background:#ffdc56;color:#201229;box-shadow:0 4px #c66819}
+#study small{font-size:12px;color:#c7b7df;text-align:center}
+#study .option:hover,#study .confirm:hover{outline:2px solid var(--fg)}
+.closet,.pinChoices{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.closet button,.pinChoices button{flex-direction:column;font:12px Bun;border-radius:7px;padding:8px 2px}
+.closet button{background:#130d24}
+.closet button[aria-pressed=true],.closet button:hover,.pinChoices button:hover{outline:2px solid var(--fg)}
+.closet svg{width:80%}
+.pinChoices button{justify-content:start;text-align:center}
+.pickArt{width:100%;height:auto;aspect-ratio:20/11;border-radius:5px}
+@media(max-width:560px){.pinChoices{grid-template-columns:repeat(2,minmax(0,1fr))}}
+#study[open]{height:fit-content}
+#study .pinChoices{overflow:auto;min-height:0;padding:3px}
+#study .line{flex:none}
+@media(prefers-reduced-motion:reduce){.pinTitle::before,.pinPick::before{top:calc(50% - 8 * var(--u))}}
+
+.D .feedback{width:100%}
+#study .option{width:100%}
 </style>
 </head>
 <body class="C D">
@@ -654,17 +729,34 @@ function menuItem(key,label){
   return btn('go:'+key,label+(freshPost?'<span class="ndot" aria-hidden="true"></span><span class="sr">, new posts</span>':''),
     current?'active':'',current?' aria-current="page"':'');
 }
+/* Locker and student Sign in are not built yet: they only show in the local preview (localhost, ?preview=1), from preview.js */
+var PREVIEW=false;
+try{ if(/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)){ var pq=/[?&]preview=([01])/.exec(location.search); if(pq) sessionStorage.setItem('spitz_preview',pq[1]); PREVIEW=sessionStorage.getItem('spitz_preview')==='1'; } }catch(e){}
 function sidebar(){
-  var nav=menuItem('games','Games')+(OLD.length?menuItem('classic','Classics'):'')+
+  var nav=menuItem('games','Games')+(OLD.length?menuItem('classic','Classics'):'')+(PREVIEW?btn('locker','Locker'):'')+
     '<a href="../../leaderboard.html">Leaderboard</a>'+menuItem('news','News');
   var pg=pin&&G(pin);
-  var favorite=pg?btn('pick:'+pin,art(pg,'pthumb',1)+'<span><strong>Pinned</strong>'+esc(pg.name)+'</span>','favorite',' aria-haspopup="dialog"'):
-    '<p class="pinhint"><strong>Pin a favorite</strong>Open a game and press Pin game.</p>';
+  var keep=pg?btn('pick:'+pin,'<span class="pinTitle">Pinned</span>'+art(pg,'pinPic',1)+(pg.remade?'':'<span class="oldName">'+esc(pg.name)+'</span>'),'instant',' aria-haspopup="dialog" aria-label="Pinned game, '+esc(pg.name)+'" title="'+esc(pg.name)+'"'):
+    btn('pinpick','Pin a game','pinPick',' aria-haspopup="dialog"');
+  var user=PREVIEW&&window.SpitzPreview?btn('account',SpitzPreview.player(),'player',' aria-haspopup="dialog"'):'';
   var audio='<button type="button" class="mute" data-act="mute" aria-label="Mute hub sounds" aria-pressed="'+mute+'" title="'+(mute?'Turn hub sounds on':'Turn hub sounds off')+'">'+ic(mute?'muted':'audio')+'</button>';
   return '<header class="line"><a class="brand" href="./" aria-label="Spitz Arcade">'+logo+'<div>Spitz <span>Arcade</span></div></a>'+
-    '<nav class="nav" aria-label="Arcade">'+nav+'</nav>'+favorite+
-    '<div class="sidefoot">'+ideaLinks('sidelinks')+'<div class="line"><a class="home" href="/" aria-label="Back to Spitz Math"><span>Spitz <i>Math</i></span></a>'+audio+'</div></div></header>';
+    '<nav class="nav" aria-label="Arcade">'+nav+'</nav><div class="keep">'+keep+'</div>'+
+    '<div class="sidefoot">'+user+btn('feedback','Feedback','feedback',' aria-haspopup="dialog"')+'<div class="line"><a class="home" href="/" aria-label="Back to Spitz Math"><span>Spitz <i>Math</i></span></a>'+audio+'</div></div></header>';
 }
+/* small panel for "Pin a game" and "Feedback" (separate from the question picker) */
+var panel=document.createElement('dialog'), panelFrom=null;
+panel.id='study'; panel.setAttribute('aria-labelledby','panelTitle'); document.body.appendChild(panel);
+function openPanel(title,body,wide){
+  panelFrom=document.activeElement; panel.classList.toggle('wide',!!wide);
+  panel.innerHTML='<div class="line"><h2 id="panelTitle">'+title+'</h2><button type="button" class="x" data-act="panelclose" aria-label="Close">×</button></div>'+body;
+  if(!panel.open) panel.showModal(); sound();
+}
+function pinPanel(){ openPanel('Pin a game','<div class="pinChoices">'+REM.concat(OLD).map(function(g){ return btn('keep:'+g.id,art(g,'pickArt',1)+esc(g.name)); }).join('')+'</div>',true); }
+function feedbackPanel(){ openPanel('Feedback','<a class="option" target="_blank" rel="noopener" href="'+SUGGEST.url+'?usp=pp_url&'+SUGGEST.bug+'">Report a bug</a><a class="option" target="_blank" rel="noopener" href="'+SUGGEST.url+'?usp=pp_url&'+SUGGEST.idea+'">Suggest a game</a>'); }
+panel.addEventListener('click',function(e){ if(e.target===panel){ var z=panel.getBoundingClientRect(); if(e.clientX<z.left||e.clientX>z.right||e.clientY<z.top||e.clientY>z.bottom) panel.close(); return; }
+  if(e.target.closest('a.option')) setTimeout(function(){ panel.close(); },0); });
+panel.addEventListener('close',function(){ var f=panelFrom; panelFrom=null; if(f&&document.contains(f)) f.focus({preventScroll:true}); });
 function render(){
   var header=sidebar();
   var c='';
@@ -777,6 +869,11 @@ document.addEventListener('click',function(e){
   else if(act==='close') closeBox();
   else if(act==='choose'){ commit(); closeBox(); if(view!=='games') go('games'); }
   else if(act==='pin'){ pin=pin===game?'':game; ls('spitz_fusion_pin',pin||null); sound(pin?'wear':'back'); updatePin(); render(); }
+  else if(act==='pinpick') pinPanel();
+  else if(act==='feedback') feedbackPanel();
+  else if(act==='panelclose') panel.close();
+  else if(act.indexOf('keep:')===0){ pin=act.slice(5); ls('spitz_fusion_pin',pin); sound('wear'); panelFrom=null; panel.close(); render(); var k=document.querySelector('header .instant'); if(k) k.focus({preventScroll:true}); }
+  else if((act==='locker'||act==='account')&&window.SpitzPreview) SpitzPreview[act](t);
   else if(act==='mute'){
     mute=!mute; ls('spitz_fusion_mute',mute?'1':'0');
     t.setAttribute('aria-pressed',String(mute)); t.title=mute?'Turn hub sounds on':'Turn hub sounds off';
@@ -786,11 +883,13 @@ document.addEventListener('click',function(e){
 document.addEventListener('input',function(e){ if(e.target.matches('dialog input')) drawSets(); });
 modal.addEventListener('click',function(e){ if(e.target!==modal) return; var r=modal.getBoundingClientRect(); if(e.clientY<r.top||e.clientY>r.bottom||e.clientX<r.left||e.clientX>r.right) closeBox(); });
 modal.addEventListener('close',function(){ discard(); var c=(opener&&document.contains(opener)&&opener)||document.querySelector('main [data-g="'+game+'"],main [data-act="pick:'+game+'"]')||document.querySelector('[data-act="pick:'+game+'"]'); opener=null; if(c) c.focus({preventScroll:true}); });
-addEventListener('pageshow',function(e){ if(e.persisted){ document.body.classList.remove('coin'); } });
+addEventListener('pageshow',function(e){ if(e.persisted){ document.body.classList.remove('coin'); var m=ls('spitz_fusion_mute')==='1'; if(m!==mute){ mute=m; render(); } } });
 
 /* settings: use this browser's copy right away, then fetch the current file and redraw if it changed (same as the live hub) */
 setup(ls(TK)||'');
 render();
+if(PREVIEW){ var pv=document.createElement('script'); pv.src='preview.js'; pv.onload=render; document.head.appendChild(pv);
+  try{ sessionStorage.setItem('spitz_arcade_route',location.pathname); }catch(e){} }
 (function(){ var x=new XMLHttpRequest(); x.open('GET','../../data/topics.json?v='+Math.floor(Date.now()/60000)); x.timeout=15000;
   x.onload=function(){ if(x.status!==200) return; var txt=x.responseText; try{ JSON.parse(txt); }catch(e){ return; }
     ls(TK,txt); ls(TK+'_at',String(Date.now())); if(txt!==USED){ setup(txt); render(); if(modal.open){ drawSets(); detail(); } } };
