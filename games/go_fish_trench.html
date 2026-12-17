@@ -1093,6 +1093,7 @@ var T=SpitzDev.tune('trench',{
   magnetR:{v:105,min:80,max:260,step:5,label:'Magnet pull range',group:'Tackle'},
   maxFights:{v:2,min:1,max:5,step:1,label:'Old Midnight fights per run',group:'Old Midnight'},
   cardEvery:{v:2,min:1,max:3,step:1,label:'Tackle card every N dives',group:'Tackle'},
+  deepSink:{v:1.4,min:1,max:2,step:0.05,label:'Deep Line sink speed',group:'Tackle'},
   deepM:{v:120,min:30,max:200,step:10,label:'Deep Line extra depth (m)',group:'Tackle'},
   tackleDives:{v:2,min:1,max:4,step:1,label:'Dives each Tackle card lasts',group:'Tackle'},
   tangle:{v:20,min:0,max:60,step:5,label:'Line lost per miss (m)',group:'Tackle'},
@@ -1186,7 +1187,8 @@ var KINDS={
   reel:{ title:'Reel him in!', safe:'Old Midnight is on the line.', need:1, spare:0, icon:'💪',
     rewards:['He fights harder: a small ring and a short fight.','a '+Math.round(T.reelHead*100)+'% head start and a wider ring'],
     done:function(r){ RES.push(r); S.fights++; if(r.right){ S.score+=50; S.mathPts+=50; }
-      if(G.phase!=='reel'){ G.d=600; G.lim=600; G.swarm=[]; G.cat=[]; G.dive++; }   /* playtest 12-17: a reload on the Reel card came back at the dock, so the fight ran invisibly at 0 m */
+      if(G.phase!=='reel'){ if(S.reelG){ G=S.reelG; G.fx=[]; } else { G.d=600; G.lim=600; G.swarm=[]; G.cat=[]; G.dive++; } }
+      S.reelG=null; S.inDive=0;   /* retest 12-17: once the Reel card is answered the dive is spent (tackle used, fight used); a reload no longer refunds it, so a landed Old Midnight keeps its glow */   /* playtest 12-17: a reload on the Reel card came back at the dock, so the fight ran invisibly at 0 m */
       G.phase='fight'; G.tr=[]; G.fol=1; G.fight=T.fightSecs-(r.right?0:T.missSecs); G.grip=r.right?T.reelHead:0; G.ring=T.ringW*(r.right?1.3:T.missRing); G.bs=r.right?1:T.missSwim;   /* Kody 12-14: 0 right on the Reel card = narrower ring, shorter fight, faster swim */
       RK.snd('fight'); save(); } }
 };
@@ -1194,7 +1196,7 @@ var KINDS={
 var TACKLE={
   ghost:{ name:'Ghost Line', icon:ticon('ghost'), desc:function(){ return 'Slip through '+T.ghostFish+' fish on the way down.'; } },
   magnet:{ name:'Magnet', icon:ticon('magnet'), desc:function(){ return 'Pull nearby fish onto your hook on the way up.'; } },
-  deep:{ name:'Deep Line', icon:ticon('anchor'), desc:function(){ return '+'+T.deepM+' m past your line, for rarer fish.'; } },
+  deep:{ name:'Deep Line', icon:ticon('anchor'), desc:function(){ return '+'+T.deepM+' m past your line, and you sink faster.'; } },
   lucky:{ name:'Lucky Lure', icon:ticon('lure'), desc:function(){ return 'Rarer fish everywhere, and more Crownfins.'; } },
   haul:{ name:'Big Haul', icon:ticon('bucket'), desc:function(){ return 'Every haul starts at ×2 points.'; } }
 };
@@ -1215,7 +1217,7 @@ RK.idle({ after:7, text:'Press Space to drop your line', when:function(){ return
 
 function begin(){ G=freshG(); RK.fx.reset(); SpitzDev.reset(); keys={}; target=null; }
 function toTitle(){ hud.show(false); card.close(); pick.close(); RK.fx.clear(); G=null; title.show(); }
-function play(fromStart){ title.hide(); end.hide(); hud.show(true); if(!fromStart){ begin(); if(!card.resume()) pick.resume(); } }
+function play(fromStart){ title.hide(); end.hide(); hud.show(true); if(!fromStart){ begin(); G.wait=3; if(!card.resume()) pick.resume(); }   /* retest 12-17: after a reload the boat waits its normal 3 s before casting */ }
 function endRun(){ if(S.over) return; S.over=true; S.card=null; save(); hud.show(false); card.close(); pick.close(); RK.fx.clear(); RK.snd('over');
   var was=RK.best.keep(S.score);
   end.show({ score:S.score, headline:S.landed?'You landed Old Midnight!':S.fights?'Old Midnight got away this time.':S.limit>=600?'The trench was open. Old Midnight waited.':'Back to shore.',
@@ -1248,7 +1250,7 @@ var W=960, H=540, C=480;
 function safeDepth(lim){ return Math.min(lim-35,Math.round(lim*T.safePct/100)); }
 function burst(msg,col,zz){ G.fx.push({msg:msg,c:col,xx:G.x,zz:zz==null?G.d:zz,life:1}); if(G.fx.length>8) G.fx.shift(); }
 function drop(){ if(G.phase!=='dock'||!S||S.over) return;
-  var tk=S.tk, lim=Math.min(600,Math.max(100,S.limit-S.tangle)+(tk.deep>0?T.deepM:0)); G.lim=lim; S.diveTk=JSON.parse(JSON.stringify(tk)); S.diveGlow=S.glow||0;   /* playtest 12-17: a reload mid-dive gives back the tackle and glow this dive used */ G.glowOn=S.glow>0; if(S.glow>0) S.glow--; S.diveTangle=S.tangle; S.inDive=1; S.tangle=0;   /* launch pass 12-16: a reload mid-dive keeps the tangle (it used to wash it out) */
+  var tk=S.tk, lim=Math.min(600,Math.max(100,S.limit-S.tangle)+(tk.deep>0?T.deepM:0)); G.lim=lim; S.diveTk=JSON.parse(JSON.stringify(tk)); S.diveGlow=S.glow||0; S.lastFree=0;   /* playtest 12-17: a reload mid-dive gives back the tackle and glow this dive used */ G.glowOn=S.glow>0; if(S.glow>0) S.glow--; S.diveTangle=S.tangle; S.inDive=1; S.tangle=0;   /* launch pass 12-16: a reload mid-dive keeps the tangle (it used to wash it out) */
   G.ghost=tk.ghost>0?T.ghostFish:0; G.mag=tk.magnet>0; G.lucky=tk.lucky>0; G.big=tk.haul>0; G.deep=tk.deep>0;
   Object.keys(tk).forEach(function(k){ if(tk[k]>0) tk[k]--; });
   CATV=[]; G.phase='down'; G.d=0; G.cat=[]; G.swarm=[]; G.grip=0; G.notice=''; G.dive++; G.haulPts=0;
@@ -1292,7 +1294,7 @@ function step(dt,bits){
   if(!S||!S.started||S.over||!G) return;
   G.t+=dt; var was30=S.left>30, sv=Math.ceil(S.left/3); S.left=Math.max(0,S.left-dt); if(was30&&S.left<=30) RK.snd('hurry');
   if(G.phase!=='dock'&&Math.ceil(S.left/3)!==sv) save();   /* launch pass 12-16: the clock is saved during a dive, so a reload can't rewind it */
-  if(S.left<=0){ if(G.phase==='dock'){ endRun(); return; }   /* playtest 12-17 (quick design set): time up mid-dive = LAST CAST, the dive finishes */
+  if(S.left<=0){ if(G.phase==='dock'&&!S.lastFree){ endRun(); return; }   /* playtest 12-17 (quick design set): time up mid-dive = LAST CAST, the dive finishes */
     if(!S.lastCast){ S.lastCast=1; RK.fx.banner('Last cast!','finish this dive',{kind:'good',limit:2}); save(); } }
   var dir=(bits&2?1:0)-(bits&1?1:0); G.x=Math.max(.05,Math.min(.95,G.x+dir*T.steer*(G.phase==='fight'?T.fightSteer:1)*dt));
   for(var k=0;k<G.fx.length;k++) G.fx[k].life-=dt; G.fx=G.fx.filter(function(o){ return o.life>0; });
@@ -1310,8 +1312,8 @@ function step(dt,bits){
     else if((G.fight-=dt)<=0){ burst('It got away!','#ff7188'); juice('escape',bossX(),600); RK.fx.banner('Old Midnight got away!',S.fights<T.maxFights?'one more chance: he waits at 600 m':'he is gone for this run',{kind:'bad',limit:2}); RK.snd('escape'); haul(1); }
     return; }
   var lim=G.lim, sd=safeDepth(lim), speed=T.sink+G.d*.049+(G.phase==='down'&&G.d<sd?G.d*.07:0);
-  G.d+=dt*(G.phase==='down'?speed:-speed*1.13); S.peak=Math.max(S.peak,Math.floor(Math.min(lim,G.d)));
-  if(G.d>=lim&&G.phase==='down'){ G.d=lim; if(lim>=600&&!S.landed&&S.fights<T.maxFights){ G.phase='reel'; openCard('reel'); return; } haul(); }
+  G.d+=dt*(G.phase==='down'?speed*(G.deep?T.deepSink:1):-speed*1.13);   /* retest 12-17: Deep Line also sinks faster, so the extra depth doesn't cost a dive's time */ S.peak=Math.max(S.peak,Math.floor(Math.min(lim,G.d)));
+  if(G.d>=lim&&G.phase==='down'){ G.d=lim; if(lim>=600&&!S.landed&&S.fights<T.maxFights){ G.phase='reel'; S.reelG=JSON.parse(JSON.stringify(G)); S.reelG.fx=[]; openCard('reel'); return; }   /* retest 12-17: a reload on the Reel card keeps this dive's fish and tackle */ haul(); }
   var mag=G.phase==='up'&&G.mag, reach=mag?T.magnetCatch:G.phase==='up'?T.catchR:T.hitR;
   for(var j=0;j<G.swarm.length;j++){ var o=G.swarm[j]; if(o.gone) continue;
     var dx=(o.x-G.x)*W, dz=(o.z-G.d)*2.1;
@@ -1323,7 +1325,7 @@ function step(dt,bits){
       o.gone=true; SNAGV=vr(o); snag(o.i,o.z); } }
   if(G.d<=0&&G.phase==='up'){ G.d=0; G.phase='dock'; G.wait=3; var n=G.cat.length, prev=S.limit;
     S.limit=Math.min(600,S.limit+Math.min(T.growCap,T.growBase+n*T.growFish)); S.dives++; S.inDive=0; S.bestHaul=Math.max(S.bestHaul,G.haulPts);
-    G.notice=n+' caught'+(G.haulPts?'  •  +'+G.haulPts.toLocaleString():'')+'   •   '+(prev>=600?(S.landed?(S.glow>0?'Trench glowing: '+S.glow+' more dive'+(S.glow>1?'s':''):'The glow has faded'):'Old Midnight waits'):S.limit>=600?'Trench open: 600 m!':'Line +'+(S.limit-prev)+' m');
+    G.notice=n+' caught'+(G.haulPts?'  •  +'+G.haulPts.toLocaleString():'')+'   •   '+(prev>=600?(S.landed?(S.glow>0?'Trench glowing: '+S.glow+' more dive'+(S.glow>1?'s':''):'The glow has faded'):S.fights<T.maxFights?'Old Midnight waits':'Old Midnight is gone for this run'):S.limit>=600?'Trench open: 600 m!':'Line +'+(S.limit-prev)+' m');
     juice(n>=10?'bigland':'land',G.x,0); RK.snd(n>=10?'bigland':'land'); save(); }
 }
 
@@ -1528,7 +1530,7 @@ SpitzDev.init({ game:'go_fish_v2', canvas:cvEl, hz:60, seconds:15,
   pause:function(){}, info:function(){ return { when:G?('dive '+G.dive+', '+G.phase+' at '+Math.floor(G.d)+' m, '+clock(S.left)+' left'):'title' }; } });
 
 /* a reload mid-run lands back at the dock (a dive in progress starts over; a card comes back on the same question) */
-var saved=load(); if(saved){ S=saved; if(S.inDive&&!(S.card&&S.card.kind==='reel')){ S.tangle=S.diveTangle||0; if(S.diveTk) S.tk=S.diveTk; if(S.diveGlow!=null) S.glow=S.diveGlow; S.inDive=0; } play(false); } else S=fresh('');
+var saved=load(); if(saved){ S=saved; if(S.inDive&&!(S.card&&S.card.kind==='reel')){ S.tangle=S.diveTangle||0; if(S.diveTk) S.tk=S.diveTk; if(S.diveGlow!=null) S.glow=S.diveGlow; S.inDive=0; if(S.left<=0) S.lastFree=1; }   /* retest 12-17: a reload during LAST CAST gives that last dive back */ play(false); } else S=fresh('');
 loop.start();
 
 /* test hooks (Gameplay checks + bots) */
