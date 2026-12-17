@@ -281,6 +281,17 @@ body.coin dialog{opacity:.85;transition:opacity .3s}
 .spot .side{width:auto;height:118%;top:-9%;aspect-ratio:16/9;object-fit:cover}
 .spot .side.left{left:0;-webkit-mask-image:linear-gradient(90deg,#000 0 33%,transparent 50%);mask-image:linear-gradient(90deg,#000 0 33%,transparent 50%)}
 .spot .side.right{right:0;left:auto;-webkit-mask-image:linear-gradient(90deg,transparent 0 57%,#000 70%);mask-image:linear-gradient(90deg,transparent 0 57%,#000 70%)}
+/* news unread dot */
+.nav>*{position:relative}
+.ndot{width:9px;height:9px;border-radius:50%;background:#ff5fc8;box-shadow:0 0 0 2px #19132b;flex:none}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+/* Splat Carnival paint hit on the spotlight (Fusion-Splat-Only, 12-17): silent, on hover or keyboard focus, off with reduced motion */
+.paintSide{position:absolute;pointer-events:none;right:0;top:-9%;height:118%;aspect-ratio:16/9}
+.impact{position:absolute;left:86.5%;top:52%;width:38%;aspect-ratio:1;transform:translate(-50%,-50%);pointer-events:none}
+.impact i{position:absolute;left:50%;top:50%;background:#b2ff1b;width:8px;height:9px;border-radius:50%;box-shadow:1px 1px #201425}
+.impact svg{width:100%;animation:inkhit 1s ease-out forwards}
+@keyframes inkhit{0%{transform:scale(0)}12%{transform:scale(1.15)}24%,72%{transform:scale(1)}100%{opacity:0;transform:translateY(12%) scale(.94)}}
+@media(prefers-reduced-motion:reduce){.paintSide{display:none}}
 @media(max-width:640px){.badge{font-size:10px;padding:4px 6px;top:5px;right:5px}}
 </style>
 </head>
@@ -288,6 +299,30 @@ body.coin dialog{opacity:.85;transition:opacity .3s}
 <div id="root"></div>
 <dialog aria-label="Choose questions"></dialog>
 <script src="../../games/catalog.js"></script>
+<script>/* Splat Carnival paint hit (Fusion-Splat-Only.zip, 12-17); attached to the spotlight after each render */
+(()=>{
+let lastShot=-2000
+function shoot(el){
+ if(matchMedia('(prefers-reduced-motion: reduce)').matches||performance.now()-lastShot<1300)return
+ lastShot=performance.now()
+ let layer=el.querySelector('.impact')
+ layer.innerHTML='<svg viewBox="-75 -75 150 150"><path fill="#9ef326" stroke="#392039" stroke-width="2" d="M-21-10Q-52-45-34-36T-9-23Q-8-61 0-51T6-22Q10-13 29-34T26-9Q22-3 43 1T22 8Q13 12 28 32T9 22Q0 15-1 36T-10 24Q-10 14-32 27T-24 8Q-16 1-45 1T-21-10Z"/><path d="M-14-8Q-13-15-4-12" stroke="white" fill="none" stroke-width="4" stroke-linecap="round"/></svg>'
+ for(let i=0;i<11;i++){
+ let drop=document.createElement('i'),a=i*2.4,r=32+Math.random()*40,x=Math.cos(a)*r,y=Math.sin(a)*r
+ layer.append(drop)
+ drop.animate([{transform:'translate(0,0)'},{transform:'translate('+x+'px,'+y+'px)',opacity:1,offset:.55},{transform:'translate('+x*1.25+'px,'+(y+32)+'px)',opacity:0}],{duration:410+i*18,easing:'ease-out',fill:'forwards'})
+ }
+}
+
+window.attachSplat=function(root){
+ const el=root.querySelector('.spot[data-act="pick:splat_range"]')
+ if(!el||el.querySelector('.impact'))return
+ el.insertAdjacentHTML('beforeend','<span class="paintSide" aria-hidden="true"><span class="impact"></span></span>')
+ el.addEventListener('pointerenter',e=>{if(e.pointerType!=='touch')shoot(el)})
+ el.addEventListener('focus',()=>{if(el.matches(':focus-visible'))shoot(el)})
+}
+})()
+</script>
 <script>
 /* question sets: same list as the live hub (arcade/index.html). Add a new set in both places. */
 var SETS=[
@@ -349,10 +384,13 @@ var GAMES=window.SpitzGames||[];
 function lead(list){ return list.filter(function(g){ return g.isNew||g.isUpd; }).concat(list.filter(function(g){ return !(g.isNew||g.isUpd); })); }
 var REM=lead(GAMES.filter(function(g){ return g.remade; })), OLD=lead(GAMES.filter(function(g){ return !g.remade; }));
 function G(id){ return GAMES.filter(function(g){ return g.id===id; })[0]; }
-/* Spotlight banner: a remade game with banner art. Only Splat Carnival has banner art so far; add more here
-   (bg = backdrop, word = logo, both in arcade/fusion/img/). The first one whose game is live shows. */
-var SPOTS=[{id:'splat_range',bg:'img/splat_bg.webp',word:'img/splat_word.webp'}];
-var SPOT=SPOTS.filter(function(s){ return G(s.id); })[0];
+/* Spotlight banner, picked by hand (Kody 12-17: no carousel, no automatic rotation).
+   FEATURED = the game in the banner. To feature another game: add its banner art to SPOT_ART
+   (bg = backdrop 1920x1080, word = logo with a clear background, both in arcade/fusion/img/) and set FEATURED to its id.
+   If the featured game is locked or has no art, Splat Carnival shows; if that is gone too, there is no banner. */
+var FEATURED='splat_range';
+var SPOT_ART={ splat_range:{bg:'img/splat_bg.webp',word:'img/splat_word.webp'} };
+var SPOT=[FEATURED,'splat_range'].filter(function(id){ return SPOT_ART[id]&&G(id); }).map(function(id){ return {id:id,bg:SPOT_ART[id].bg,word:SPOT_ART[id].word}; })[0];
 var COLORS=['#ff66cd','#3bf6d4','#ffcf4d','#66ceff','#c397ff','#ff975f','#69bdff','#ff6ece','#50f4ce','#ffcf4d'];
 function art(g,cls){ return '<svg class="'+(cls||'')+'" viewBox="0 0 200 110" preserveAspectRatio="xMidYMid slice" aria-hidden="true">'+g.art+'</svg>'; }
 function badge(g){ return g.isNew?'<span class="badge">NEW</span>':g.isUpd?'<span class="badge upd" title="'+esc(g.more)+'">UPDATED</span>':''; }
@@ -413,7 +451,7 @@ function strip(){ var k=LEAD[0]; if(!k) return '';
   return btn('lead',ic('bolt')+'<strong>'+label+'</strong> '+esc(k.s.name)+(bn?' <i>+'+bn+'% score</i>':'')+'<span class="spacer"></span>'+ic('go'),'strip'); }
 function render(){
   var nav=btn('go:games',ic('games')+'Games',view==='games'?'active':'')+(OLD.length?btn('go:classic',ic('bolt')+'Classics',view==='classic'?'active':''):'')+
-    '<a href="../../leaderboard.html">'+ic('trophy')+'Leaderboard</a>'+btn('go:news',ic('news')+'News',view==='news'?'active':'');
+    '<a href="../../leaderboard.html">'+ic('trophy')+'Leaderboard</a>'+btn('go:news',ic('news')+'News'+(view!=='news'&&unread()?'<span class="ndot" aria-hidden="true"></span><span class="sr">, new posts</span>':''),view==='news'?'active':'');
   var pg=pin&&G(pin), fast=pg?btn('pick:'+pin,art(pg)+'<span>★ Pinned</span><b>'+esc(pg.name)+'</b>','fast'):'';
   var audio='<button type="button" class="mute" data-act="mute" aria-label="'+(mute?'Turn hub sounds on':'Turn hub sounds off')+'" aria-pressed="'+mute+'">'+(mute?'Muted':ic('audio'))+'</button>';
   var header='<header class="line"><a class="brand" href="./" aria-label="Spitz Arcade">'+logo+'<div>Spitz <span>Arcade</span></div></a><nav class="nav">'+nav+'</nav>'+fast+
@@ -429,8 +467,9 @@ function render(){
     c='<div class="section line"><h2>Classics</h2>'+btn('go:games','← Remade games','pill')+'</div><div class="grid">'+OLD.map(card).join('')+'</div>';
   }else c=newsHtml();
   $('#root').innerHTML='<div class="wrap">'+header+'<main>'+c+'</main></div>';
+  if(window.attachSplat) window.attachSplat(document.getElementById('root'));
 }
-function go(v){ view=v; sound('tick'); history.replaceState(null,'',v==='games'?location.pathname:'#'+v); render(); scrollTo(0,0); }
+function go(v){ view=v; if(v==='news') markRead(); sound('tick'); history.replaceState(null,'',v==='games'?location.pathname:'#'+v); render(); scrollTo(0,0); }
 
 /* ---------- news (data/news.json, written on news.html) ---------- */
 var NEWS=null;
@@ -445,10 +484,17 @@ function newsHtml(){
   else h+=NEWS.slice(0,8).map(function(n,i){ var v=nmedia(n.video), g=G(n.game);
     return '<details'+(i?'':' open')+'><summary>'+esc(n.title)+' <span class="info"> · '+(g?esc(g.name)+' · ':'')+nday(n.date)+'</span></summary><p>'+ntext(n.text||'')+'</p>'+(v?'<a class="pill" href="'+esc(v)+'" target="_blank" rel="noopener">Watch trailer →</a>':'')+'</details>'; }).join('');
   return h+'<div class="ideas"><a class="pill" target="_blank" rel="noopener" href="'+SUGGEST.url+'?usp=pp_url&'+SUGGEST.bug+'">Report a bug</a><a class="pill" target="_blank" rel="noopener" href="'+SUGGEST.url+'?usp=pp_url&'+SUGGEST.idea+'">Suggest a game</a></div></div>'; }
+/* unread dot (Kody 12-17): a post from the last 14 days that this browser hasn't seen (same rule and saved key as the live hub's
+   news cards, so a post read on either page counts). Opening News marks every post as seen. */
+var NSEEN='spitz_news_seen';
+function nseen(){ try{ return JSON.parse(ls(NSEEN)||'[]')||[]; }catch(e){ return []; } }
+function fresh(p){ return Date.now()-Date.parse(p.date+'T12:00:00')<14*864e5; }
+function unread(){ var s=nseen(); return !!NEWS&&NEWS.some(function(p){ return p.id&&fresh(p)&&s.indexOf(p.id)<0; }); }
+function markRead(){ if(!NEWS) return; var s=nseen(); NEWS.forEach(function(p){ if(p.id&&s.indexOf(p.id)<0) s.push(p.id); }); ls(NSEEN,JSON.stringify(s.slice(-200))); }
 function loadNews(){ var x=new XMLHttpRequest(); x.open('GET','../../data/news.json?v='+Math.floor(Date.now()/60000)); x.timeout=15000;
   x.onload=function(){ var j=null; try{ j=JSON.parse(x.responseText); }catch(e){}
     NEWS=(j&&Array.isArray(j.posts)?j.posts:[]).filter(function(p){ return p&&p.show!==false&&typeof p.title==='string'&&p.title.trim(); });
-    if(view==='news') render(); };
+    if(view==='news') markRead(); render(); };
   x.onerror=x.ontimeout=function(){ NEWS=[]; if(view==='news') render(); }; x.send(); }
 
 /* ---------- question picker (dialog) ---------- */
