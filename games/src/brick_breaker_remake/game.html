@@ -92,6 +92,11 @@ var T=SpitzDev.tune('main',{
   dockSecs:{v:3,   min:0.3, max:8, step:0.1, label:'Fallen squad ball flies again after (s), or press Space', group:'Squad'},
   smashChain:{v:5,  min:0,  max:15,  step:1,  label:'Combo bricks a Smash adds', group:'Score'},
   whiffChain:{v:4, min:0,  max:15,  step:1,  label:'Combo bricks lost to a missed Smash', group:'Score'},
+  refillAt: {v:30,  min:0,  max:80,  step:1,  label:'Extra rows when fewer bricks than this (0 = off)', group:'Wall'},
+  refillSecs:{v:0.65,min:0.2,max:3,  step:0.05,label:'Extra row every (s) while low', group:'Wall'},
+  clearPts: {v:5000,min:0,  max:20000,step:250,label:'Board clear bonus (x2 in Overdrive)', group:'Score'},
+  chanceSecs:{v:8,  min:0,  max:20,  step:1,  label:'Clear-the-board chance (s, 0 = off)', group:'Wall'},
+  chanceGap:{v:20,  min:0,  max:90,  step:1,  label:'Wait before the next clear chance (s)', group:'Wall'},
   heightPts:{v:40,   min:0,  max:30,  step:1,  label:'Height bonus per row (every 5 s)', group:'Score'}
 });
 SpitzDev.use('main');
@@ -125,10 +130,24 @@ function newRow(){ var g=S.g, t=g.t, row={ b:[], off:0, sv:0 }, i;
   if(pBig&&rnd()<pBig*3){ var j=Math.floor(rnd()*(COLS-1)); row.b[j]={t:'B',hp:6,c:5,cap:''}; row.b[j+1]={t:'b',hp:0,c:5,cap:''}; }
   if(row.sv){ for(i=0;i<COLS;i++) if(row.b[i]&&(row.b[i].t==='B'||row.b[i].t==='b')) row.b[i]={t:'n',hp:1,c:row.b[i].c,cap:''}; if(rnd()<0.5){ row.b[0]=null; row.b[COLS-1]=null; } else { row.b[4]=null; row.b[5]=null; } }
   return row; }
+/* 12-17 Kody picked the board-clear BONUS WAVE: clear the board and a shape of special bricks slams in. x = brick, g = gold (60 pts), t = TNT */
+var WAVES=[
+ {name:'HEART', c:1, m:['.xx....xx.','xgxx..xxgx','xxxxxxxxxx','xxxxggxxxx','.xxxggxxx.','..xxxxxx..','...xxxx...','....xx....']},
+ {name:'SKULL', c:6, m:['..xxxxxx..','.xxxxxxxx.','xx..xx..xx','xxggxxggxx','xxxxt.xxxx','.xxxxxxxx.','..x.xx.x..','..xxxxxx..']},
+ {name:'BOLT',  c:2, m:['....xxxxx.','...xxxxx..','..xxggx...','.xxxxxxxx.','...xgxxx..','..xxxx....','.xxx......','xx........']},
+ {name:'ALIEN', c:3, m:['..x....x..','...x..x...','..xxxxxx..','.xx.xx.xx.','xxxxggxxxx','x.xxxxxx.x','x.x....x.x','...xx.xx..']},
+ {name:'TREASURE',c:4,m:['.xxxxxxxx.','xggggggggx','xggggggggx','xxxxttxxxx','xxxxggxxxx','xxxxxxxxxx','xggggggggx','xxxxxxxxxx']}];
+function waveRows(w){ return w.m.map(function(line){ var row={b:[],off:0,sv:0,wave:1}; for(var i=0;i<COLS;i++){ var ch=line.charAt(i);
+  row.b.push(ch==='x'?{t:'n',hp:1,c:w.c,cap:''}:ch==='g'?{t:'g',hp:1,c:2,cap:''}:ch==='t'?{t:'t',hp:1,c:0,cap:''}:null); } return row; }); }
+function boardClear(){ var g=S.g, bonus=T.clearPts*(g.od?2:1); S.score+=bonus; S.clears=(S.clears||0)+1; g.chanceT=0; g.waveT=1.1; g.waveN=(g.waveN||0)+1; g.chanceAt=g.t+T.chanceGap; fx('clear',{p:bonus,w:WAVES[(g.waveN-1)%WAVES.length].name}); }
+function slamWave(){ var g=S.g, w=WAVES[(g.waveN-1)%WAVES.length], rs=waveRows(w); for(var i=rs.length-1;i>=0;i--) g.rows.unshift(rs[i]); g.anim-=BRH*rs.length; g.slam=1; trimRows();
+  var f=Math.min(1,g.t/240); g.nextPush=(T.push0+(T.push1-T.push0)*f)*(g.od?0.5:1)+1.5; fx('slam',{w:w.name}); }
 function rowY(i){ return Y0+i*BRH+S.g.anim; }
 function bottomRow(){ var r=S.g.rows; for(var i=r.length-1;i>=0;i--) if(r[i].b.some(function(c){ return c; })) return i; return -1; }
-function pushRow(){ var g=S.g; g.rows.unshift(newRow()); g.anim-=BRH; trimRows(); fx('push'); }
+function pushRow(quiet){ var g=S.g; g.rows.unshift(newRow()); g.anim-=BRH; trimRows(); if(!quiet) fx('push'); }
 function trimRows(){ var r=S.g.rows; while(r.length&&!r[r.length-1].b.some(function(c){ return c; })) r.pop(); }
+function brickCount(){ var n=0; S.g.rows.forEach(function(r){ r.b.forEach(function(c){ if(c&&c.t!=='b') n++; }); }); return n; }   /* 12-17 play test */
+function wallRoom(){ var br=bottomRow(); return br<0?99:Math.floor((DANGER-(rowY(br)+BRH))/BRH); }   /* whole rows between the lowest brick and the crush line */
 function cellX(row,i){ return BX+i*BRW+row.off; }
 
 /* ======================= SIM ======================= */
@@ -152,7 +171,7 @@ function addChain(n){ var g=S.g; if(g.dazeT>0) return; g.chain+=n; g.combo=Math.
 function breakCell(ri,ci,why){ var g=S.g, row=g.rows[ri], c=row.b[ci]; if(!c) return; if(c.t==='b'){ if(ci>0&&row.b[ci-1]&&row.b[ci-1].t==='B'){ ci--; c=row.b[ci]; } else { row.b[ci]=null; return; } }
   var x=cellX(row,ci), y=rowY(ri), wide=c.t==='B'?2:1;
   row.b[ci]=null; if(wide===2) row.b[ci+1]=null;
-  var base=c.t==='t'?15:c.t==='s'?30:c.t==='c'?25:c.t==='B'?150:(c.hp0>1?20:10);
+  var base=c.t==='g'?60:c.t==='t'?15:c.t==='s'?30:c.t==='c'?25:c.t==='B'?150:(c.hp0>1?20:10);
   S.score+=pts(base); S.bricks++; addChain(1); g.bxp+=1/(T.xpBricks*(1+T.xpGrow*S.cards));
   if(c.t==='c'){ g.mega=Math.min(1,g.mega+(g.up.charge?0.3:0.2)); if(g.mega>=1&&!g.megaReady){ g.megaReady=1; fx('megaready'); } }
   if(c.cap) g.caps.push({x:x+BRW/2,y:y+BRH/2,k:c.cap});
@@ -172,7 +191,7 @@ function step(dt){ if(!S||!S.started||S.over||!S.g) return;
   if(g.lvlT>0){ g.lvlT-=dt; var kk=Math.min(1,dt*7); g.balls.forEach(function(b){ b.x+=(g.px-b.x)*kk; b.y+=(PADY-BR-2-b.y)*kk; });
     if(g.lvlT<=0){ g.lvlT=0; g.bxp=0; g.nextCard=T.cardEvery; g.lastCard=g.t; openCard(); } return; }
   g.t+=dt; g.left-=dt; gt+=dt;
-  if(g.anim<0) g.anim=Math.min(0,g.anim+BRH*dt*5);
+  if(g.anim<0) g.anim=Math.min(0,g.anim+BRH*dt*(g.slam?24:5)); if(g.anim>=0) g.slam=0;
   ['wideT','shortT','fireT','lock','dazeT','safeT'].forEach(function(k){ if(g[k]>0) g[k]=Math.max(0,g[k]-dt); });
   if(!g.od&&g.left<=T.odSecs&&T.odSecs>0){ g.od=1; fx('overdrive'); }
   /* paddle */
@@ -181,13 +200,26 @@ function step(dt){ if(!S||!S.started||S.over||!S.g) return;
   var pressed=SP&&!g.prevSp; g.prevSp=SP?1:0;
   var held=g.balls.some(function(b){ return b.held; });
   var ready=g.dock.some(function(d){ return d.t<=T.dockSecs-0.4&&g.up[d.k]; });
-  if(pressed){ if(held) launchAll(); else if(ready){ g.dock.forEach(function(d){ if(d.t<=T.dockSecs-0.4) d.t=0; }); undock(false); } else if(g.lock<=0&&!(g.press>0)){ g.press=g.t; } }   /* 12-13 play test: re-pressing while armed used to re-arm (mashing beat timing) */
+  var soon=g.balls.some(function(b){ if(b.k||b.held||b.vy<=0) return false; var tt=(PADY-BR-b.y)/b.vy; return tt>=0&&tt<=T.smashWin+0.12&&Math.abs(b.x-g.px)<paddleW()/2+BR+40; });   /* 12-17 play test: a squad ball waiting to relaunch used to eat the Smash press */
+  if(pressed&&soon&&!held&&g.lock<=0&&!(g.press>0)){ g.press=g.t; if(ready){ g.dock.forEach(function(d){ if(d.t<=T.dockSecs-0.4) d.t=0; }); undock(false); } }
+  else if(pressed){ if(held) launchAll(); else if(ready){ g.dock.forEach(function(d){ if(d.t<=T.dockSecs-0.4) d.t=0; }); undock(false); } else if(g.lock<=0&&!(g.press>0)){ g.press=g.t; } }   /* 12-13 play test: re-pressing while armed used to re-arm (mashing beat timing) */
   if(g.press>0&&g.t-g.press>(T.smashWin+(g.up.sweet?0.08:0))){ g.press=-9; g.lock=T.smashLock; S.whiffs++; g.chain=Math.max(0,g.chain-T.whiffChain); g.combo=Math.min(5,1+Math.floor(g.chain/T.chainStep)); fx('whiff'); }
   if(held){ g.serveT-=dt; g.balls.forEach(function(b){ if(b.held){ b.x=g.px; b.y=PADY-BR-2; } }); if(g.serveT<=0) launchAll(); }
   /* wall push */
-  if(g.frostT<=0&&!(g.safeT>0)) g.nextPush-=dt; if(g.nextPush<=0){ var f=Math.min(1,g.t/240), every=T.push0+(T.push1-T.push0)*f; if(g.od) every*=0.5; g.nextPush=every; pushRow(); }
+  if(g.frostT<=0&&!(g.safeT>0)&&!(g.chanceT>0)&&!(g.waveT>0)) g.nextPush-=dt;   /* 12-17: the wall also waits during a clear-the-board chance */ if(g.nextPush<=0){ var f=Math.min(1,g.t/240), every=T.push0+(T.push1-T.push0)*f; if(g.od) every*=0.5; g.nextPush=every; pushRow(); }
+  /* 12-17 play test: strong squads ran the board dry (43% of a run with 10 or fewer bricks). Below T.refillAt bricks an extra row drops in
+     every T.refillSecs, but never when the wall is already low, during the wait after a crush, or while a row is still sliding in. */
+  var nB=brickCount();
+  if(g.waveT>0){ g.waveT-=dt; if(g.waveT<=0){ g.waveT=0; slamWave(); } }
+  else if(nB===0&&g.hadB) boardClear();
+  else if(g.chanceT>0){ g.chanceT-=dt; if(g.chanceT<=0){ g.chanceT=0; g.chanceAt=g.t+T.chanceGap; fx('chanceout'); } }
+  else if(T.chanceSecs>0&&nB>0&&nB<T.refillAt&&g.t>=(g.chanceAt||0)&&wallRoom()>=9&&!(g.safeT>0)&&g.anim>=0){ g.chanceT=T.chanceSecs; g.chN=(g.chN||0)+1; fx('chance'); }
+  g.hadB=nB>0;
+  /* a clear chance holds the refill so the last bricks can be finished; otherwise thin boards refill */
+  if(T.refillAt>0&&nB<T.refillAt&&!(g.chanceT>0)&&!(g.waveT>0)&&!(g.safeT>0)&&g.anim>=0&&wallRoom()>=7){ g.refT=(g.refT||0)-dt; if(g.refT<=0){ g.refT=T.refillSecs; pushRow(true); S.refills=(S.refills||0)+1; } } else g.refT=Math.min(g.refT||0,0.25);
   /* sliding rows */
   g.rows.forEach(function(r){ if(r.sv){ r.off+=r.sv*dt; if(r.off>BRW*0.9){ r.off=BRW*0.9; r.sv=-Math.abs(r.sv); } if(r.off<-BRW*0.9){ r.off=-BRW*0.9; r.sv=Math.abs(r.sv); } } });
+  if(g.fireT>0) g.balls.forEach(function(b){ if(!b.held) b.hot=Math.max(b.hot,0.1); });
   /* balls, 4 sub-steps */
   for(sub=0;sub<4;sub++){ g.balls.forEach(function(b){ if(!b.held) moveBall(b,dt/4); }); flushPend(); }
   g.balls=g.balls.filter(function(b){ if(b.mini){ b.life-=dt; if(b.life<=0||b.y>BY+BH+20) return false; } if(b.k&&!b.mini&&b.y>BY+BH+20){ dockK(b.k,T.dockSecs); fx('dock',{k:b.k}); return false; } return true; });
@@ -206,7 +238,7 @@ function step(dt){ if(!S||!S.started||S.over||!S.g) return;
   /* crush: the wall reached the red line */
   var br=bottomRow(); if(br>=0&&rowY(br)+BRH>=DANGER){ S.crushes++; g.chain=0; g.combo=1; g.lostPts=Math.min(S.score,T.crushPts); S.score-=g.lostPts; if(!(g.dazeT>0)) g.dazeT=T.crushDaze; g.safeT=T.crushSafe; var n=T.crushRows; for(i=0;i<n;i++){ var bi=bottomRow(); if(bi<0) break; g.rows.splice(bi,1); } trimRows(); fx('crush'); save(); }
   /* height bonus: keep the wall high */
-  g.heightT-=dt; if(g.heightT<=0){ g.heightT=5; br=bottomRow(); var gap=br<0?18:Math.floor((DANGER-(rowY(br)+BRH))/BRH); if(gap>4&&T.heightPts){ var hb=pts((gap-4)*T.heightPts); S.score+=hb; fx('height',{p:hb}); } }
+  g.heightT-=dt; if(g.heightT<=0){ g.heightT=5; br=bottomRow(); var gap=br<0?Math.floor((DANGER-Y0-BRH)/BRH):Math.floor((DANGER-(rowY(br)+BRH))/BRH);   /* 12-17: an empty board scores like the highest wall (was 18 rows, less than 1 row left) */ if(gap>4&&T.heightPts){ var hb=pts((gap-4)*T.heightPts); S.score+=hb; fx('height',{p:hb}); } }
   if(g.left<=0){ endRun(); return; }
   /* 12-13 play test: no card in the first 15 s of Overdrive; a nearly full bar just before Overdrive levels up early */
   var odHold=g.od&&g.left>T.odSecs-15, preOd=!g.od&&g.left<=T.odSecs+10&&xpNow()>=0.6;
@@ -240,9 +272,11 @@ function moveBall(b,dt){ var g=S.g;
     b.vx=Math.sin(ang)*sp; b.vy=-Math.cos(ang)*sp; b.y=PADY-BR; }
   /* never let the ball run flat */
   var s=Math.hypot(b.vx,b.vy)||1; if(Math.abs(b.vy)<s*0.3){ b.vy=(b.vy<0?-1:1)*s*0.3; b.vx=(b.vx<0?-1:1)*Math.sqrt(s*s-b.vy*b.vy); } }
-function capsule(k){ var g=S.g; fx('capsule',{k:k}); if(k==='split'&&!g.splitTold){ g.splitTold=1; RK.fx.banner('Keep ANY white ball alive!','',{kind:'good',ms:1600}); }
+function capsule(k){ var g=S.g, full=k==='split'&&(g.balls.filter(function(b){ return !b.k; }).length>=5||!g.balls.some(function(b){ return !b.held&&!b.k; })); fx('capsule',{k:full?'splitfull':k}); if(k==='split'&&!full&&!g.splitTold){ g.splitTold=1; RK.fx.banner('Keep ANY white ball alive!','',{kind:'good',ms:1600}); }
   if(k==='wide') g.wideT=10; else if(k==='fire') g.balls.forEach(function(b){ b.hot=5; });
-  else if(k==='split'){ var src=g.balls.filter(function(b){ return !b.held; })[0]; if(src&&g.balls.length<5){ [-0.5,0.5].forEach(function(a){ var nb=JSON.parse(JSON.stringify(src)), sp=Math.hypot(src.vx,src.vy), an=Math.atan2(src.vx,-src.vy)+a; nb.vx=Math.sin(an)*sp; nb.vy=-Math.abs(Math.cos(an)*sp); g.balls.push(nb); }); } } }
+  else if(k==='split'){ var src=g.balls.filter(function(b){ return !b.held&&!b.k; })[0], white=g.balls.filter(function(b){ return !b.k; }).length, add=src?Math.min(2,5-white):0;   /* 12-17: at most 5 white balls; the old check counted squad balls and could give 4 -> 6 or nothing */
+    if(add<=0){ g.mega=Math.min(1,g.mega+0.35); if(g.mega>=1&&!g.megaReady){ g.megaReady=1; fx('megaready'); } return; }
+    if(src){ [-0.5,0.5].slice(0,add).forEach(function(a){ var nb=JSON.parse(JSON.stringify(src)), sp=Math.hypot(src.vx,src.vy), an=Math.atan2(src.vx,-src.vy)+a; nb.vx=Math.sin(an)*sp; nb.vy=-Math.abs(Math.cos(an)*sp); g.balls.push(nb); }); } } }
 
 /* ======================= BALL SQUAD (Kody 12-13: Ball x Pit idea) =======================
    2 right at a card = add a squad ball (kept all run, 4 slots) or level one up (max 3).
@@ -262,7 +296,10 @@ var KINDS={
   phantom:{name:'PHANTOM',   rgb:'230,140,255', icon:'☾', evo:1, desc:['Goes through everything, hunting the lowest bricks.']} };
 var EVO=[{a:'fire',b:'bomb',k:'meteor'},{a:'spark',b:'split',k:'storm'},{a:'frost',b:'drill',k:'glacier'},{a:'ghost',b:'magnet',k:'phantom'}];
 var BASIC=['fire','frost','spark','split','bomb','ghost','magnet','drill'];
-var UP=[{id:'push', name:'Push Back', desc:'The wall jumps up 3 rows right now.', icon:'⤒'}];
+var UP=[{id:'push', name:'Push Back', desc:'The wall jumps up 3 rows right now.', icon:'⤒'},
+  {id:'mega', name:'Mega Charge', desc:'Mega Ball fully charged. Smash to fire it.', icon:'✦', rgb:'255,43,214'},
+  {id:'wide', name:'Wide Paddle', desc:'A wider paddle for 20 s.', icon:'↔', rgb:'0,240,255'},
+  {id:'hot', name:'Fire Up', desc:'Every ball burns through bricks for 8 s.', icon:'🔥', rgb:'255,106,26'}];   /* 12-17: different fillers, never the same one twice on a card */
 function slots(){ return Object.keys(S.g.up).length; }
 function usedInEvo(k){ var g=S.g; return EVO.some(function(e){ return g.up[e.k]&&(e.a===k||e.b===k); }); }
 function upOptions(n){ var g=S.g, out=[], seed=g.seed+S.cards*7919;
@@ -275,8 +312,9 @@ function upOptions(n){ var g=S.g, out=[], seed=g.seed+S.cards*7919;
   var pool=lv.concat(nw);
   if(partner.length&&out.length<n){ var pp=partner[r(partner.length)]; out.push(pp); pool=pool.filter(function(o){ return o.id!==pp.id; }); }
   while(out.length<n&&pool.length) out.push(pool.splice(r(pool.length),1)[0]);
-  while(out.length<n) out.push({id:'push'});
-  return out.map(function(o){ if(o.id==='push') return UP[0];
+  var fill=wallRoom()<9?['push','mega','wide','hot']:['mega','wide','hot','push'];
+  while(out.length<n&&fill.length) out.push({id:fill.shift()});
+  return out.map(function(o){ var F=UP.filter(function(u){ return u.id===o.id; })[0]; if(F) return F;
     if(o.evo){ var K=KINDS[o.evo.k]; return {id:o.id, name:'EVOLVE: '+K.name, desc:KINDS[o.evo.a].name+' + '+KINDS[o.evo.b].name+' fuse. '+K.desc[0], icon:K.icon, rgb:K.rgb}; }
     var K2=KINDS[o.id], ev=EVO.filter(function(e){ return e.a===o.id||e.b===o.id; })[0], mate=ev?(ev.a===o.id?ev.b:ev.a):null;
     var pair=ev?' Pairs with '+KINDS[mate].name+(g.up[mate]?' (you have it!)':'')+' = '+KINDS[ev.k].name+'.':'';
@@ -285,6 +323,7 @@ function dropRows(n){ var g=S.g; for(var i=0;i<n;i++){ var bi=bottomRow(); if(bi
 /* a 2-right card BLASTS the lowest rows: every brick breaks for its normal points, combo and level-up fill (was: rows just vanished, which cost the player bricks) */
 function blastRows(n){ var g=S.g; for(var i=0;i<n;i++){ var bi=bottomRow(); if(bi<0) break; for(var ci=0;ci<COLS;ci++) if(g.rows[bi]&&g.rows[bi].b[ci]) breakCell(bi,ci,'boom'); trimRows(); } if(n>0) fx('pushback',{n:n}); }
 function applyUp(id){ var g=S.g; if(id==='push'){ dropRows(3); return; }
+  if(id==='mega'){ g.mega=1; g.megaReady=1; return; } if(id==='wide'){ g.wideT=20; return; } if(id==='hot'){ g.fireT=8; return; }
   if(id.indexOf('evo:')===0){ var k=id.slice(4), e=EVO.filter(function(x){ return x.k===k; })[0]; delete g.up[e.a]; delete g.up[e.b];
     g.balls=g.balls.filter(function(b){ return b.k!==e.a&&b.k!==e.b; }); g.dock=g.dock.filter(function(d){ return d.k!==e.a&&d.k!==e.b; });
     g.up[k]=1; dockK(k,0); fx('evolve',{k:k}); return; }
@@ -320,7 +359,9 @@ function steer(b,dt){ var g=S.g, k=b.k; if(k!=='magnet'&&k!=='phantom'||b.vy>0&&
 
 function sting(){ var g=S.g; for(var i=0;i<T.stingRows;i++) pushRow(); g.shortT=T.shortSecs; fx('sting'); }
 function afterCard(r){ RES.push(r); S.cards++; var g=S.g; g.offer=null;
-  if(r.right>=2){ g.offer=r.spare?1:2; blastRows(r.spare?Math.max(0,T.winRows-1):T.winRows); } else if(r.right===0) sting();
+  if(r.right>=2){ g.offer=r.spare?1:2; var nb=brickCount();
+    if(nb<T.refillAt&&wallRoom()>=9){ var bonus=pts(r.spare?150:300); S.score+=bonus; g.mega=1; g.megaReady=1; fx('thinwin',{p:bonus}); }   /* 12-17 play test: blasting a near-empty wall left the new ball nothing to hit */
+    else blastRows(r.spare?Math.max(0,T.winRows-1):T.winRows); } else if(r.right===0) sting();
   else { g.half=(g.half||0)+1; if(g.half>=2){ g.half=0; g.offer=1; g.halfPick=1; fx('half',{done:1}); }
     else if(S.cards>=T.maxCards){ g.half=0; g.mega=1; if(!g.megaReady){ g.megaReady=1; } fx('halflast'); }   /* 12-13 retest: a half ball on the last card can't be finished, so it fills the Mega Ball instead */
     else fx('half',{done:0}); }   /* 12-13 play test: 1 right banks half a ball; two halves = pick 1 of 2 */   /* 2 right = 1 of 3, saved by the spare = 1 of 2, 1 right = nothing, 0 = sting */
@@ -343,7 +384,7 @@ setInterval(function(){ var a=(S&&S.started)?RK.ac():null; if(!a) return; bbmLoa
   if(want&&!BBM.src){ var s=a.createBufferSource(), g=a.createGain(); s.buffer=BBM.buf; s.loop=true; g.gain.setValueAtTime(0.0001,a.currentTime); s.connect(g); g.connect(a.destination); s.start(); BBM.src=s; BBM.dk=g; }
   else if(!want&&BBM.src){ bbmStop(a,S.over?1.2:0.3); }
   if(BBM.src){ BBM.dk.gain.setTargetAtTime(BBM.BASE*RK.vol('music')*(RK.busy()?0.45:1),a.currentTime,0.3);
-    var od=!!(S.g&&S.g.od)&&!RK.busy(); BBM.src.playbackRate.setTargetAtTime(od?1.06:1,a.currentTime,od?0.6:0.2); } },250);
+    var od=!!(S.g&&S.g.od)&&!RK.busy(), pu=J.punch>0; if(pu) J.punch-=0.25; BBM.src.playbackRate.setTargetAtTime(pu?1.12:od?1.06:1,a.currentTime,pu?0.05:od?0.6:0.2); if(pu) BBM.dk.gain.setTargetAtTime(BBM.BASE*RK.vol('music')*1.5,a.currentTime,0.05); } },250);
 window.__BBM=BBM;   /* test hook */
 var hud=RK.hud({ left:[ {id:'time',type:'num',label:'Time left',size:'big'}, {id:'mega',type:'bar',label:'Mega Ball',text:true} ],
                  right:[ {id:'score',type:'num',label:'Score',size:'big'}, {id:'combo',type:'num',label:'Combo',size:'big'}, {id:'card',type:'bar',label:'Level up',text:true} ], cols:true });
@@ -401,7 +442,12 @@ function fx(kind,o){ o=o||{}; if(window.__BOT&&__BOT.fast) return; if(BB_FXSND[k
   else if(kind==='halflast'){ RK.fx.banner('Last half ball','Mega Ball charged!',{kind:'good',ms:1400}); RK.snd('megaready'); }
   else if(kind==='sting'){ RK.fx.banner('Wall +'+T.stingRows+', short paddle',T.shortSecs+' seconds',{kind:'bad',ms:1200}); }
   else if(kind==='pushback'){ RK.fx.banner('Wall pushed back!',o.n?o.n+' rows':'',{kind:'good',ms:1000}); }
-  else if(kind==='capsule'){ RK.fx.pop(S.g.px,PADY-70,o.k==='split'?'Split!':o.k==='wide'?'Wide!':'Fire!','gold'); RK.snd('capsule'); }
+  else if(kind==='clear'){ RK.fx.banner('BOARD CLEARED!','+'+o.p.toLocaleString('en-US')+' · BONUS WAVE INCOMING',{kind:'good',ms:1400}); RK.fx.shake(0.6); RK.fx.stop(120); RK.snd('evolve'); RK.snd('levelup'); burst(BX+BW/2,BY+260,'255,230,0',40,620); burst(BX+BW/2,BY+260,'255,43,214',24,480); J.flash=reduce?0:1; J.punch=1.2; }
+  else if(kind==='slam'){ RK.fx.shake(0.8); RK.snd('crush'); RK.fx.pop(BX+BW/2,BY+340,o.w+' WAVE!','gold'); burst(BX+BW/2,BY+300,'255,196,40',30,560); }
+  else if(kind==='chance'){ RK.snd('megaready'); }
+  else if(kind==='chanceout'){ RK.fx.pop(BX+BW/2,BY+120,'New bricks!','good',{merge:false}); }
+  else if(kind==='thinwin'){ RK.fx.banner('Mega Ball charged!','+'+o.p.toLocaleString('en-US')+' · new bricks coming',{kind:'good',ms:1300}); RK.snd('megaready'); }
+  else if(kind==='capsule'){ RK.fx.pop(S.g.px,PADY-70,o.k==='split'?'Split!':o.k==='splitfull'?'Max balls: Mega charge!':o.k==='wide'?'Wide!':'Fire!','gold'); RK.snd('capsule'); }
   else if(kind==='net'){ RK.fx.pop(S.g.px,PADY+40,'Net save!','good'); }
   else if(kind==='evolve'){ var K=KINDS[o.k]; RK.fx.banner('EVOLVED: '+K.name+'!',K.desc[0],{ms:1600}); RK.fx.shake(0.8); RK.fx.stop(130); RK.snd('evolve'); burst(S.g.px,PADY-40,K.rgb,36,520); sparks.push({x:S.g.px,y:PADY-40,r:20,life:1.4,col:K.rgb}); }
   else if(kind==='zap'){ var p0=cellC(o.ri,o.ci); if(p0) o.L.forEach(function(d){ var p1=cellC(o.ri+d[0],o.ci+d[1]); if(p1) bolts.push({x0:p0[0],y0:p0[1],x1:p1[0],y1:p1[1],life:1,col:'255,240,80'}); }); }
@@ -455,7 +501,7 @@ var SPR={};
 function sprite(c){ var key=c.t+(c.t==='n'||c.t==='B'?c.c:'')+(c.hp0>c.hp?'d':'')+(c.hp0>1&&c.t==='n'?'2':''); if(SPR[key]) return SPR[key];
   var big=c.t==='B', w=(big?BRW*2:BRW)-8, h=BRH-8, pad=20, cc=document.createElement('canvas'); cc.width=w+pad*2; cc.height=h+pad*2; var x=cc.getContext('2d'), X0=pad, Y=pad;
   var rgb=PAL[c.c][2], core=PAL[c.c][1], glow=16;
-  if(c.t==='s'){ rgb='170,185,210'; core='#E8EEF8'; } if(c.t==='t'){ rgb='255,51,85'; core='#FFC2CC'; } if(c.t==='c'){ rgb='255,255,255'; core='#FFFFFF'; glow=26; }
+  if(c.t==='s'){ rgb='170,185,210'; core='#E8EEF8'; } if(c.t==='t'){ rgb='255,51,85'; core='#FFC2CC'; } if(c.t==='c'){ rgb='255,255,255'; core='#FFFFFF'; glow=26; } if(c.t==='g'){ rgb='255,196,40'; core='#FFF3B0'; glow=26; }
   rr(x,X0,Y,w,h,5); var fg=x.createLinearGradient(0,Y,0,Y+h); fg.addColorStop(0,'rgba('+rgb+','+(c.t==='s'?0.25:0.65)+')'); fg.addColorStop(1,'rgba('+rgb+','+(c.t==='s'?0.08:0.25)+')'); x.fillStyle=fg; x.fill();
   x.shadowColor='rgb('+rgb+')'; x.shadowBlur=glow; x.strokeStyle='rgb('+rgb+')'; x.lineWidth=4; x.stroke(); x.stroke();
   x.shadowBlur=0; x.globalAlpha=0.55; x.strokeStyle=core; x.lineWidth=1.5; rr(x,X0+4,Y+4,w-8,h-8,2); x.stroke(); x.globalAlpha=1;
@@ -463,6 +509,7 @@ function sprite(c){ var key=c.t+(c.t==='n'||c.t==='B'?c.c:'')+(c.hp0>c.hp?'d':''
   if(c.t==='t'){ x.font='17px "Russo One"'; x.shadowColor='#FF3355'; x.shadowBlur=10; x.fillStyle='#FFE0E5'; x.fillText('TNT',X0+w/2,Y+h/2+1); }
   if(c.t==='s'){ x.strokeStyle='rgba(232,238,248,0.6)'; x.lineWidth=1.5; rr(x,X0+8,Y+7,w-16,h-14,2); x.stroke(); }
   if(c.t==='c'){ x.shadowColor='#00F0FF'; x.shadowBlur=14; x.fillStyle='#00F0FF'; var cx=X0+w/2, cy=Y+h/2; x.beginPath(); x.moveTo(cx+3,cy-9); x.lineTo(cx-6,cy+1); x.lineTo(cx-1,cy+1); x.lineTo(cx-4,cy+9); x.lineTo(cx+6,cy-2); x.lineTo(cx+1,cy-2); x.closePath(); x.fill(); }
+  if(c.t==='g'){ x.shadowColor='#FFC428'; x.shadowBlur=12; x.fillStyle='#FFF7D0'; var sx=X0+w/2, sy=Y+h/2; x.beginPath(); for(var k=0;k<10;k++){ var a=-Math.PI/2+k*Math.PI/5, rad=k%2?4:10; x.lineTo(sx+Math.cos(a)*rad,sy+Math.sin(a)*rad); } x.closePath(); x.fill(); }
   if(c.t==='B'){ x.font='18px "Russo One"'; x.fillStyle='#fff'; x.shadowColor='#A05CFF'; x.shadowBlur=10; x.fillText('BIG',X0+w/2,Y+h/2+1); }
   if(c.hp0>1&&c.t==='n'){ x.fillStyle='rgba('+rgb+',0.9)'; x.fillRect(X0+10,Y+h/2-2,w-20,4); }
   if(c.hp0>c.hp){ x.strokeStyle='rgba(255,255,255,0.85)'; x.lineWidth=2; x.beginPath(); x.moveTo(X0+w*0.35,Y+3); x.lineTo(X0+w*0.45,Y+h*0.5); x.lineTo(X0+w*0.3,Y+h-3); x.moveTo(X0+w*0.45,Y+h*0.5); x.lineTo(X0+w*0.62,Y+h*0.6); x.stroke(); }
@@ -505,6 +552,13 @@ function draw(){ var c=cv.begin(), now=performance.now()/1000;
       var spr=sprite(cl); c.drawImage(spr,RK.px(cellX(row,ci)+4-20),RK.px(yy+4-20));
       if(cl._fl&&performance.now()-cl._fl<90){ c.strokeStyle='rgba(255,255,255,0.9)'; c.lineWidth=3; rr(c,cellX(row,ci)+4,yy+4,(cl.t==='B'?BRW*2:BRW)-8,BRH-8,5); c.stroke(); }
       if(cl.cap){ c.fillStyle='#fff'; c.beginPath(); c.arc(cellX(row,ci)+BRW-12,yy+10,3,0,7); c.fill(); } } }
+  /* 12-17 board-clear chance + flash */
+  if(g.chanceT>0||g.waveT>0){ c.save(); c.textAlign='center'; c.textBaseline='middle'; var nb=brickCount();
+    c.font='34px "Russo One"'; c.lineWidth=7; c.strokeStyle='rgba(8,4,24,0.9)'; c.fillStyle=g.waveT>0?'#FFE600':'#39FF88';
+    var msg=g.waveT>0?'BONUS WAVE INCOMING':'CLEAR THE BOARD! '+Math.ceil(g.chanceT); c.strokeText(msg,BX+BW/2,DANGER-70); c.fillText(msg,BX+BW/2,DANGER-70);
+    if(g.chanceT>0){ c.font='24px "Russo One"'; c.fillStyle='#fff'; var m2=nb+(nb===1?' brick':' bricks')+' left'; c.strokeText(m2,BX+BW/2,DANGER-30); c.fillText(m2,BX+BW/2,DANGER-30); }
+    c.restore(); }
+  if(J.flash>0){ c.fillStyle='rgba(255,240,200,'+(0.55*J.flash)+')'; c.fillRect(BX,BY,BW,BH); J.flash=Math.max(0,J.flash-1/30); }
   /* capsules */
   g.caps.forEach(function(p){ var col=p.k==='split'?'#39FF88':p.k==='wide'?'#00F0FF':'#FF8A00'; c.save(); c.shadowColor=col; c.shadowBlur=14; c.strokeStyle=col; c.lineWidth=3; rr(c,p.x-26,p.y-12,52,24,12); c.stroke(); c.fillStyle=col; c.font='16px "Russo One"'; c.textAlign='center'; c.textBaseline='middle'; c.fillText(p.k==='split'?'S':p.k==='wide'?'W':'F',p.x,p.y+1); c.restore(); });
   /* lasers */
