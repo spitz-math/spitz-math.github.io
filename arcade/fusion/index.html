@@ -293,6 +293,59 @@ body.coin dialog{opacity:.85;transition:opacity .3s}
 @keyframes inkhit{0%{transform:scale(0)}12%{transform:scale(1.15)}24%,72%{transform:scale(1)}100%{opacity:0;transform:translateY(12%) scale(.94)}}
 @media(prefers-reduced-motion:reduce){.paintSide{display:none}}
 @media(max-width:640px){.badge{font-size:10px;padding:4px 6px;top:5px;right:5px}}
+/* Fusion wide layout (ChatGPT Fusion-Wide.css, Kody approved 12-17): applied last */
+/* Games with lettered covers. Keep the name in the accessibility tree. */
+.D .grid .lettered .title{position:absolute;inset:auto;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);padding:0;white-space:nowrap}
+.D .lettered .hook{bottom:0}
+.D .grid .lettered .cover{aspect-ratio:20/11;height:auto;min-height:0;width:100%}
+.D .lettered{align-self:center}
+@media(min-width:901px){
+ .D{--scale:clamp(1px,min(.0732vw,.15vh),2.2px);--space:clamp(12px,1.8vh,34px);--rail:clamp(168px,14.4vw,calc(200 * var(--scale)));--pad:clamp(16px,2vw,56px)}
+ .D .wrap{max-width:none;padding:0;grid-template-columns:var(--rail) minmax(0,1fr);gap:0}
+ .D main{width:calc(100% - 2 * var(--pad));max-width:196vh;justify-self:center;container-type:inline-size}
+ .D header{padding:calc(22 * var(--scale)) calc(12 * var(--scale));gap:calc(12 * var(--scale))}
+ .D .brand{font-size:min(calc(21 * var(--scale)),1.59vw);gap:3px;margin-bottom:calc(18 * var(--scale))}
+ .D .logo{width:min(calc(65 * var(--scale)),4.65vw)}
+ .D .nav>*{font-size:min(calc(14 * var(--scale)),1.35vw);padding:calc(13 * var(--scale)) calc(10 * var(--scale));gap:calc(10 * var(--scale))}
+ .D header svg:not(.fast svg),.D .strip svg,.D .spot .play svg{width:calc(21 * var(--scale));height:calc(21 * var(--scale))}
+ .D .sidefoot,.D .fast b{font-size:calc(13 * var(--scale))}
+ .D .fast svg{height:auto;aspect-ratio:20/11}
+ .D .section{margin:0;min-height:max(65px,11vh)}
+ .D .section h2{font-size:calc(29 * var(--scale))}
+ .D .strip{font-size:calc(13 * var(--scale));padding:calc(9 * var(--scale)) calc(14 * var(--scale));gap:calc(10 * var(--scale))}
+ .D .strip i,.D .badge{font-size:calc(12 * var(--scale));padding:calc(5 * var(--scale)) calc(8 * var(--scale))}
+ .D .grid{gap:var(--space)}
+ .D .grid .cover{aspect-ratio:20/11;height:auto;min-height:0}
+ .D .tile,.D .spot{border-radius:calc(10 * var(--scale))}
+ /* 2 rows at 20:11, 3 horizontal gutters per row. Leave a bottom margin. */
+ .D .spot{height:clamp(145px,calc(100vh - max(65px,11vh) - 27.5cqw - 2.45 * var(--space)),min(35vh,32cqw));margin-bottom:var(--space)}
+ .D .spot .play{font-size:calc(14 * var(--scale));padding:calc(10 * var(--scale)) calc(18 * var(--scale))}
+ .D .hook{font-size:calc(13 * var(--scale));padding:calc(8 * var(--scale)) calc(11 * var(--scale))}
+ .D .grid .title{font-size:calc(14 * var(--scale));height:calc(36 * var(--scale))}
+ .D .tile:not(.lettered) .hook{bottom:calc(36 * var(--scale))}
+}
+@media(min-width:901px) and (max-aspect-ratio:19/10){
+ .D{--space:clamp(14px,2.5vh,40px)}
+ .D main:has(.spot){padding-top:min(3.25vh,calc(19vh - 10vw))}
+}
+@media(min-width:901px) and (max-width:1150px){
+ .D .brand{font-size:17px}.D .logo{width:52px}
+ .D .grid .tile:not(.lettered) .title{font-size:12px}
+ .D .strip strong{display:none}
+}
+@media(min-width:901px) and (max-width:950px){
+ .D .wrap{display:grid}
+ .D header{flex-flow:column;align-items:stretch;position:sticky}
+ .D .brand span{display:block}
+ .D .nav{order:0;flex-flow:column}
+}
+/* real <img> covers (srcset) fill the same box the svg covers did */
+img.cover,.fast img,.dh img.art{display:block;object-fit:cover}
+.dh img.art{width:85px;height:47px;border-radius:6px}
+.stack img{width:42%;height:auto;position:absolute;border:2px solid #c8bfff;border-radius:6px;box-shadow:0 3px 9px #07071c}
+.stack img:first-child{transform:translate(-43%,9%) rotate(-13deg)}
+.stack img:nth-child(2){transform:translate(43%,9%) rotate(13deg)}
+@media(max-width:900px){.fast img{display:none}}
 </style>
 </head>
 <body class="C D">
@@ -392,9 +445,17 @@ var FEATURED='splat_range';
 var SPOT_ART={ splat_range:{bg:'img/splat_bg.webp',word:'img/splat_word.webp'} };
 var SPOT=[FEATURED,'splat_range'].filter(function(id){ return SPOT_ART[id]&&G(id); }).map(function(id){ return {id:id,bg:SPOT_ART[id].bg,word:SPOT_ART[id].word}; })[0];
 var COLORS=['#ff66cd','#3bf6d4','#ffcf4d','#66ceff','#c397ff','#ff975f','#69bdff','#ff6ece','#50f4ce','#ffcf4d'];
-function art(g,cls){ return '<svg class="'+(cls||'')+'" viewBox="0 0 200 110" preserveAspectRatio="xMidYMid slice" aria-hidden="true">'+g.art+'</svg>'; }
+/* Card pictures (12-17): games with a picture card (games/cards/<id>.webp, 400x220) get a real <img>, and the remakes with sharper
+   exports in games/cards/hd/ (<id>-800.webp, <id>-1200.webp, from each game's original art) list them in srcset, so the browser downloads
+   only the one size the screen needs. Games drawn in code keep their svg drawing. catalog.js is unchanged (live hub and leaderboard too). */
+var CARD_HD={ rook_and_ruin:[800,1200], football_buds:[800,1200], shift_racer:[800,1200], hill_climb:[800,1200], brick_breaker:[800], burger_blaster:[800] };
+var CARD_SIZES='(max-width:650px) 47vw, (max-width:950px) 31vw, (max-width:1150px) 20vw, min(21vw, 46vh)';
+function art(g,cls,small){ var m=/href="([^"]*cards\/([\w]+)\.webp)"/.exec(g.art||'');
+  if(m){ var hd=CARD_HD[g.id]||[], base=m[1].replace(/[^\/]*$/,'');
+    return '<img class="'+(cls||'art')+'" alt="" decoding="async" width="400" height="220" src="'+m[1]+'"'+(hd.length&&!small?' srcset="'+m[1]+' 400w'+hd.map(function(w){ return ', '+base+'hd/'+g.id+'-'+w+'.webp '+w+'w'; }).join('')+'" sizes="'+CARD_SIZES+'"':'')+'>'; }
+  return '<svg class="'+(cls||'')+'" viewBox="0 0 200 110" preserveAspectRatio="xMidYMid slice" aria-hidden="true">'+g.art+'</svg>'; }
 function badge(g){ return g.isNew?'<span class="badge">NEW</span>':g.isUpd?'<span class="badge upd" title="'+esc(g.more)+'">UPDATED</span>':''; }
-function card(g,j){ return '<button class="tile" type="button" style="--ink:'+COLORS[j%10]+'" data-g="'+g.id+'" aria-haspopup="dialog">'+badge(g)+art(g,'cover')+
+function card(g,j){ return '<button class="tile'+(g.remade?' lettered':'')+'" type="button" style="--ink:'+COLORS[j%10]+'" data-g="'+g.id+'" aria-haspopup="dialog">'+badge(g)+art(g,'cover')+
   '<div class="line title"><span>'+esc(g.name)+'</span><span class="arrow">'+ic('go')+'</span></div><span class="hook">'+esc(g.isUpd?g.what:g.d)+'</span></button>'; }
 
 /* ---------- teacher settings (data/topics.json), same rules as the live hub ---------- */
@@ -452,7 +513,7 @@ function strip(){ var k=LEAD[0]; if(!k) return '';
 function render(){
   var nav=btn('go:games',ic('games')+'Games',view==='games'?'active':'')+(OLD.length?btn('go:classic',ic('bolt')+'Classics',view==='classic'?'active':''):'')+
     '<a href="../../leaderboard.html">'+ic('trophy')+'Leaderboard</a>'+btn('go:news',ic('news')+'News'+(view!=='news'&&unread()?'<span class="ndot" aria-hidden="true"></span><span class="sr">, new posts</span>':''),view==='news'?'active':'');
-  var pg=pin&&G(pin), fast=pg?btn('pick:'+pin,art(pg)+'<span>★ Pinned</span><b>'+esc(pg.name)+'</b>','fast'):'';
+  var pg=pin&&G(pin), fast=pg?btn('pick:'+pin,art(pg,'',1)+'<span>★ Pinned</span><b>'+esc(pg.name)+'</b>','fast'):'';
   var audio='<button type="button" class="mute" data-act="mute" aria-label="'+(mute?'Turn hub sounds on':'Turn hub sounds off')+'" aria-pressed="'+mute+'">'+(mute?'Muted':ic('audio'))+'</button>';
   var header='<header class="line"><a class="brand" href="./" aria-label="Spitz Arcade">'+logo+'<div>Spitz <span>Arcade</span></div></a><nav class="nav">'+nav+'</nav>'+fast+
     '<div class="sidefoot"><div class="line"><a class="home" href="/">'+ic('back')+'Spitz Math</a>'+audio+'</div></div></header>';
@@ -462,7 +523,7 @@ function render(){
     c='<div class="section line"><h2>Pick a game</h2>'+strip()+'</div>'+
       (sg?'<button type="button" class="spot" data-act="pick:'+sg.id+'" aria-haspopup="dialog">'+badge(sg)+'<img class="backdrop" src="'+SPOT.bg+'" alt=""><img class="backdrop side left" src="'+SPOT.bg+'" alt=""><img class="backdrop side right" src="'+SPOT.bg+'" alt=""><img class="word" alt="'+esc(sg.name)+'" src="'+SPOT.word+'"><span class="play">Choose questions '+ic('go')+'</span></button>':'')+
       '<div class="grid">'+rest.map(card).join('')+
-      (OLD.length&&rest.length%4?'<button type="button" class="tile extra" style="--ink:#ffd04d" data-act="go:classic"><div class="stack">'+OLD.slice(0,3).map(function(g){ return art(g); }).join('')+'</div><b>Browse classics</b><div class="info">'+OLD.length+' original games →</div></button>':'')+'</div>';
+      (OLD.length&&rest.length%4?'<button type="button" class="tile extra" style="--ink:#ffd04d" data-act="go:classic"><div class="stack">'+OLD.slice(0,3).map(function(g){ return art(g,'',1); }).join('')+'</div><b>Browse classics</b><div class="info">'+OLD.length+' original games →</div></button>':'')+'</div>';
   }else if(view==='classic'){
     c='<div class="section line"><h2>Classics</h2>'+btn('go:games','← Remade games','pill')+'</div><div class="grid">'+OLD.map(card).join('')+'</div>';
   }else c=newsHtml();
@@ -507,7 +568,7 @@ function discard(){ if(draft===null) return; var d=JSON.parse(draft); draft=null
 function pick(id){ begin(); game=id; if(id) st.game=id;
   sound('game');
   var g=G(id);
-  modal.innerHTML='<div class="line dh"><div class="row">'+(g?art(g):'')+'<div><div class="kicker">Choose questions</div><h2>'+(g?esc(g.name):esc(LEAD[0]&&LEAD[0].as?'Assigned by Mr. Spitz':'Mr. Spitz’s pick'))+'</h2></div></div>'+
+  modal.innerHTML='<div class="line dh"><div class="row">'+(g?art(g,'art',1):'')+'<div><div class="kicker">Choose questions</div><h2>'+(g?esc(g.name):esc(LEAD[0]&&LEAD[0].as?'Assigned by Mr. Spitz':'Mr. Spitz’s pick'))+'</h2></div></div>'+
     (g?btn('pin','☆ Pin game','saveGame'):'')+btn('close','×','close',' aria-label="Close"')+'</div>'+
     '<div class="cols"><div class="col"><input aria-label="Find a question set" placeholder="Search question sets" autocomplete="off">'+
     (ASSIGN.length?'<p class="lock">📌 Mr. Spitz picked these sets for class.</p>':'')+'<div class="sets"></div></div><div class="col detail"></div></div>';
