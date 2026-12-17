@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hoop Buds - 3D movement test</title>
+<style>
+html,body{ margin:0; height:100%; background:#0b0716; overflow:hidden; font-family:Inter,system-ui,sans-serif; }
+canvas{ display:block; width:100vw; height:100vh; }
+#keys{ position:fixed; left:16px; bottom:14px; color:#e9e2ff; font:600 14px/1.5 Inter,system-ui,sans-serif; background:rgba(11,7,22,.72); padding:10px 14px; border-radius:10px; pointer-events:none; }
+#keys b{ display:inline-block; min-width:18px; padding:0 6px; margin-right:4px; border:2px solid #ff8a2a; border-radius:6px; color:#fff; text-align:center; }
+#state{ position:fixed; right:16px; top:14px; color:#ffcf6a; font:700 14px/1.4 Inter,system-ui,sans-serif; background:rgba(11,7,22,.72); padding:8px 12px; border-radius:10px; pointer-events:none; }
+</style>
+<script type="importmap">{ "imports": { "three": "../../../../arcade/knockout/games/libs/three.module.min.js" } }</script>
+</head>
+<body>
+<div id="keys"><b>←↑↓→</b>/<b>WASD</b> run · <b>Shift</b> sprint · <b>X</b> crossover · <b>Space</b> shoot (near the rim: dunk)<br><b>T</b> slow motion · <b>P</b> pause · <b>.</b> step one frame · <b>C</b> camera close/wide</div>
+<div id="state"></div>
+<script type="module">
+/* Hoop Buds: stylized 3D MOVEMENT TEST (Kody 2026-12-14). One player, one court, no math, no opponents, no menus.
+   Everything is built and animated in code: a chunky toon hero on a real bone tree, legs and arms placed by two-bone IK,
+   feet planted on the floor while they carry weight, the ball held by the hand that owns it. */
+import * as THREE from 'three';
+
+/* ---------------- renderer, scene, light ---------------- */
+const cv=document.createElement('canvas'); document.body.prepend(cv);
+const R=new THREE.WebGLRenderer({ canvas:cv, antialias:true, powerPreference:'high-performance' });
+R.setPixelRatio(Math.min(devicePixelRatio||1,1.5)); R.shadowMap.enabled=true; R.shadowMap.type=THREE.PCFSoftShadowMap;
+R.outputColorSpace=THREE.SRGBColorSpace;
+const scene=new THREE.Scene(); scene.background=new THREE.Color('#1b1238'); scene.fog=new THREE.Fog('#1b1238',22,48);
+const cam=new THREE.PerspectiveCamera(32,16/9,0.1,120);
+scene.add(new THREE.HemisphereLight('#c9c2ff','#3a2a4a',1.35));
+const key=new THREE.DirectionalLight('#fff0dc',2.4); key.position.set(-4,10,6); key.castShadow=true;
+key.shadow.mapSize.set(1024,1024); Object.assign(key.shadow.camera,{ left:-4, right:4, top:4, bottom:-4, near:1, far:30 }); key.shadow.bias=-0.0006;
+scene.add(key, key.target);
+const rim2=new THREE.DirectionalLight('#7fb8ff',0.9); rim2.position.set(6,5,-8); scene.add(rim2);   /* cool back light so the outline side reads */
+
+/* toon ramp: 3 flat steps, the cel look */
+const ramp=new THREE.DataTexture(new Uint8Array([90,90,90,255, 175,175,175,255, 255,255,255,255]),3,1,THREE.RGBAFormat);
+ramp.magFilter=ramp.minFilter=THREE.NearestFilter; ramp.needsUpdate=true;
+const toon=(c,o={})=>new THREE.MeshToonMaterial(Object.assign({ color:c, gradientMap:ramp },o));
+/* ink outline: the same shape pushed out along its normals, drawn back faces only */
+const inkMats={};
+function inkMat(w){ if(inkMats[w]) return inkMats[w]; const m=new THREE.MeshBasicMaterial({ color:'#120a1f', side:THREE.BackSide });
+  m.onBeforeCompile=s=>{ s.vertexShader=s.vertexShader.replace('#include <begin_vertex>','vec3 transformed = position + normal * '+w.toFixed(4)+';'); };
+  m.customProgramCacheKey=()=> 'ink'+w; return inkMats[w]=m; }
+function part(geo,mat,ink=0.018,shadow=true){ const m=new THREE.Mesh(geo,mat); m.castShadow=shadow; m.receiveShadow=false;
+  if(ink){ const o=new THREE.Mesh(geo,inkMat(ink)); o.castShadow=false; m.add(o); } return m; }
+
+/* ---------------- the court: one hoop, clean colours, quiet backdrop ---------------- */
+const COURT={ x0:-7.5, x1:7.5, z0:-6.5, z1:6.5 }, RIM={ x:5.45, y:3.05, z:0, r:0.26 };
+(function court(){
+  const W=1536, H=1331, c=document.createElement('canvas'); c.width=W; c.height=H; const g=c.getContext('2d');
+  const sx=W/15, sz=H/13, X=x=>(x+7.5)*sx, Z=z=>(z+6.5)*sz;
+  g.fillStyle='#2f3f8f'; g.fillRect(0,0,W,H);
+  g.fillStyle='#3a4ca3'; for(let i=0;i<15;i++) if(i%2) g.fillRect(X(-7.5+i),0,sx,H);   /* faint painted bands */
+  g.fillStyle='#d8573a'; g.fillRect(X(1.7),Z(-2.45),X(7)-X(1.7),Z(2.45)-Z(-2.45));   /* the key */
+  g.strokeStyle='#f4ead6'; g.lineWidth=10;
+  g.strokeRect(X(-7),Z(-6),X(7)-X(-7),Z(6)-Z(-6));
+  g.strokeRect(X(1.7),Z(-2.45),X(7)-X(1.7),Z(2.45)-Z(-2.45));
+  g.beginPath(); g.ellipse(X(1.7),Z(0),1.8*sx,1.8*sz,0,Math.PI/2,Math.PI*1.5); g.stroke();
+  g.beginPath(); g.moveTo(X(7),Z(-5.6)); g.lineTo(X(4.6),Z(-5.6)); g.ellipse(X(RIM.x),Z(0),6.75*sx*0.98,5.6*sz,0,-Math.PI/2,-Math.PI*1.5,true); g.lineTo(X(7),Z(5.6)); g.stroke();
+  g.beginPath(); g.moveTo(X(-7),Z(-6)); g.lineTo(X(-7),Z(6)); g.stroke();
+  g.beginPath(); g.ellipse(X(-7),Z(0),1.8*sx,1.8*sz,0,-Math.PI/2,Math.PI/2); g.stroke();
+  const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace; t.anisotropy=4;
+  const floor=new THREE.Mesh(new THREE.PlaneGeometry(15,13),new THREE.MeshToonMaterial({ map:t, gradientMap:ramp })); floor.rotation.x=-Math.PI/2; floor.receiveShadow=true; scene.add(floor);
+  const apron=new THREE.Mesh(new THREE.PlaneGeometry(60,40),toon('#241a3d')); apron.rotation.x=-Math.PI/2; apron.position.y=-0.01; apron.receiveShadow=true; scene.add(apron);
+  /* backdrop: flat dark blocks with a few warm windows; low detail so the player stays the brightest thing */
+  const bmat=toon('#2a1f4d'), wmat=new THREE.MeshBasicMaterial({ color:'#ffb45e' });
+  for(let i=0;i<9;i++){ const w=3+(i*7%4), h=6+(i*5%7), b=new THREE.Mesh(new THREE.BoxGeometry(w,h,2),bmat); b.position.set(-16+i*4.2,h/2,-14-(i%3)); scene.add(b);
+    for(let k=0;k<4;k++){ if((i+k)%3===0) continue; const win=new THREE.Mesh(new THREE.PlaneGeometry(0.5,0.7),wmat); win.position.set(b.position.x-w/2+0.8+k*0.8,2+((i+k)%4)*1.3,b.position.z+1.01); scene.add(win); } }
+  const post=toon('#4a3f6e'); for(let i=0;i<9;i++){ const p=new THREE.Mesh(new THREE.CylinderGeometry(0.05,0.05,3.2,6),post); p.position.set(-8+i*2,1.6,-7.4); scene.add(p); }
+  const rail=new THREE.Mesh(new THREE.BoxGeometry(16.2,0.06,0.06),post); rail.position.set(0,3.2,-7.4); scene.add(rail);
+  const fence=new THREE.Mesh(new THREE.PlaneGeometry(16,3.2),new THREE.MeshBasicMaterial({ color:'#8c7fd0', transparent:true, opacity:0.12 })); fence.position.set(0,1.6,-7.4); scene.add(fence);
+})();
+/* the hoop */
+const HOOP={};
+(function hoop(){
+  const g=new THREE.Group(); scene.add(g);
+  const pole=part(new THREE.CylinderGeometry(0.11,0.13,3.6,12),toon('#2b2b3a'),0.02); pole.position.set(7.35,1.8,0); g.add(pole);
+  const arm=part(new THREE.BoxGeometry(1.4,0.16,0.16),toon('#2b2b3a'),0.02); arm.position.set(6.65,3.45,0); g.add(arm);
+  const bc=document.createElement('canvas'); bc.width=360; bc.height=220; const x=bc.getContext('2d');
+  x.fillStyle='#f6f3ee'; x.fillRect(0,0,360,220); x.strokeStyle='#e0531f'; x.lineWidth=14; x.strokeRect(7,7,346,206); x.strokeRect(120,100,120,90);
+  const bt=new THREE.CanvasTexture(bc); bt.colorSpace=THREE.SRGBColorSpace;
+  const board=part(new THREE.BoxGeometry(0.06,1.05,1.8),[toon('#f6f3ee'),toon('#f6f3ee'),toon('#f6f3ee'),toon('#f6f3ee'),new THREE.MeshToonMaterial({ map:bt, gradientMap:ramp }),toon('#f6f3ee')],0.02);
+  board.position.set(5.95,3.4,0); board.rotation.y=Math.PI; g.add(board);
+  const rimG=new THREE.Group(); rimG.position.set(RIM.x,RIM.y,RIM.z); g.add(rimG);
+  const ring=part(new THREE.TorusGeometry(RIM.r,0.025,8,28),toon('#ff6a1a'),0.012); ring.rotation.x=Math.PI/2; rimG.add(ring);
+  const brace=part(new THREE.BoxGeometry(0.28,0.04,0.12),toon('#ff6a1a'),0.01); brace.position.set(0.36,0,0); rimG.add(brace);
+  /* net: a tapered tube with a diamond mesh painted on, stretched and swayed when the ball goes through */
+  const nc=document.createElement('canvas'); nc.width=128; nc.height=128; const n=nc.getContext('2d'); n.strokeStyle='#ffffff'; n.lineWidth=5;
+  for(let i=-128;i<256;i+=32){ n.beginPath(); n.moveTo(i,0); n.lineTo(i+128,128); n.stroke(); n.beginPath(); n.moveTo(i+128,0); n.lineTo(i,128); n.stroke(); }
+  const nt=new THREE.CanvasTexture(nc); nt.wrapS=nt.wrapT=THREE.RepeatWrapping; nt.repeat.set(4,2);
+  const pts=[]; for(let i=0;i<=6;i++){ const k=i/6; pts.push(new THREE.Vector2(RIM.r*(1-0.38*k),-0.46*k)); }
+  const net=new THREE.Mesh(new THREE.LatheGeometry(pts,20),new THREE.MeshBasicMaterial({ map:nt, transparent:true, side:THREE.DoubleSide, alphaTest:0.3 })); rimG.add(net);
+  Object.assign(HOOP,{ rimG, net, bend:0, bendV:0, swish:0 });
+})();
+
+/* ---------------- the hero: bones + chunky toon parts ---------------- */
+const COL={ skin:'#a8693f', jersey:'#2f6bff', trim:'#ffffff', shorts:'#2457d6', hair:'#1d120c', band:'#ffffff', shoe:'#e83a32', sole:'#ffffff', sock:'#ffffff' };
+const DIM={ hips:0.84, thigh:0.43, shin:0.41, ankle:0.10, upper:0.31, fore:0.29, handR:0.1, shoulderY:0.47, shoulderX:0.25, hipX:0.12, headY:0.82, headR:0.31, ballR:0.15 };
+const M={ skin:toon(COL.skin), jersey:toon(COL.jersey), trim:toon(COL.trim), shorts:toon(COL.shorts), hair:toon(COL.hair), band:toon(COL.band), shoe:toon(COL.shoe), sole:toon(COL.sole), sock:toon(COL.sock) };
+const bone=(parent,x=0,y=0,z=0)=>{ const b=new THREE.Object3D(); b.position.set(x,y,z); parent.add(b); return b; };
+function lathe(profile,mat,ink=0.018,sx=1,sz=1){ const g=new THREE.LatheGeometry(profile.map(p=>new THREE.Vector2(p[0],p[1])),24); const m=part(g,mat,ink); m.scale.set(sx,1,sz); return m; }
+function capsule(r,len,mat,ink=0.016){ const m=part(new THREE.CapsuleGeometry(r,len,6,14),mat,ink); m.position.y=-len/2; return m; }
+
+const hero={};
+(function build(){
+  const root=new THREE.Group(); scene.add(root);
+  const body=bone(root);                       /* squash and stretch live here */
+  const pelvis=bone(body,0,DIM.hips,0);
+  const chest=bone(pelvis,0,0.05,0);
+  /* shorts + torso: lathe shapes, wider than deep */
+  const shorts=lathe([[0.001,-0.33],[0.23,-0.36],[0.245,-0.1],[0.21,0.10],[0.001,0.10]],M.shorts,0.02,1.15,0.85); pelvis.add(shorts);
+  const shTrim=lathe([[0.236,-0.37],[0.248,-0.31],[0.001,-0.31]],M.trim,0); shTrim.scale.set(1.15,1,0.85); pelvis.add(shTrim);
+  const torso=lathe([[0.001,0.0],[0.20,0.0],[0.215,0.14],[0.245,0.32],[0.22,0.44],[0.13,0.53],[0.001,0.54]],M.jersey,0.02,1.18,0.78); chest.add(torso);
+  const neckTrim=part(new THREE.TorusGeometry(0.095,0.022,6,18),M.trim,0.008); neckTrim.rotation.x=Math.PI/2; neckTrim.position.y=0.53; chest.add(neckTrim);
+  /* jersey number: a white "1" painted on a little plate on the chest */
+  const nc=document.createElement('canvas'); nc.width=128; nc.height=128; const nx=nc.getContext('2d'); nx.font='900 110px Impact,Arial Black,sans-serif'; nx.textAlign='center'; nx.textBaseline='middle';
+  nx.lineWidth=10; nx.strokeStyle='#0c1b4d'; nx.strokeText('7',64,68); nx.fillStyle='#ffffff'; nx.fillText('7',64,68);
+  const num=new THREE.Mesh(new THREE.PlaneGeometry(0.22,0.22),new THREE.MeshBasicMaterial({ map:new THREE.CanvasTexture(nc), transparent:true })); num.position.set(0,0.27,0.195); chest.add(num);
+  const neck=bone(chest,0,0.55,0); neck.add(capsule(0.075,0.06,M.skin,0.012)); neck.children[0].position.y=0.03;
+  const head=bone(neck,0,DIM.headY-0.55,0);
+  /* face painted on a canvas wrapped round the head: expressions are just a redraw */
+  const fc=document.createElement('canvas'); fc.width=1024; fc.height=512; const fx=fc.getContext('2d');
+  const ft=new THREE.CanvasTexture(fc); ft.colorSpace=THREE.SRGBColorSpace;
+  const skull=part(new THREE.SphereGeometry(DIM.headR,40,28),new THREE.MeshToonMaterial({ map:ft, gradientMap:ramp }),0.022); skull.scale.set(1.0,1.04,0.96); skull.rotation.y=0; head.add(skull);
+  const nose=part(new THREE.SphereGeometry(0.045,12,10),M.skin,0.01); nose.position.set(0,-0.035,DIM.headR*0.97); nose.scale.set(1.25,0.95,0.9); head.add(nose);
+  for(const s of [-1,1]){ const ear=part(new THREE.SphereGeometry(0.06,12,10),M.skin,0.012); ear.position.set(s*DIM.headR*0.98,-0.01,0); ear.scale.set(0.5,1,0.8); head.add(ear); }
+  /* hair: a cloud of tight curls on top, headband under it */
+  const curls=[]; for(let i=0;i<26;i++){ const a=i*2.399, k=(i+0.5)/26, y=0.08+0.17*(1-k)+(i%3)*0.012, rr=DIM.headR*0.92*Math.sqrt(1-((y-0.06)/0.32)**2);
+    const c=part(new THREE.SphereGeometry(0.075+(i%4)*0.01,10,8),M.hair,0.012); c.position.set(Math.cos(a)*rr*k*1.1,y+0.05,Math.sin(a)*rr*k*1.1-0.04); head.add(c); curls.push(c); }
+  const cap=part(new THREE.SphereGeometry(DIM.headR*1.02,28,14,0,Math.PI*2,0,Math.PI*0.42),M.hair,0.016); cap.position.y=0.04; cap.rotation.x=-0.18; head.add(cap);
+  const band=part(new THREE.CylinderGeometry(DIM.headR*1.0,DIM.headR*1.02,0.07,28,1,true),M.band,0.012); band.position.y=0.085; band.rotation.x=-0.18; head.add(band);
+  /* arms: shoulder bone -> upper -> fore -> hand (a big mitten with a thumb) */
+  const arms={};
+  for(const s of [-1,1]){ const sh=bone(chest,s*DIM.shoulderX,DIM.shoulderY,0); const up=bone(sh); up.add(capsule(0.085,DIM.upper-0.06,M.skin));
+    const cuff=part(new THREE.SphereGeometry(0.1,14,10),M.jersey,0.014); cuff.scale.set(1,0.7,1); sh.add(cuff);
+    const lo=bone(up,0,-DIM.upper,0); lo.add(capsule(0.078,DIM.fore-0.06,M.skin));
+    const wb=part(new THREE.CylinderGeometry(0.087,0.087,0.08,14),M.band,0.01); wb.position.y=-DIM.fore+0.07; lo.add(wb);
+    const hand=bone(lo,0,-DIM.fore,0); const mitt=part(new THREE.SphereGeometry(DIM.handR,16,12),M.skin,0.014); mitt.scale.set(0.85,1.1,1); mitt.position.y=-0.05; hand.add(mitt);
+    const th=part(new THREE.CapsuleGeometry(0.03,0.05,4,8),M.skin,0.01); th.position.set(-s*0.06,-0.03,0.04); th.rotation.z=-s*0.6; hand.add(th);
+    arms[s]={ sh, up, lo, hand }; }
+  /* legs: hip bone -> thigh -> shin -> foot (big sneaker) */
+  const legs={};
+  for(const s of [-1,1]){ const hp=bone(pelvis,s*DIM.hipX,-0.06,0); const th=bone(hp); th.add(capsule(0.11,DIM.thigh-0.1,M.skin));
+    const sh=bone(th,0,-DIM.thigh,0); sh.add(capsule(0.092,DIM.shin-0.1,M.skin));
+    const sock=part(new THREE.CylinderGeometry(0.098,0.094,0.16,14),M.sock,0.012); sock.position.y=-DIM.shin+0.1; sh.add(sock);
+    const foot=bone(sh,0,-DIM.shin,0);
+    const shoe=part(new THREE.CapsuleGeometry(0.115,0.2,6,14),M.shoe,0.018); shoe.rotation.x=Math.PI/2; shoe.position.set(0,-0.05,0.07); shoe.scale.set(1.08,1,0.95); foot.add(shoe);
+    const sole=part(new THREE.BoxGeometry(0.23,0.055,0.44),M.sole,0.012); sole.position.set(0,-0.1,0.07); foot.add(sole);
+    const swoosh=part(new THREE.BoxGeometry(0.205,0.035,0.16),M.sole,0); swoosh.position.set(0,-0.03,0.03); foot.add(swoosh);
+    legs[s]={ hp, th, sh, foot }; }
+  /* soft contact shadow so he always sits on the floor, even when the light's shadow is thin */
+  const blob=new THREE.Mesh(new THREE.CircleGeometry(0.42,24),new THREE.MeshBasicMaterial({ color:'#000', transparent:true, opacity:0.28, depthWrite:false })); blob.rotation.x=-Math.PI/2; blob.position.y=0.012; scene.add(blob);
+  Object.assign(hero,{ root, body, pelvis, chest, neck, head, arms, legs, blob, face:{ c:fc, x:fx, t:ft, key:'' } });
+})();
+
+/* the face: big eyes, thick brows, a mouth; one canvas, redrawn only when the expression changes */
+function drawFace(expr,blink){ const F=hero.face, k=expr+(blink?'b':''); if(F.key===k) return; F.key=k; const x=F.x, W=1024, H=512;
+  x.fillStyle=COL.skin; x.fillRect(0,0,W,H); const cx=W*0.25, cy=H*0.5;   /* the sphere's front is u = 0.25 */
+  const E={ calm:{ brow:0, lid:0.15, mouth:'smirk' }, focus:{ brow:-0.25, lid:0.35, mouth:'flat' }, grit:{ brow:-0.45, lid:0.3, mouth:'teeth' }, yell:{ brow:-0.5, lid:0.05, mouth:'yell' }, joy:{ brow:0.25, lid:0.2, mouth:'grin' }, oof:{ brow:0.3, lid:0.4, mouth:'o' } }[expr]||{ brow:0, lid:0.15, mouth:'smirk' };
+  x.lineJoin='round'; x.lineCap='round'; x.save(); const K=2.05; x.translate(cx*(1-K),cy*(1-K)+30); x.scale(K,K);   /* features drawn big: the cartoon read */
+  for(const s of [-1,1]){ const ex=cx+s*44, ey=cy-6;
+    if(blink){ x.strokeStyle='#120a1f'; x.lineWidth=7; x.beginPath(); x.moveTo(ex-20,ey); x.quadraticCurveTo(ex,ey+8,ex+20,ey); x.stroke(); }
+    else { x.fillStyle='#ffffff'; x.strokeStyle='#120a1f'; x.lineWidth=6; x.beginPath(); x.ellipse(ex,ey,22,30,0,0,Math.PI*2); x.fill(); x.stroke();
+      x.fillStyle='#2a160c'; x.beginPath(); x.ellipse(ex+s*-3,ey+3,12,16,0,0,Math.PI*2); x.fill(); x.fillStyle='#ffffff'; x.beginPath(); x.arc(ex+s*-7,ey-4,4.5,0,Math.PI*2); x.fill();
+      x.fillStyle=COL.skin; x.fillRect(ex-26,ey-34,52,64*E.lid); x.strokeStyle='#120a1f'; x.lineWidth=6; x.beginPath(); x.moveTo(ex-23,ey-34+64*E.lid); x.lineTo(ex+23,ey-34+64*E.lid); if(E.lid>0.08) x.stroke(); }
+    x.strokeStyle='#1d120c'; x.lineWidth=13; x.beginPath(); x.moveTo(ex-s*24,ey-44+E.brow*-18); x.lineTo(ex+s*20,ey-44-E.brow*16); x.stroke(); }
+  const my=cy+52; x.strokeStyle='#120a1f'; x.lineWidth=7; x.fillStyle='#5a1414';
+  if(E.mouth==='smirk'){ x.beginPath(); x.moveTo(cx-26,my); x.quadraticCurveTo(cx+4,my+14,cx+30,my-8); x.stroke(); }
+  else if(E.mouth==='flat'){ x.beginPath(); x.moveTo(cx-20,my+2); x.lineTo(cx+20,my); x.stroke(); }
+  else if(E.mouth==='teeth'){ x.fillStyle='#ffffff'; x.beginPath(); x.roundRect(cx-30,my-12,60,24,8); x.fill(); x.stroke(); x.beginPath(); x.moveTo(cx-30,my); x.lineTo(cx+30,my); x.lineWidth=4; x.stroke(); }
+  else if(E.mouth==='yell'){ x.beginPath(); x.ellipse(cx,my+6,30,26,0,0,Math.PI*2); x.fill(); x.stroke(); x.fillStyle='#ffffff'; x.fillRect(cx-22,my-17,44,9); x.fillStyle='#e0566a'; x.beginPath(); x.ellipse(cx,my+20,16,8,0,0,Math.PI*2); x.fill(); }
+  else if(E.mouth==='grin'){ x.beginPath(); x.moveTo(cx-34,my-6); x.quadraticCurveTo(cx,my+40,cx+34,my-6); x.closePath(); x.fill(); x.stroke(); x.fillStyle='#ffffff'; x.fillRect(cx-26,my-4,52,9); }
+  else if(E.mouth==='o'){ x.beginPath(); x.ellipse(cx,my+4,13,16,0,0,Math.PI*2); x.fill(); x.stroke(); }
+  x.restore(); F.t.needsUpdate=true; }
+
+/* ---------------- the ball ---------------- */
+const ball=(function(){ const c=document.createElement('canvas'); c.width=512; c.height=256; const g=c.getContext('2d');
+  g.fillStyle='#f07a22'; g.fillRect(0,0,512,256); g.strokeStyle='#2a1208'; g.lineWidth=9;
+  g.beginPath(); g.moveTo(0,128); g.lineTo(512,128); g.stroke(); for(const x of [128,384]){ g.beginPath(); g.moveTo(x,0); g.lineTo(x,256); g.stroke(); }
+  for(const x of [0,256,512]){ g.beginPath(); g.ellipse(x,128,70,128,0,0,Math.PI*2); g.stroke(); }
+  const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace;
+  const m=part(new THREE.SphereGeometry(DIM.ballR,28,20),new THREE.MeshToonMaterial({ map:t, gradientMap:ramp }),0.012); scene.add(m);
+  return { m, p:new THREE.Vector3(0,1,0), v:new THREE.Vector3(), st:'held', spin:new THREE.Vector3(), t:0, hand:1 }; })();
+
+/* ---------------- small helpers ---------------- */
+const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z), clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), lerp=(a,b,t)=>a+(b-a)*t;
+const ease=t=>t<0?0:t>1?1:t*t*(3-2*t), easeOut=t=>1-(1-clamp(t,0,1))**3, easeIn=t=>clamp(t,0,1)**2;
+const _m=new THREE.Matrix4(), _q=new THREE.Quaternion(), _q2=new THREE.Quaternion(), _v=V(), _v2=V(), _v3=V();
+/* point a bone's -Y (where its child hangs) along dir in world space, bending toward pole */
+function aimBone(b,dir,pole){ const y=_v.copy(dir).normalize().negate(), z=_v2.copy(pole); z.addScaledVector(y,-z.dot(y)); if(z.lengthSq()<1e-6) z.set(0,0,1); z.normalize();
+  const x=_v3.crossVectors(y,z).normalize(); _m.makeBasis(x,y,z); _q.setFromRotationMatrix(_m);
+  b.parent.getWorldQuaternion(_q2); b.quaternion.copy(_q2.invert().multiply(_q)); b.updateMatrixWorld(true); }
+/* two-bone IK: root joint at the upper bone, target for the end, bend toward pole (all world space) */
+function ik(upper,lower,a,b,target,pole){ const P=upper.getWorldPosition(V()), d0=target.clone().sub(P), d=clamp(d0.length(),Math.abs(a-b)+0.01,a+b-0.002), dir=d0.normalize();
+  const cosA=clamp((a*a+d*d-b*b)/(2*a*d),-1,1), sinA=Math.sqrt(1-cosA*cosA), n=pole.clone().addScaledVector(dir,-pole.dot(dir)).normalize();
+  const mid=P.clone().addScaledVector(dir,a*cosA).addScaledVector(n,a*sinA), end=P.clone().addScaledVector(dir,d);
+  aimBone(upper,mid.clone().sub(P),n); aimBone(lower,end.clone().sub(mid),n); }
+function setWorldQuat(b,q){ b.parent.getWorldQuaternion(_q2); b.quaternion.copy(_q2.invert().multiply(q)); b.updateMatrixWorld(true); }
+const keys={}; addEventListener('keydown',e=>{ keys[e.key.toLowerCase()]=true; if(/^arrow| $/i.test(e.key)) e.preventDefault(); onKey(e.key.toLowerCase()); });
+addEventListener('keyup',e=>{ keys[e.key.toLowerCase()]=false; });
+
+/* ---------------- movement state ---------------- */
+const G=22, BALLG=12, WALK=4.6, SPRINT=7.0;
+const P={ x:-2.5, z:1.5, y:0, vx:0, vz:0, vy:0, yaw:Math.PI/2, yawV:0, act:'move', at:0, gait:0, air:false,
+  sq:1, sqV:0, lean:0, roll:0, hand:1, drib:0, expr:'calm', blinkT:2, hips:0, shake:0, stop:0, slow:1, paused:false, step:false, wide:false,
+  feet:{ '-1':V(), '1':V() }, land:0, crossFrom:1, last:{} };
+const W={ t:0, hitstop:0, flash:0, dust:[] };
+let rimWorld=V(RIM.x,RIM.y,RIM.z);
+function distRim(){ return Math.hypot(RIM.x-P.x,RIM.z-P.z); }
+function faceRimYaw(){ return Math.atan2(RIM.x-P.x,RIM.z-P.z); }
+function start(act){ P.act=act; P.at=0; P.last={}; }
+function onKey(k){
+  if(k==='t'){ P.slow=P.slow===1?0.25:1; } if(k==='p'){ P.paused=!P.paused; } if(k==='.'){ P.paused=true; P.step=true; } if(k==='c'){ P.wide=!P.wide; }
+  if(k==='x'&&P.act==='move'&&ball.st==='held') start('cross');
+  if(k===' '&&P.act==='move'&&ball.st==='held'){ const d=distRim(); if(d<3.9&&P.x<RIM.x) { P.dunkFrom=V(P.x,0,P.z); start('dunk'); } else start('shot'); } }
+
+/* ---------------- dust + impact ring (code effects, same palette as the court) ---------------- */
+const dustMat=new THREE.MeshBasicMaterial({ color:'#cfc6ff', transparent:true, opacity:0.5, depthWrite:false });
+const dustGeo=new THREE.SphereGeometry(0.12,8,6);
+function puff(x,z,n,s=1){ for(let i=0;i<n;i++){ const m=new THREE.Mesh(dustGeo,dustMat.clone()); const a=Math.random()*6.28; m.position.set(x+Math.cos(a)*0.15,0.08,z+Math.sin(a)*0.15); scene.add(m);
+  W.dust.push({ m, vx:Math.cos(a)*(1.2+Math.random())*s, vz:Math.sin(a)*(1.2+Math.random())*s, vy:0.6+Math.random()*0.6, t:0, life:0.45+Math.random()*0.25, s:(0.6+Math.random()*0.7)*s }); } }
+const ring=new THREE.Mesh(new THREE.RingGeometry(0.8,1,48),new THREE.MeshBasicMaterial({ color:'#ffd27a', transparent:true, opacity:0, side:THREE.DoubleSide, depthWrite:false })); ring.rotation.x=-Math.PI/2; ring.position.y=0.03; scene.add(ring);
+let ringT=9;
+function tickFx(dt){ W.dust=W.dust.filter(d=>{ d.t+=dt; const k=d.t/d.life; d.m.position.x+=d.vx*dt; d.m.position.z+=d.vz*dt; d.m.position.y+=d.vy*dt; d.vx*=0.9; d.vz*=0.9;
+  d.m.scale.setScalar(d.s*(0.6+k*1.4)); d.m.material.opacity=0.45*(1-k); if(k>=1){ scene.remove(d.m); d.m.material.dispose(); return false; } return true; });
+  ringT+=dt; const k=ringT/0.35; ring.material.opacity=k<1?0.8*(1-k):0; ring.scale.setScalar(0.4+easeOut(k)*2.6); }
+
+/* ---------------- the step: input -> body plan (root, hips, feet, hands, ball) ---------------- */
+function step(dt){
+  W.t+=dt; P.at+=dt; const a=P.act;
+  /* input, screen-relative: right = +x (toward the hoop), up = away from the camera */
+  const ix=(keys.arrowright||keys.d?1:0)-(keys.arrowleft||keys.a?1:0), iz=(keys.arrowdown||keys.s?1:0)-(keys.arrowup||keys.w?1:0);
+  const il=Math.hypot(ix,iz), sprint=!!keys.shift, top=sprint?SPRINT:WALK;
+  let wantYaw=P.yaw;
+  if(a==='move'||a==='cross'){
+    const tx=il?ix/il*top:0, tz=il?iz/il*top:0, acc=il?(a==='cross'?30:22):26;
+    const dvx=tx-P.vx, dvz=tz-P.vz, dl=Math.hypot(dvx,dvz), m=Math.min(dl,acc*dt);
+    if(dl>0){ P.vx+=dvx/dl*m; P.vz+=dvz/dl*m; }
+    if(il) wantYaw=Math.atan2(ix,iz);
+    /* a hard plant (reverse at speed) kicks up dust: weight going into the floor */
+    const sp=Math.hypot(P.vx,P.vz); if(il&&sp>4&&(P.vx*ix+P.vz*iz)/sp< -0.3&&W.t-(P.lastSkid||0)>0.35){ P.lastSkid=W.t; puff(P.x,P.z,5,0.8); }
+  }
+  if(a==='cross'){ /* crossover: low dip, the ball changes hands in front, a burst to the new side */
+    const T=0.36, k=P.at/T; if(!P.last.c){ P.last.c=1; P.crossFrom=P.hand; P.expr='focus'; const side=V(Math.cos(P.yaw),0,-Math.sin(P.yaw)).multiplyScalar(-P.hand*3.2); P.vx+=side.x; P.vz+=side.z; }
+    if(k>=0.5&&P.hand===P.crossFrom) P.hand=-P.crossFrom;
+    if(k>=1){ start('move'); P.drib=0.25; } }
+  if(a==='shot'){ /* gather 0.12 -> dip 0.13 -> rise -> release at the top -> hang the follow-through -> land */
+    wantYaw=faceRimYaw(); P.vx*=Math.pow(0.0005,dt); P.vz*=Math.pow(0.0005,dt); P.expr='focus';
+    if(P.at>=0.25&&!P.last.jump){ P.last.jump=1; P.vy=6.2; P.air=true; P.sqV+=2.2; puff(P.x,P.z,4,0.6); }
+    if(P.air&&P.vy<0.4&&!P.last.rel){ P.last.rel=1; release(); P.expr='calm'; }
+  }
+  if(a==='dunk'){ /* plant + deep load 0.2 -> launch -> carry up with the ball cocked back -> slam at the top -> hang on the rim -> drop */
+    wantYaw=faceRimYaw(); P.expr='grit';
+    const to=V(RIM.x-0.62,0,RIM.z+(P.z-RIM.z)*0.15);
+    if(P.at<0.2){ P.vx*=Math.pow(0.002,dt); P.vz*=Math.pow(0.002,dt); }
+    else if(!P.last.jump){ P.last.jump=1; const up=Math.sqrt(2*G*1.42), tUp=up/G; P.vy=up; P.vx=(to.x-P.x)/tUp; P.vz=(to.z-P.z)/tUp; P.air=true; P.sqV+=4.2; puff(P.x,P.z,7,1); P.expr='yell'; }
+    else if(P.air&&P.vy<=0&&!P.last.slam){ P.last.slam=1; P.slamAt=P.at; P.vx=P.vz=0; P.vy=0; P.hang=1; }
+    if(P.last.slam&&!P.last.thru&&P.at-P.slamAt>=0.07){ P.last.thru=1; slam(); }
+    if(P.hang&&P.at-P.slamAt>0.55){ P.hang=0; P.vy=-1; P.vx=-1.4; P.expr='joy'; }
+  }
+  /* yaw: turn toward where you're going, lean into the turn */
+  let dy=Math.atan2(Math.sin(wantYaw-P.yaw),Math.cos(wantYaw-P.yaw)); const rate=a==='move'?11:8; const turn=clamp(dy,-rate*dt,rate*dt); P.yaw+=turn; P.yawV=lerp(P.yawV,turn/dt,1-Math.exp(-dt*10));
+  /* integrate */
+  if(P.hang){ P.y=RIM.y-DIM.hips-0.95+Math.sin((P.at-P.slamAt)*9)*0.04; }
+  else { P.x+=P.vx*dt; P.z+=P.vz*dt; if(P.air){ P.vy-=G*dt; P.y+=P.vy*dt; if(P.y<=0){ P.y=0; P.air=false; land(); } } }
+  P.x=clamp(P.x,COURT.x0+0.5,RIM.x+0.9); P.z=clamp(P.z,COURT.z0+0.4,COURT.z1-0.4);
+  if(P.x>RIM.x-0.5&&Math.abs(P.z-RIM.z)<0.6&&!P.air&&!P.hang) P.x=RIM.x-0.5;   /* don't stand inside the pole */
+  /* squash/stretch spring */
+  P.sqV+=((1-P.sq)*260-P.sqV*18)*dt; P.sq+=P.sqV*dt;
+  if(P.act==='land'&&P.at>0.22) start('move');
+  /* blink + expression settle */
+  P.blinkT-=dt; if(P.blinkT<-0.12) P.blinkT=2+Math.random()*2.5;
+  if(P.act==='move'&&P.at>0.6) P.expr=Math.hypot(P.vx,P.vz)>5?'focus':'calm';
+  tickBall(dt); tickHoop(dt); tickFx(dt);
+}
+function land(){ const hard=P.act==='dunk'?1:0.55; P.sqV-=6*hard; P.vx*=0.3; P.vz*=0.3; puff(P.x,P.z,hard>0.9?10:5,hard); if(P.act==='dunk'||P.act==='shot'){ start('land'); P.land=hard; } }
+
+/* ---------------- the ball's life ---------------- */
+function handPos(s){ return hero.arms[s].hand.localToWorld(V(0,-0.05,0)); }
+function release(){ P.relAt=P.at; const p=ball.p.clone(), T=0.55+Math.hypot(RIM.x-p.x,RIM.z-p.z)*0.03; ball.st='flight'; ball.t=0;
+  ball.v.set((RIM.x-p.x)/T,(RIM.y+0.02-p.y+0.5*BALLG*T*T)/T,(RIM.z-p.z)/T); ball.spin.set(0,0,0); ball.T=T; }
+function slam(){ ball.st='flight'; ball.t=0; ball.v.set(0.6,-9,0); ball.p.set(RIM.x-0.05,RIM.y+0.25,RIM.z); ball.T=0.03; HOOP.bendV-=9; HOOP.swish=1;
+  W.hitstop=0.085; P.shake=0.45; ringT=0; ring.position.set(RIM.x,0.03,RIM.z); puff(RIM.x,RIM.z,6,0.8); }
+function tickBall(dt){
+  if(ball.st==='flight'){ ball.t+=dt; ball.v.y-=BALLG*dt; ball.p.addScaledVector(ball.v,dt); ball.m.rotation.z-=dt*9;
+    if(ball.p.y<RIM.y-0.1&&Math.hypot(ball.p.x-RIM.x,ball.p.z-RIM.z)<RIM.r+0.05&&!ball.scored){ ball.scored=1; HOOP.swish=1; ball.v.x*=0.2; ball.v.z*=0.2; ball.v.y*=0.45; }
+    if(ball.p.y<DIM.ballR){ ball.p.y=DIM.ballR; ball.v.y=Math.abs(ball.v.y)*0.62; ball.v.x*=0.8; ball.v.z*=0.8; if(ball.v.y<1.2){ ball.st='back'; ball.t=0; } }
+    if(ball.t>3) { ball.st='back'; ball.t=0; } }
+  else ball.scored=0;
+  if(ball.st==='back'){ /* the ball comes back to you on one bounce pass, so the test keeps flowing */
+    if(!ball.from){ ball.from=ball.p.clone(); }
+    const k=ball.t/0.6; ball.t+=dt; const to=P.act==='move'?handPos(P.hand):V(P.x,1,P.z);
+    const mid=ball.from.clone().lerp(to,0.5); mid.y=DIM.ballR; const u=clamp(k,0,1);
+    ball.p.copy(u<0.5?ball.from.clone().lerp(mid,u*2):mid.clone().lerp(to,(u-0.5)*2)); if(u>=0.5) ball.p.y=lerp(DIM.ballR,to.y,Math.sin((u-0.5)*Math.PI));
+    if(k>=1&&(P.act==='move')){ ball.st='held'; ball.from=null; P.drib=0.5; } }
+}
+function tickHoop(dt){ HOOP.bendV+=(-HOOP.bend*400-HOOP.bendV*14)*dt; HOOP.bend+=HOOP.bendV*dt; HOOP.rimG.rotation.z=HOOP.bend*0.05;
+  HOOP.swish=Math.max(0,HOOP.swish-dt*2.2); const s=HOOP.swish; HOOP.net.scale.set(1-0.18*Math.sin(s*Math.PI),1+0.35*Math.sin(s*Math.PI),1-0.18*Math.sin(s*Math.PI)); HOOP.net.rotation.y+=s*dt*4; }
+
+/* ---------------- pose: where every bone goes this frame ---------------- */
+const fwdOf=yaw=>V(Math.sin(yaw),0,Math.cos(yaw)), sideOf=yaw=>V(Math.cos(yaw),0,-Math.sin(yaw));   /* side = the hero's LEFT (+1 hand side is his left) */
+function pose(dt){
+  const H=hero, a=P.act, sp=Math.hypot(P.vx,P.vz), f=fwdOf(P.yaw), sd=sideOf(P.yaw);
+  const run=a==='move'||a==='cross' ? clamp(sp/WALK,0,1.5) : 0;
+  /* root + whole-body squash */
+  H.root.position.set(P.x,P.y,P.z); H.root.rotation.y=P.yaw;
+  H.body.scale.set(1/Math.sqrt(P.sq),P.sq,1/Math.sqrt(P.sq));
+  /* gait clock: distance travelled drives the feet, so they never skate */
+  const stepLen=clamp(0.55+sp*0.17,0.55,1.6); P.gait+=sp*dt/(stepLen*2);
+  const ph=P.gait%1;
+  /* hips: height, bob, sway over the planted foot, lean with speed/acceleration, roll into turns */
+  let hipY=DIM.hips, crouch=0;
+  if(a==='move'||a==='cross') hipY-=0.03*run+Math.abs(Math.sin(ph*Math.PI*2))*0.05*Math.min(1,run);
+  if(a==='cross') crouch=0.16*Math.sin(clamp(P.at/0.36,0,1)*Math.PI);
+  if(a==='shot'&&!P.air) crouch=P.at<0.25? 0.06*ease(P.at/0.12)+0.16*ease((P.at-0.12)/0.13) : 0;
+  if(a==='dunk'&&!P.air&&!P.hang) crouch=P.at<0.2? 0.32*easeOut(P.at/0.16) : 0;
+  if(a==='land') crouch=P.land*0.3*Math.sin(clamp(P.at/0.22,0,1)*Math.PI)*1.2;
+  hipY-=crouch;
+  const accLean=a==='move'?clamp(sp/SPRINT,0,1)*0.26:0, wantRoll=clamp(-P.yawV*sp*0.012,-0.3,0.3);
+  P.lean=lerp(P.lean,accLean+(crouch*0.9)+(a==='dunk'&&P.air&&!P.last.slam?-0.25:0),1-Math.exp(-dt*10)); P.roll=lerp(P.roll,wantRoll,1-Math.exp(-dt*8));
+  const sway=(a==='move'?Math.sin(ph*Math.PI*2)*0.035*Math.min(1,run):0);
+  H.pelvis.position.set(sway,hipY,0); H.pelvis.rotation.set(P.lean*0.6,Math.sin(ph*Math.PI*2)*0.18*Math.min(1,run),P.roll);
+  H.chest.rotation.set(P.lean*0.7,-Math.sin(ph*Math.PI*2)*0.3*Math.min(1,run)+(a==='cross'?P.crossFrom*0.25*Math.sin(clamp(P.at/0.36,0,1)*Math.PI):0),-P.roll*0.4);
+  /* head: stays level-ish (counter the lean) and looks toward the rim when shooting */
+  const hl=(a==='shot'||a==='dunk')?-0.25:0; H.head.rotation.set(-P.lean*0.9+hl*(P.air?1:0),0,-P.roll*0.5); H.neck.rotation.set(0,0,0);
+  H.root.updateMatrixWorld(true);
+  /* ---- feet ---- */
+  const base=H.root.position, feetY=DIM.ankle;
+  for(const s of [-1,1]){ const L=H.legs[s];
+    let fp; const lift=0.1+0.14*Math.min(1,run);
+    if(P.air||P.hang){ /* tucked in the air, legs swing a little; dangle when hanging */
+      const up=P.hang?0:(P.vy>0?0.28:0.12); fp=V(s*0.14,DIM.hips-0.72+up,(s>0?0.12:-0.05)+(P.hang?Math.sin((P.at-P.slamAt)*9+s)*0.08:0)); fp=H.root.localToWorld(fp); }
+    else if(run>0.02&&(a==='move'||a==='cross')){
+      const p=(ph+(s>0?0:0.5))%1, stance=0.5, S=sp*(stance*stepLen*2/Math.max(sp,0.01))*0.5;  /* stance covers exactly what the body travels: planted */
+      let lz, ly=0; if(p<stance){ lz=lerp(S,-S,p/stance); } else { const q=(p-stance)/(1-stance); lz=lerp(-S,S,ease(q)); ly=Math.sin(q*Math.PI)*lift; }
+      const amp=Math.min(1,run*1.3); fp=H.root.localToWorld(V(s*0.13,feetY+ly*amp,lz*amp)); fp.y=Math.max(fp.y,feetY+ly*amp);
+    } else { fp=H.root.localToWorld(V(s*(a==='land'?0.2:0.16),feetY,s*0.04+(a==='dunk'&&!P.air?(s>0?0.18:-0.2):0))); }
+    if(!P.air&&!P.hang) fp.y=feetY+(fp.y-feetY);   /* already in world; keep on floor in stance */
+    const pole=f.clone().multiplyScalar(1).add(sd.clone().multiplyScalar(s*0.15));
+    ik(L.th,L.sh,DIM.thigh,DIM.shin,fp,pole);
+    /* foot flat on the floor facing forward; toes point down in the air */
+    const toe=P.air?0.5:P.hang?0.8:0; _q.setFromEuler(new THREE.Euler(toe,P.yaw,0,'YXZ')); setWorldQuat(L.foot,_q); }
+  /* ---- the ball and the hands ---- */
+  const hb=H.root.position, up=V(0,1,0);
+  const shoulder=s=>H.arms[s].sh.getWorldPosition(V());
+  let tgt={}, poles={ '-1':null, '1':null };
+  const armPole=s=>sd.clone().multiplyScalar(s*0.8).addScaledVector(f,-0.5).addScaledVector(up,-0.3);
+  if(ball.st==='held'&&(a==='move'||a==='cross')){
+    /* dribble: the ball lives at the dribbling hand's side, pushed down and caught back; never crosses the face */
+    const per=clamp(0.52-sp*0.03,0.36,0.52); P.drib+=dt/per; const dp=P.drib%1;
+    const dside=sd.clone().multiplyScalar(P.hand*0.33), dfwd=f.clone().multiplyScalar(0.28+sp*0.045);
+    const apex=0.78+(sprint()?0.08:0);
+    let pos;
+    if(a==='cross'){ const k=clamp(P.at/0.36,0,1), from=sd.clone().multiplyScalar(P.crossFrom*0.33), to=from.clone().negate(), mid=V(0,0,0);
+      const fw=f.clone().multiplyScalar(0.42); let hp; let y;
+      if(k<0.5){ hp=from.clone().lerp(mid,k*2); y=lerp(apex,DIM.ballR,easeIn(k*2)); } else { hp=mid.clone().lerp(to,(k-0.5)*2); y=lerp(DIM.ballR,apex,easeOut((k-0.5)*2)); }
+      pos=V(hb.x,0,hb.z).add(hp).add(fw); pos.y=y; }
+    else { const y=dp<0.5? lerp(apex,DIM.ballR,easeIn(dp/0.5)) : lerp(DIM.ballR,apex,easeOut((dp-0.5)/0.5));
+      pos=V(hb.x,y,hb.z).add(dside).add(dfwd); }
+    ball.p.copy(pos); ball.m.rotation.x+=dt*(sp*3+2);
+    /* the dribbling hand rides on top of the ball while it's up, waits at hip height while it's down */
+    const hs=P.hand, top=ball.p.clone().addScaledVector(up,DIM.ballR+0.06), wait=hb.clone().addScaledVector(dside,1.0).add(dfwd).setY(Math.max(hb.y+0.88,0.88+hb.y));
+    tgt[hs]=top.y>wait.y?top:V(top.x,wait.y,top.z);
+    /* off hand: an arm bar out front while moving, relaxed at idle */
+    const os=-hs; tgt[os]=hb.clone().addScaledVector(sd,os*0.38).addScaledVector(f,0.3+0.15*run).setY(hb.y+1.0+0.1*run+Math.sin(P.gait*Math.PI*2)*0.04);
+  } else if(a==='shot'){
+    /* gather to the chest, carry to the set point above the forehead, release with a wrist flick, hold the follow-through */
+    const k1=ease(P.at/0.12), chest=hb.clone().addScaledVector(f,0.3).setY(hb.y+DIM.hips+0.38-(P.air?0:0.16));
+    const set=hb.clone().addScaledVector(f,0.12).addScaledVector(sd,-0.06).setY(hb.y+DIM.hips+1.06);
+    const rise=P.air?ease((6.2-P.vy)/5.0):0;
+    if(!P.last.rel){ const from=ball.p.clone(); const want=chest.clone().lerp(set,rise); ball.p.copy(P.at<0.12?from.lerp(want,k1):want); }
+    const shoot=-1, guide=1;  /* right hand shoots (his right = -1 side) */
+    if(!P.last.rel){ tgt[shoot]=ball.p.clone().addScaledVector(up,-(DIM.ballR+0.07)).addScaledVector(f,-0.05);
+      tgt[guide]=ball.p.clone().addScaledVector(sd,DIM.ballR+0.08); }
+    else { tgt[shoot]=hb.clone().addScaledVector(f,0.38).addScaledVector(sd,-0.1).setY(hb.y+DIM.hips+1.12);
+      tgt[guide]=hb.clone().addScaledVector(f,0.22).addScaledVector(sd,0.3).setY(hb.y+DIM.hips+0.95); }
+    poles[-1]=sd.clone().multiplyScalar(-0.6).addScaledVector(up,-1); poles[1]=sd.clone().multiplyScalar(0.8).addScaledVector(up,-0.6);
+  } else if(a==='dunk'){
+    const loadK=P.air||P.hang?1:clamp(P.at/0.2,0,1);
+    if(!P.last.jump){ /* load: ball pulled into both hands at the belly, arms down and back */
+      const belly=hb.clone().addScaledVector(f,0.28).setY(hb.y+DIM.hips+0.1-0.2*loadK); ball.p.lerp(belly,clamp(dt*18,0,1));
+      tgt[-1]=ball.p.clone().addScaledVector(sd,-(DIM.ballR+0.07)); tgt[1]=ball.p.clone().addScaledVector(sd,DIM.ballR+0.07); }
+    else if(!P.last.slam){ /* rising: ball cocked back behind the head in the right hand, left arm reaching for the rim */
+      const k=clamp((P.vy>0?1-P.vy/Math.sqrt(2*G*1.42):1),0,1);
+      const cock=hb.clone().addScaledVector(f,lerp(0.1,-0.25,ease(k))).addScaledVector(sd,-0.18).setY(hb.y+DIM.hips+lerp(0.7,1.25,ease(k)));
+      ball.p.lerp(cock,clamp(dt*20,0,1)); tgt[-1]=ball.p.clone().addScaledVector(f,-(DIM.ballR+0.06)).addScaledVector(up,-0.03);
+      tgt[1]=hb.clone().addScaledVector(f,0.5).addScaledVector(sd,0.2).setY(hb.y+DIM.hips+1.15);
+      poles[-1]=sd.clone().multiplyScalar(-0.7).addScaledVector(up,-0.5).addScaledVector(f,-0.5); }
+    else if(P.hang){ /* hands on the front of the rim, body hanging under it */
+      const rf=V(RIM.x-RIM.r*0.8,RIM.y+0.02,RIM.z); tgt[-1]=rf.clone().addScaledVector(sd,-0.16); tgt[1]=rf.clone().addScaledVector(sd,0.16);
+      if(!P.last.thru){ ball.p.copy(rf).add(V(0.1,0.15,0)); } poles[-1]=f.clone().multiplyScalar(-1).addScaledVector(sd,-0.5); poles[1]=f.clone().multiplyScalar(-1).addScaledVector(sd,0.5); }
+    else { tgt[-1]=hb.clone().addScaledVector(sd,-0.4).addScaledVector(f,0.2).setY(hb.y+DIM.hips+1.0); tgt[1]=hb.clone().addScaledVector(sd,0.4).addScaledVector(f,0.2).setY(hb.y+DIM.hips+1.0); }
+  } else { /* landing / no ball: arms out for balance */
+    for(const s of [-1,1]) tgt[s]=hb.clone().addScaledVector(sd,s*0.42).addScaledVector(f,0.15).setY(hb.y+DIM.hips+0.55+(a==='land'?0.25*P.land:0)); }
+  for(const s of [-1,1]){ const A=H.arms[s]; ik(A.up,A.lo,DIM.upper,DIM.fore,tgt[s],poles[s]||armPole(s));
+    /* hands: palm down on the dribble, wrist flicked forward after a shot */
+    const flick=(a==='shot'&&P.last.rel&&s===-1)?1.2:0; A.hand.rotation.set(flick,0,0); }
+  ball.m.position.copy(ball.p);
+  /* blob shadow + key light follow the player */
+  H.blob.position.set(P.x,0.012,P.z); const bs=1/(1+P.y*0.6); H.blob.scale.set(bs,bs,bs); H.blob.material.opacity=0.28*bs;
+  key.position.set(P.x-4,10,P.z+6); key.target.position.set(P.x,0,P.z);
+  drawFace(P.expr,P.blinkT<0);
+}
+function sprint(){ return !!keys.shift; }
+
+/* ---------------- camera: broadcast side view, close by default ---------------- */
+const CAMS={ close:{ dist:8.6, hgt:3.5, fov:32, look:1.25 }, wide:{ dist:14, hgt:6, fov:34, look:1.0 }, inspect:{ dist:3.6, hgt:1.7, fov:34, look:1.1 } };
+let camX=P.x, camZ=P.z;
+function camera(dt){ const C=window.__CAM?CAMS[window.__CAM]:P.wide?CAMS.wide:CAMS.close, ins=window.__CAM==='inspect'; const tx=ins?P.x:lerp(P.x,RIM.x,0.18), tz=ins?P.z:P.z*0.8;
+  camX=lerp(camX,tx,1-Math.exp(-dt*4)); camZ=lerp(camZ,tz,1-Math.exp(-dt*3));
+  const sh=P.shake>0?P.shake*0.12:0; P.shake=Math.max(0,P.shake-dt*2.2);
+  cam.fov=C.fov; cam.position.set(camX+(Math.random()-0.5)*sh,C.hgt+(Math.random()-0.5)*sh+P.y*0.25,camZ+C.dist); cam.lookAt(camX,C.look+P.y*0.4,camZ); cam.updateProjectionMatrix(); }
+
+/* ---------------- main loop: fixed 120 Hz steps, slow motion, pause, hit-stop ---------------- */
+function fit(){ const w=innerWidth, h=innerHeight; R.setSize(w,h,false); cam.aspect=w/h; cam.updateProjectionMatrix(); } addEventListener('resize',fit); fit();
+let last=0, acc=0; const STEP=1/120; let fpsN=0, fpsT=0, fps=0;
+function frame(ts){ if(window.__CAP) return; requestAnimationFrame(frame); advance(last?Math.min(0.1,(ts-last)/1000):0); last=ts; }
+function advance(dt){
+  fpsN++; fpsT+=dt; if(fpsT>=0.5){ fps=Math.round(fpsN/fpsT); fpsN=0; fpsT=0; }
+  let sim=P.paused?(P.step?STEP*2:0):dt*P.slow; P.step=false;
+  if(W.hitstop>0){ const h=Math.min(W.hitstop,sim); W.hitstop-=h; sim-=h; }
+  acc+=sim; let n=0; while(acc>=STEP&&n<24){ step(STEP); acc-=STEP; n++; }
+  pose(dt*(P.paused?0:P.slow)||STEP); camera(dt);
+  R.render(scene,cam);
+  document.getElementById('state').textContent=P.act+(P.slow<1?' · slow motion':'')+(P.paused?' · paused':'')+' · '+fps+' fps';
+}
+window.__H={ P, ball, start, keys, step, pose, hero, onKey, advance };
+drawFace('calm',false); requestAnimationFrame(frame);
+</script>
+</body>
+</html>

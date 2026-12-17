@@ -173,7 +173,7 @@
       while (snaps.length > 1 && snaps[0].step < stepNo - keep) snaps.shift();
       var drop = snaps[0].step - inputBase; if (drop > 0) { inputs.splice(0, drop); inputBase = snaps[0].step; }
     }
-    inputs.push((bits & 15).toString(16));
+    inputs.push((bits & 255).toString(16));
     stepNo++;
     return bits;
   };
