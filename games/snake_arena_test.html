@@ -1,9 +1,9 @@
 <!doctype html>
 <html lang="en">
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
-<title>Spitz Arcade - Snake Arena (test mp3: play with friends)</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Spitz Arcade - Snake Arena (test mp4: play with friends)</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='88'%3E🐍%3C/text%3E%3C/svg%3E">
 <style>
 /* v5: the original Snake Arena fonts (Lilita One + Inter, latin only, inlined for the test copy; on the site link ../fonts/lilitaone-inter-9f3bbc.css) */
@@ -5680,6 +5680,7 @@ function steer() {
   let x = +(held.ArrowRight || held.KeyD || 0) - (held.ArrowLeft || held.KeyA || 0),
     y = +(held.ArrowDown || held.KeyS || 0) - (held.ArrowUp || held.KeyW || 0);
   if (x || y) {
+    window.snTurns = (window.snTurns || 0) + 1; // mp4: counts key turns so a friend's quick repeat tap is never lost
     player.want = atan2(y, x);
     mouse = false;
     lastMove = S.ticks;
@@ -6097,6 +6098,7 @@ window.addEventListener('keydown', (e) => {
     if (k === 'Escape') MPX.back();
     return;
   }
+  if (confirmUntil && !k.startsWith('Shift') && (e.ctrlKey || e.altKey || e.metaKey)) { confirmUntil = 0; $('toast').hidden = true; } // mp4: Ctrl/Alt cancel a restart arm too
   if (e.ctrlKey || e.altKey || e.metaKey) return;
   if ((k === 'Enter' || k === 'Space') && e.target.matches('a,button')) return;
   if (k === 'Space' || k.startsWith('Arrow') || k === 'Enter') e.preventDefault();
@@ -6529,6 +6531,8 @@ const MPX = (() => {
     } else if (m.t === 'wait') { waitW = d.w || []; waitDraw(); }
     else if (m.t === 'go') {
       if (!S || S.mp !== 'guest') return;
+      gin.goAt = performance.now();
+      gin.base = null;
       force();
       if (['card', 'mutate', 'mpwait'].includes(phase)) show('play');
       resetInput();
@@ -6571,6 +6575,9 @@ const MPX = (() => {
   }
   function snapIn(d) {
     buf.push({ at: performance.now(), d });
+    // mp4: steady clock = earliest arrival seen; it drops at once to an earlier arrival and creeps up slowly, so it never jumps
+    const off = performance.now() - (d.k * 1000) / T.hz;
+    gin.base = gin.base == null || off < gin.base ? off : gin.base + (off - gin.base) * 0.02;
     if (buf.length > 14) buf.shift();
     if (d.fz) { foods = new Map(); for (const f of d.fz) foods.set(f[0], { x: f[1], y: f[2], v: f[3], owner: -1, k: 0 }); }
     for (const f of d.fa || []) foods.set(f[0], { x: f[1], y: f[2], v: f[3], owner: -1, k: 0 });
@@ -6655,8 +6662,11 @@ const MPX = (() => {
     const L = buf[buf.length - 1], q = L.d.sn[player.id];
     if (st.alive && q && q[4] & 1) {
       let x = q[0], y = q[1], a = q[2] / 100;
-      const el = min(0.3, (performance.now() - L.at) / 1000),
-        steer = player.want != null && performance.now() - (gin.keyAt || 0) < 700,
+      const now = performance.now(),
+        // mp4: time since that snapshot, on a steady clock (the earliest arrival of recent ticks), so bunched or late updates don't pull you backward
+        base = gin.base != null ? gin.base : L.at - (L.d.k * 1000) / T.hz,
+        el = phase !== 'play' ? 0 : max(0, min(0.3, (now - max(base + (L.d.k * 1000) / T.hz, gin.goAt || 0)) / 1000)),
+        steer = player.want != null && now - (gin.keyAt || 0) < 700,
         turn = (T.turn * (1 - T.longDrag * min(1, player.len / 190))) / T.hz,
         sp = (T.speed * (player.boost ? T.boost + T.turbo * (S.powers[1] || 0) : 1)) / T.hz;
       for (let i = round(el * T.hz); i > 0; i--) {
@@ -6664,12 +6674,26 @@ const MPX = (() => {
         x += cos(a) * sp;
         y += sin(a) * sp;
       }
+      // mp4: the host turns a moment after you press; while a key is held, the drawn heading never swings back away from it
+      const fr = min(0.1, (now - (gin.pt || now)) / 1000);
+      if (steer && gin.pa != null && phase === 'play' && abs(delta(player.want - a)) > abs(delta(player.want - gin.pa))) {
+        const k = turn * fr * T.hz, d = delta(player.want - gin.pa);
+        a = gin.pa + max(-k, min(k, d));
+      }
+      gin.pa = a;
+      gin.pt = now;
       const r = hypot(x, y), lim = S.radius - rad(player) - 1;
       if (r > lim) { x *= lim / r; y *= lim / r; }
-      if (gin.px != null && st.was && hypot(x - gin.px, y - gin.py) < 70) { x = gin.px + (x - gin.px) * 0.6; y = gin.py + (y - gin.py) * 0.6; }
+      // mp4: a correction from the host is eased out over ~0.1 s instead of in one jump (big gaps still snap)
+      if (gin.px != null && st.was && hypot(x - gin.px, y - gin.py) < 70) {
+        const k = Math.exp(-fr / 0.1), ex = (gin.px + (gin.vx || 0) * fr - x) * k, ey = (gin.py + (gin.vy || 0) * fr - y) * k;
+        x += ex; y += ey;
+      }
+      const mv = phase === 'play' ? sp * T.hz : 0;
+      gin.vx = cos(a) * mv; gin.vy = sin(a) * mv;
       player.x = x; player.y = y; player.a = a;
       gin.px = x; gin.py = y;
-    } else gin.px = null;
+    } else gin.px = gin.pa = null;
     if (player.alive) trail(player, !st.was);
   }
   function trail(s, reset) {
@@ -6696,8 +6720,8 @@ const MPX = (() => {
     steer();
     // mp2: send a heading only while a steering key is held (like solo), so a wall bounce isn't undone by an old key;
     // boost is sent on its own, even before the first turn
-    const tap = player.want != null && player.want !== gin.local; // mp3: a quick tap that came and went between two ticks still counts
-    gin.local = player.want;
+    const tap = window.snTurns !== gin.turns; // mp4: any steering key press since the last tick counts, even the same direction again
+    gin.turns = window.snTurns;
     const dir = held.ArrowRight || held.KeyD || held.ArrowLeft || held.KeyA || held.ArrowDown || held.KeyS || held.ArrowUp || held.KeyW;
     if (dir || tap) gin.keyAt = performance.now();
     const w = (dir || tap) && player.want != null ? round(player.want * 1000) / 1000 : null,
