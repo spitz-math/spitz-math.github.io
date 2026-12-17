@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
-<title>Spitz Arcade - Snake Arena (test mp2: play with friends)</title>
+<title>Spitz Arcade - Snake Arena (test mp3: play with friends)</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='88'%3E🐍%3C/text%3E%3C/svg%3E">
 <style>
 /* v5: the original Snake Arena fonts (Lilita One + Inter, latin only, inlined for the test copy; on the site link ../fonts/lilitaone-inter-9f3bbc.css) */
@@ -5826,7 +5826,7 @@ function endScreen() {
   $('place').textContent = '#' + S.place + (S.place === 1 ? '  ARENA CHAMP!' : '  FINISH');
   $('total').textContent = S.score.toLocaleString() + ' pts';
   $('bonus').textContent = S.bonus // mp2: show how the length bonus was worked out
-    ? 'Bonus +' + S.bonus.toLocaleString() + ' = (' + floor(player.len) + ' length × 1.5' + (S.place === 1 ? ' + 295 for #1' : '') + ') × Math ' + mult().toFixed(2).replace(/0$/, '').replace(/\.0$/, '') + (S.act === 2 ? ' × 2' : '')
+    ? 'Bonus +' + S.bonus.toLocaleString() + ' = (' + floor(player.len) + ' length × 1.5' + (S.place === 1 ? ' + 295 for #1' : '') + ') × Math ' + mult().toFixed(2).replace(/0$/, '').replace(/\.0$/, '') + (S.act === 2 ? ' × 2' : '') + ', rounded'
     : '';
   $('stats').innerHTML = [
     ['Length', floor(player.len)],
@@ -6620,6 +6620,7 @@ const MPX = (() => {
     if (!buf.length) return;
     const t = performance.now() - 120;
     while (buf.length > 2 && buf[1].at <= t) buf.shift();
+    let me = null;
     const A = buf[0], B = buf[1] || A,
       u = B === A ? 1 : t <= A.at ? 0 : min(1, (t - A.at) / max(1, B.at - A.at));
     S.ticks = round(A.d.k + (B.d.k - A.d.k) * u);
@@ -6639,12 +6640,37 @@ const MPX = (() => {
       s.tgt = N[5];
       s.death = N[6];
       s.alive = alive;
+      if (s === player) { me = { was, alive }; continue; }
       if (alive) trail(s, !was);
       if (s.hunting && s.tgt === player.id && !S.toldHunt) {
         S.toldHunt = 1;
         message('Red ! = that Rival is coming for you. Cross in front so it hits YOUR body!');
       }
     }
+    if (me) predict(me);
+  }
+  // mp3: your own snake is drawn from the NEWEST snapshot, run forward to now on this screen, turning toward the key you
+  // pressed straight away (the host catches up a moment later). Other snakes stay smooth, ~120 ms behind.
+  function predict(st) {
+    const L = buf[buf.length - 1], q = L.d.sn[player.id];
+    if (st.alive && q && q[4] & 1) {
+      let x = q[0], y = q[1], a = q[2] / 100;
+      const el = min(0.3, (performance.now() - L.at) / 1000),
+        steer = player.want != null && performance.now() - (gin.keyAt || 0) < 700,
+        turn = (T.turn * (1 - T.longDrag * min(1, player.len / 190))) / T.hz,
+        sp = (T.speed * (player.boost ? T.boost + T.turbo * (S.powers[1] || 0) : 1)) / T.hz;
+      for (let i = round(el * T.hz); i > 0; i--) {
+        if (steer) a += max(-turn, min(turn, delta(player.want - a)));
+        x += cos(a) * sp;
+        y += sin(a) * sp;
+      }
+      const r = hypot(x, y), lim = S.radius - rad(player) - 1;
+      if (r > lim) { x *= lim / r; y *= lim / r; }
+      if (gin.px != null && st.was && hypot(x - gin.px, y - gin.py) < 70) { x = gin.px + (x - gin.px) * 0.6; y = gin.py + (y - gin.py) * 0.6; }
+      player.x = x; player.y = y; player.a = a;
+      gin.px = x; gin.py = y;
+    } else gin.px = null;
+    if (player.alive) trail(player, !st.was);
   }
   function trail(s, reset) {
     const b = s.body, n = min(T.cap, max(4, floor(s.len / 2)));
@@ -6670,12 +6696,15 @@ const MPX = (() => {
     steer();
     // mp2: send a heading only while a steering key is held (like solo), so a wall bounce isn't undone by an old key;
     // boost is sent on its own, even before the first turn
-    const dir = held.ArrowRight || held.KeyD || held.ArrowLeft || held.KeyA || held.ArrowDown || held.KeyS || held.ArrowUp || held.KeyW,
-      w = dir && player.want != null ? round(player.want * 1000) / 1000 : null,
+    const tap = player.want != null && player.want !== gin.local; // mp3: a quick tap that came and went between two ticks still counts
+    gin.local = player.want;
+    const dir = held.ArrowRight || held.KeyD || held.ArrowLeft || held.KeyA || held.ArrowDown || held.KeyS || held.ArrowUp || held.KeyW;
+    if (dir || tap) gin.keyAt = performance.now();
+    const w = (dir || tap) && player.want != null ? round(player.want * 1000) / 1000 : null,
       b = !!(held.Space || held.ShiftLeft || held.ShiftRight);
     player.boost = b;
     gin.t++;
-    if (w !== gin.want || b !== gin.boost || gin.t >= 12) {
+    if (w !== gin.want || b !== gin.boost || gin.t >= 12 || tap) {
       gin.want = w;
       gin.boost = b;
       gin.t = 0;
