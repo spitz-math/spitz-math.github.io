@@ -1495,6 +1495,8 @@ var RK=SpitzRemake.make({ pre:'bb', snd:BB_SND, S:function(){ return S; }, save:
 var CONTROLS='← → / A D=Move | Space=Launch/Smash | 1234=Answer';
 var title=RK.title({ name:NAME, logo:LOGO, tagline:TAGLINE, controls:CONTROLS, onStart:function(name){ S=fresh(name); S.started=true; initSim(); begin(); save(); play(true); RK.snd('go'); } });
 $('sz-mus').addEventListener('click',function(){ KIT.musicToggle(); }); KIT.musBtn();
+
+
 /* music (Kody picked "Vintage Menu", synthwave, 2026-12-13): one recorded loop. Plays during a run, backs off while a card, pick or pause is up,
    speeds up a touch in Overdrive (last 60 s), fades out at the end. N = music off, M = mute all. */
 var BBM={ buf:null, src:null, dk:null, BASE:0.16, tried:false };   /* 12-13 Kody: whole game softer (0.12 -> 0.2 -> 0.16) */
@@ -1776,6 +1778,7 @@ var BBD=window.BBD=(function(){
   var go=el('bb-go'), row=document.createElement('div'); row.className='bb-gorow'; go.parentNode.insertBefore(row,go); row.appendChild(go); row.appendChild(btn);   /* beside Start, so the title keeps its height (Kody 12-17: the button under Start overlapped the controls) */
   var inp=el('bb-nameinput'); function upd(){ btn.disabled=!inp.value.trim(); } inp.addEventListener('input',upd); setInterval(upd,500);
   btn.addEventListener('click',function(){ if(btn.disabled) return; title.hide(); menu(); });
+  if(location.hash==='#race'){ try{ var nm=sessionStorage.getItem('bb_race_name'); if(nm){ inp.value=nm; inp.dispatchEvent(new Event('input')); } }catch(e){} try{ history.replaceState(null,'',location.pathname+location.search); }catch(e){} setTimeout(function(){ if(inp.value.trim()){ btn.disabled=false; title.hide(); menu(); } },300); }   /* came from the solo page's 1v1 Race button */
   var setName=(window.SpitzQ&&QS&&QS.label)?QS.label:'';
   function setLabel(){ var s=document.querySelector('#bb-start .sz-setname'); return (s&&s.textContent.trim())||'Multiplication'; }
   function menu(msg){ D.lost=false; panel('<h2>1v1 RACE</h2><p>Race a friend for 3 minutes, each on your own wall. Same questions for both of you.</p>'+
