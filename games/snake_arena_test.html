@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="robots" content="noindex">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Spitz Arcade - Snake Arena (test mp6: play with friends)</title>
+<title>Spitz Arcade - Snake Arena (test mp7: play with friends)</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='88'%3E🐍%3C/text%3E%3C/svg%3E">
 <style>
 /* v5: the original Snake Arena fonts (Lilita One + Inter, latin only, inlined for the test copy; on the site link ../fonts/lilitaone-inter-9f3bbc.css) */
@@ -5791,8 +5791,9 @@ function step() {
   if (S.ticks >= S.duration * T.hz) {
     S.final = 1;
     for (let o of S.snakes) if (!o.alive) o.len = o.keep || T.start; // v3: a snake mid-respawn at the buzzer counts its kept length, not 0
-    S.place = 1 + S.snakes.filter((s) => rank(s, player) < 0).length;
-    if (S.mp) for (let o of S.snakes) if (o.hum != null && o !== player) S.pl[o.hum].place = 1 + S.snakes.filter((s) => rank(s, o) < 0).length;
+    const wholePlace = (o) => 1 + S.snakes.filter((s) => floor(s.len) > floor(o.len)).length; // mp7: ties share a place
+    S.place = wholePlace(player);
+    if (S.mp) for (let o of S.snakes) if (o.hum != null && o !== player) S.pl[o.hum].place = wholePlace(o);
     save();
   } else if ((player.alive || S.mp) && S.ticks >= round((T.first + T.interval * S.molts) * S.scale * T.hz)) {
     S.molts++;
@@ -6844,7 +6845,8 @@ const MPX = (() => {
   function endBoard() {
     const st = S.mp === 'host' ? standings() : S.standings || [];
     // mp5: two equal winners among the friends: Longest Snake and Top Score
-    const hum = st.map((r, i) => ({ id: r[0], name: r[1], len: r[2], sc: r[4] | 0, rank: i + 1, h: r[3] })).filter((r) => r.h);
+    // mp7: rows show the shared whole-length place (ties share a #)
+    const hum = st.map((r) => ({ id: r[0], name: r[1], len: r[2], sc: r[4] | 0, rank: 1 + st.filter((o) => o[2] > r[2]).length, h: r[3] })).filter((r) => r.h);
     const tag = (r) => '<span style="color:' + colors[r.id] + '">' + esc(r.name) + '</span>';
     if (hum.length) {
       // mp6: exact ties share the award (names joined with &)
@@ -6856,8 +6858,9 @@ const MPX = (() => {
     }
     // mp6: the big rank is a length rank; say so, so a Top Score winner isn't confused by "#4"
     if (S.place !== 1) $('place').textContent = '#' + S.place + ' BY LENGTH';
-    fitEnd(true);
     $('again').textContent = 'Back to room';
+    fitEnd(true);
+    requestAnimationFrame(() => fitEnd(true)); // mp7: refit once the tip and button text are in
   }
   // mp6: friends results get a compact layout and always fit the 960x540 stage
   function fitEnd(on) {
@@ -7397,7 +7400,7 @@ function world() {
     c.save();
     c.translate(player.x, player.y);
     c.rotate(a);
-    path('M48 -9L63 0L48 9L51 0Z', '#FF4FB8', ink, 2);
+    path('M50 -13L72 0L50 13L55 0Z', '#FF4FB8', '#ffffff', 3); // mp7: bigger, white outline
     c.restore();
   }
   c.restore();
