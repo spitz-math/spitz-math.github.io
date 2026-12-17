@@ -1,13 +1,5 @@
-/* Go Fish adapter (tier 1, built with _shared.js). Real input: Space casts.
-   Number keys answer, two taps on Play again restart. Added 2026-11-23 in the Arcade-wide bug check. */
-const { sleep } = require('../lib/harness');
-const { make } = require('./_shared');
-
-module.exports = make({
-  id: 'fishing', pre: 'fh', endBy: 'endAt',
-  extra: ['fish', 'orders', 'bait'],
-  watch: ['casts'],
-  act: async pg => { await pg.keyboard.press('Space'); await sleep(450); },
-  acted: (a, b) => b.casts > a.casts,
-  actName: 'Space casts the line',
-});
+/* Go Fish: Midnight Trench, the live page (games/fishing.html, built by games/src/go_fish_remake/build_site.py).
+   It runs the same checks as the source page (adapters/go_fish_remake.js): Tackle card and picks, tangled line, bite turns the line,
+   hooking on the way up, haul lands, Reel card and the Old Midnight fight, reload, math rule. The old Go Fish was replaced by the remake
+   (it keeps id 10 and the leaderboard). */
+module.exports = require('./go_fish_remake').make('games/fishing.html');

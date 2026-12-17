@@ -1,0 +1,548 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Spitz Arcade - Go Fish</title>
+<!-- Go Fish: Midnight Trench. Rebuild of Kody's ChatGPT prototype (Go-Fish-v1.zip, 2026-12-13) on the remake kit (games/new/remake_kit).
+     Kept from the prototype: the art (code-drawn sea, boat, fish, Old Midnight), dodge down / catch up, x2 x3 hauls, 5-minute rounds,
+     the Old Midnight fight at 600 m, Ghost Line and Magnet. Changed: questions come at the dock on a Tackle card (2 + a spare) instead of an
+     always-on answer bar, so they can't be ignored or mashed; a missed answer tangles the line; Old Midnight is landed once per run.
+     Test copy: python3 games/new/remake_kit/build_mult.py games/src/go_fish_remake/game.html <out>/go_fish_trench_v1_mult.html -->
+<link href="../../../fonts/bungee-pressstart2p-nunito-5675ec.css" rel="stylesheet">
+<link href="../../../fonts/bangers-inter-0413fc.css" rel="stylesheet">
+<link href="../../new/remake_kit/spitz_digits.css" rel="stylesheet">
+<style>
+:root{ --sz-mark:#FFCC51; --sz-ink:#BFE9F5; }
+*{ box-sizing:border-box; }
+html,body{ margin:0; height:100%; background:#030C20; overflow:hidden; }
+body{ color:#fff; font-family:Inter,system-ui,sans-serif; -webkit-user-select:none; user-select:none; }
+button{ font:inherit; color:inherit; }
+button:focus-visible,a:focus-visible{ outline:4px solid var(--rk-accent); outline-offset:3px; }
+[hidden]{ display:none !important; }
+#stage{ position:absolute; left:0; top:0; width:1920px; height:1080px; transform-origin:0 0; overflow:hidden; background:#030C20; }
+#fh-canvas{ position:absolute; left:0; top:0; width:1920px; height:1080px; touch-action:none; }
+#fh-confetti{ position:absolute; left:0; top:0; width:1920px; height:1080px; z-index:18; pointer-events:none; }
+.fh-toast{ position:absolute; left:50%; top:150px; transform:translateX(-50%); z-index:30; padding:16px 30px; border-radius:14px; background:#FFFAE5; color:#06162E; font:800 30px/1 Inter,sans-serif; }
+.fh-logo{ display:block; width:640px; max-width:100%; height:auto; margin:0 auto -10px; }
+.rk-endlogo .fh-logo,.fh-endlogo{ width:440px; }
+/* tagline sits on a soft ink wash so it reads over the painted boat and sky */
+#stage .rk-go{ text-transform:uppercase; letter-spacing:.06em; font-weight:900; }
+#fh-endgoal{ display:table; margin-left:auto; margin-right:auto; padding:4px 22px; border-radius:20px; background:rgba(6,22,46,.62); box-shadow:0 0 18px 10px rgba(6,22,46,.4); }   /* launch pass 12-16: the tip crossed the waterline */
+#fh-start .rk-sub{ display:table; margin-left:auto; margin-right:auto; padding:8px 34px; border-radius:30px; background:rgba(6,22,46,.66); box-shadow:0 0 24px 14px rgba(6,22,46,.5); }
+/* ---- this game's look: midnight sea, cream paper card, gold coins ---- */
+html:root{ --rk-word:"Nunito","Inter",sans-serif; --rk-word-scale:1.05; --rk-num:"Spitz Digits","Nunito",sans-serif;
+  --rk-ink:#06162E; --rk-text:#FFFAE5; --rk-muted:#BFE9F5; --rk-accent:#5CFFE2; --rk-gold:#FFCC51; --rk-good:#2FD08A; --rk-bad:#FF7188;
+  --rk-win:#0A2142; --rk-frame:#5CFFE2; --rk-tile:#12315A; --rk-tile-text:#FFFAE5; --rk-coin:#FFCC51; --rk-coin-text:#06162E;
+  --rk-go:#C8402E; --rk-go-text:#FFF4DC;   /* launch pass 12-14: the logo banner's vermilion instead of plain gold */ --rk-radius:16px; --rk-dim:rgba(3,12,32,.35);
+  --rk-over:linear-gradient(rgba(3,12,32,.55),rgba(3,12,32,.2) 45%,rgba(3,12,32,.55));
+  --rk-key-face:linear-gradient(#12315A,#0A2142); --rk-key-text:#FFFAE5; --rk-key-rim:#5CFFE2; --rk-key-low:#0B5C66; --rk-heart:#FF7188;
+  --c-m:#B26B00; --c-pt:#8A6D00; --c-b:#C2247F; --c-x:#0B8474; --c-ans:#7A3FC4; }
+/* the question card is cream paper with dark ink (Burger Blaster style); the rest of the game stays midnight */
+html body .rk-q{ --rk-win:#FFF4DC; --rk-frame:#06162E; --rk-tile:#FFFFFF; --rk-tile-text:#06162E; --rk-text:#06162E; --rk-muted:#3E5068; --rk-accent:#0B6E78; --rk-gold:#A86A00;
+  --rk-good:#178A55; --rk-bad:#C42645; --rk-ol:none; color:#06162E; --rk-q-y:40px; --rk-q-scale:.92; }
+html body .rk-q .rk-fb{ color:#3E5068; }
+/* painted look (Dec 14): washi paper card, sumi ink rim, vermilion seal coins */
+html body .rk-q{ --rk-win:#F7EBD3; --rk-frame:#2A1D17; --rk-coin:#C8402E; --rk-coin-text:#FFF4DC; --rk-accent:#B5361F; --rk-tile:#FFFBF1; --rk-tile-text:#2A1D17;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.012 .09' numOctaves='3' seed='4'/%3E%3CfeColorMatrix values='0 0 0 0 .55 0 0 0 0 .42 0 0 0 0 .27 0 0 0 .16 0'/%3E%3C/filter%3E%3Crect width='260' height='260' filter='url(%23f)'/%3E%3C/svg%3E"),
+    radial-gradient(ellipse at 50% 40%,#FBF2DE 0%,#F3E2C2 100%) !important; }
+html body .rk-q .rk-qt{ color:#C8402E; }
+/* art audit 12-14: the pick and pause windows use the same washi paper as the question card (they were the kit's navy), and the final score stays gold */
+html body #fh-pick .rk-win, html body #fh-pause .rk-win{ --rk-win:#F7EBD3; --rk-frame:#2A1D17; --rk-text:#2A1D17; --rk-muted:#5A4636; --rk-accent:#B5361F; --rk-tile:#FFFBF1; --rk-tile-text:#2A1D17; --rk-ol:none;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.012 .09' numOctaves='3' seed='4'/%3E%3CfeColorMatrix values='0 0 0 0 .55 0 0 0 0 .42 0 0 0 0 .27 0 0 0 .16 0'/%3E%3C/filter%3E%3Crect width='260' height='260' filter='url(%23f)'/%3E%3C/svg%3E"),
+    radial-gradient(ellipse at 50% 40%,#FBF2DE 0%,#F3E2C2 100%) !important; color:#2A1D17; }
+html body #fh-pick .rk-qt, html body #fh-pause h2{ color:#C8402E; text-shadow:none; }
+html body #fh-pick .rk-card{ box-shadow:0 0 0 3px #2A1D17; }
+html body #fh-pick .rk-card:hover, html body #fh-pick .rk-card:focus-visible{ border-color:#C8402E; }
+html body .rk-final{ color:#FFCC51; text-shadow:0 5px 0 #06162E; }
+.fh-ic{ height:1.6em; width:auto; vertical-align:-.3em; margin-right:.2em; filter:drop-shadow(0 2px 0 rgba(0,0,0,.35)); }
+.rk-card .ic .fh-ic{ height:120px; margin:0; vertical-align:middle; }
+</style>
+<script src="../../kit.js"></script>
+<script src="../../questions.js"></script>
+<script src="../../scorecode.js" data-save="go_fish_v2"></script>
+<script src="../../new/remake_kit/devkit.js"></script>
+<script src="../../new/remake_kit/remake_kit.js"></script>
+<script src="art.js"></script>
+<script src="gf_sound.js"></script>
+<script src="gf_music.js"></script>
+</head>
+<body>
+<div id="stage">
+  <canvas id="fh-canvas" width="960" height="540" aria-label="Go Fish: Midnight Trench. Space drops the line. Arrow keys or A and D steer. Dodge fish on the way down, catch them on the way up."></canvas>
+  <canvas id="fh-confetti" width="960" height="540" aria-hidden="true"></canvas>
+  <div class="fh-toast" id="fh-toast" hidden></div>
+</div>
+<script>
+(function(){
+'use strict';
+function $(id){ return document.getElementById(id); }
+var prm={}; location.search.replace(/^\?/,'').split('&').forEach(function(kv){ var a=kv.split('='); if(a[0]) prm[a[0]]=decodeURIComponent(a[1]||''); });
+var NAME='Go <b>Fish</b>', TAGLINE='Dodge fish going down, catch them coming up, and hook Old Midnight at 600 m.';
+
+/* ================= tuning: every number Kody might move (T opens the panel on test copies) ================= */
+var T=SpitzDev.tune('trench',{
+  secs:{v:300,min:60,max:420,step:10,label:'Round length (s)',group:'Run'},
+  startLine:{v:130,min:80,max:300,step:10,label:'Starting line (m)',group:'Line'},
+  growBase:{v:35,min:0,max:80,step:5,label:'Line growth per trip (m)',group:'Line'},
+  growFish:{v:10,min:0,max:20,step:1,label:'Extra line per fish (m)',group:'Line'},
+  growCap:{v:90,min:30,max:150,step:5,label:'Most line per trip (m)',group:'Line'},
+  safePct:{v:30,min:0,max:60,step:5,label:'Safe start of each dive (%)',group:'Dive'},
+  sink:{v:36,min:20,max:70,step:1,label:'Sink speed',group:'Dive'},
+  steer:{v:0.72,min:0.4,max:1.4,step:0.02,label:'Steer speed',group:'Dive'},
+  hitR:{v:24,min:14,max:40,step:1,label:'Fish bite size going down',group:'Dive'},
+  catchR:{v:42,min:24,max:70,step:1,label:'Catch reach coming up',group:'Dive'},
+  ghostFish:{v:4,min:1,max:10,step:1,label:'Ghost Line: fish to slip through',group:'Tackle'},
+  magnetCatch:{v:48,min:42,max:80,step:1,label:'Magnet catch reach',group:'Tackle'},
+  magnetR:{v:105,min:80,max:260,step:5,label:'Magnet pull range',group:'Tackle'},
+  maxFights:{v:2,min:1,max:5,step:1,label:'Old Midnight fights per run',group:'Old Midnight'},
+  cardEvery:{v:2,min:1,max:3,step:1,label:'Tackle card every N dives',group:'Tackle'},
+  deepSink:{v:1.4,min:1,max:2,step:0.05,label:'Deep Line sink speed',group:'Tackle'},
+  deepM:{v:120,min:30,max:200,step:10,label:'Deep Line extra depth (m)',group:'Tackle'},
+  tackleDives:{v:2,min:1,max:4,step:1,label:'Dives each Tackle card lasts',group:'Tackle'},
+  tangle:{v:20,min:0,max:60,step:5,label:'Line lost per miss (m)',group:'Tackle'},
+  ringW:{v:0.13,min:0.06,max:0.2,step:0.005,label:'Fight ring half-width',group:'Old Midnight'},
+  gripIn:{v:0.3,min:0.2,max:1,step:0.02,label:'Grip gained per s inside',group:'Old Midnight'},
+  gripOut:{v:0.15,min:0.1,max:0.8,step:0.02,label:'Grip lost per s outside',group:'Old Midnight'},
+  fightSteer:{v:1.6,min:1,max:2.5,step:0.1,label:'Steer speed boost in the fight',group:'Old Midnight'},
+  bossSpeed:{v:1.3,min:0.6,max:2,step:0.05,label:'Old Midnight swim speed',group:'Old Midnight'},
+  fightSecs:{v:11,min:5,max:15,step:1,label:'Fight length (s)',group:'Old Midnight'},
+  missRing:{v:0.75,min:0.4,max:1,step:0.05,label:'Ring size after 0 right (x)',group:'Old Midnight'},
+  missSecs:{v:2,min:0,max:5,step:1,label:'Fight seconds lost after 0 right',group:'Old Midnight'},
+  missSwim:{v:1.2,min:1,max:2,step:0.05,label:'Swim speed after 0 right (x)',group:'Old Midnight'},
+  glowDives:{v:3,min:1,max:10,step:1,label:'Dives that pay double after landing him',group:'Old Midnight'},
+  reelHead:{v:0.35,min:0,max:0.7,step:0.05,label:'Head start for a right answer',group:'Old Midnight'}
+});
+SpitzDev.use('trench');
+var TESTBOX=/^(localhost|127\.0\.0\.1)$/.test(location.hostname)||(location.protocol==='file:'&&/_(mult|test|candidate)/.test(location.pathname));
+function SECS(){ return (TESTBOX&&+prm.secs>=10)?+prm.secs:T.secs; }
+
+/* ================= questions and save ================= */
+var QS=window.SpitzQ?SpitzQ.forGame('fh'):null, KEY='go_fish_v2'+(QS?QS.suffix:'');
+function nextQuestion(){ if(QS) return QS.next();
+  var a=2+Math.floor(Math.random()*8), b=2+Math.floor(Math.random()*8), v=[a*b,a*b+a,a*b-b,(a+1)*(b+1)].sort(function(){ return Math.random()-0.5; });
+  return { topic:'Multiplication', type:'mult', prompt:a+' × '+b+' = ?', explain:a+' × '+b+' = '+(a*b), choices:v.map(function(n){ return { html:String(n), ok:n===a*b, why:'' }; }) }; }
+
+var species=['Clementine','Puffball','Ribbon ray','Moon jelly','Sawtooth','Star squid','Crownfin','Old Midnight'],
+    colors=['#ff7b40','#ffca38','#6efce5','#fa95e7','#5a97ff','#ae88ff','#ffd840','#2eecc6'],
+    points=[20,35,55,80,110,160,250,1500];
+
+function fresh(name){ return { ver:1, name:name||'', started:false, over:false, score:0, left:SECS(), limit:T.startLine, dives:0, cardFor:-1,
+  tk:{ghost:0,magnet:0,deep:0,lucky:0,haul:0}, offer:null, tangle:0, glow:0, landed:0, fights:0, fish:0, peak:0, bestHaul:0, log:{}, mathPts:0,
+  answered:0, correct:0, streak:0, best:0, topics:QS?QS.topicTable():{}, q:null, qDone:false, picked:-1, card:null, pick:null }; }
+function save(){ try{ localStorage.setItem(KEY,JSON.stringify(S)); }catch(e){} }
+function load(){ try{ var v=JSON.parse(localStorage.getItem(KEY)||'null'); if(v&&v.ver===1&&v.started&&!v.over) return v; }catch(e){} return null; }
+
+/* the dive itself: one JSON object, seeded random, fixed step (exact replays for G) */
+var S=null, G=null;
+function freshG(){ return { phase:'dock', t:0, d:0, x:0.5, swarm:[], cat:[], wait:0, grip:0, fight:0, ghost:0, mag:false, ring:T.ringW, dive:0, seed:(Math.random()*2147483646|0)+1, fx:[], notice:'', glow:0, haulPts:0 }; }
+function rnd(){ G.seed=G.seed*16807%2147483647; return (G.seed-1)/2147483646; }
+
+var KIT=SpitzKit.game({ ac:function(){ return RK?RK.ac():null; }, muted:function(){ return RK?RK.muted():true; }, voice:function(){}, confetti:'fh-confetti', toast:'fh-toast', card:function(){ return RK&&RK.busy(); } });
+/* sound pass 12-14: game sounds come from gf_sound.js through RK.snd (120 ms no-stack gap, M mute, effects volume) */
+var GF_SND={}; Object.keys(GS_KIT).forEach(function(n){ GF_SND[n]=function(){ gsPlay(RK.ac(),n,RK.vol('fx')); }; });
+var RK=SpitzRemake.make({ pre:'fh', snd:GF_SND, S:function(){ return S; }, save:save, next:nextQuestion, hub:'../../../arcade/', suffix:QS?QS.suffix:'', music:KIT, toast:KIT.toast });
+var CONTROLS='LR/AD=Steer | Space=Drop line | 1234=Answer';
+
+/* ================= the logo: painted wordmark (Sprite Drop 516dcda2, approved 12-14) ================= */
+var LOGO='<img class="fh-logo" alt="Go Fish: Midnight Trench" src="'+ART.logo.src+'">';
+
+var title=RK.title({ name:NAME, logo:LOGO, tagline:TAGLINE, controls:CONTROLS, onStart:function(name){ S=fresh(name); S.started=true; begin(); G.notice='Free first dive!   •   Dodge fish going down, catch them coming up'; G.wait=4; save(); play(true); RK.snd('go'); } });
+$('sz-mus').addEventListener('click',function(){ KIT.musicToggle(); }); KIT.musBtn();
+/* music (Kody 12-14: calm koto + flute lake piece, darker on deep dives, a sting when Old Midnight bites). Two 48 s loops in the same tempo and key
+   start together; their volumes cross over with depth. Backs off while a card, pick or pause is up; fades out at the end. N = music off, M = mute all. */
+var GFM={ buf:{}, src:null, gl:null, gd:null, BASE:0.2, tried:false, stung:0 };
+function gfmLoad(a){ if(GFM.tried||!window.fetch||typeof GF_MUSIC==='undefined') return; GFM.tried=true;
+  Object.keys(GF_MUSIC).forEach(function(k){ fetch(GF_MUSIC[k]).then(function(r){ return r.arrayBuffer(); }).then(function(b){ return new Promise(function(res,rej){ a.decodeAudioData(b,res,rej); }); }).then(function(d){ GFM.buf[k]=d; }).catch(function(){}); }); }
+function gfmStop(a,fade){ if(!GFM.src) return; var ss=GFM.src, gs=[GFM.gl,GFM.gd]; GFM.src=null;
+  gs.forEach(function(g){ try{ g.gain.cancelScheduledValues(a.currentTime); g.gain.setTargetAtTime(0.0001,a.currentTime,fade/3); }catch(e){} }); ss.forEach(function(s){ try{ s.stop(a.currentTime+fade+0.05); }catch(e){} }); }
+setInterval(function(){ var a=RK.ac&&RK.muted&&!RK.muted()?RK.ac():null; if(!a){ if(GFM.src&&AC0()) gfmStop(AC0(),.3); return; } gfmLoad(a);
+  var want=!!(GFM.buf.lake&&GFM.buf.deep)&&S&&S.started&&!S.over&&!KIT.musicOff()&&!document.hidden&&RK.vol('music')>0&&a.state==='running';
+  if(want&&!GFM.src){ var t0=a.currentTime+.05; GFM.src=[]; ['lake','deep'].forEach(function(k){ var s=a.createBufferSource(), g=a.createGain(); s.buffer=GFM.buf[k]; s.loop=true;
+      g.gain.setValueAtTime(0.0001,a.currentTime); s.connect(g); g.connect(a.destination); s.start(t0); GFM.src.push(s); if(k==='lake') GFM.gl=g; else GFM.gd=g; }); }
+  else if(!want&&GFM.src){ gfmStop(a,S&&S.over?1.2:0.3); }
+  if(GFM.src){ var deep=G&&G.phase!=='dock'?Math.max(0,Math.min(1,(G.d-120)/280)):0, stung=Date.now()-GFM.stung<3500,
+      v=GFM.BASE*RK.vol('music')*(RK.busy()?0.45:1)*(stung?0.35:1);
+    GFM.gl.gain.setTargetAtTime(Math.max(0.0001,v*Math.cos(deep*Math.PI/2)),a.currentTime,0.6); GFM.gd.gain.setTargetAtTime(Math.max(0.0001,v*Math.sin(deep*Math.PI/2)),a.currentTime,0.6); }
+  /* Old Midnight takes the line (the Reel card): one sting per fight */
+  if(G&&G.phase==='reel'&&GFM.stungFor!==G.dive&&GFM.buf.sting&&!KIT.musicOff()&&RK.vol('music')>0){ GFM.stungFor=G.dive; GFM.stung=Date.now();
+    var s=a.createBufferSource(), g=a.createGain(); s.buffer=GFM.buf.sting; g.gain.value=GFM.BASE*1.4*RK.vol('music'); s.connect(g); g.connect(a.destination); s.start(); } },250);
+function AC0(){ try{ return RK.ac(); }catch(e){ return null; } }
+
+/* LEFT = the clock. RIGHT = score, line and tackle. */
+var hud=RK.hud({ left:[ {id:'time',type:'num',label:'Time'} ],
+                 right:[ {id:'score',type:'num',label:'Score',size:'big'}, {id:'line',type:'bar',label:'Line',text:true}, {id:'tackle',type:'text',label:'Tackle'} ] });
+
+/* painted tackle icons (art.js) */
+function ticon(f){ var a=ART['t_'+f]; return a?'<img class="fh-ic" alt="" src="'+a.src+'">':''; }
+var TKID={ghost:'ghost',magnet:'magnet',deep:'anchor',lucky:'lure',haul:'bucket'}, lastTk=null;
+/* ================= question moments ================= */
+var RES=[];
+var KINDS={
+  tackle:{ title:'Load your tackle!', safe:'Docked: the clock is stopped.', icon:'🎣',
+    rewards:['No tackle this trip, and the line tangles for the next dive.','pick 1 piece of tackle','pick 2 pieces of tackle'],
+    done:function(r){ RES.push(r); S.cardFor=S.dives; S.tangle=Math.min(S.limit-100,Math.min(2,r.missed)*T.tangle);   /* playtest 12-17: show the real loss (floor 100 m) */
+      S.score+=50*r.right; S.mathPts+=50*r.right;
+      G.notice=S.tangle?'Tangled line: −'+S.tangle+' m this dive':''; G.wait=2.2;
+      if(r.right>0){ S.offer=offerTackle(); save();
+        if(window.__SIMPICK){ for(var k=0;k<r.right;k++) takeTackle(window.__SIMPICK(S.offer.filter(function(id){ return S.tk[id]<T.tackleDives; }))); afterPick(); }
+        else pick.open(r.right,(r.right>1?'2 right! Pick 2 for the next '+T.tackleDives+' dives.':'1 right. Pick 1 for the next '+T.tackleDives+' dives.')+(S.tangle?' The miss tangled your line: −'+S.tangle+' m next dive.':'')); }
+      else { RK.snd('next'); save(); } } },
+  reel:{ title:'Reel him in!', safe:'Old Midnight is on the line.', need:1, spare:0, icon:'💪',
+    rewards:['He fights harder: a small ring and a short fight.','a '+Math.round(T.reelHead*100)+'% head start and a wider ring'],
+    done:function(r){ RES.push(r); S.fights++; if(r.right){ S.score+=50; S.mathPts+=50; }
+      if(G.phase!=='reel'){ if(S.reelG){ G=S.reelG; G.fx=[]; } else { G.d=600; G.lim=600; G.swarm=[]; G.cat=[]; G.dive++; } }
+      S.reelG=null; S.inDive=0;   /* retest 12-17: once the Reel card is answered the dive is spent (tackle used, fight used); a reload no longer refunds it, so a landed Old Midnight keeps its glow */   /* playtest 12-17: a reload on the Reel card came back at the dock, so the fight ran invisibly at 0 m */
+      G.phase='fight'; G.tr=[]; G.fol=1; G.fight=T.fightSecs-(r.right?0:T.missSecs); G.grip=r.right?T.reelHead:0; G.ring=T.ringW*(r.right?1.3:T.missRing); G.bs=r.right?1:T.missSwim;   /* Kody 12-14: 0 right on the Reel card = narrower ring, shorter fight, faster swim */
+      RK.snd('fight'); save(); } }
+};
+/* tackle: the choice a right answer buys. 3 of these 5 are offered at each card; each lasts 2 dives */
+var TACKLE={
+  ghost:{ name:'Ghost Line', icon:ticon('ghost'), desc:function(){ return 'Slip through '+T.ghostFish+' fish on the way down.'; } },
+  magnet:{ name:'Magnet', icon:ticon('magnet'), desc:function(){ return 'Pull nearby fish onto your hook on the way up.'; } },
+  deep:{ name:'Deep Line', icon:ticon('anchor'), desc:function(){ return '+'+T.deepM+' m past your line, and you sink faster.'; } },
+  lucky:{ name:'Lucky Lure', icon:ticon('lure'), desc:function(){ return 'Rarer fish everywhere, and more Crownfins.'; } },
+  haul:{ name:'Big Haul', icon:ticon('bucket'), desc:function(){ return 'Every haul starts at ×2 points.'; } }
+};
+function offerTackle(){ var ids=Object.keys(TACKLE).filter(function(id){ return id!=='deep'||S.limit<600; });   /* playtest 12-17: Deep Line did nothing at 600 m */ for(var i=ids.length-1;i>0;i--){ var j=Math.floor(Math.random()*(i+1)), x=ids[i]; ids[i]=ids[j]; ids[j]=x; } return ids.slice(0,3); }
+function takeTackle(id){ if(!TACKLE[id]) return; S.tk[id]=T.tackleDives; }
+function afterPick(){ var on=Object.keys(TACKLE).filter(function(k){ return S.tk[k]>0; }).map(function(k){ return TACKLE[k].name; });
+  G.notice=(on.length?on.join(' + ')+' loaded':'')+(S.tangle?'   •   Tangled: −'+S.tangle+' m':''); S.offer=null; G.wait=2.2; save(); }
+var pick=RK.pick({ title:'Pick your tackle', options:function(){ return (S&&S.offer||[]).map(function(id){ var t=TACKLE[id];
+    return { id:id, name:t.name, icon:t.icon, desc:t.desc()+' ('+T.tackleDives+' dives)', off:S.tk[id]>=T.tackleDives }; }); },
+  onPick:function(id){ takeTackle(id); }, done:afterPick });
+var card=RK.card({ fast:!!(QS&&QS.set==='mult')||!QS, kinds:KINDS });
+function openCard(kind){ save(); if(window.__SIMCARD){ KINDS[kind].done(window.__SIMCARD(kind)); return; } card.open(kind); }
+
+var end=RK.end({ name:NAME, logo:LOGO, gameId:'fishing', onAgain:function(){ S=fresh(S.name); save(); toTitle(); } });
+RK.ask({ when:function(){ return S&&S.started&&!S.over; }, onYes:function(){ S=fresh(S.name); save(); toTitle(); } });
+RK.pause({ when:function(){ return S&&S.started&&!S.over; }, controls:CONTROLS, stats:function(){ return [['Score',S.score],['Fish',S.fish],['Deepest',S.peak+' m']]; }, onPause:function(){ keys={}; target=null; } });
+RK.idle({ after:7, text:'Press Space to drop your line', when:function(){ return S&&S.started&&!S.over&&G&&G.phase==='dock'; } });
+
+function begin(){ G=freshG(); RK.fx.reset(); SpitzDev.reset(); keys={}; target=null; }
+function toTitle(){ hud.show(false); card.close(); pick.close(); RK.fx.clear(); G=null; title.show(); }
+function play(fromStart){ title.hide(); end.hide(); hud.show(true); if(!fromStart){ begin(); G.wait=3; if(!card.resume()) pick.resume(); }   /* retest 12-17: after a reload the boat waits its normal 3 s before casting */ }
+function endRun(){ if(S.over) return; S.over=true; S.card=null; save(); hud.show(false); card.close(); pick.close(); RK.fx.clear(); RK.snd('over');
+  var was=RK.best.keep(S.score);
+  end.show({ score:S.score, headline:S.landed?'You landed Old Midnight!':S.fights?'Old Midnight got away this time.':S.limit>=600?'The trench was open. Old Midnight waited.':'Back to shore.',
+    goal:!S.landed&&S.fights?'Next run: a right answer on the Reel card gives you a head start, and you reel by moving with him.'
+      :!S.landed&&S.limit>=600?'Next run: dive all the way to 600 m to meet Old Midnight.'
+      :!S.landed?'Next run: 2 right on a Tackle card lets you pick 2 pieces of tackle. Try Deep Line or Ghost Line to get deeper faster.'
+      :(was&&S.score<=was)?'Next run: '+(was-S.score+1).toLocaleString()+' more points beats your best today.':'New best today! Can you land him sooner next time?',
+    stats:[ ['Correct',S.correct+' / '+S.answered], ['Fish caught',S.fish], ['Deepest dive',S.peak+' m'], ['Best haul',(S.bestHaul||0).toLocaleString()] ], topics:S.topics });
+  if(S.landed) KIT.confetti(960,300,90,2.6); }
+
+/* ================= input: everything becomes 3 bits (left, right, cast), so replays are exact ================= */
+var keys={}, target=null, castTap=false, liveBits=0;
+addEventListener('keydown',function(e){ if(e.target&&e.target.tagName==='INPUT') return; var k=e.key.toLowerCase(); if(e.repeat&&k===' ') return; keys[k]=true;
+  if(/^arrow| $/.test(k)) e.preventDefault(); if(k===' '&&S&&S.started&&!S.over&&!RK.busy()) castTap=true; });
+addEventListener('keyup',function(e){ keys[e.key.toLowerCase()]=false; });
+addEventListener('blur',function(){ keys={}; target=null; });
+var cvEl=$('fh-canvas');
+function cx(e){ var r=cvEl.getBoundingClientRect(); return (e.clientX-r.left)/r.width; }
+/* one click casts; dragging steers (only while the button is held, so moving to the card never drags the hook) */
+cvEl.addEventListener('pointerdown',function(e){ if(!S||!S.started||S.over||RK.busy()) return; RK.ac(); if(G&&G.phase==='dock') castTap=true; target=cx(e); try{ cvEl.setPointerCapture(e.pointerId); }catch(_){} });
+cvEl.addEventListener('pointermove',function(e){ if(target!==null&&cvEl.hasPointerCapture&&cvEl.hasPointerCapture(e.pointerId)) target=cx(e); });
+cvEl.addEventListener('pointerup',function(){ target=null; }); cvEl.addEventListener('pointercancel',function(){ target=null; });
+var lastSteer=0;   /* launch pass 12-16: when to show the steering keys (presentation only) */
+function readBits(){ var b=0, l=keys.arrowleft||keys.a, r=keys.arrowright||keys.d; if(l||r||target!==null) lastSteer=performance.now();
+  if(!l&&!r&&target!==null&&G){ if(target<G.x-.012) l=true; else if(target>G.x+.012) r=true; }
+  if(l&&!r) b|=1; if(r&&!l) b|=2; if(castTap){ b|=4; castTap=false; } return b; }
+
+/* ================= the simulation ================= */
+var W=960, H=540, C=480;
+function safeDepth(lim){ return Math.min(lim-35,Math.round(lim*T.safePct/100)); }
+function burst(msg,col,zz){ G.fx.push({msg:msg,c:col,xx:G.x,zz:zz==null?G.d:zz,life:1}); if(G.fx.length>8) G.fx.shift(); }
+function drop(){ if(G.phase!=='dock'||!S||S.over) return;
+  var tk=S.tk, lim=Math.min(600,Math.max(100,S.limit-S.tangle)+(tk.deep>0?T.deepM:0)); G.lim=lim; S.diveTk=JSON.parse(JSON.stringify(tk)); S.diveGlow=S.glow||0; S.lastFree=0; S.diveScore=S.score; S.diveFish=S.fish; S.diveLog=JSON.parse(JSON.stringify(S.log));   /* retest 3 12-17: a reload takes back this dive's catches along with its tackle */   /* playtest 12-17: a reload mid-dive gives back the tackle and glow this dive used */ G.glowOn=S.glow>0; if(S.glow>0) S.glow--; S.diveTangle=S.tangle; S.inDive=1; S.tangle=0;   /* launch pass 12-16: a reload mid-dive keeps the tangle (it used to wash it out) */
+  G.ghost=tk.ghost>0?T.ghostFish:0; G.mag=tk.magnet>0; G.lucky=tk.lucky>0; G.big=tk.haul>0; G.deep=tk.deep>0;
+  Object.keys(tk).forEach(function(k){ if(tk[k]>0) tk[k]--; });
+  CATV=[]; G.phase='down'; G.d=0; G.cat=[]; G.swarm=[]; G.grip=0; G.notice=''; G.dive++; G.haulPts=0;
+  for(var z=39;z<lim-9;z+=13+Math.floor(rnd()*12)){ var i=rnd()<(G.lucky?.15:.06)?6:Math.min(5,Math.floor(z/100)+Math.floor(rnd()*2)+(G.lucky&&rnd()<.5?1:0));
+    G.swarm.push({i:i,z:z,x:rnd(),v:(.04+rnd()*.125)*(rnd()<.5?-1:1),p:rnd()*8}); }
+  juice('cast',.5,0); RK.snd('cast'); save(); }
+var CATV=[], SNAGV=0;
+function snag(i,z){ G.cat.push(i); var n=G.cat.length, mult=(G.big?2:1)+Math.floor((n-1)/3), glow=(G.glowOn&&z>=300&&i<7)?2:1, pts=points[i]*mult*glow;
+  S.score+=pts; G.haulPts+=pts; S.fish++; S.log[i]=(S.log[i]||0)+1; CATV.push(SNAGV); burst(fishName(i,SNAGV)+'  +'+pts,colors[i],z); SNAGV=0;
+  if(i<7){ var step3=n>1&&(n-1)%3===0; juice(step3?'milestone':'catch',G.x,G.d,colors[i]); if(step3) burst('Haul ×'+mult+'!',gold,G.d-58); }
+  if(i<7) RK.snd(i===6?'golden':'catch'+Math.min(8,n)); }
+/* ================= game feel (presentation only: never touches G, S, rnd() or Math.random) ================= */
+var J={ parts:[], hk:null, seed:4242, last:0 };
+function jr(){ J.seed=J.seed*16807%2147483647; return J.seed/2147483647; }
+var REDUCE=(function(){ try{ return matchMedia('(prefers-reduced-motion: reduce)').matches; }catch(e){ return false; } })();
+/* kind: catch, milestone, bite, ghost, cast, land, bigland, legend, escape. x = 0..1 across, z = depth in m */
+function juice(kind,x,z,col){ var n=0, sp=0, cols=[col||gold], up=0, shape='dot';
+  if(kind==='catch'){ n=4; sp=90; cols=[col||gold,'#fffae5']; squash(1.22,.82); }
+  else if(kind==='milestone'){ n=12; sp=160; cols=[gold,'#fffae5',col||mint]; squash(1.3,.75); RK.fx.shake(.3); RK.fx.stop(45); shape='star'; }
+  else if(kind==='bite'){ n=8; sp=200; cols=['#ffffff','#ff7188']; squash(.72,1.3); RK.fx.shake(.32); RK.fx.stop(50); shape='spark'; }
+  else if(kind==='ghost'){ n=6; sp=70; cols=['#5cffe2','#e5fffb']; shape='star'; }
+  else if(kind==='cast'){ n=7; sp=110; cols=['#b5fff9','#ffffff']; up=1; }
+  else if(kind==='land'){ n=10; sp=130; cols=['#b5fff9','#ffffff',gold]; up=1; RK.fx.shake(.18); }
+  else if(kind==='bigland'){ n=24; sp=190; cols=[gold,'#fffae5','#b5fff9']; up=1; RK.fx.shake(.55); RK.fx.stop(80); shape='star'; }
+  else if(kind==='legend'){ n=30; sp=240; cols=[gold,mint,'#fffae5']; squash(1.35,.7); RK.fx.shake(.85); RK.fx.stop(120); shape='star'; }
+  else if(kind==='escape'){ n=6; sp=50; cols=['#a2fffd66']; }
+  if(REDUCE) n=Math.min(n,6);
+  for(var i=0;i<n&&J.parts.length<120;i++){ var a=up?(-pi/2+(jr()-.5)*1.8):jr()*TAU, v=sp*(.45+jr()*.75);
+    J.parts.push({ x:x*W, wy:z*2.1, vx:Math.cos(a)*v, vy:Math.sin(a)*v-(up?60:0), life:.45+jr()*.4, max:.85, c:cols[i%cols.length], r:2+jr()*2.5, shape:shape, up:up }); } }
+function squash(fx,fy){ if(REDUCE) return; J.hk={ t:0, dur:.2, fx:fx, fy:fy }; }
+function backOut(k){ var c1=1.70158, c3=c1+1, m=k-1; return 1+c3*m*m*m+c1*m*m; }
+function juiceStep(dt){ J.parts.forEach(function(p){ p.life-=dt; p.x+=p.vx*dt; p.wy+=p.vy*dt; var drag=Math.pow(p.up?0.25:0.08,dt); p.vx*=drag; p.vy=p.vy*drag+(p.up?380:-25)*dt; });
+  J.parts=J.parts.filter(function(p){ return p.life>0; }); if(J.hk){ J.hk.t+=dt; if(J.hk.t>=J.hk.dur) J.hk=null; } }
+function hookScale(){ if(!J.hk) return [1,1]; var k=Math.min(1,J.hk.t/J.hk.dur), e=backOut(k); return [J.hk.fx+(1-J.hk.fx)*e, J.hk.fy+(1-J.hk.fy)*e]; }
+function drawParts(yHook,d){ J.parts.forEach(function(p){ var y=yHook+(p.wy-d*2.1); if(y<-20||y>H+20) return; g.globalAlpha=Math.max(0,Math.min(1,p.life*2.5));
+    if(p.shape==='star') star(p.x,y,p.r*2.2,p.c); else if(p.shape==='spark'){ path([p.x,y,p.x-p.vx*.04,y-p.vy*.04],null,p.c,2.5); } else dot(p.x,y,p.r,p.c); });
+  g.globalAlpha=1; }
+function haul(quiet){ G.phase='up'; if(!quiet) RK.snd('turn'); }
+function bossX(){ var k=T.bossSpeed*(G.bs||1); return .5+.3*Math.sin(G.t*k)+.04*Math.sin(G.t*k*2.3); }
+function step(dt,bits){
+  if(!S||!S.started||S.over||!G) return;
+  G.t+=dt; var was30=S.left>30, sv=Math.ceil(S.left/3); S.left=Math.max(0,S.left-dt); if(was30&&S.left<=30) RK.snd('hurry');
+  if(G.phase!=='dock'&&Math.ceil(S.left/3)!==sv) save();   /* launch pass 12-16: the clock is saved during a dive, so a reload can't rewind it */
+  if(S.left<=0){ if(G.phase==='dock'&&!S.lastFree){ endRun(); return; }   /* playtest 12-17 (quick design set): time up mid-dive = LAST CAST, the dive finishes */
+    if(!S.lastCast){ S.lastCast=1; RK.fx.banner('Last cast!','finish this dive',{kind:'good',limit:2}); save(); } }
+  var dir=(bits&2?1:0)-(bits&1?1:0); G.x=Math.max(.05,Math.min(.95,G.x+dir*T.steer*(G.phase==='fight'?T.fightSteer:1)*dt));
+  for(var k=0;k<G.fx.length;k++) G.fx[k].life-=dt; G.fx=G.fx.filter(function(o){ return o.life>0; });
+  if(G.phase==='dock'){
+    if(S.cardFor<S.dives&&S.dives>=1&&(S.dives-1)%T.cardEvery===0){ openCard('tackle'); return; }   /* playtest 12-17 (Kody: quick design set): the first dive is free; a Tackle card before dives 2, 4, 6 ... (cardEvery) */
+    if(bits&4){ drop(); return; }
+    if((G.wait-=dt)<=0) drop(); return; }
+  G.swarm.forEach(function(o){ o.x+=o.v*dt; if(o.x>1.05||o.x<-.05) o.v*=-1; });
+  if(G.phase==='fight'){
+    var bxn=bossX(), on=Math.abs(G.x-bxn)<G.ring; G.tr=G.tr||[]; G.tr.push([G.x,bxn]); if(G.tr.length>30) G.tr.shift();
+    var a0=G.tr[0], hd=G.x-a0[0], bd=bxn-a0[1]; if(G.fol==null) G.fol=1;
+    if(Math.abs(bd)>=.03) G.fol=(hd*bd>0&&Math.abs(hd)>=.35*Math.abs(bd))?1:0; else if(Math.abs(hd)>.06&&hd*bd<0) G.fol=0;
+    G.grip=Math.max(0,G.grip+dt*(on?(G.fol?T.gripIn:0):-T.gripOut));   /* playtest 12-17: you reel only while the hook FOLLOWS him (over the last half second it moved his way, at least a third as far). Parked or wiggling hooks land him 0% (were 70-80% parked, 8/12 wiggling) */
+    if(G.grip>=1){ S.landed=1; S.glow=T.glowDives; G.glowOn=true; snag(7,600); RK.snd('legend'); juice('legend',G.x,600); RK.fx.banner('Old Midnight landed!',S.left<=0?'What a finish! Deep fish pay double on the way up':'the trench glows: deep fish pay double for '+T.glowDives+' dives',{kind:'good'});   /* retest 3: LAST CAST has no more dives to promise */ haul(1); save(); }   /* retest 2 12-17: save the win the moment he lands (a quick reload used to wipe it) */
+    else if((G.fight-=dt)<=0){ burst('It got away!','#ff7188'); juice('escape',bossX(),600); RK.fx.banner('Old Midnight got away!',S.left<=0?'Get him next round!':S.fights<T.maxFights?'one more chance: he waits at 600 m':'he is gone for this run',{kind:'bad',limit:2}); RK.snd('escape'); haul(1); }
+    return; }
+  var lim=G.lim, sd=safeDepth(lim), speed=T.sink+G.d*.049+(G.phase==='down'&&G.d<sd?G.d*.07:0);
+  G.d+=dt*(G.phase==='down'?speed*(G.deep?T.deepSink:1):-speed*1.13);   /* retest 12-17: Deep Line also sinks faster, so the extra depth doesn't cost a dive's time */ S.peak=Math.max(S.peak,Math.floor(Math.min(lim,G.d)));
+  if(G.d>=lim&&G.phase==='down'){ G.d=lim; if(lim>=600&&!S.landed&&S.fights<T.maxFights){ G.phase='reel'; S.reelG=JSON.parse(JSON.stringify(G)); S.reelG.fx=[]; openCard('reel'); return; }   /* retest 12-17: a reload on the Reel card keeps this dive's fish and tackle */ haul(); }
+  var mag=G.phase==='up'&&G.mag, reach=mag?T.magnetCatch:G.phase==='up'?T.catchR:T.hitR;
+  for(var j=0;j<G.swarm.length;j++){ var o=G.swarm[j]; if(o.gone) continue;
+    var dx=(o.x-G.x)*W, dz=(o.z-G.d)*2.1;
+    if(mag&&Math.hypot(dx,dz)<T.magnetR){ o.x+=(G.x-o.x)*Math.min(1,dt*10); o.z+=(G.d-o.z)*Math.min(1,dt*10); dx=(o.x-G.x)*W; dz=(o.z-G.d)*2.1; }
+    if(Math.hypot(dx,dz)<reach){
+      if(G.phase==='down'){ if(G.d<sd||o.i===6||o.passed) continue;
+        if(G.ghost>0){ G.ghost--; o.passed=true; burst('Ghost!','#5cffe2'); RK.snd('ghost'); juice('ghost',G.x,G.d); continue; }
+        juice('bite',G.x,G.d); RK.snd('bite'); haul(1); }
+      o.gone=true; SNAGV=vr(o); snag(o.i,o.z); } }
+  if(G.d<=0&&G.phase==='up'){ G.d=0; G.phase='dock'; G.wait=3; var n=G.cat.length, prev=S.limit;
+    S.limit=Math.min(600,S.limit+Math.min(T.growCap,T.growBase+n*T.growFish)); S.dives++; S.inDive=0; S.bestHaul=Math.max(S.bestHaul,G.haulPts);
+    G.notice=n+' caught'+(G.haulPts?'  •  +'+G.haulPts.toLocaleString():'')+'   •   '+(prev>=600?(S.landed?(S.glow>0?'Trench glowing: '+S.glow+' more dive'+(S.glow>1?'s':''):'The glow has faded'):S.fights<T.maxFights?'Old Midnight waits':'Old Midnight is gone for this run'):S.limit>=600?'Trench open: 600 m!':'Line +'+(S.limit-prev)+' m');
+    juice(n>=10?'bigland':'land',G.x,0); RK.snd(n>=10?'bigland':'land'); save(); }
+}
+
+/* ================= drawing (the prototype's code art, with the heavy parts drawn once) ================= */
+var g=null, t=0, view=RK.canvas(cvEl);
+var pi=Math.PI, TAU=pi*2, sin=Math.sin, cos=Math.cos, min=Math.min, max=Math.max, abs=Math.abs;
+var ink='#06162e', gold='#ffcc51', mint='#5cffe2', white='#fffae5', rose='#ff7188';
+function box(x,y,w,h,c,r,b,l){ g.beginPath(); g.roundRect(x,y,w,h,r||0); g.fillStyle=c; g.fill(); if(b){ g.strokeStyle=b; g.lineWidth=l||1; g.stroke(); } }
+function dot(x,y,r,c,ry){ g.beginPath(); g.ellipse(x,y,r,ry==null?r:ry,0,0,TAU); g.fillStyle=c; g.fill(); }
+function path(a,c,b,l){ g.beginPath(); g.moveTo(a[0],a[1]); for(var i=2;i<a.length;i+=2) g.lineTo(a[i],a[i+1]); if(c){ g.fillStyle=c; g.fill(); } if(b){ g.strokeStyle=b; g.lineWidth=l||1; g.stroke(); } }
+function txt(v,x,y,s,c,a,mw,o){ g.fillStyle=c||white; g.font='900 '+s+'px Nunito, sans-serif'; g.textAlign=a||'center'; g.textBaseline='middle'; if(o){ g.strokeStyle=ink; g.lineWidth=o; g.strokeText(v,x,y,mw||1400); } g.fillText(v,x,y,mw||1400); }
+function at(x,y,s,r){ g.save(); g.translate(x,y); g.rotate(r||0); g.scale(s||1,s||1); }
+function done(){ g.restore(); }
+function grad(y,h,cols){ var a=g.createLinearGradient(0,y,0,y+h); cols.forEach(function(c,i){ a.addColorStop(i/(cols.length-1),c); }); return a; }
+function glow(x,y,r,c){ var a=g.createRadialGradient(x,y,0,x,y,r); a.addColorStop(0,c); a.addColorStop(1,c.slice(0,7)+'00'); dot(x,y,r,a); }
+function star(x,y,s,c){ path([x,y-s,x+s*.21,y-s*.2,x+s*.77,y,x+s*.21,y+s*.2,x,y+s,x-s*.21,y+s*.2,x-s*.77,y,x-s*.21,y-s*.2],c); }
+var seed=93; function noise(){ return (seed=seed*16807%2147483647)/2147483647; }
+function off(w,h,fn){ var cv=document.createElement('canvas'); cv.width=Math.ceil(w*2); cv.height=Math.ceil(h*2); var keep=g; g=cv.getContext('2d'); g.scale(2,2); g.lineJoin=g.lineCap='round'; fn(); g=keep; return cv; }
+/* sky + hills + lighthouse: drawn once per height, then just moved */
+var COAST={};
+function coastImg(y,light){ var k=y+'_'+(light?1:0); if(COAST[k]) return COAST[k];
+  var im=IMG.sky, sw=ART.sky.w, sh=ART.sky.h;
+  return COAST[k]=offK(W,y+3,function(){ var sc=Math.max(W/sw,(y+3)/sh), dw=sw*sc, dh=sh*sc;
+    if(im.complete&&im.naturalWidth) g.drawImage(im,(W-dw)/2,y+3-dh,dw,dh); else box(0,0,W,y+3,grad(0,y,['#2a2468','#8a4f9a','#f08a6a'])); }); }
+/* painted art (art.js): pictures decode once, then every cache is rebuilt from them */
+var IMG={};
+(function(){ Object.keys(ART).forEach(function(k){ var im=new Image(); im.onload=function(){ FSPR={}; COAST={}; COLUMN=null; }; im.src=ART[k].src; IMG[k]=im; }); })();
+/* the water column (gradient, light rays and both trench walls), drawn ONCE at the screen's own pixel size and then copied
+   1:1 each frame: on a slow Chromebook a scaled full-screen copy costs as much as drawing the whole scene */
+var WATERH=1920, COLUMN=null, KC=0;
+function KK(){ var K=Math.round(view.k*2*100)/100; if(K!==KC){ KC=K; FSPR={}; COAST={}; COLUMN=null; } return K; }
+function offK(w,h,fn){ var K=KK(), cv=document.createElement('canvas'); cv.width=Math.ceil(w*K); cv.height=Math.ceil(h*K); var keep=g; g=cv.getContext('2d'); g.scale(K,K); g.lineJoin=g.lineCap='round'; fn(); g=keep; return cv; }
+/* copy a cached picture with no scaling: logical source box -> logical spot, rounded to whole screen pixels */
+function blit(img,sx,sy,sw,sh,dx,dy){ var K=KC; g.save(); g.setTransform(1,0,0,1,0,0);
+  var a=Math.round(sx*K), b=Math.round(sy*K), w=Math.min(img.width-a,Math.round(sw*K)), h=Math.min(img.height-b,Math.round(sh*K));
+  if(w>0&&h>0) g.drawImage(img,a,b,w,h,Math.round(dx*K),Math.round(dy*K),w,h); g.restore(); }
+function column(){ if(COLUMN) return COLUMN; var im=IMG.column;
+  return COLUMN=offK(W,WATERH,function(){
+    if(im.complete&&im.naturalWidth) g.drawImage(im,0,0,W,WATERH); else box(0,0,W,WATERH,grad(0,WATERH,['#1aa6b0','#0b5f9e','#16246a']));
+    /* the still far pieces are painted into the column itself (free to draw), before the deep-water shade */
+    FAR.forEach(function(f){ var fi=IMG[f.k], a=ART[f.k]; if(f.swim||!fi||!fi.complete||!fi.naturalWidth) return; var h=f.w*a.h/a.w;
+      g.globalAlpha=f.a; g.drawImage(fi,f.x*W-f.w/2,f.m*2.1-h/2,f.w,h); g.globalAlpha=1; });
+    box(0,0,W,WATERH,grad(0,WATERH,['#05082000','#05082000','#0508200d','#05082066','#050820b3'])); }); }
+/* the trench walls: one tall strip per side, drawn once */
+var WALLH=1900, WALLS=null;
+function walls(){ if(WALLS) return WALLS; seed=36;
+  WALLS=[0,1].map(function(j){ return off(150,WALLH,function(){ var arr=[0,0], c=j?'#030e29':'#071b4180';
+    for(var b=0;b<WALLH+40;b+=26){ var x=68*(1.3-j*.6)*(.8+.38*sin(b*.015)+noise()*.43)*min(1,b/180); arr.push(x,b);
+      if(noise()<.17&&b>95) for(var k=0;k<5;k++){ var l=noise()*60+20; path([x-7,b+15,x+6*k,b-l*.55,x+7*k+sin(k)*6,b-l],null,j?'#103353':'#12517477',4); } }
+    path(arr.concat(0,WALLH),c); }); }); return WALLS; }
+function boat(x,y,s){ var im=IMG.boat; if(im&&im.complete&&im.naturalWidth){
+  var w=230*s, h=w*ART.boat.h/ART.boat.w; at(x,y+3*sin(t*2),1,sin(t*1.7)*.03);
+  glow(-w/2+w*.44,4*s-h+h*.35,46*s*(1+.06*sin(t*3)),'#ffc43955'); g.drawImage(im,-w/2,4*s-h,w,h); done(); return; }
+  at(x,y+3*sin(t*2),s,sin(t*1.7)*.034);
+  path([-93,-32,91,-32,62,0,-72,0],ink); path([-88,-27,84,-27,66,-8,-76,-8],'#de4640'); box(-94,-35,185,7,gold,3);
+  box(-53,-76,65,41,'#ffeed4',6); box(-60,-81,77,9,ink,4); box(-42,-65,17,18,'#ffad44',3); box(-15,-65,17,18,gold,3);
+  path([-25,-80,-25,-118],null,ink,4); path([-25,-117,-59,-111,-25,-103],rose);
+  for(var i=0;i<4;i++) dot(i*28-46,-18,4,ink);
+  dot(-62,-34,13,white); dot(-62,-34,8,rose); dot(-62,-34,5,ink);
+  path([40,-43,76,-98,109,-78],null,ink,4);
+  dot(40,-46,17,gold); path([21,-59,19,-86,34,-75,45,-75,59,-85,59,-57],gold); dot(40,-61,21,gold,16);
+  dot(36,-63,3,ink); dot(52,-63,3,ink); dot(44,-57,3,ink,2);
+  box(18,-77,42,7,'#21daca',4); dot(38,-78,15,'#21daca',8);
+  glow(-34,-54,34,'#ffc43966'); done(); }
+var SPARK=[], BUB=[];
+(function(){ seed=7; for(var i=0;i<36;i++) SPARK.push([noise(),Math.pow(noise(),2)*90,noise()*30+2,noise()*2]); for(i=0;i<36;i++) BUB.push([noise(),noise(),noise(),noise()*2+.4]); })();
+function sea(d,y,home){
+  var z=d*2.1, offY=y-z, K=KK(), col=column(), top0=Math.max(0,offY), sy0=Math.max(0,-offY), hh0=Math.min(WATERH-sy0,H-top0);
+  if(hh0>0) blit(col,0,sy0,W,hh0,0,top0);
+  farLayer(d,y);
+  if(offY>0){ var yc=home?Math.round(H*.47):151, ci=coastImg(yc,!home); blit(ci,0,0,W,yc+3,0,offY-yc);
+    boat(home?W*.74:C-72,offY,home?1.05:.66);
+    SPARK.forEach(function(p,i){ var x=p[0]*W; dot(x+7*sin(t+i),offY+p[1],p[2],abs(x-W*.76)<85?'#ffdf999e':'#a7fff980',p[3]); });
+    path([0,offY,W,offY],null,'#b5fff9',3); }
+  BUB.forEach(function(p,i){ var x=p[0]*W+5*sin(t+i), b=((p[1]*H*5-t*p[2]*14-z*.44)%H+H)%H; if(b>offY) dot(x,b,p[3],i%8?'#a2fffd47':'#ffffcfaa'); });
+}
+/* far pieces: the still ones are painted into the water column; the whale swims on its own, slower than the dive (parallax), cached 1:1 */
+var FAR=[ {k:'bg_school',m:110,x:.22,w:250,a:.45}, {k:'bg_coral',m:200,x:.82,w:210,a:.5}, {k:'bg_wreck',m:300,x:.2,w:250,a:.45},
+          {k:'bg_gate',m:410,x:.8,w:220,a:.45}, {k:'bg_whale',m:540,x:0,w:460,a:.36,swim:1} ];
+function farLayer(d,y){ FAR.forEach(function(f){ var im=IMG[f.k], a=ART[f.k]; if(!f.swim||!im||!im.complete||!im.naturalWidth) return;
+  var h=f.w*a.h/a.w, cy=y+(f.m-d)*1.5; if(cy<-h||cy>H+h) return;
+  var key='far_'+f.k, spr=FSPR[key]; if(!spr) spr=FSPR[key]=offK(f.w,h,function(){ g.globalAlpha=f.a; g.drawImage(im,0,0,f.w,h); g.globalAlpha=1; });
+  var cx=f.swim?((t*14)%(W+f.w+200))-f.w/2-100:f.x*W; blit(spr,0,0,f.w,h,cx-f.w/2,cy-h/2); }); }
+var FSPR={};
+var FNAME=['clementine','puffball','ray','jelly','sawtooth','squid','crownfin'], FW=[78,80,96,66,92,86,92];
+/* look-alike twins: same tier, same colour family, same points; which one a fish is comes from its own seeded p (no extra random draws) */
+var VNAME=['v_darter','v_boxfish','v_eel','v_seahorse','v_hammer','v_octopus','v_koi'], VW=[84,80,96,60,92,84,96],
+    VLABEL=['Ember darter','Lemon boxfish','Jade eel','Sakura seahorse','Hammerhead pup','Lantern octopus','Sun koi'];
+function vr(o){ return o&&o.i<7?Math.floor(o.p*997)%2:0; }
+function fishName(i,v){ return v&&VLABEL[i]?VLABEL[i]:species[i]; }
+function fish(i,x,y,s,dir,p,v){ dir=dir||1; p=p||0; var nm=v&&i<7&&IMG[VNAME[i]]&&IMG[VNAME[i]].naturalWidth?VNAME[i]:FNAME[i], im=IMG[nm];
+  if(i===7){ var m=IMG.midnight; return m&&m.complete&&m.naturalWidth?paintMidnight(x,y,s,dir):fishLive(i,x,y,s,dir,p); }
+  if(!im||!im.complete||!im.naturalWidth) return fishLive(i,x,y,s,dir,p);
+  var K=KK(), fr=((Math.floor((t*6+p)/TAU*8)%8)+8)%8, k=nm+'_'+dir+'_'+fr+'_'+s, spr=FSPR[k], R=100*s;
+  if(!spr) spr=FSPR[k]=offK(2*R,2*R,function(){ paintFish(i,R,R,s,dir,fr/8*TAU,nm); });
+  if(g.globalAlpha<1){ g.drawImage(spr,x-R,y-R,2*R,2*R); return; } blit(spr,0,0,2*R,2*R,x-R,y-R); }
+/* Old Midnight: one big painting, a slow sway, and his lure pulses */
+function paintMidnight(x,y,s,dir){ var a=ART.midnight, w=108*s, h=w*a.h/a.w, lx=(.94-.5)*w, ly=(.27-.5)*h, by=y+4*sin(t*1.3);
+  var tr=g.getTransform(), K=KK();
+  if(Math.abs(tr.a-K)>.01||tr.b){ /* title screen: drawn inside a scaled, tilted frame, so paint the source directly */
+    at(x,by); g.scale(dir,1); glow(lx,ly,26*s*(1+.12*sin(t*4)),'#ffe28aaa'); g.drawImage(IMG.midnight,-w/2,-h/2,w,h); done(); return; }
+  var k='m_'+dir+'_'+s, spr=FSPR[k];   /* in the dive: cached at screen size and copied 1:1 (big scaled copies are slow on Chromebooks) */
+  if(!spr) spr=FSPR[k]=offK(w,h,function(){ at(w/2,h/2); g.scale(dir,1); g.drawImage(IMG.midnight,-w/2,-h/2,w,h); done(); });
+  glow(x+dir*lx,by+ly,26*s*(1+.12*sin(t*4)),'#ffe28aaa'); blit(spr,0,0,w,h,x-w/2,by-h/2); }
+/* one painting per fish; the swim is a small tilt and tail squash in 8 cached steps */
+function paintFish(i,x,y,s,dir,ph,nm){ nm=nm||FNAME[i]; var tw=nm===FNAME[i], im=IMG[nm], a=ART[nm], w=(tw?FW[i]:VW[i])*s, h=w*a.h/a.w;
+  if(tw&&i===3){ h=Math.min(h,96*s); w=h*a.w/a.h; }
+  at(x,y); g.scale(dir,1);
+  if(i>=6) glow(0,0,70*s,colors[i]+'55');
+  if(i===3||i===5) g.scale(1-.035*sin(ph),1+.05*sin(ph)); else { g.rotate(.05*sin(ph)); g.scale(1+.03*sin(ph+1),1); }
+  g.drawImage(im,-w/2,-h/2,w,h); done(); }
+function fishLive(i,x,y,s,dir,p){ dir=dir||1; p=p||0;
+  at(x,y,s); g.scale(dir,1); var c=colors[i], f=sin(t*6+p), u=i===7;
+  if(i>=6) glow(0,0,77,c+'64');
+  if(i===3||i===5){
+    for(var k=-2;k<=2;k++) path([k*7,0,k*8+5*f,15,k*9+6*sin(t*4+k),28+5*cos(k+t*5)],null,c,4);
+    dot(0,-4,23,c,21+f*2); dot(-7,-14,8,'#ffffff85',4);
+  } else {
+    path([-18,0,-43,-16+6*f,-39,0,-43,16+6*f],c); path([-14,-9,-9,-29,9,-14],c);
+    if(i===2) path([-35,0,-9,-36,25,0,-9,36,-35,0],c);
+    if(i===1) for(k=0;k<13;k++){ at(0,0,1,TAU*k/13); path([17,-6,30,0,17,6],c); done(); }
+    var h=i===1?23:u?24:16;
+    dot(0,0,27,c,h); dot(1,6,23,'#fffad3ac',h*.61);
+    if(!i) [-14,2].forEach(function(k){ dot(k,-1,4,white,k===2?15:12); });
+    if(i===6) path([-10,-14,-14,-29,-6,-24,0,-34,6,-24,14,-29,10,-14],gold);
+    if(i===4||u){ path([6,5,28,1,22,14,14,13],ink); for(k=0;k<4;k++) path([9+k*4,5-k,12+k*4,9-k,13+k*4,4-k],white); }
+    if(u){ path([0,-21,4,-37,21,-44,34,-34,35,-29],null,mint,2); glow(35,-28,18,gold); dot(35,-28,4,white);
+      for(k=0;k<6;k++) path([-24+k*5,-10,-23+k*5,-27-4*cos(k),-18+k*5,-15],'#10869d'); }
+    dot(-8,4+f,10,i===0?'#e74a27':'#10316c80',6); }
+  (i===3||i===5?[-8,8]:[14]).forEach(function(a){ dot(a,-5,7,white); dot(a+1,-5,5,ink); dot(a+3,-7,1.7,white); });
+  done(); }
+/* painted hook + float (art.js), cached at screen size; Ghost Line / Magnet tint it mint */
+var HOOKH=80;
+function hook(xx,yy,ghost){
+  var gk=ghost?'g1':'g0', hk=ghost?'h1':'h0', im=IMG.hook, a=ART.hook, hw=HOOKH*a.w/a.h; KK();
+  if(!FSPR[gk]) FSPR[gk]=offK(140,140,function(){ glow(70,70,ghost?66:39,ghost?'#5cffe2aa':'#ffdf6788'); });
+  blit(FSPR[gk],0,0,140,140,xx-70,yy-70);
+  if(!im||!im.complete||!im.naturalWidth) return;
+  if(!FSPR[hk]) FSPR[hk]=offK(50,88,function(){ g.drawImage(im,25-hw/2,4,hw,HOOKH);
+    if(ghost){ g.globalCompositeOperation='source-atop'; g.globalAlpha=.42; box(0,0,50,88,'#5cffe2'); g.globalAlpha=1; g.globalCompositeOperation='source-over'; } });
+  var hs=hookScale();
+  if(hs[0]===1&&hs[1]===1) blit(FSPR[hk],0,0,50,88,xx-25,yy-66);
+  else { at(xx,yy); g.scale(hs[0],hs[1]); g.drawImage(FSPR[hk],-25,-66,50,88); done(); } }
+function home(){ var y=Math.round(H*.47); sea(0,y,true);
+  for(var j=0;j<10;j++) fish(j%4,((j*.317+t*.027)%1)*W,y+50+(j%5)*52,.55,1,j);
+  var ov=S&&S.over; if(ov) g.globalAlpha=.5; at(W*(ov?.92:.82),y+150+7*sin(t),ov?2.1:2.6,-.16); fish(7,0,0,1,-1); done(); g.globalAlpha=1; }
+function scene(){
+  var y0=151, d=G.d, y=min(H*.51,y0+d*2.1), surface=y-d*2.1, xx=G.x*W;
+  sea(d,y,false);
+  if(G.phase==='dock') for(var j=0;j<8;j++) fish(j%3,((j*.393+t*.044)%1)*W,H-60-j%3*48,.66,1,j);
+  G.swarm.forEach(function(o){ if(o.gone) return; var b=y+(o.z-d)*2.1; if(b>-30&&b<H+30){ if(o.passed) g.globalAlpha=.45; fish(o.i,o.x*W,b+sin(t*3+o.p)*3,.82,o.v>0?1:-1,o.p,vr(o)); g.globalAlpha=1; } });
+  if(G.lim>=600&&d>440&&G.phase!=='up'&&!S.landed&&(S.fights<T.maxFights||G.phase==='fight')){ var bx=W*bossX(), by=y+(600-d)*2.1+47;
+    fish(7,bx,by,3.25,1);
+    if(G.phase==='fight'){ var inR=abs(G.x-bossX())<G.ring, rx=bx-G.ring*W, rw=G.ring*2*W;   /* readability 12-14: the ring sits around the float and hook, bold, with an arrow when the hook is outside */
+      box(rx,y-82,rw,104,inR?'#53ffd966':'#ffcc5140',30,inR?mint:gold,4);
+      if(!inR){ var ar=G.x<bossX()?1:-1, ax=xx+ar*58; path([ax-ar*12,y-44,ax+ar*10,y-30,ax-ar*12,y-16],null,gold,6); } } }
+  var ghost=G.phase==='down'&&G.ghost>0, mag=G.phase==='up'&&G.mag;
+  if(G.phase!=='dock') path([surface>0?C:xx,max(0,surface-54),xx,y-60],null,ghost?mint:'#e5fcffcd',2);
+  if(G.phase==='down'&&d<safeDepth(G.lim)&&!ghost){ dot(xx,y,29,'#92efff44'); g.lineWidth=2; g.strokeStyle='#98eaff'; g.stroke(); }
+  if(mag){ dot(xx,y,T.magnetR,'#52ffe521'); g.strokeStyle=mint; g.lineWidth=2; g.stroke(); }
+  if(G.phase!=='dock'){ var cv=CATV.slice(-5), cm=Math.min(5,G.cat.length)-cv.length; G.cat.slice(-5).forEach(function(i,k){ if(i!==7) fish(i,xx+sin(t*5+k)*10,y-92-k*34,.82,k%2?1:-1,0,cv[k-cm]||0); }); hook(xx,y,ghost||mag);
+    if(G.cat.indexOf(7)>=0) fish(7,xx-58,y+58+sin(t*2.2)*5,1.45,-1);   /* art audit 12-14: the legend hangs big on the hook as a trophy, not shrunk into the stack */
+    if(ghost) for(var q=0;q<G.ghost;q++) dot(xx-((G.ghost-1)*9)+q*18,y+34,5,mint); }
+  drawParts(y,d);
+  var placed=[];   /* art audit 12-14: several catches at once stack their labels instead of printing on top of each other */
+  G.fx.forEach(function(f){ g.globalAlpha=min(1,f.life*3); var hx=G.x*W, fx0=abs(f.xx*W-hx)<125?hx+(f.xx*W>=hx?1:-1)*135:f.xx*W, bx=Math.max(92,Math.min(W-92,fx0)), by=max(200,y+(f.zz-d)*2.1-38-55*(1-f.life));
+    if(f.msg.indexOf('Haul ')===0) by-=34;
+    for(var pi2=0;pi2<placed.length;pi2++){ var q2=placed[pi2]; if(abs(q2[0]-bx)<190&&abs(q2[1]-by)<24){ by=q2[1]-26; pi2=-1; } }
+    if(by<100){ g.globalAlpha=1; return; }   /* a big sweep: labels that would climb into the HUD are left out (the haul total still counts them) */
+    placed.push([bx,by]);
+    txt(f.msg,bx,by,18,f.c,'center',200,4);
+    for(var j=0;j<7;j++) star(bx+cos(j*TAU/7)*68*(1-f.life),by+25+sin(j*TAU/7)*35*(1-f.life),6*f.life,gold); g.globalAlpha=1; });
+  /* the one line that says what to do right now: on the water, no box */
+  var tip=G.phase==='down'?(ghost?'Ghost Line: slip through '+G.ghost+' more fish':d<safeDepth(G.lim)?'Safe dive to '+safeDepth(G.lim)+' m':performance.now()-lastSteer>4000?'Steer with ← → or A / D to dodge fish':'Dodge fish to go deeper')
+    :G.phase==='up'?(mag?'Magnet on: sweep up fish!':'Catch fish on the way up!'):G.phase==='fight'?(!G.fol?'Move with him to reel him in!':'Keep the hook in the ring!')+'   '+Math.ceil(G.fight)+'s':'';
+  if(tip){ var tyy=G.phase==='up'?H-112:150;   /* art audit 12-14: on the way up the catch stack hangs above the hook, so the tip moves down out of its way */
+    g.font='900 20px Nunito, sans-serif'; var tw=min(600,g.measureText(tip).width); box(C-tw/2-18,tyy-16,tw+36,32,'#06162eb0',16); txt(tip,C,tyy,20,ghost||mag?mint:white,'center',600,5); }   /* readability 12-14: a soft ink wash so mint text reads on teal water */
+  if(G.phase==='fight'){ box(C-160,172,320,14,ink,7); box(C-160,172,320*min(1,G.grip),14,gold,7); }
+  if(G.phase==='dock'){
+    txt(G.notice||'Dodge going down. Catch coming up.',C,y0+82,21,white,'center',W-40,5);
+    txt(G.wait>0?'Casting in '+Math.ceil(G.wait)+'   •   Space to cast now':'Space to drop your line',C,y0+122,18,gold,'center',W-40,5); }
+  else if(G.phase!=='fight'&&G.phase!=='reel'){
+    var n=G.cat.length; var mb=G.big?2:1; txt(n+' caught'+(n>=3||G.big?'   ×'+(mb+Math.floor(n/3))+' next':''),C,H-70,20,gold,'center',300,5); } }
+function clock(s){ s=Math.max(0,Math.ceil(s)); return Math.floor(s/60)+':'+('0'+(s%60)).slice(-2); }
+function draw(){ g=view.begin(); g.scale(2,2); g.lineJoin=g.lineCap='round'; t=G?G.t:performance.now()/1000;
+  var now=performance.now(), rdt=J.last?Math.min(.05,(now-J.last)/1000):0; J.last=now; juiceStep(rdt);
+  if(!S||!S.started||S.over||!G){ home(); return; }
+  scene();
+  var tk=[], live=G.phase!=='dock', on={ ghost:live?G.ghost>0&&G.phase==='down':S.tk.ghost>0, magnet:live?G.mag:S.tk.magnet>0, deep:live?G.deep:S.tk.deep>0, lucky:live?G.lucky:S.tk.lucky>0, haul:live?G.big:S.tk.haul>0 };
+  var ids=[]; Object.keys(TACKLE).forEach(function(k){ if(on[k]){ tk.push(TACKLE[k].name); ids.push(k); } });
+  hud.set({ time:clock(S.left), score:S.score, line:{ f:G.phase==='dock'?S.limit/600:Math.min(1,G.d/(G.lim||600)), text:(G.phase==='dock'?S.limit:Math.floor(G.d))+' / '+(G.phase==='dock'?600:G.lim)+' m' },
+    tackle:tk.length?tk.join(' + '):S.tangle?'Tangled −'+S.tangle+' m':'Plain line' });
+  var tkKey=ids.join(',')+'|'+tk.length+'|'+S.tangle; if(tkKey!==lastTk){ lastTk=tkKey; var tx=hud.el.querySelector('[data-id="tackle"] .tx');
+    if(tx&&ids.length) tx.innerHTML=ids.map(function(k){ return ticon(TKID[k])+TACKLE[k].name; }).join(' + '); }
+  hud.flag('time','warn',S.left<=30); hud.flag('tackle','hot',tk.length>0); hud.flag('tackle','warn',!tk.length&&S.tangle>0); hud.flag('line','hot',S.limit>=600); }
+var loop=RK.loop({ update:function(dt){ if(!S||!S.started||S.over||!G) return; liveBits=readBits(); if(window.__AUTO) liveBits=window.__AUTO(G,S)|0;
+  var bits=SpitzDev.step(liveBits); step(dt,bits); }, draw:draw });
+
+SpitzDev.init({ game:'go_fish_v2', canvas:cvEl, hz:60, seconds:15,
+  getState:function(){ return JSON.parse(JSON.stringify({ G:G, S:{ score:S.score, left:S.left, limit:S.limit, dives:S.dives, cardFor:S.cardFor, tk:S.tk, tangle:S.tangle, landed:S.landed, fish:S.fish, peak:S.peak } })); },
+  setState:function(st){ G=JSON.parse(JSON.stringify(st.G)); Object.assign(S,JSON.parse(JSON.stringify(st.S))); },
+  pause:function(){}, info:function(){ return { when:G?('dive '+G.dive+', '+G.phase+' at '+Math.floor(G.d)+' m, '+clock(S.left)+' left'):'title' }; } });
+
+/* a reload mid-run lands back at the dock (a dive in progress starts over; a card comes back on the same question) */
+var saved=load(); if(saved){ S=saved; if(S.inDive&&!(S.card&&S.card.kind==='reel')){ S.tangle=S.diveTangle||0; if(S.diveTk) S.tk=S.diveTk; if(S.diveGlow!=null) S.glow=S.diveGlow; if(S.diveScore!=null){ S.score=S.diveScore; S.fish=S.diveFish; S.log=S.diveLog||S.log; } S.inDive=0; if(S.left<=0&&!S.lastRe){ S.lastFree=1; S.lastRe=1; } }   /* retest 2 12-17: only ONE replacement LAST CAST per run */   /* retest 12-17: a reload during LAST CAST gives that last dive back */ play(false); } else S=fresh('');
+loop.start();
+
+/* test hooks (Gameplay checks + bots) */
+window.__G={ state:function(){ return S; }, g:function(){ return G; }, results:RES, card:card, hud:hud, rk:RK, cfg:T, open:function(k){ return openCard(k||'tackle'); }, pick:pick, tackle:TACKLE, juice:function(k,x,z){ juice(k,x==null?G.x:x,z==null?G.d:z); }, J:function(){ return { parts:J.parts.length, hk:hookScale(), frozen:RK.fx.frozen() }; }, end:endRun,
+  step:function(dt,bits){ step(dt||1/60,bits|0); }, drop:drop, bossX:bossX, showQ:function(){ return openCard('tackle'); },
+  newRun:function(name){ if(!TESTBOX) return; card.close(); end.hide(); S=fresh(name||'Bot B'); S.started=true; begin(); save(); play(true); } };
+})();
+</script>
+</body>
+</html>
