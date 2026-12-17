@@ -82,7 +82,7 @@ return [
 '.rk-fb{ min-height:74px; font:700 28px/1.3 var(--rk-body); color:var(--rk-muted); } .rk-fb .h{ font-weight:800; margin-right:10px; } .rk-fb.ok .h{ color:var(--rk-good); } .rk-fb.bad .h{ color:var(--rk-bad); } .rk-fb b{ color:var(--rk-text); }',
 /* "Space or Enter" is the last words of the footer line, not a big button. It shows once the card can move on. */
 '.rk-next{ float:right; margin:0 0 0 24px; padding:0; border:0; background:none; box-shadow:none; height:auto; color:var(--rk-text); font:800 28px/1.3 var(--rk-body); cursor:pointer; animation:rkNx 1.1s ease-in-out 3s infinite alternate; } @keyframes rkNx{ to{ color:var(--rk-accent); } }',
-'.rk-next:disabled{ display:none; } .rk-foot.hold .rk-next:disabled{ display:block; visibility:hidden; }',
+'.rk-next:disabled{ display:none; } .rk-foot.hold .rk-next:disabled{ display:block; color:var(--rk-muted); animation:none; cursor:default; }',   /* 2026-12-16: during a miss's reading hold the hint shows in grey (it was hidden for 2-4.5 s, so students thought the card was stuck) */
 '.rk-q.vis '+p+'graph{ width:384px; height:384px; } .rk-q.vis .rk-ch{ min-height:92px; } .rk-q.vis .rk-choices{ gap:22px; }',
 '@media (prefers-reduced-motion: reduce){ .rk-q.nudge,.rk-next,.rk-pip.popin{ animation:none; } }',
 '.rk-qp{ font:800 48px/1.2 var(--rk-body); min-height:116px; margin:0 0 6px; } .rk-q.fast .rk-qp{ font-size:92px; line-height:1.1; min-height:0; text-align:center; padding:0 0 12px; } .rk-q.vis .rk-qp{ min-height:0; font-size:42px; }',
@@ -296,7 +296,7 @@ function make(env){
      a game-flavoured title, reward slots that fill top right (kind.icon = what a right answer puts in a slot), coin-numbered chunky answers,
      one footer line. A miss waits for Space or Enter; a right answer moves on by itself; 15 s idle makes the card bob with a sticker. */
   RK.card=function(o){
-    var kinds=o.kinds, kind='', openAt=0, nextT=0, lockT=0, wrongRun=0, FAST=!!o.fast, lastIn=Date.now(), popAt=0;
+    var kinds=o.kinds, kind='', openAt=0, nextT=0, lockT=0, wrongRun=0, FAST=!!o.fast, lastIn=Date.now(), popAt=0, numGuard=0;
     var dim=add('<div class="rk-dim" id="'+P+'-qdim" hidden><div class="rk-win rk-q" id="'+P+'-q" role="dialog" aria-modal="true" aria-label="Question. The game is paused.">'+
       '<div class="rk-qhead"><span class="rk-qt" id="'+P+'-qtitle"></span><span class="rk-sp"></span><span class="rk-pips" id="'+P+'-qpips"></span></div>'+
       '<div class="rk-qline" id="'+P+'-qline"><span><span class="pre">Question </span><span class="rk-qn" id="'+P+'-qn"></span></span><span class="rk-qs" id="'+P+'-qsafe"></span></div>'+
@@ -374,7 +374,10 @@ function make(env){
     /* while the card is up it owns the keyboard: 1-4 answer, Space or Enter go on. The game never sees those presses. */
     document.addEventListener('keydown',function(e){ if(!isOpen()||e.ctrlKey||e.metaKey||e.altKey||idOpen('confirm')||idOpen('pause')) return;
       var k=e.key, n='1234'.indexOf(k);
-      if(n>=0&&k.length===1){ e.preventDefault(); e.stopImmediatePropagation(); if(!e.repeat) answer(n); }
+      if(n>=0&&k.length===1){ e.preventDefault(); e.stopImmediatePropagation(); if(e.repeat) return; var s=S();
+        /* 2026-12-16: once an answered card can move on, 1-4 move on too (students pressed them after a miss and nothing happened).
+           The next question then ignores 1-4 for 0.7 s, so the same press can't also answer it. */
+        if(s&&s.qDone){ if(!$('next').disabled){ proceed(); numGuard=Date.now()+700; } } else if(Date.now()>=numGuard) answer(n); }
       else if(k===' '||k==='Enter'){ e.preventDefault(); e.stopImmediatePropagation(); if(!e.repeat) proceed(); }
       else if(/^(Arrow|[wasdxkj]$)/i.test(k)){ e.stopImmediatePropagation(); if(/^Arrow/.test(k)) e.preventDefault(); } },true);
     return { open:open, isOpen:isOpen, answer:answer, proceed:proceed, close:close, kind:function(){ return kind; },
@@ -1299,6 +1302,7 @@ function gsShot(q,s,d,dist,covered,pressure,err,far){
     else hit=false}
    else if(!pressure)hit=true
    else{let thr=fin();e.p=1-thr;hit=grand()>thr}
+   if(hit&&q.sign>0&&GS.math.coldDunk&&gsMathOn()&&game&&game.cold&&!game.ft){e.cold=GS.math.coldDunk;if(grand()<e.cold){hit=false;notice('COLD HANDS  -  IT SLIPPED',40)}}   // GS.math: Cold Hands reaches dunks
   }else{
    let rate=gsMeter(q),pen=gsPen(d,covered?2:pressure?1:0)*cx+(lock?GS.p2.ai.lockTicks:0),wT=s.window/rate-pen,eT=abs(err)/rate,pr=clamp(wT-eT+1)
    e.win=s.window/rate;e.pen=pen;e.err=err/rate;e.p=pr
@@ -1354,6 +1358,8 @@ function gsBoot(){
  let m=/[?&]gs=([01])/.exec(location.search);if(m)GS.on=m[1]==='1'
  m=/[?&]p2=([01])/.exec(location.search);if(m)GS.p2.on=m[1]==='1'
  if(/[?&]diff=0(&|$)/.test(location.search))GS.diff.on=false
+ // testing only: try the math levers by name, &math=cold | cold30 | coldq | fired | ease | comeback | off (commas join them). Students never get them.
+ m=/[?&]math=([a-z0-9,]+)/.exec(location.search);if(m)for(const k of m[1].split(','))Object.assign(GS.math,{cold:{coldDunk:.35},cold30:{coldDunk:.35,coldLen:1800},coldq:{coldDunk:.35,coldLen:3300},fired:{step:[2,1,0]},ease:{ease:2},comeback:{comeback:2},off:{coldDunk:0,coldLen:0,step:null,lead:null,ease:0,comeback:0}}[k]||{})
  m=/[?&]p2ai=([01])/.exec(location.search);if(m)for(const k of ['timing','steals','blocks','bud','juke','drive','select'])GS.p2.ai[k]=m[1]==='1'
  let el=document.createElement('div');el.id='gsdbg';el.hidden=!/[?&]gsdbg=1/.test(location.search)
  el.style.cssText='position:fixed;right:6px;top:6px;z-index:60;width:372px;max-height:96vh;overflow:auto;background:#0b1330f2;border:1px solid #51628c;border-radius:8px;color:#dfe8ff;font:11px/1.35 ui-monospace,Menlo,Consolas,monospace;padding:8px'
@@ -1446,10 +1452,24 @@ GS.p2={on:true,cue:true,
    Tried and left out (bot games, GS1_CURVE.md): more Rival jukes and quicker Rival decisions both made the Rivals score less.
    lvl = one step pinned for the whole game (dev &lvl=0..6, or a test through force). GS.diff.on = false, or Phase 2 off, is 1 everywhere. */
 GS.diff={on:true,q:[0,2,4,6],lvl:null,boss:false,force:null,bossNeed:3,
- def:[.72,.82,.91,1,1.08,1.16,1.24],
- sig:[1.30,1.19,1.09,1,.92,.84,.76],
+ def:[.72,.82,.91,1,1.08,1.16,1.24,1.32,1.40],   // steps 7 and 8 are only reached through GS.math.step (a missed huddle in Q3 or Q4)
+ sig:[1.30,1.19,1.09,1,.92,.84,.76,.68,.60],
  bossRow:{def:1.45,sig:.50,dunkCov:true}}   // dunkCov (12-17, ChatGPT play test): King and Queen cover 6 of 10 dunks; a covered dunk is no longer a sure miss against them
-const gsDiffStep=()=>{let D=GS.diff;return D.lvl!=null?D.lvl:D.q[clamp((game&&game.qn)|0,1,4)-1]}
+/* Math levers (12-17, ChatGPT retest: a skilled dunker won 52-18 with every answer wrong). Everything off (testing: &math=off) = the fix pass game, tick for tick.
+   coldDunk = while Cold Hands is on, each of YOUR dunks that would go in misses with this chance (Cold Hands only touched jump shots)
+   coldLen  = how long Cold Hands lasts, in ticks (0 = the shell's 15 s; 3300 = the whole quarter)
+   step     = [0 right, 1 right, 2 right] steps of the Rival table added for the quarter after that huddle ("the Rivals get fired up")
+   lead     = step only counts when you lead by at least this much at the huddle (null = always): a sting for the team that is
+              winning without the math, never for the team that is already behind
+   add      = the live shift for this quarter (the shell sets it at the huddle and keeps it over a reload). King and Queen ignore it.
+   ease     = steps taken back off the Rival table for every quarter you LOST so far (2 = the Rivals do not step up after a quarter
+              they won; 0 = off). For the beginner who is losing: the curve waits for him. sub = the live amount (shell, from the quarter scores).
+   comeback = steps the Rivals hold back, for the rest of the game, each time you come to a huddle BEHIND on the scoreboard and get both
+              answers right (2 = they do not step up that quarter; 0 = off). The same help as ease, but only math earns it. */
+GS.math={coldDunk:.35,coldLen:0,step:null,lead:null,add:0,ease:0,comeback:0,sub:0}   // coldDunk is ON (GS1_BAL1.md: a missed huddle now costs a dunk team what it costs a shooting team); the rest are off
+const gsMathOn=()=>GS.on&&GS.p2.on&&GS.diff.on   // &diff=0, Phase 2 off or &gs=0 = no math lever at all (the rollbacks stay exact)
+const gsMathAdd=(right,lead)=>{let M=GS.math;return !M.step||!gsMathOn()||(M.lead!=null&&lead<M.lead)?0:(M.step[clamp(right|0,0,2)]|0)}
+const gsDiffStep=()=>{let D=GS.diff;return D.lvl!=null?D.lvl:clamp(D.q[clamp((game&&game.qn)|0,1,4)-1]+(GS.math.add|0)-(GS.math.sub|0),0,D.def.length-1)}
 const gsDunkThru=()=>GS.on&&GS.p2.on&&(!!GS.phys.dunkCov||(GS.diff.on&&GS.diff.boss&&!!GS.diff.bossRow.dunkCov))
 const gsDiffX=k=>{let D=GS.diff;return !D.on||!GS.on||!GS.p2.on?1:D.boss?D.bossRow[k]:D[k][gsDiffStep()]}
 // King and Queen walk on for Q4: the two Rival slots change player, with fresh passive state for the two of them (yours is untouched)
@@ -2546,11 +2566,12 @@ var pauseBox=RK.pause({ when:inMatch, controls:CONTROLS,
    and a test may force one. King and Queen take over in Q4 when you outscored the Rivals in each of Q1, Q2 and Q3. */
 var bqLive=false;   /* King and Queen were earned in the game that is on (S is replaced between games, so this outlives it) */
 function setDiff(){ var D=GS.diff, f=D.force, m=/[?&]lvl=([0-6])(&|$)/.exec(location.search);
-  D.lvl=f?f.lvl:(dev&&m)?+m[1]:null; D.boss=f?!!f.boss:!!api.boss; }
+  D.lvl=f?f.lvl:(dev&&m)?+m[1]:null; D.boss=f?!!f.boss:!!api.boss; GS.math.add=S.madd|0; mathSub(); }   /* the huddle's Rival shift (GS.math.step) rides in the save */
+function mathSub(){ var e=gsMathOn()?GS.math.ease|0:0; GS.math.sub=(e>0?e*(S.qw||[]).filter(function(q){ return q&&q[0]<q[1]; }).length:0)+(gsMathOn()?S.mcb|0:0); }   /* GS.math.ease: quarters you lost so far */
 function diffLive(){ var D=GS.diff; return !!D.on&&GS.on&&GS.p2.on&&!D.force&&D.lvl==null; }
 /* the quarter that just ended: who took it (saved, so a reload keeps the count) */
 function quarterDone(a){ var b=S.qb||[0,0], y=a.score[0]-b[0], t=a.score[1]-b[1]; if(!S.qw) S.qw=[];
-  if(S.qw.length<a.qn) S.qw[a.qn-1]=[y,t]; S.qb=[a.score[0],a.score[1]];
+  if(S.qw.length<a.qn) S.qw[a.qn-1]=[y,t]; S.qb=[a.score[0],a.score[1]]; mathSub();
   if(a.qn===3&&diffLive()&&!api.boss&&S.qw.slice(0,3).filter(function(q){ return q&&q[0]>q[1]; }).length>=GS.diff.bossNeed){
     api.boss=true; S.bq=bqLive=true; try{ xneed(16); xneed(17); }catch(e){} } }
 /* King and Queen walk on: same slots, fresh passive state for the two of them, the boss row from here on */
@@ -2581,9 +2602,10 @@ setInterval(function(){ if(!document.body) return; var menu=title.open()||end.op
    Basketball rule: a 2nd Rival within RIM_HELP px of your dunk makes it contested (stops juke + dunk spam for everyone).
    HEAT = right answers bank charges (huddle + Crunch Time: 2 right = 2, 1 right = 1); each of your team's buckets spends one for +1 point.
    Cards: huddle before every quarter; timeout (free throws) halfway through Q1 + Q3 only; Crunch Time with CLUTCH_AT left in Q4.
-   Cold Hands (0 right) = jump shots only, -2 green for COLD. */
+   Cold Hands (0 right) = -2 green on jump shots for COLD; since the balance pass (GS.math.coldDunk) 35 of 100 dunks slip too. */
 var RIM_HELP=62, RIVAL_SHOT=.22, STEAL_BASE=.30, STEAL_WHIFF=18, COVER_GOOD=.35, COVER_LATE=.62, BLOCK_GOOD=.55, HEAT_FOR=[0,1,2], CLUTCH_AT=25*60, TO_QS=[1,3];
 var QLEN=55*60, COLD=15*60, TO_AT=Math.round(QLEN/2), FT_WAIT=10*60;
+function coldLen(){ var n=gsMathOn()?GS.math.coldLen|0:0; return n>0?Math.min(QLEN,n):COLD; }
 var PLAYS={
   hot:  { name:'Hot Hand',      desc:'Bigger green window on every shot.',       icon:'🔥' },
   ankle:{ name:'Ankle Breaker', desc:'Every juke near your man drops him.',      icon:'⚡' },
@@ -2598,10 +2620,14 @@ function play(id){ return S.play===id; }
 function mmss(t){ var sec=Math.ceil(t/60), m=Math.floor(sec/60), x=sec%60; return m+':'+(x<10?'0':'')+x; }
 function qLabel(){ var a=game; if(!a||!a.qn) return 'Q1  '+mmss(QLEN); if(a.ot) return 'OVERTIME'; return 'Q'+a.qn+'  '+mmss(a.qt); }
 
+/* the huddle card's three lines. With every GS.math lever off they are the lines the card always had. */
+function huddleLines(){ var M=GS.math, f=function(n){ return M.step&&(M.step[n]|0)>0?(M.lead!=null?' Ahead? The Rivals get fired up.':' The Rivals get fired up.'):''; };
+  return ['No play, and Cold Hands: harder '+(M.coldDunk&&gsMathOn()?'shots and dunks':'jump shots')+' for '+Math.round(coldLen()/60)+' s.'+f(0),
+    'a play (pick 1 of 2) + 1 heat'+(f(1)?'. But the Rivals get fired up':''), 'a play (pick 1 of 3) + 2 heat'+((M.comeback|0)>0&&gsMathOn()?'. Behind? The Rivals do not step up':'')]; }
 var pick=RK.pick({ title:'Pick your play', options:function(){ return offer.map(function(id){ var p=PLAYS[id]; return { id:id, name:p.name, desc:p.desc, icon:p.icon, off:false }; }); },
   onPick:function(id){ S.play=id; save(); }, done:function(){ var f=after; after=null; if(f) f(); } });
 var card=RK.card({ fast:!!(QS&&QS.set==='mult'), kinds:{
-  huddle:{ title:'Team huddle', rewards:['No play, and Cold Hands: harder jump shots for 15 s.','a play (pick 1 of 2) + 1 heat','a play (pick 1 of 3) + 2 heat'], icon:'🏀',
+  huddle:{ title:'Team huddle', get rewards(){ return huddleLines(); }, icon:'🏀',
     done:function(r){ reward(r.right, true); } },
   timeout:{ title:'Timeout!', rewards:['No free throws.','1 free throw','2 free throws'], icon:'🏀',
     done:function(r){ freeThrows(r.right); } },
@@ -2612,9 +2638,12 @@ function addHeat(right){ var n=HEAT_FOR[Math.min(2,right)]; if(!n) return; S.hea
 function reward(right, quarter){
   var a=game, go=function(){ startQuarter(); };
   S.edge=Math.min(2,right); S.heat+=HEAT_FOR[S.edge];
+  GS.math.add=S.madd=gsMathAdd(S.edge,a.score[0]-a.score[1]);
+  if(S.edge===2&&(GS.math.comeback|0)>0&&gsMathOn()&&a.qn>1&&a.score[0]<a.score[1]&&!GS.diff.boss&&GS.diff.lvl==null){ S.mcb=(S.mcb|0)+(GS.math.comeback|0); S.cbNow=true; } else S.cbNow=false;
+  mathSub();
   if(right>=1){ offerPlays(right>=2?3:2, (a.qn||1)*7); S.offer=offer.slice(); after=go;
     if(!pick.open(1, right>=2?'Two right! +2 heat. Pick a play.':'One right. +1 heat. Pick a play.')){ after=null; go(); } return; }
-  S.play=null; a.cold=COLD; save();
+  S.play=null; a.cold=coldLen(); save();
   go();
 }
 /* ---- timeout free throws ---- */
@@ -2629,7 +2658,7 @@ function freeThrows(right){ var a=game; a.toDone=true;
 function ftNext(made){ var a=game; a.ft.left--; a.ft.spent=false; save(); a.wait=50;
   a.then=a.ft.left>0?function(){ ftSetup(); }:function(){ a.ft=null; quarterStart(!!a.toRivals,a.toRivals?'RIVALS BALL':'YOUR BALL'); }; }
 function startQuarter(){ var a=game; a.qt=QLEN; a.toDone=false; a.ft=null; quarterStart(a.qn%2===0, a.qn===1?'TIP-OFF':'Q'+a.qn);
-  if(a.cold) notice('COLD HANDS',60); else if(S.play) notice(PLAYS[S.play].name.toUpperCase(),50); }
+  if(a.cold) notice(GS.math.add>0?'COLD HANDS  -  RIVALS FIRED UP':'COLD HANDS',60); else if(GS.math.add>0) notice('RIVALS FIRED UP',60); else if(S.cbNow) notice('COMEBACK  -  THE RIVALS DID NOT STEP UP',80); else if(S.play) notice(PLAYS[S.play].name.toUpperCase(),50); }
 function huddle(){ card.open('huddle'); }
 function endQuarter(){ var a=game; notice(a.qn===2?'HALFTIME':'END OF Q'+a.qn,80); try{ sfx('buzzer',.74); }catch(e){}
   if(!a.ot) quarterDone(a);
@@ -2666,7 +2695,7 @@ var api={
   play:function(){ return S.play; },
   shell:function(){ return RK.busy()||title.open()||end.open(); },
   seed:function(){ if(resuming) return S.seed|0;   /* a resumed match keeps its seed, so reset() deals the same Rivals */
-    S.seed=(window.__HB_SEED>>>0)||((Math.random()*4294967296)>>>0)||1; S.gs=GS.on?1:0; S.gp=null; S.mid=matchId(); S.unl=null; if(bqLive||!dev) api.boss=false; bqLive=false; S.bq=false; S.qw=[]; S.qb=[0,0]; setDiff();   /* students never start a game against King and Queen: they are earned in Q4 */ S.player=player; S.mate=mate; S.you=S.them=S.score=S.buckets=0; S.over=false; S.m=null; S.reloads=0; save(); return S.seed|0; },
+    S.seed=(window.__HB_SEED>>>0)||((Math.random()*4294967296)>>>0)||1; S.gs=GS.on?1:0; S.gp=null; S.mid=matchId(); S.unl=null; if(bqLive||!dev) api.boss=false; bqLive=false; S.bq=false; S.qw=[]; S.qb=[0,0]; S.madd=0; S.mcb=0; setDiff();   /* students never start a game against King and Queen: they are earned in Q4 */ S.player=player; S.mate=mate; S.you=S.them=S.score=S.buckets=0; S.over=false; S.m=null; S.reloads=0; save(); return S.seed|0; },
   qLabel:qLabel, qtick:qtick, scored:scored, playTag:playTag, ftNext:ftNext,
   greenAdd:function(q){ if(!mine(q)) return 0; return (play('hot')?2:0)-(game&&game.cold?2:0); },
   ankle:function(q){ return mine(q)&&play('ankle'); },
@@ -2703,7 +2732,7 @@ var api={
   music:function(){ return KIT.musicOff()?0:RK.vol('music'); }
 };
 /* test hooks: read state and set the scene; real keys do the playing */
-window.__G={ state:function(){ return S; }, game:function(){ return game; }, team:function(){ return team; }, owner:function(){ return owner; },
+window.__G={ lines:huddleLines, msub:mathSub, reward:function(n){ var o=pick.open; pick.open=function(){ return false; }; try{ reward(n,true); }finally{ pick.open=o; } }, qdone:function(){ quarterDone(game); }, state:function(){ return S; }, game:function(){ return game; }, team:function(){ return team; }, owner:function(){ return owner; },
   live:inMatch, rk:RK, title:title, end:end, pause:pauseBox, hbs:api,
   skipQ:function(){ if(game&&game.qn) game.qt=1; }, play:function(id){ S.play=id; },
   win:function(side){ if(!game) return; game.score[side||0]=7; S.you=game.score[0]; S.them=game.score[1]; game.over=true; api.over(); } };
@@ -2731,7 +2760,7 @@ function load(){ try{ var v=JSON.parse(localStorage.getItem(KEY)||'null'), m=v&&
   if(!dev&&m.boss&&!(v.bq&&m.qn>=3)) return null;       /* students only meet King and Queen by earning them in this game */
   if(dev) devSeen=v.answered|0;
   if(!int(v.player,0,n-1)||!int(v.mate,0,n-1)||v.player===v.mate) return null;
-  if(!int(v.you,0,999)||!int(v.them,0,999)||!int(m.qn,1,4)||!int(m.qt,0,QLEN)||!int(m.cold,0,COLD)) return null;
+  if(!int(v.you,0,999)||!int(v.them,0,999)||!int(m.qn,1,4)||!int(m.qt,0,QLEN)||!int(m.cold,0,QLEN)) return null;
   if(m.ft&&(!int(m.ft.n,1,2)||!int(m.ft.left,1,m.ft.n))) return null;
   v.heat=int(v.heat,0,99)?v.heat:0; v.reloads=int(v.reloads,0,999)?v.reloads:0; if(v.play&&!PLAYS[v.play]) v.play=null;
   return v; }catch(e){ return null; } }
