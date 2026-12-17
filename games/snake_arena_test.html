@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="robots" content="noindex">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Spitz Arcade - Snake Arena (test mp5: play with friends)</title>
+<title>Spitz Arcade - Snake Arena (test mp6: play with friends)</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='88'%3E🐍%3C/text%3E%3C/svg%3E">
 <style>
 /* v5: the original Snake Arena fonts (Lilita One + Inter, latin only, inlined for the test copy; on the site link ../fonts/lilitaone-inter-9f3bbc.css) */
@@ -730,10 +730,19 @@ h1 { font: 400 52px var(--display); letter-spacing: 0.5px; color: var(--lime); -
 #lobStatus.bad { color: #ff9aa8; }
 #mpwait { background: #01110b88; }
 .roomboard { font: 700 14px var(--body); color: #e9fff4; margin: 4px auto; }
+#end article.mpend { width: 584px; padding: 9px 18px; transform-origin: center; }
+.mpend #place { font-size: 36px; margin: 0; }
+.mpend #total { font-size: 36px; line-height: 1.05; }
+.mpend #bonus { margin: 4px 0; font-size: 15px; }
+.mpend #stats { margin: 5px auto; }
+.mpend #stats b { font-size: 23px; }
+.mpend #collection { margin: 4px; gap: 4px; }
+.mpend #collection span { padding: 2px 7px; font-size: 13px; }
+.mpend .big { font-size: 28px; padding-top: 6px; padding-bottom: 6px; }
 .roomwin { display: flex; gap: 12px; justify-content: center; margin: 6px auto 2px; }
-.rwin { flex: 0 1 230px; border: 2px solid var(--lime); border-radius: 12px; background: #0e1a24; padding: 4px 10px; display: flex; flex-direction: column; align-items: center; line-height: 1.15; }
+.rwin { flex: 1 1 0; min-width: 0; max-width: 280px; border: 2px solid var(--lime); border-radius: 12px; background: #0e1a24; padding: 4px 10px; display: flex; flex-direction: column; align-items: center; line-height: 1.15; }
 .rwin small { font: 700 12px var(--body); color: var(--lime); letter-spacing: 1px; }
-.rwin b { font: 400 22px var(--display); }
+.rwin b { font: 400 21px var(--display); overflow-wrap: anywhere; line-height: 1.1; }
 .rwin em { font: 700 14px var(--body); font-style: normal; color: #e9fff4; }
 .roomboard > span { display: inline-block; margin: 0 7px; }
 </style>
@@ -5685,7 +5694,6 @@ function steer() {
   let x = +(held.ArrowRight || held.KeyD || 0) - (held.ArrowLeft || held.KeyA || 0),
     y = +(held.ArrowDown || held.KeyS || 0) - (held.ArrowUp || held.KeyW || 0);
   if (x || y) {
-    window.snTurns = (window.snTurns || 0) + 1; // mp4: counts key turns so a friend's quick repeat tap is never lost
     player.want = atan2(y, x);
     mouse = false;
     lastMove = S.ticks;
@@ -5843,6 +5851,7 @@ function endScreen() {
     .join('');
   $('collection').innerHTML = build(true) || 'No mutations this match. Two right at a molt grows one!';
   if (S.mp) MPX.endBoard();
+  else MPX.fitEnd(false);
   let pct = S.answered ? S.correct / S.answered : 0;
   $('bonus').innerHTML += '<br>' + (pct < 0.5
     ? 'Tip: every 2 right at a molt = +' + T.spurt + ' length and a new power.' + (S.best ? ' Best streak: ' + S.best + '.' : '')
@@ -6170,6 +6179,8 @@ window.addEventListener('keydown', (e) => {
     return;
   }
   if (phase === 'play' || phase === 'mpwait') {
+    // mp6: count a FRESH steering press once (not every tick while held, not key auto-repeat), so a friend's quick repeat tap is never lost without flooding the room
+    if (phase === 'play' && !e.repeat && /^(Arrow(Up|Down|Left|Right)|Key[WASD])$/.test(k)) window.snTurns = (window.snTurns || 0) + 1;
     held[k] = true;
     if (phase === 'play') steer();
   }
@@ -6319,7 +6330,10 @@ const MPX = (() => {
     net.board('hello', { name: myName });
     helloT = setInterval(() => {
       if (joined || !net) return clearInterval(helloT);
-      if (++n === 8) status('No room ' + room + ' yet. Check the code, or wait for your friend to make it.', true);
+      // mp6: stay neutral while retries continue; only call it missing after 30 s
+      ++n;
+      if (n === 8) status('Still looking for room ' + room + '… Keep this open.');
+      else if (n === 30) status('No room ' + room + ' found yet. Check the code with your friend. Still trying…', true);
       net.clearBoard();
       net.board('hello', { name: myName });
     }, 1000);
@@ -6833,12 +6847,26 @@ const MPX = (() => {
     const hum = st.map((r, i) => ({ id: r[0], name: r[1], len: r[2], sc: r[4] | 0, rank: i + 1, h: r[3] })).filter((r) => r.h);
     const tag = (r) => '<span style="color:' + colors[r.id] + '">' + esc(r.name) + '</span>';
     if (hum.length) {
-      const longest = hum[0], top = hum.slice().sort((a, b) => b.sc - a.sc)[0];
-      const box = (lbl, r, val) => '<div class="rwin"><small>' + lbl + '</small><b>' + tag(r) + '</b><em>' + val + '</em></div>';
+      // mp6: exact ties share the award (names joined with &)
+      const maxL = max(...hum.map((r) => r.len)), maxS = max(...hum.map((r) => r.sc));
+      const longest = hum.filter((r) => r.len === maxL), top = hum.filter((r) => r.sc === maxS);
+      const box = (lbl, rs, val) => '<div class="rwin"><small>' + lbl + '</small><b>' + (rs.length > 2 ? rs.length + '-way tie' : rs.map(tag).join(' &amp; ')) + '</b><em>' + val + '</em></div>';
       const rows = hum.map((r) => '<span>' + tag(r) + ' · #' + r.rank + ' · ' + r.len + ' long · ' + r.sc.toLocaleString() + ' pts</span>').join('');
-      $('bonus').insertAdjacentHTML('beforeend', '<div class="roomwin">' + box('LONGEST SNAKE', longest, longest.len + ' long') + box('TOP SCORE', top, top.sc.toLocaleString() + ' pts') + '</div><div class="roomboard">' + rows + '</div>');
+      $('bonus').insertAdjacentHTML('beforeend', '<div class="roomwin">' + box('FRIENDS · LONGEST SNAKE', longest, maxL + ' long') + box('FRIENDS · TOP SCORE', top, maxS.toLocaleString() + ' pts') + '</div><div class="roomboard">' + rows + '</div>');
     }
+    // mp6: the big rank is a length rank; say so, so a Top Score winner isn't confused by "#4"
+    if (S.place !== 1) $('place').textContent = '#' + S.place + ' BY LENGTH';
+    fitEnd(true);
     $('again').textContent = 'Back to room';
+  }
+  // mp6: friends results get a compact layout and always fit the 960x540 stage
+  function fitEnd(on) {
+    const a = $('end').querySelector('article');
+    a.classList.toggle('mpend', on);
+    a.style.transform = '';
+    if (!on) return;
+    const H = $('end').clientHeight - 30, h = a.offsetHeight;
+    if (H > 0 && h > H) a.style.transform = 'scale(' + (H / h).toFixed(3) + ')';
   }
   // ---- buttons ----
   $('sn-mp').onclick = openLobby;
@@ -6854,7 +6882,7 @@ const MPX = (() => {
     $('mpName').value = qp.get('name') || (qp.get('mp') === 'host' ? 'Host' : 'Guest');
     qp.get('mp') === 'host' ? make(qp.get('room')) : join(qp.get('room'));
   }, 300);
-  const api = { live: false, molt: moltStart, snap, done, tick, gstep, frame, over, again, back, endBoard, info: () => ({ host, room, guests: guests.map((g) => g.name), hostId, joined, started, molt: !!molt, buf: buf.length, net: !!net }) };
+  const api = { live: false, molt: moltStart, snap, done, tick, gstep, frame, over, again, back, endBoard, fitEnd, info: () => ({ host, room, guests: guests.map((g) => g.name), hostId, joined, started, molt: !!molt, buf: buf.length, net: !!net }) };
   return api;
 })();
 
