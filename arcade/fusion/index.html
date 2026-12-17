@@ -204,19 +204,12 @@ details p{margin-top:15px;white-space:pre-line;line-height:1.65;color:#d6dcef}
 .backdrop{position:absolute;width:100%;height:100%;object-fit:cover;object-position:50% 47%;z-index:-1}
 .word{width:45%;height:55%;object-fit:contain;filter:drop-shadow(0 5px 0 #170e17aa)}
 .spot .play{background:#ffdd4e;box-shadow:0 4px 0 #ae4516,0 7px 0 #150b1244;font:14px Bun;color:#251220!important}
-.fast{display:grid;gap:4px;margin-top:18px;text-align:left;justify-items:start;position:relative}
-.fast img{width:100%;height:min(13vh,90px);object-fit:cover;border-radius:7px}
-.fast span{position:absolute;font-size:11px;background:#ffda5d;color:#190f22;top:0;padding:3px 7px;border-radius:6px 0;font-weight:bold}
-.fast b{font-size:12px}
 .saveGame{margin-left:auto;color:#ffda5d;padding:8px 10px;border:1px solid #736047;border-radius:7px;white-space:nowrap}
 @media(min-width:1001px){
 .D .grid .cover{height:clamp(97px,min(10.5vw,calc(36vh - 97px)),165px)}
 }
 @media(max-width:900px){
 .D header{height:auto;min-height:0}
-.fast img{display:none}
-.fast{display:flex;order:6;margin:0}
-.fast span{position:static}
 .D .section h2{font-size:20px}
 }
 @media(max-width:640px){
@@ -257,7 +250,6 @@ body{--accent:#45ffd1}
 .spot .badge{top:12px;right:12px;font-size:14px}
 svg.cover{display:block}
 .dh svg{width:85px;height:47px;border-radius:6px}
-.fast svg{width:100%;height:min(13vh,90px);border-radius:7px}
 .stack svg{width:42%;height:auto;position:absolute;border:2px solid #c8bfff;border-radius:6px;box-shadow:0 3px 9px #07071c}
 .stack svg:first-child{transform:translate(-43%,9%) rotate(-13deg)}
 .stack svg:nth-child(2){transform:translate(43%,9%) rotate(13deg)}
@@ -277,7 +269,7 @@ svg.cover{display:block}
 details .pill{margin-top:12px}
 .empty{color:var(--slate);padding:20px 0}
 body.coin dialog{opacity:.85;transition:opacity .3s}
-@media(max-width:900px){.sidefoot{margin:0;flex-direction:row;align-items:center}.fast svg{display:none}}
+@media(max-width:900px){.sidefoot{margin:0;flex-direction:row;align-items:center}}
 /* Splat banner on short screens (review 12-17): the middle layer fills the banner, and the left (shelf) and right (target) sides
    are each drawn at the banner's full height from their own edge, so the whole target and shelf always show; soft masks blend them in */
 .spot .backdrop{object-position:50% 30%}
@@ -311,9 +303,8 @@ body.coin dialog{opacity:.85;transition:opacity .3s}
  .D .brand{font-size:min(calc(21 * var(--scale)),1.59vw);gap:3px;margin-bottom:calc(18 * var(--scale))}
  .D .logo{width:min(calc(65 * var(--scale)),4.65vw)}
  .D .nav>*{font-size:min(calc(14 * var(--scale)),1.35vw);padding:calc(13 * var(--scale)) calc(10 * var(--scale));gap:calc(10 * var(--scale))}
- .D header svg:not(.fast svg),.D .strip svg,.D .spot .play svg{width:calc(21 * var(--scale));height:calc(21 * var(--scale))}
- .D .sidefoot,.D .fast b{font-size:calc(13 * var(--scale))}
- .D .fast svg{height:auto;aspect-ratio:20/11}
+ .D header :is(.home,.mute) svg,.D .strip svg,.D .spot .play svg{width:calc(21 * var(--scale));height:calc(21 * var(--scale))}
+ .D .sidefoot{font-size:calc(13 * var(--scale))}
  .D .section{margin:0;min-height:max(65px,11vh)}
  .D .section h2{font-size:calc(29 * var(--scale))}
  .D .strip{font-size:calc(13 * var(--scale));padding:calc(9 * var(--scale)) calc(14 * var(--scale));gap:calc(10 * var(--scale))}
@@ -395,61 +386,107 @@ dialog input::placeholder{color:#b9b0d6;opacity:1}
 .mtag{position:absolute;top:12px;left:12px;z-index:1;font:13px/1 Bun;letter-spacing:.5px;color:#fff;background:#ff2bd6;padding:7px 11px;border-radius:7px;box-shadow:0 0 14px #ff2bd6aa,0 2px 0 #7a0f68}
 @media(min-width:901px){.D .mtag{font-size:calc(14 * var(--scale));padding:calc(7 * var(--scale)) calc(11 * var(--scale));top:calc(12 * var(--scale));left:calc(12 * var(--scale))}}
 @media(max-width:640px){.mtag{font-size:11px;padding:5px 7px;top:6px;left:6px}}
-/* sidebar clean-up (Kody 12-17, option 1): arcade-style nav instead of a filled block, pin slot, footer right under it */
-.pinhint{display:none}
+/* The active destination gets one pixel cursor. The pin only appears after a game is saved. */
+.D header{--u:var(--scale,1px);--indent:calc(27 * var(--u));--muted:#b5abc9}
+.D header :focus-visible{outline-offset:2px}
+.D .nav>*{color:#ddd6ec}
+.D .nav>:hover{color:white}
+.D .nav .active{background:none;box-shadow:none;color:var(--fg)}
+.D .favorite{justify-content:start;gap:calc(9 * var(--u));font-size:calc(14 * var(--u));font-weight:630;line-height:1.3;text-align:left}
+.favorite span{min-width:0;overflow-wrap:anywhere}
+.favorite strong{display:block;font-size:calc(13 * var(--u));font-weight:540;color:var(--muted);margin-bottom:4px}
+.sidelinks{display:none}
+.D .home{gap:calc(8 * var(--u));min-height:34px;white-space:nowrap;font:calc(16 * var(--u))/1.2 Bun,Inter,sans-serif;color:#d5cce8}
+.D .home::before{content:"";width:calc(16 * var(--u));height:calc(14 * var(--u));background:currentColor;clip-path:polygon(0 43%,12.5% 43%,12.5% 29%,25% 29%,25% 14%,37.5% 14%,37.5% 0,50% 0,50% 29%,37.5% 29%,37.5% 43%,100% 43%,100% 60%,37.5% 60%,37.5% 71%,50% 71%,50% 100%,37.5% 100%,37.5% 86%,25% 86%,25% 71%,12.5% 71%,12.5% 60%,0 60%)}
+.D .home span{transform:skew(-6deg);transform-origin:top left;padding-inline:calc(1.5 * var(--u))}
+.D .home i{font-style:normal}
+.D .home:hover{color:var(--fg)}
+@media(max-width:1300px){.D .home{font-size:13.5px;gap:5px}}
+@media(max-width:900px){.D .home{font-size:13px;gap:4px}}
+@media(max-width:385px){.D .home{font-size:12px;gap:3px}.D header .sidefoot .line{gap:3px}}
+@media(max-width:350px){.D header .brand{font-size:14px}.D .home::before{display:none}}
+.D .mute{flex:none;width:calc(36 * var(--u));height:calc(36 * var(--u));color:#ddd6ec}
+.D .mute:hover{color:white}
+.D .mute[aria-pressed=true]{color:var(--muted)}
 @media(min-width:901px){
- .D .nav{gap:calc(2 * var(--scale))}
- .D .nav>*{padding:calc(10 * var(--scale)) calc(12 * var(--scale));border-radius:0 8px 8px 0;color:#bdb3dc;font-weight:650;transition:color .12s,background .12s}
- .D .nav>*:hover{color:#fff;background:#ffffff0a}
- .D .nav .active{background:linear-gradient(90deg,#45ffd126,transparent 85%);color:var(--fg);box-shadow:inset 3px 0 0 var(--fg);text-shadow:0 0 12px #45ffd199;border-radius:0 8px 8px 0}
- .D .nav .active svg{filter:drop-shadow(0 0 6px #45ffd1aa)}
- .D .pinhint{display:block;margin-top:calc(18 * var(--scale));padding:calc(12 * var(--scale));border:1.5px dashed #5a4480;border-radius:8px;color:#a99cc9;font-size:calc(12 * var(--scale));line-height:1.35}
- .D .pinhint b{display:block;color:#ffda5d;font-size:calc(13 * var(--scale));margin-bottom:3px}
- .D .fast{margin-top:calc(18 * var(--scale));display:block;width:100%;padding:0;text-align:left;position:relative}
- .D .fast img{width:100%;height:auto;aspect-ratio:20/11;border-radius:8px;margin:0}
- .D .fast span{position:absolute;top:6px;left:6px;border-radius:5px;font-size:calc(11 * var(--scale))}
- .D .fast b{display:block;margin-top:6px;font-size:calc(13 * var(--scale))}
- .D .fast:hover img{box-shadow:0 0 0 2px var(--fg)}
- .D .sidefoot{margin-top:calc(16 * var(--scale));padding-top:calc(14 * var(--scale));border-top:1px solid #372949}
- .D .sidefoot .line{justify-content:space-between}
+ .D header{height:100vh;height:100dvh;min-height:0;gap:0;padding:calc(22 * var(--u)) calc(14 * var(--u)) calc(14 * var(--u));overflow-y:auto;scrollbar-width:thin;background:#161128;border:0}
+ .D header>*{flex:none}
+ .D .brand{margin:0 auto calc(32 * var(--u))}
+ .D .nav{gap:0}
+ .D .nav>*{justify-content:flex-start;min-height:calc(48 * var(--u));padding:0 0 0 var(--indent);border-radius:0}
+ .D .nav .active::before{content:"";position:absolute;left:calc(4 * var(--u));width:calc(12 * var(--u));height:calc(16 * var(--u));background:currentColor;clip-path:polygon(0 0,25% 0,25% 12.5%,50% 12.5%,50% 25%,75% 25%,75% 37.5%,100% 37.5%,100% 62.5%,75% 62.5%,75% 75%,50% 75%,50% 87.5%,25% 87.5%,25% 100%,0 100%)}
+ .D .favorite{position:relative;width:100%;padding:calc(10 * var(--u)) 0 calc(10 * var(--u)) var(--indent);margin-top:calc(22 * var(--u))}
+ .D .favorite::before{content:"";width:calc(16 * var(--u));height:calc(16 * var(--u));position:absolute;top:calc(10 * var(--u));left:calc(2 * var(--u));background:var(--muted);clip-path:polygon(63% 0,100% 37%,92% 45%,86% 42%,68% 63%,68% 84%,60% 89%,39% 68%,3% 97%,32% 61%,11% 40%,16% 32%,37% 32%,58% 14%,55% 8%)}
+ .D .sidefoot{margin-top:auto;gap:calc(16 * var(--u))}
+ .D .sidelinks{display:flex;flex-direction:column;align-items:flex-start;padding-left:var(--indent)}
+ .D .sidelinks a{font-size:calc(13 * var(--u));font-weight:520;min-height:calc(28 * var(--u));color:var(--muted)}
+ .D .sidelinks a:hover{color:white;text-decoration:underline;text-underline-offset:3px}
+ .D .sidelinks .sep,.D .idealine{display:none}
+ .D .sidefoot .line{gap:0;padding-left:0}
 }
-@media(min-width:901px) and (max-height:560px){.D .pinhint{display:none}}
-/* sidebar text (Kody 12-17): arcade lettering on the current page, Spitz Math as a little burger sign-off */
-.home img{display:block;width:30px;height:auto;flex:none;filter:drop-shadow(0 2px 0 #00000066)}
-.home span{font:15px/1 Bun;color:#ffe14a;letter-spacing:.3px;text-shadow:0 2px #a52277;white-space:nowrap}
-.home span i{font-style:normal;color:#ff76cf;text-shadow:0 2px #57258c}
-.home{gap:9px;transition:transform .15s}
-.home:hover{transform:translateX(-2px)}
-.home:hover span{color:#fff1a0}
-@media(min-width:901px){
- .D .nav>*{font-size:min(calc(15 * var(--scale)),1.4vw);letter-spacing:.1px}
- .D .nav .active{font-family:Bun;font-weight:400;letter-spacing:.6px}
- .D .home img{width:calc(30 * var(--scale))}
- .D .home span{font-size:min(calc(15 * var(--scale)),1.05vw)}
- .D .mute{color:#d9d0ff}
- .D .mute:hover{color:#fff}
+@media(min-width:901px) and (max-width:1250px){
+ .D header{padding-inline:11px;--indent:25px}
+ .D .favorite{font-size:13px}
 }
-@media(max-width:900px){.home img{display:none}.home span{font-size:12px;text-shadow:0 1px #a52277}.home span i{text-shadow:0 1px #57258c}}
+@media(min-width:901px) and (max-height:580px){
+ .D header{padding-block:12px 8px}
+ .D .brand{margin-bottom:16px}
+ .D .nav>*{min-height:42px}
+ .D .favorite{padding-block:6px;margin-top:12px}
+ .D .favorite::before{top:6px}
+ .D .sidefoot{gap:10px}
+ .D .sidelinks a{min-height:26px}
+}
+@media(min-width:901px) and (max-height:445px){
+ .D .brand{margin-bottom:6px}
+ .D .nav>*{min-height:35px}
+ .D .favorite{margin-top:5px}
+ .D .sidefoot{gap:5px}
+}
+@media(max-width:900px){
+ .D .nav{flex-flow:row nowrap;justify-content:space-between;gap:0}
+ .D .nav>*{padding:0 3px;gap:4px;flex-direction:row;justify-content:center}
+ .D .nav .active{border-radius:0;box-shadow:inset 0 -2px var(--fg)}
+ .D .favorite{order:6;font-size:13px;padding:5px 3px;min-height:36px}
+ .D .favorite strong{display:inline;margin-right:7px}
+}
+
+.D .home span{color:#ffce42}
+@supports (background-clip:text){
+ .D .home span{background:linear-gradient(180deg,#fff27a 8%,#ffe13a 33%,#ff9d14 64%,#ff7a1a 85%);background-clip:text;color:transparent;-webkit-text-stroke:.02em transparent}
+}
+@media(forced-colors:active){.D .home span{background:none;color:LinkText;filter:none}}
+/* Arcade menu lettering */
+.D .nav>*{font:calc(16 * var(--u))/1.25 Bun,Inter,sans-serif;letter-spacing:-.006em;transform:skew(-6deg)}
+.D .nav .active::before{transform:skew(6deg)}
+.D .favorite strong{font:calc(12 * var(--u))/1.25 Bun,Inter,sans-serif;transform:skew(-6deg);transform-origin:top left}
+@media(min-width:901px){.D .nav .active{font-size:calc(17 * var(--u))}}
+@media(min-width:901px) and (max-width:1300px){.D .nav>*{font-size:14px}.D .nav .active{font-size:16px}}
+@media(max-width:900px){.D .nav>*{transform:none;font-size:clamp(11px,3.2vw,16px)}}
+@media(max-width:365px){.D .nav>*{padding-inline:1px;letter-spacing:-.03em}}
 /* hover description: a soft fade across the whole bottom of the card, not a half-width black bar (Kody 12-17) */
 .tile .hook{left:0;right:0;max-width:none;border-radius:0;background:linear-gradient(180deg,transparent,#0c0820d9 38%,#0c0820f2);padding-top:22px;color:#f3efff;font-weight:600;text-shadow:0 1px 2px #000;white-space:normal;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.3;pointer-events:none}
 @media(min-width:901px){.D .tile .hook{padding-top:calc(24 * var(--scale))}}
 .lettered .hook{border-radius:0 0 inherit inherit}
-/* Report a bug / Suggest a game: quiet text in the sidebar footer; under the grid only on phones */
-.sidelinks{display:none}
-@media(min-width:901px){
- .D .idealine{display:none}
- .D .sidelinks{display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:calc(6 * var(--scale));white-space:nowrap;font-size:calc(12 * var(--scale));margin:0 0 calc(12 * var(--scale)) 2px}
- .D .sidelinks .sep{display:none}
- .D .sidelinks a{color:#a99cc9;text-decoration:none;font-weight:600}
- .D .sidelinks a:hover{color:#fff;text-decoration:underline;text-underline-offset:3px}
-}
 /* real <img> covers (srcset) fill the same box the svg covers did */
-img.cover,.fast img,.dh img.art{display:block;object-fit:cover}
+img.cover,.dh img.art{display:block;object-fit:cover}
 .dh img.art{width:85px;height:47px;border-radius:6px}
 .stack img{width:42%;height:auto;position:absolute;border:2px solid #c8bfff;border-radius:6px;box-shadow:0 3px 9px #07071c}
 .stack img:first-child{transform:translate(-43%,9%) rotate(-13deg)}
 .stack img:nth-child(2){transform:translate(43%,9%) rotate(13deg)}
-@media(max-width:900px){.fast img{display:none}}
+/* Pinned game gets a small cover above its name; an empty pin slot shows a quiet hint (Kody 12-17: sidebar felt empty) */
+.pthumb,.pinhint{display:none}
+@media(min-width:901px){
+ .D .favorite{flex-wrap:wrap}
+ .D .favorite .pthumb{display:block;flex:0 0 100%;width:100%;height:auto;aspect-ratio:20/11;max-height:max(52px,15vh);object-fit:cover;border-radius:calc(7 * var(--u));box-shadow:0 0 0 1.5px #ffffff1f;transition:box-shadow .12s}
+ .D .favorite:hover .pthumb,.D .favorite:focus-visible .pthumb{box-shadow:0 0 0 2px var(--fg),0 0 14px #45ffd155}
+ .D .favorite::before{top:auto;bottom:calc(14 * var(--u))}
+ .D .pinhint{display:block;position:relative;margin:calc(22 * var(--u)) 0 0;padding:calc(12 * var(--u)) calc(10 * var(--u)) calc(12 * var(--u)) var(--indent);border:1.5px dashed #4a3a66;border-radius:8px;color:var(--muted);font-size:calc(13 * var(--u));line-height:1.35}
+ .D .pinhint strong{display:block;font:calc(12 * var(--u))/1.25 Bun,Inter,sans-serif;color:#ffda5d;transform:skew(-6deg);transform-origin:top left;margin-bottom:3px}
+ .D .pinhint::before{content:"";width:calc(14 * var(--u));height:calc(14 * var(--u));position:absolute;top:calc(13 * var(--u));left:calc(6 * var(--u));background:#ffda5d;clip-path:polygon(63% 0,100% 37%,92% 45%,86% 42%,68% 63%,68% 84%,60% 89%,39% 68%,3% 97%,32% 61%,11% 40%,16% 32%,37% 32%,58% 14%,55% 8%)}
+}
+@media(min-width:901px) and (max-height:580px){.D .favorite .pthumb{max-height:50px}.D .favorite::before{bottom:8px}.D .pinhint{margin-top:12px;padding-block:8px}.D .pinhint::before{top:9px}}
+@media(min-width:901px) and (max-height:445px){.D .favorite .pthumb,.D .pinhint{display:none}}
 </style>
 </head>
 <body class="C D">
@@ -526,9 +563,6 @@ var SETS=[
 ];
 var ALL=SETS;
 var paths={
- games:"M7 6h10q3 0 4 5l1 6q0 4-4 1l-3-3H9l-3 3q-4 3-4-1l1-6q1-5 4-5M6 11h4M8 9v4M15 11h.2M18 9h.2",
- news:"M4 4h14v14q0 2 2 2H5q-2 0-2-2V4zM21 8v10q0 2-1 2M7 8h7M7 12h7M7 16h3",
- trophy:"M6 4h12v5a6 6 0 0 1-12 0zM6 6H2q0 6 5 6M18 6h4q0 6-5 6M12 15v5M7 21h10",
  audio:"M3 9h4l5-5v16l-5-5H3zM16 8q4 4 0 8M19 5q7 7 0 14",
  muted:"M3 9h4l5-5v16l-5-5H3zM16 9l6 6M22 9l-6 6",
  go:"M9 6l6 6-6 6",back:"M20 12H4m6-6-6 6 6 6",bolt:"M14 2L4 14h7l-1 8 10-12h-7z"};
@@ -615,13 +649,24 @@ function btn(action,text,cls,extra){ return '<button type="button" class="'+(cls
 function strip(){ var k=LEAD[0]; if(!k) return '';
   var bn=bonusFor(k.s.id,want(k)), label=k.as?'Assigned by Mr. Spitz':'Mr. Spitz’s pick';
   return btn('lead',ic('bolt')+'<strong>'+label+'</strong> '+esc(k.s.name)+(bn?' <i>+'+bn+'% score</i>':'')+'<span class="spacer"></span>'+ic('go'),'strip'); }
+function menuItem(key,label){
+  var current=view===key, freshPost=key==='news'&&!current&&unread();
+  return btn('go:'+key,label+(freshPost?'<span class="ndot" aria-hidden="true"></span><span class="sr">, new posts</span>':''),
+    current?'active':'',current?' aria-current="page"':'');
+}
+function sidebar(){
+  var nav=menuItem('games','Games')+(OLD.length?menuItem('classic','Classics'):'')+
+    '<a href="../../leaderboard.html">Leaderboard</a>'+menuItem('news','News');
+  var pg=pin&&G(pin);
+  var favorite=pg?btn('pick:'+pin,art(pg,'pthumb',1)+'<span><strong>Pinned</strong>'+esc(pg.name)+'</span>','favorite',' aria-haspopup="dialog"'):
+    '<p class="pinhint"><strong>Pin a favorite</strong>Open a game and press Pin game.</p>';
+  var audio='<button type="button" class="mute" data-act="mute" aria-label="Mute hub sounds" aria-pressed="'+mute+'" title="'+(mute?'Turn hub sounds on':'Turn hub sounds off')+'">'+ic(mute?'muted':'audio')+'</button>';
+  return '<header class="line"><a class="brand" href="./" aria-label="Spitz Arcade">'+logo+'<div>Spitz <span>Arcade</span></div></a>'+
+    '<nav class="nav" aria-label="Arcade">'+nav+'</nav>'+favorite+
+    '<div class="sidefoot">'+ideaLinks('sidelinks')+'<div class="line"><a class="home" href="/" aria-label="Back to Spitz Math"><span>Spitz <i>Math</i></span></a>'+audio+'</div></div></header>';
+}
 function render(){
-  var nav=btn('go:games',ic('games')+'Games',view==='games'?'active':'')+(OLD.length?btn('go:classic',ic('bolt')+'Classics',view==='classic'?'active':''):'')+
-    '<a href="../../leaderboard.html">'+ic('trophy')+'Leaderboard</a>'+btn('go:news',ic('news')+'News'+(view!=='news'&&unread()?'<span class="ndot" aria-hidden="true"></span><span class="sr">, new posts</span>':''),view==='news'?'active':'');
-  var pg=pin&&G(pin), fast=pg?btn('pick:'+pin,art(pg,'',1)+'<span>★ Pinned</span><b>'+esc(pg.name)+'</b>','fast'):'<div class="pinhint"><b>★ Pin a favorite</b>Open a game and press Pin game.</div>';
-  var audio='<button type="button" class="mute" data-act="mute" aria-label="'+(mute?'Turn hub sounds on':'Turn hub sounds off')+'" aria-pressed="'+mute+'">'+(mute?ic('muted'):ic('audio'))+'</button>';
-  var header='<header class="line"><a class="brand" href="./" aria-label="Spitz Arcade">'+logo+'<div>Spitz <span>Arcade</span></div></a><nav class="nav">'+nav+'</nav>'+fast+
-    '<div class="sidefoot">'+ideaLinks('sidelinks')+'<div class="line"><a class="home" href="/" aria-label="Back to Spitz Math" title="Back to Spitz Math"><img src="/burger_mark.png" alt="" width="30" height="24"><span>Spitz <i>Math</i></span></a>'+audio+'</div></div></header>';
+  var header=sidebar();
   var c='';
   if(view==='games'){
     var rest=REM.filter(function(g){ return !SPOT||g.id!==SPOT.id; }), sg=SPOT&&G(SPOT.id), five=rest.length>8;
@@ -732,7 +777,11 @@ document.addEventListener('click',function(e){
   else if(act==='close') closeBox();
   else if(act==='choose'){ commit(); closeBox(); if(view!=='games') go('games'); }
   else if(act==='pin'){ pin=pin===game?'':game; ls('spitz_fusion_pin',pin||null); sound(pin?'wear':'back'); updatePin(); render(); }
-  else if(act==='mute'){ mute=!mute; ls('spitz_fusion_mute',mute?'1':'0'); render(); sound(); }
+  else if(act==='mute'){
+    mute=!mute; ls('spitz_fusion_mute',mute?'1':'0');
+    t.setAttribute('aria-pressed',String(mute)); t.title=mute?'Turn hub sounds on':'Turn hub sounds off';
+    t.innerHTML=ic(mute?'muted':'audio'); sound();
+  }
 });
 document.addEventListener('input',function(e){ if(e.target.matches('dialog input')) drawSets(); });
 modal.addEventListener('click',function(e){ if(e.target!==modal) return; var r=modal.getBoundingClientRect(); if(e.clientY<r.top||e.clientY>r.bottom||e.clientX<r.left||e.clientX>r.right) closeBox(); });
