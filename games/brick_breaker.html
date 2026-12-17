@@ -1385,6 +1385,15 @@ var RK=SpitzRemake.make({ pre:'bb', snd:BB_SND, S:function(){ return S; }, save:
 var CONTROLS='← → / A D=Move | Space=Launch/Smash | 1234=Answer';
 var title=RK.title({ name:NAME, logo:LOGO, tagline:TAGLINE, controls:CONTROLS, onStart:function(name){ S=fresh(name); S.started=true; initSim(); begin(); save(); play(true); RK.snd('go'); } });
 $('sz-mus').addEventListener('click',function(){ KIT.musicToggle(); }); KIT.musBtn();
+/* RACE LINK (Kody 12-17 "push the 1v1 live"): a 1v1 Race button beside Start opens the race page with the same question set. Solo play, saves and the leaderboard are untouched. */
+(function(){ if(location.protocol==='file:') return; var go=$('bb-go'), inp=$('bb-nameinput'); if(!go||!inp) return;
+  var st=document.createElement('style'); st.textContent='.bb-gorow{display:flex;justify-content:center;align-items:flex-start;gap:28px;flex-wrap:nowrap}.bb-gorow .rk-go{margin-bottom:34px}.bb-1v1{height:96px;padding:0 40px;font:400 calc(34px*var(--rk-word-scale))/1 var(--rk-word);border-radius:var(--rk-radius);border:4px solid #FF2BD6;background:#0B0824;color:#fff;cursor:pointer;box-shadow:0 0 18px rgba(255,43,214,.45)}.bb-1v1:disabled{opacity:.4;cursor:default;box-shadow:none}'; document.head.appendChild(st);
+  var btn=document.createElement('button'); btn.type='button'; btn.className='bb-1v1'; btn.textContent='⚔ 1v1 Race'; btn.disabled=true;
+  var row=document.createElement('div'); row.className='bb-gorow'; go.parentNode.insertBefore(row,go); row.appendChild(go); row.appendChild(btn);
+  function upd(){ btn.disabled=!inp.value.trim(); } inp.addEventListener('input',upd); setInterval(upd,500);
+  btn.addEventListener('click',function(){ if(btn.disabled) return; try{ sessionStorage.setItem('bb_race_name',inp.value.trim().slice(0,24)); }catch(e){} location.href='brick_breaker_1v1.html'+location.search+'#race'; }); })();
+/* END RACE LINK */
+
 /* music (Kody picked "Vintage Menu", synthwave, 2026-12-13): one recorded loop. Plays during a run, backs off while a card, pick or pause is up,
    speeds up a touch in Overdrive (last 60 s), fades out at the end. N = music off, M = mute all. */
 var BBM={ buf:null, src:null, dk:null, BASE:0.16, tried:false };   /* 12-13 Kody: whole game softer (0.12 -> 0.2 -> 0.16) */
