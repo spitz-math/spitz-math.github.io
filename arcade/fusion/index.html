@@ -3,19 +3,23 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="robots" content="noindex, nofollow">
 <title>Spitz Arcade - Math Games from Mr. Spitz</title>
+<meta name="robots" content="noindex, nofollow">
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" href="/favicon-192.png" type="image/png" sizes="192x192">
+<link rel="icon" href="/burger_icon.png" type="image/png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preload" href="fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/bungee.woff2" as="font" type="font/woff2" crossorigin>
 <style>
-/* Fusion hub (Kody's "Spitz Arcade Fusion v2" design, 2026-12-17), UNLISTED TEST PAGE: spitzmath.com/arcade/fusion/
-   Not on the hub, not in the sitemap, noindex. The live hub (arcade/index.html) is untouched until Kody says "push it".
-   Kody's look and layout are kept as he built them (theme D "Fusion"); the data is the live site's:
-   games, locks, NEW/UPDATED badges and remade-first order from games/catalog.js, question sets + teacher settings
-   (hidden sets, topics off, assigned, suggested, bonus) from data/topics.json, news from data/news.json.
+/* Spitz Arcade hub = the Fusion design (Kody's "Spitz Arcade Fusion v2", 2026-12-17; tested as arcade/fusion/, ChatGPT retest 9.3/10).
+   UNLISTED TEST PAGE at /arcade/fusion/ (Kody 12-17: keep testing before it replaces /arcade/). The ready swap version lives in project files site/hub_fusion_dec17/swap_ready/;
+   when Kody says to swap, it becomes /arcade/ (thread "Redesign the Arcade hub page"). The previous hub is kept for rollback at
+   arcade/old/ (not indexed). To roll back, revert the swap commit ("Make Fusion the public Arcade hub"): that restores the old page
+   exactly, with its canonical link, indexing and offline cache.
+   Assets (fonts, Splat banner art) stay in arcade/fusion/; arcade/fusion/ itself now just forwards here.
+   The data is the live site's: games, locks, NEW/UPDATED badges and remade-first order from games/catalog.js, question sets +
+   teacher settings (hidden sets, topics off, assigned, suggested, bonus) from data/topics.json, news from data/news.json.
    Left out on purpose: the theme switcher, Locker, Sign in / demo profile (students have no accounts yet). */
 @font-face{font-family:Inter;src:url(fonts/inter.woff2) format('woff2');font-display:swap}
 @font-face{font-family:Bun;src:url(fonts/bungee.woff2) format('woff2');font-display:swap}
@@ -355,6 +359,7 @@ body.coin dialog{opacity:.85;transition:opacity .3s}
 }
 /* picker fixes from the 12-17 play test: Start always visible, teacher pick pinned, clear summary */
 dialog[open]{display:flex;flex-direction:column;overflow:hidden}
+@media(min-width:651px){dialog[open]{height:min(94vh,660px)}}
 dialog .dh{flex:none}
 dialog .cols{flex:1 1 auto;min-height:0}
 dialog .cols .col{overflow:auto;min-height:0;display:flex;flex-direction:column}
@@ -380,9 +385,64 @@ dialog input::placeholder{color:#b9b0d6;opacity:1}
 @media(max-width:650px){dialog .cols{overflow:auto}dialog .cols .col{overflow:visible}dialog .cols .col:first-child .sets{flex:none;max-height:170px}.df{flex-wrap:wrap;padding:10px}.df .sum{flex-basis:100%;order:-1}.df .play{flex:1;min-width:0}}
 @media(max-height:560px){dialog{max-height:98vh}.dh{padding:8px 16px}.col{padding:10px 14px}.df{padding:8px 14px}.df .play,.detail .opt{height:auto}.opt{padding:8px;margin:4px 0}}
 @media(min-width:901px) and (max-height:600px){.C header,.D header{min-height:0}.D .nav>*{padding-block:calc(9 * var(--scale))}.D .brand{margin-bottom:calc(10 * var(--scale))}}
-@media(max-width:1150px){.hook{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}}
+
 @media(max-width:640px){.badge{font-size:11px}}
 @media(prefers-reduced-motion:reduce){.stack img:first-child{transform:translate(-43%,9%) rotate(-13deg)!important}.stack img:nth-child(2){transform:translate(43%,9%) rotate(13deg)!important}}
+/* one-layer banners (Brick Breaker): the whole backdrop, horizon a little below centre */
+.spot.single{background:#07041a}
+.spot.single .backdrop{object-view-box:none;object-position:50% 52%}
+.spot.single .word{filter:none}
+.mtag{position:absolute;top:12px;left:12px;z-index:1;font:13px/1 Bun;letter-spacing:.5px;color:#fff;background:#ff2bd6;padding:7px 11px;border-radius:7px;box-shadow:0 0 14px #ff2bd6aa,0 2px 0 #7a0f68}
+@media(min-width:901px){.D .mtag{font-size:calc(14 * var(--scale));padding:calc(7 * var(--scale)) calc(11 * var(--scale));top:calc(12 * var(--scale));left:calc(12 * var(--scale))}}
+@media(max-width:640px){.mtag{font-size:11px;padding:5px 7px;top:6px;left:6px}}
+/* sidebar clean-up (Kody 12-17, option 1): arcade-style nav instead of a filled block, pin slot, footer right under it */
+.pinhint{display:none}
+@media(min-width:901px){
+ .D .nav{gap:calc(2 * var(--scale))}
+ .D .nav>*{padding:calc(10 * var(--scale)) calc(12 * var(--scale));border-radius:0 8px 8px 0;color:#bdb3dc;font-weight:650;transition:color .12s,background .12s}
+ .D .nav>*:hover{color:#fff;background:#ffffff0a}
+ .D .nav .active{background:linear-gradient(90deg,#45ffd126,transparent 85%);color:var(--fg);box-shadow:inset 3px 0 0 var(--fg);text-shadow:0 0 12px #45ffd199;border-radius:0 8px 8px 0}
+ .D .nav .active svg{filter:drop-shadow(0 0 6px #45ffd1aa)}
+ .D .pinhint{display:block;margin-top:calc(18 * var(--scale));padding:calc(12 * var(--scale));border:1.5px dashed #5a4480;border-radius:8px;color:#a99cc9;font-size:calc(12 * var(--scale));line-height:1.35}
+ .D .pinhint b{display:block;color:#ffda5d;font-size:calc(13 * var(--scale));margin-bottom:3px}
+ .D .fast{margin-top:calc(18 * var(--scale));display:block;width:100%;padding:0;text-align:left;position:relative}
+ .D .fast img{width:100%;height:auto;aspect-ratio:20/11;border-radius:8px;margin:0}
+ .D .fast span{position:absolute;top:6px;left:6px;border-radius:5px;font-size:calc(11 * var(--scale))}
+ .D .fast b{display:block;margin-top:6px;font-size:calc(13 * var(--scale))}
+ .D .fast:hover img{box-shadow:0 0 0 2px var(--fg)}
+ .D .sidefoot{margin-top:calc(16 * var(--scale));padding-top:calc(14 * var(--scale));border-top:1px solid #372949}
+ .D .sidefoot .line{justify-content:space-between}
+}
+@media(min-width:901px) and (max-height:560px){.D .pinhint{display:none}}
+/* sidebar text (Kody 12-17): arcade lettering on the current page, Spitz Math as a little burger sign-off */
+.home img{display:block;width:30px;height:auto;flex:none;filter:drop-shadow(0 2px 0 #00000066)}
+.home span{font:15px/1 Bun;color:#ffe14a;letter-spacing:.3px;text-shadow:0 2px #a52277;white-space:nowrap}
+.home span i{font-style:normal;color:#ff76cf;text-shadow:0 2px #57258c}
+.home{gap:9px;transition:transform .15s}
+.home:hover{transform:translateX(-2px)}
+.home:hover span{color:#fff1a0}
+@media(min-width:901px){
+ .D .nav>*{font-size:min(calc(15 * var(--scale)),1.4vw);letter-spacing:.1px}
+ .D .nav .active{font-family:Bun;font-weight:400;letter-spacing:.6px}
+ .D .home img{width:calc(30 * var(--scale))}
+ .D .home span{font-size:min(calc(15 * var(--scale)),1.05vw)}
+ .D .mute{color:#d9d0ff}
+ .D .mute:hover{color:#fff}
+}
+@media(max-width:900px){.home img{display:none}.home span{font-size:12px;text-shadow:0 1px #a52277}.home span i{text-shadow:0 1px #57258c}}
+/* hover description: a soft fade across the whole bottom of the card, not a half-width black bar (Kody 12-17) */
+.tile .hook{left:0;right:0;max-width:none;border-radius:0;background:linear-gradient(180deg,transparent,#0c0820d9 38%,#0c0820f2);padding-top:22px;color:#f3efff;font-weight:600;text-shadow:0 1px 2px #000;white-space:normal;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.3;pointer-events:none}
+@media(min-width:901px){.D .tile .hook{padding-top:calc(24 * var(--scale))}}
+.lettered .hook{border-radius:0 0 inherit inherit}
+/* Report a bug / Suggest a game: quiet text in the sidebar footer; under the grid only on phones */
+.sidelinks{display:none}
+@media(min-width:901px){
+ .D .idealine{display:none}
+ .D .sidelinks{display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:calc(6 * var(--scale));white-space:nowrap;font-size:calc(12 * var(--scale));margin:0 0 calc(12 * var(--scale)) 2px}
+ .D .sidelinks .sep{display:none}
+ .D .sidelinks a{color:#a99cc9;text-decoration:none;font-weight:600}
+ .D .sidelinks a:hover{color:#fff;text-decoration:underline;text-underline-offset:3px}
+}
 /* real <img> covers (srcset) fill the same box the svg covers did */
 img.cover,.fast img,.dh img.art{display:block;object-fit:cover}
 .dh img.art{width:85px;height:47px;border-radius:6px}
@@ -421,7 +481,7 @@ window.attachSplat=function(root){
 })()
 </script>
 <script>
-/* question sets: same list as the live hub (arcade/index.html). Add a new set in both places. */
+/* question sets: same ids as games/questions.js and topics.html. (arcade/old/ keeps its own copy, only for rollback.) */
 var SETS=[
   {id:'mult',name:'Multiplication facts',unit:'Times tables 0–12',whole:'All facts 0–12, mixed together',topics:[['f03','Facts 0–3'],['f46','Facts 4–6'],['f79','Facts 7–9'],['f1012','Facts 10–12']]},
   {id:'slope',name:'Slope-intercept form',unit:'y = mx + b',topics:[['write','Write the equation'],['slope','Find slope or y-intercept'],['graph','Read a graph']]},
@@ -484,11 +544,11 @@ var REM=lead(GAMES.filter(function(g){ return g.remade; })), OLD=lead(GAMES.filt
 function G(id){ return GAMES.filter(function(g){ return g.id===id; })[0]; }
 /* Spotlight banner, picked by hand (Kody 12-17: no carousel, no automatic rotation).
    FEATURED = the game in the banner. To feature another game: add its banner art to SPOT_ART
-   (bg = backdrop 1920x1080, word = logo with a clear background, both in arcade/fusion/img/) and set FEATURED to its id.
+   (bg = backdrop 1920x1080, word = logo with a clear background, both in arcade/fusion/img/, paths start fusion/img/) and set FEATURED to its id.
    If the featured game is locked or has no art, Splat Carnival shows; if that is gone too, there is no banner. */
-var FEATURED='splat_range';
-var SPOT_ART={ splat_range:{bg:'img/splat_bg.webp',word:'img/splat_word.webp',word2:'img/splat_word-2200.webp'} };
-var SPOT=[FEATURED,'splat_range'].filter(function(id){ return SPOT_ART[id]&&G(id); }).map(function(id){ return {id:id,bg:SPOT_ART[id].bg,word:SPOT_ART[id].word,word2:SPOT_ART[id].word2}; })[0];
+var FEATURED='brick_breaker';   /* Kody 12-17: Brick Breaker in the banner, tagged "Now multiplayer" (1v1 Race) */
+var SPOT_ART={ splat_range:{bg:'img/splat_bg.webp',word:'img/splat_word.webp',word2:'img/splat_word-2200.webp'}, brick_breaker:{bg:'img/bb_bg.webp',word:'img/bb_word.webp',single:true,tag:'Now multiplayer'} };
+var SPOT=[FEATURED,'splat_range'].filter(function(id){ return SPOT_ART[id]&&G(id); }).map(function(id){ return {id:id,bg:SPOT_ART[id].bg,word:SPOT_ART[id].word,word2:SPOT_ART[id].word2,single:SPOT_ART[id].single,tag:SPOT_ART[id].tag}; })[0];
 var COLORS=['#ff66cd','#3bf6d4','#ffcf4d','#66ceff','#c397ff','#ff975f','#69bdff','#ff6ece','#50f4ce','#ffcf4d'];
 /* Card pictures (12-17): games with a picture card (games/cards/<id>.webp, 400x220) get a real <img>, and the remakes with sharper
    exports in games/cards/hd/ (<id>-800.webp, <id>-1200.webp, from each game's original art) list them in srcset, so the browser downloads
@@ -558,29 +618,30 @@ function strip(){ var k=LEAD[0]; if(!k) return '';
 function render(){
   var nav=btn('go:games',ic('games')+'Games',view==='games'?'active':'')+(OLD.length?btn('go:classic',ic('bolt')+'Classics',view==='classic'?'active':''):'')+
     '<a href="../../leaderboard.html">'+ic('trophy')+'Leaderboard</a>'+btn('go:news',ic('news')+'News'+(view!=='news'&&unread()?'<span class="ndot" aria-hidden="true"></span><span class="sr">, new posts</span>':''),view==='news'?'active':'');
-  var pg=pin&&G(pin), fast=pg?btn('pick:'+pin,art(pg,'',1)+'<span>★ Pinned</span><b>'+esc(pg.name)+'</b>','fast'):'';
+  var pg=pin&&G(pin), fast=pg?btn('pick:'+pin,art(pg,'',1)+'<span>★ Pinned</span><b>'+esc(pg.name)+'</b>','fast'):'<div class="pinhint"><b>★ Pin a favorite</b>Open a game and press Pin game.</div>';
   var audio='<button type="button" class="mute" data-act="mute" aria-label="'+(mute?'Turn hub sounds on':'Turn hub sounds off')+'" aria-pressed="'+mute+'">'+(mute?ic('muted'):ic('audio'))+'</button>';
   var header='<header class="line"><a class="brand" href="./" aria-label="Spitz Arcade">'+logo+'<div>Spitz <span>Arcade</span></div></a><nav class="nav">'+nav+'</nav>'+fast+
-    '<div class="sidefoot"><div class="line"><a class="home" href="/">'+ic('back')+'Spitz Math</a>'+audio+'</div></div></header>';
+    '<div class="sidefoot">'+ideaLinks('sidelinks')+'<div class="line"><a class="home" href="/" aria-label="Back to Spitz Math" title="Back to Spitz Math"><img src="/burger_mark.png" alt="" width="30" height="24"><span>Spitz <i>Math</i></span></a>'+audio+'</div></div></header>';
   var c='';
   if(view==='games'){
     var rest=REM.filter(function(g){ return !SPOT||g.id!==SPOT.id; }), sg=SPOT&&G(SPOT.id), five=rest.length>8;
     CARD_SIZES=five?CARD_SIZES5:CARD_SIZES4;
     c='<div class="section line"><h2>Pick a game</h2>'+strip()+'</div>'+
-      (sg?'<button type="button" class="spot" data-act="pick:'+sg.id+'" aria-haspopup="dialog">'+badge(sg)+'<img class="backdrop" src="'+SPOT.bg+'" alt=""><img class="backdrop side left" src="'+SPOT.bg+'" alt=""><img class="backdrop side right" src="'+SPOT.bg+'" alt=""><img class="word" alt="'+esc(sg.name)+'" src="'+SPOT.word+'"'+(SPOT.word2?' srcset="'+SPOT.word+' 1100w, '+SPOT.word2+' 2200w" sizes="37vw"':'')+'><span class="play">Play now '+ic('go')+'</span></button>':'')+
+      (sg?'<button type="button" class="spot'+(SPOT.single?' single':'')+'" data-act="pick:'+sg.id+'" aria-haspopup="dialog">'+badge(sg)+(SPOT.tag?'<span class="mtag">'+esc(SPOT.tag)+'</span>':'')+'<img class="backdrop" src="'+SPOT.bg+'" alt="">'+(SPOT.single?'':'<img class="backdrop side left" src="'+SPOT.bg+'" alt=""><img class="backdrop side right" src="'+SPOT.bg+'" alt="">')+'<img class="word" alt="'+esc(sg.name)+'" src="'+SPOT.word+'"'+(SPOT.word2?' srcset="'+SPOT.word+' 1100w, '+SPOT.word2+' 2200w" sizes="37vw"':'')+'><span class="play">Play now '+ic('go')+'</span></button>':'')+
       '<div class="grid'+(five?' five':'')+'">'+rest.map(card).join('')+
-      (OLD.length&&rest.length%(five?5:4)?'<button type="button" class="tile extra" style="--ink:#ffd04d" data-act="go:classic"><div class="stack">'+OLD.slice(0,3).map(function(g){ return art(g,'',1); }).join('')+'</div><b>Browse classics</b><div class="info">'+OLD.length+' original games →</div></button>':'')+'</div>'+ideaLinks();
+      (OLD.length&&rest.length%(five?5:4)?'<button type="button" class="tile extra" style="--ink:#ffd04d" data-act="go:classic"><div class="stack">'+OLD.slice(0,3).map(function(g){ return art(g,'',1); }).join('')+'</div><b>Browse classics</b><div class="info">'+OLD.length+' original games →</div></button>':'')+'</div>'+ideaLinks('idealine');
   }else if(view==='classic'){
     c='<div class="section line"><h2>Classics</h2>'+btn('go:games','← Remade games','pill')+'</div><div class="grid">'+OLD.map(card).join('')+'</div>';
   }else c=newsHtml();
   $('#root').innerHTML='<div class="wrap">'+header+'<main>'+c+'</main></div>';
   if(window.attachSplat) window.attachSplat(document.getElementById('root'));
 }
-function go(v){ view=v; if(v==='news') markRead(); sound('tick'); history.replaceState(null,'',v==='games'?location.pathname:'#'+v); render(); scrollTo(0,0); }
+function go(v){ view=v; if(v==='news') markRead(); sound('tick'); history.replaceState(null,'',v==='games'?location.pathname:'#'+v); render(); scrollTo(0,0);
+  var f=document.querySelector(v==='news'?'main h2':'main .tile'); if(f){ if(v==='news') f.setAttribute('tabindex','-1'); f.focus({preventScroll:true}); } }
 
 /* ---------- news (data/news.json, written on news.html) ---------- */
 var NEWS=null;
-function ideaLinks(){ return '<p class="idealine"><a target="_blank" rel="noopener" href="'+SUGGEST.url+'?usp=pp_url&'+SUGGEST.bug+'">Report a bug</a> · <a target="_blank" rel="noopener" href="'+SUGGEST.url+'?usp=pp_url&'+SUGGEST.idea+'">Suggest a game</a></p>'; }
+function ideaLinks(cls){ return '<p class="'+cls+'"><a target="_blank" rel="noopener" href="'+SUGGEST.url+'?usp=pp_url&'+SUGGEST.bug+'">Report a bug</a><span class="sep"> · </span><a target="_blank" rel="noopener" href="'+SUGGEST.url+'?usp=pp_url&'+SUGGEST.idea+'">Suggest a game</a></p>'; }
 var SUGGEST={url:'https://docs.google.com/forms/d/e/1FAIpQLSfJp4VJRFwsSnooAHdo0IaZJ6xIkwfvS65QXhhmjwP0glgwQQ/viewform',bug:'entry.93708501=Bug+Report',idea:'entry.634051978=New+game'};
 function nmedia(u){ u=String(u||'').trim(); if(!u) return ''; if(/^https:\/\//i.test(u)) return u; if(/^[\w\-\/\.]+$/.test(u)&&!/\.\./.test(u)) return '../../'+u.replace(/^\/+/,''); return ''; }
 function nday(d){ var t=Date.parse(d+'T12:00:00'); return isNaN(t)?'':new Date(t).toLocaleDateString([],{month:'short',day:'numeric'}); }
@@ -630,14 +691,14 @@ function rowBtn(s,k,i){ var bn=k?bonusFor(s.id,want(k)):0, sub=k&&k.t.length?k.t
 function activeLead(){ var ts=st.t[st.set]; return LEAD.some(function(k){ return k.s.id===st.set&&same(want(k),ts); }); }
 function drawSets(){ var q=($('dialog input')||{value:''}).value.toLowerCase().trim(), hit=function(s){ return !q||(s.name+' '+s.unit).toLowerCase().indexOf(q)>=0; };
   var ids=LEAD.map(function(k){ return k.s.id; }), h='';
-  var lead=LEAD.map(function(k,i){ return hit(k.s)?rowBtn(k.s,k,i):''; }).join('');
+  var lead=LEAD.map(function(k,i){ return (i||q)&&hit(k.s)?rowBtn(k.s,k,i):''; }).join(''); /* LEAD[0] is the pinned gold button above the search; it shows in the list only when searching */
   if(lead) h+='<p class="grp">'+(LEAD.some(function(k){ return k.as; })?'From Mr. Spitz':'Suggested by Mr. Spitz')+'</p>'+lead;
   var rest=SETS.filter(function(s){ return ids.indexOf(s.id)<0&&hit(s); }).map(function(s){ return rowBtn(s,null); }).join('');
   if(rest) h+=(lead?'<p class="grp">All question sets</p>':'')+rest;
   var tp=$('.tpick'); if(tp){ var k=LEAD[0], tb=k?bonusFor(k.s.id,want(k)):0, ton=k&&st.set===k.s.id&&same(want(k),st.t[k.s.id]);
     tp.innerHTML=k?'<button type="button" class="tbtn'+(ton?' active':'')+'" aria-pressed="'+!!ton+'" data-lead="0">'+ic('bolt')+'<span><small>'+(k.as?'Assigned by Mr. Spitz':'Mr. Spitz’s pick')+'</small>'+esc(k.s.name)+'</span>'+(tb?'<i>+'+tb+'%</i>':'')+(ton?'<b>✓</b>':'')+'</button>':''; }
   var cs=cur(), miss=q&&!hit(cs)?'<p class="miss">Still playing <b>'+esc(cs.name)+'</b>. Click a set below to switch.</p>':'';
-  $('.sets').innerHTML=miss+(h||'<p class="info">No sets found. Try another name.</p>'); }
+  $('.sets').innerHTML=h?miss+h:'<p class="miss">No sets match “'+esc(q)+'”. Still playing <b>'+esc(cs.name)+'</b>.</p>'; }
 function detail(){ var s=cur(), a=st.t[s.id], bn=bonusFor(s.id,a), g=G(game);
   var href=g&&a.length?'../../games/'+g.id+'.html?set='+s.id+'&topics='+a.join(','):'';
   $('.detail').innerHTML='<div class="kicker">'+(bn?'Bonus set · +'+bn+'% score':'Question set')+'</div><h2>'+esc(s.name)+'</h2><p class="info">'+esc(s.whole||'Choose one or more topics.')+'</p>'+
@@ -687,5 +748,6 @@ render();
   x.send(); })();
 loadNews();
 </script>
+
 </body>
 </html>
