@@ -339,6 +339,19 @@ body.coin dialog{opacity:.85;transition:opacity .3s}
  .D .brand span{display:block}
  .D .nav{order:0;flex-flow:column}
 }
+/* 9+ remakes beside the banner (Go Fish made 10): 5 across on wide screens so two rows still fit above the fold */
+@media(min-width:951px){
+ .D .grid.five{grid-template-columns:repeat(5,minmax(0,1fr))}
+ .D main:has(.grid.five) .spot{height:clamp(145px,calc(100vh - max(65px,11vh) - 22cqw - 2.6 * var(--space)),min(38vh,34cqw))}
+}
+/* Browse classics tile grows with the cards on big screens (fixed 85px stack overlapped the label at 2560) */
+@media(min-width:901px){
+ .D .grid .extra{display:flex;flex-direction:column;justify-content:center;gap:calc(6 * var(--scale))}
+ .D .extra .stack{height:auto;width:100%;aspect-ratio:3.4;position:relative}
+ .D .extra .stack img{width:38%}
+ .D .extra b{font-size:calc(17 * var(--scale))}
+ .D .extra .info{font-size:calc(12 * var(--scale))}
+}
 /* real <img> covers (srcset) fill the same box the svg covers did */
 img.cover,.fast img,.dh img.art{display:block;object-fit:cover}
 .dh img.art{width:85px;height:47px;border-radius:6px}
@@ -442,14 +455,14 @@ function G(id){ return GAMES.filter(function(g){ return g.id===id; })[0]; }
    (bg = backdrop 1920x1080, word = logo with a clear background, both in arcade/fusion/img/) and set FEATURED to its id.
    If the featured game is locked or has no art, Splat Carnival shows; if that is gone too, there is no banner. */
 var FEATURED='splat_range';
-var SPOT_ART={ splat_range:{bg:'img/splat_bg.webp',word:'img/splat_word.webp'} };
-var SPOT=[FEATURED,'splat_range'].filter(function(id){ return SPOT_ART[id]&&G(id); }).map(function(id){ return {id:id,bg:SPOT_ART[id].bg,word:SPOT_ART[id].word}; })[0];
+var SPOT_ART={ splat_range:{bg:'img/splat_bg.webp',word:'img/splat_word.webp',word2:'img/splat_word-2200.webp'} };
+var SPOT=[FEATURED,'splat_range'].filter(function(id){ return SPOT_ART[id]&&G(id); }).map(function(id){ return {id:id,bg:SPOT_ART[id].bg,word:SPOT_ART[id].word,word2:SPOT_ART[id].word2}; })[0];
 var COLORS=['#ff66cd','#3bf6d4','#ffcf4d','#66ceff','#c397ff','#ff975f','#69bdff','#ff6ece','#50f4ce','#ffcf4d'];
 /* Card pictures (12-17): games with a picture card (games/cards/<id>.webp, 400x220) get a real <img>, and the remakes with sharper
    exports in games/cards/hd/ (<id>-800.webp, <id>-1200.webp, from each game's original art) list them in srcset, so the browser downloads
    only the one size the screen needs. Games drawn in code keep their svg drawing. catalog.js is unchanged (live hub and leaderboard too). */
-var CARD_HD={ rook_and_ruin:[800,1200], football_buds:[800,1200], shift_racer:[800,1200], hill_climb:[800,1200], brick_breaker:[800], burger_blaster:[800] };
-var CARD_SIZES='(max-width:650px) 47vw, (max-width:950px) 31vw, (max-width:1150px) 20vw, min(21vw, 46vh)';
+var CARD_HD={ rook_and_ruin:[800,1200], football_buds:[800,1200], shift_racer:[800,1200], hill_climb:[800,1200], brick_breaker:[800,1200], burger_blaster:[800,1200], jump_man_multiplication:[800,1200], star_swarm:[800,1200], splat_range:[800,1200] };
+var CARD_SIZES4='(max-width:650px) 47vw, (max-width:950px) 31vw, (max-width:1150px) 20vw, min(21vw, 46vh)', CARD_SIZES5='(max-width:650px) 47vw, (max-width:950px) 31vw, (max-width:1150px) 20vw, min(17vw, 37vh)', CARD_SIZES=CARD_SIZES4;
 function art(g,cls,small){ var m=/href="([^"]*cards\/([\w]+)\.webp)"/.exec(g.art||'');
   if(m){ var hd=CARD_HD[g.id]||[], base=m[1].replace(/[^\/]*$/,'');
     return '<img class="'+(cls||'art')+'" alt="" decoding="async" width="400" height="220" src="'+m[1]+'"'+(hd.length&&!small?' srcset="'+m[1]+' 400w'+hd.map(function(w){ return ', '+base+'hd/'+g.id+'-'+w+'.webp '+w+'w'; }).join('')+'" sizes="'+CARD_SIZES+'"':'')+'>'; }
@@ -519,11 +532,12 @@ function render(){
     '<div class="sidefoot"><div class="line"><a class="home" href="/">'+ic('back')+'Spitz Math</a>'+audio+'</div></div></header>';
   var c='';
   if(view==='games'){
-    var rest=REM.filter(function(g){ return !SPOT||g.id!==SPOT.id; }), sg=SPOT&&G(SPOT.id);
+    var rest=REM.filter(function(g){ return !SPOT||g.id!==SPOT.id; }), sg=SPOT&&G(SPOT.id), five=rest.length>8;
+    CARD_SIZES=five?CARD_SIZES5:CARD_SIZES4;
     c='<div class="section line"><h2>Pick a game</h2>'+strip()+'</div>'+
-      (sg?'<button type="button" class="spot" data-act="pick:'+sg.id+'" aria-haspopup="dialog">'+badge(sg)+'<img class="backdrop" src="'+SPOT.bg+'" alt=""><img class="backdrop side left" src="'+SPOT.bg+'" alt=""><img class="backdrop side right" src="'+SPOT.bg+'" alt=""><img class="word" alt="'+esc(sg.name)+'" src="'+SPOT.word+'"><span class="play">Choose questions '+ic('go')+'</span></button>':'')+
-      '<div class="grid">'+rest.map(card).join('')+
-      (OLD.length&&rest.length%4?'<button type="button" class="tile extra" style="--ink:#ffd04d" data-act="go:classic"><div class="stack">'+OLD.slice(0,3).map(function(g){ return art(g,'',1); }).join('')+'</div><b>Browse classics</b><div class="info">'+OLD.length+' original games →</div></button>':'')+'</div>';
+      (sg?'<button type="button" class="spot" data-act="pick:'+sg.id+'" aria-haspopup="dialog">'+badge(sg)+'<img class="backdrop" src="'+SPOT.bg+'" alt=""><img class="backdrop side left" src="'+SPOT.bg+'" alt=""><img class="backdrop side right" src="'+SPOT.bg+'" alt=""><img class="word" alt="'+esc(sg.name)+'" src="'+SPOT.word+'"'+(SPOT.word2?' srcset="'+SPOT.word+' 1100w, '+SPOT.word2+' 2200w" sizes="37vw"':'')+'><span class="play">Choose questions '+ic('go')+'</span></button>':'')+
+      '<div class="grid'+(five?' five':'')+'">'+rest.map(card).join('')+
+      (OLD.length&&rest.length%(five?5:4)?'<button type="button" class="tile extra" style="--ink:#ffd04d" data-act="go:classic"><div class="stack">'+OLD.slice(0,3).map(function(g){ return art(g,'',1); }).join('')+'</div><b>Browse classics</b><div class="info">'+OLD.length+' original games →</div></button>':'')+'</div>';
   }else if(view==='classic'){
     c='<div class="section line"><h2>Classics</h2>'+btn('go:games','← Remade games','pill')+'</div><div class="grid">'+OLD.map(card).join('')+'</div>';
   }else c=newsHtml();
