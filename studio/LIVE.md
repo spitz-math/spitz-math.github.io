@@ -10,7 +10,7 @@ If this file and production disagree, production wins until someone checks why. 
 
 | Function | Live version | verify_jwt | Source of truth in git | Expected sha256 of the source file |
 |---|---|---|---|---|
-| `sprite-drop` | v20 (deployed 2026-12-14 ~20:55 UTC with Playtest P6b, PR 418: playtest branch names claude/task-<8>; predeploy gate exit 0, live bytes verified identical) | off (MCP OAuth inside) | `studio/sprite-drop/sprite-drop.bundle.ts` (built by `make_bundle.py` from `supabase/functions/sprite-drop/`) | bundle `26028f6ff4347b40164357904f2c1428b659962ca45f658ff8933a72a10182d1` (v19 was `6772b9b9…129df6b7`, v18 `d5a9301e…50d4d4`, v17 `7f93c4b8…1f7a3e`, v16 `52e2c22f…2f390da16e3`, v15 `91e36a0b…af4dea9c90`, v14 `359fa01e…f7cfd8`, v13 `c82677f0…96dcfb`) |
+| `sprite-drop` | v21 (deployed 2026-12-17 ~02:30 UTC with PR 430: playtest evidence off git, tools playtest_upload_links + playtest_files; predeploy gate exit 0, live bytes verified identical) | off (MCP OAuth inside) | `studio/sprite-drop/sprite-drop.bundle.ts` (built by `make_bundle.py` from `supabase/functions/sprite-drop/`) | bundle `7053bfeed16020d62fd96f53ce27e73b4128e172ff7ca6fdd2fc366d39b62c62` (v20 was `26028f6f…a10182d1`, v19 was `6772b9b9…129df6b7`, v18 `d5a9301e…50d4d4`, v17 `7f93c4b8…1f7a3e`, v16 `52e2c22f…2f390da16e3`, v15 `91e36a0b…af4dea9c90`, v14 `359fa01e…f7cfd8`, v13 `c82677f0…96dcfb`) |
 | `chatgpt-worker` | v15 | off (checks `x-worker-secret`) | `studio/sprite-drop/supabase/functions/chatgpt-worker/` | index.ts `00daf31df04b47ab5aa6aacdc6481356eb766b3e88c7ab9ef5aa39f540ddf7bc`, models.ts `ee3959d9…098902`, pixel.ts `98ba34c5…67cddb` |
 | `push-notify` | v4 | off | `studio/sprite-drop/supabase/functions/push-notify/index.ts` | `89e1e350f02dc57a98371a4f6e62c6f83d48fdc863408f3e8147642486ac6e22` |
 
@@ -70,6 +70,7 @@ Some files were pasted in the SQL Editor (no history row). History timestamps ar
 | 20261214190000_playtest_p6_run_per_task | playtest_p6_run_per_task | applied 2026-12-14 ~19:00 UTC with apply_migration (Kody "Push PR 416" card, pilot fix: finished runs block reruns only on the same playtest); drift schema EQUAL after (552 objects); no function deploy |
 | 20261214200000_playtest_task_branch | playtest_task_branch | applied 2026-12-14 ~20:50 UTC with apply_migration (Kody "Push PR 418" card; pilot fix: the worker may push claude/task-<8> only); drift predeploy exit 0 before the v20 deploy |
 | 20261214220000_playtest_six_a_day | playtest_six_a_day | applied 2026-12-14 ~22:20 UTC with apply_migration (Kody "Raise to 6 a day" + "Push PR 421" cards; daily limit 3 -> 6 new playtests per Central day, retests stay 3); drift schema EQUAL after |
+| 20261215120000_playtest_evidence_bucket | playtest_evidence_bucket | applied 2026-12-17 ~02:05 UTC with apply_migration (Kody "Push" on PR 430 + "Go"); the file's 3 `drop policy if exists` lines were left out of the applied text (no such policies existed; the tool asked a confirmation that cannot show in Hearth). Private bucket studio-playtest + select/insert policies; drift schema EQUAL after |
 
 Proof that the files equal production (2026-12-13): replaying main + the 20261118 files + the animation
 migration reproduces all 68 live `studio_*`/`void_*` function bodies and 17 triggers (md5 after stripping
