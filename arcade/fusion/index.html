@@ -474,6 +474,19 @@ img.cover,.dh img.art{display:block;object-fit:cover}
 .stack img{width:42%;height:auto;position:absolute;border:2px solid #c8bfff;border-radius:6px;box-shadow:0 3px 9px #07071c}
 .stack img:first-child{transform:translate(-43%,9%) rotate(-13deg)}
 .stack img:nth-child(2){transform:translate(43%,9%) rotate(13deg)}
+/* Pinned game gets a small cover above its name; an empty pin slot shows a quiet hint (Kody 12-17: sidebar felt empty) */
+.pthumb,.pinhint{display:none}
+@media(min-width:901px){
+ .D .favorite{flex-wrap:wrap}
+ .D .favorite .pthumb{display:block;flex:0 0 100%;width:100%;height:auto;aspect-ratio:20/11;max-height:max(52px,15vh);object-fit:cover;border-radius:calc(7 * var(--u));box-shadow:0 0 0 1.5px #ffffff1f;transition:box-shadow .12s}
+ .D .favorite:hover .pthumb,.D .favorite:focus-visible .pthumb{box-shadow:0 0 0 2px var(--fg),0 0 14px #45ffd155}
+ .D .favorite::before{top:auto;bottom:calc(14 * var(--u))}
+ .D .pinhint{display:block;position:relative;margin:calc(22 * var(--u)) 0 0;padding:calc(12 * var(--u)) calc(10 * var(--u)) calc(12 * var(--u)) var(--indent);border:1.5px dashed #4a3a66;border-radius:8px;color:var(--muted);font-size:calc(13 * var(--u));line-height:1.35}
+ .D .pinhint strong{display:block;font:calc(12 * var(--u))/1.25 Bun,Inter,sans-serif;color:#ffda5d;transform:skew(-6deg);transform-origin:top left;margin-bottom:3px}
+ .D .pinhint::before{content:"";width:calc(14 * var(--u));height:calc(14 * var(--u));position:absolute;top:calc(13 * var(--u));left:calc(6 * var(--u));background:#ffda5d;clip-path:polygon(63% 0,100% 37%,92% 45%,86% 42%,68% 63%,68% 84%,60% 89%,39% 68%,3% 97%,32% 61%,11% 40%,16% 32%,37% 32%,58% 14%,55% 8%)}
+}
+@media(min-width:901px) and (max-height:580px){.D .favorite .pthumb{max-height:50px}.D .favorite::before{bottom:8px}.D .pinhint{margin-top:12px;padding-block:8px}.D .pinhint::before{top:9px}}
+@media(min-width:901px) and (max-height:445px){.D .favorite .pthumb,.D .pinhint{display:none}}
 </style>
 </head>
 <body class="C D">
@@ -645,7 +658,8 @@ function sidebar(){
   var nav=menuItem('games','Games')+(OLD.length?menuItem('classic','Classics'):'')+
     '<a href="../../leaderboard.html">Leaderboard</a>'+menuItem('news','News');
   var pg=pin&&G(pin);
-  var favorite=pg?btn('pick:'+pin,'<span><strong>Pinned</strong>'+esc(pg.name)+'</span>','favorite',' aria-haspopup="dialog"'):'';
+  var favorite=pg?btn('pick:'+pin,art(pg,'pthumb',1)+'<span><strong>Pinned</strong>'+esc(pg.name)+'</span>','favorite',' aria-haspopup="dialog"'):
+    '<p class="pinhint"><strong>Pin a favorite</strong>Open a game and press Pin game.</p>';
   var audio='<button type="button" class="mute" data-act="mute" aria-label="Mute hub sounds" aria-pressed="'+mute+'" title="'+(mute?'Turn hub sounds on':'Turn hub sounds off')+'">'+ic(mute?'muted':'audio')+'</button>';
   return '<header class="line"><a class="brand" href="./" aria-label="Spitz Arcade">'+logo+'<div>Spitz <span>Arcade</span></div></a>'+
     '<nav class="nav" aria-label="Arcade">'+nav+'</nav>'+favorite+
