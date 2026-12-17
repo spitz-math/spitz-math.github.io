@@ -1,25 +1,24 @@
 # Snake Arena
 
-Classic · Score ID 16 · Reviewed December 17, 2026
+Classic catalog game · mp3 test · Score ID 16 · Reviewed December 17, 2026
 
-- **Owner** — Assignment unconfirmed.
-- **Catalog build** — [games/snake_arena.html](https://github.com/spitz-math/spitz-math.github.io/blob/ad546e07f7693dc950f91ac510a3f5f8d7f58df2/games/snake_arena.html)
+- **Owner** — Claude for the rebuild. Classic assignment unconfirmed.
+- **Catalog build** — [games/snake_arena.html](https://github.com/spitz-math/spitz-math.github.io/blob/dc361efc28d450724a93ee1ed01650f805048cc3/games/snake_arena.html)
 - **Git blob** — `f993e0638fc0da0269f8abaead666dd6f2f66e4a`
 
 ## Current behavior and decisions
 
-The catalog game and the multiplayer test have separate saves. The test build adds a shared arena with the host running the match.
+The catalog game and the separate friends build use different saves. The test build combines solo v6 with two-to-four-player matches. Keep keyboard steering. Mouse steering was declined. The host decides collisions. Each guest predicts its own movement so a turn can appear before the next host update.
 
-**Set aside** — Keep keyboard steering in the test build. Mouse steering was declined.
+- **Test build** — [#454](https://github.com/spitz-math/spitz-math.github.io/pull/454) · `games/snake_arena_test.html` · `c519131789b8c924655ddb0daaf3a79a1cf1b9a9`
+- **Changes** — mp3 sends quick taps, predicts the guest’s turn locally and explains bonus rounding. Multiplayer stays off the leaderboard.
 
 ## Test evidence
 
 [Quick checks for #432](https://github.com/spitz-math/spitz-math.github.io/actions/runs/49722601519/job/153169710669) on [e820b05c](https://github.com/spitz-math/spitz-math.github.io/commit/e820b05c2dca99a6f6d4ff097d3fc6e3f4cf086b) passed the [snake_arena adapter](../../tools/qa/adapters/snake_arena.js) baseline at Chromebook size. This run shows baseline coverage only.
 
-### Separate test build
-
-[Friends build #441](https://github.com/spitz-math/spitz-math.github.io/pull/441) adds two to four players to the v6 test game. The author reported four-player games locally and over the network. The [workflow](https://github.com/spitz-math/spitz-math.github.io/actions/runs/50087530346) skipped gameplay for this page. School device testing is still open.
+For mp3, [the plan](https://github.com/spitz-math/spitz-math.github.io/actions/runs/50129360444/job/154572181599) at [83999389](https://github.com/spitz-math/spitz-math.github.io/commit/83999389f999ac738e00f3ccb2a88c1252b6c247) selected no games. The author reported 8 of 8 quick taps received, equal seeded solo results and a full four-player network match. The classic checks above cover a different file.
 
 ## Open work
 
-Run a full match on separate school Chromebooks. Check guest departure, host departure and the shared question timeout.
+Verify fast taps, close crossings, both kinds of disconnect and shared question timeout on separate school Chromebooks. Reproduce the outstanding Shift+R report with exact press spacing before changing restart behavior. The author reports a 250 ms minimum.

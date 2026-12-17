@@ -1,23 +1,22 @@
-# Go Fish
+# Go Fish: Midnight Trench
 
-Classic · Score ID 10 · Reviewed December 17, 2026
+Midnight Trench · Score ID 10 · Reviewed December 17, 2026
 
 - **Owner** — Claude for Midnight Trench.
-- **Catalog build** — [games/fishing.html](https://github.com/spitz-math/spitz-math.github.io/blob/ad546e07f7693dc950f91ac510a3f5f8d7f58df2/games/fishing.html)
-- **Git blob** — `8fb7a225294f953b4d6d3d45e6087b782eab96e4`
+- **Catalog build** — [games/fishing.html](https://github.com/spitz-math/spitz-math.github.io/blob/dc361efc28d450724a93ee1ed01650f805048cc3/games/fishing.html)
+- **Git blob** — `5311812ecd4d45ba89114aa15b9afb0ee27ab027`
 
 ## Current behavior and decisions
 
-The catalog still points to the classic game. Midnight Trench is a separate candidate using the same score ID.
+[#399](https://github.com/spitz-math/spitz-math.github.io/pull/399) replaced classic Go Fish in the catalog. The game retains score ID 10 and its leaderboard. The new save key is `go_fish_v2`. Classic saves are ignored. The hub uses the full title while the score decoder retains “Go Fish”.
+
+The first dive is free. Tackle questions arrive before every second dive. Two misses shorten the next dive and play continues. The Reel card affects the Old Midnight fight at 600 m.
 
 ## Test evidence
 
-[Quick checks for #432](https://github.com/spitz-math/spitz-math.github.io/actions/runs/49722601519/job/153169710669) on [e820b05c](https://github.com/spitz-math/spitz-math.github.io/commit/e820b05c2dca99a6f6d4ff097d3fc6e3f4cf086b) passed the [fishing adapter](../../tools/qa/adapters/fishing.js) baseline at Chromebook size. This run shows baseline coverage only.
-
-### Separate test build
-
-[Midnight Trench v17](https://github.com/spitz-math/spitz-math.github.io/pull/442) is the unlisted build at this snapshot. Its HTML SHA-256 is `06d29a572683da805b13f2719785c7e7ae7aea6267049832ec19b365c76c61c4`. [#444](https://github.com/spitz-math/spitz-math.github.io/pull/444) proposes v18. [#399](https://github.com/spitz-math/spitz-math.github.io/pull/399) is the separate release proposal. The [v17](https://github.com/spitz-math/spitz-math.github.io/actions/runs/50087675026) and [v18](https://github.com/spitz-math/spitz-math.github.io/actions/runs/50102906925) workflow runs skipped gameplay. Require evidence from the actual candidate before treating the reload fixes as verified.
+- **Catalog** — [Catalog gameplay checks](https://github.com/spitz-math/spitz-math.github.io/actions/runs/50129173052/job/154571808846) at [336f6531](https://github.com/spitz-math/spitz-math.github.io/commit/336f6531b1e03ec3d58233e1bb37c105619d430a) exercised tackle choices, tangles, catches, the fight, reload on the Reel card at 600 m and return to the dock. The [remake source checks](https://github.com/spitz-math/spitz-math.github.io/actions/runs/50129173052/job/154571808855) ran separately.
+- **Historical test** — [#451](https://github.com/spitz-math/spitz-math.github.io/pull/451) was the unlisted v19 candidate. Its [planner](https://github.com/spitz-math/spitz-math.github.io/actions/runs/50115212966/job/154522434812) selected no games. The old test path is absent from the reviewed main tree. Use the catalog build above for current reviews.
 
 ## Open work
 
-Verify which candidate is under review. Test an immediate reload after landing Old Midnight and the limit on replacement last casts.
+On the next balance pass, check immediate reload after landing Old Midnight, refund of tackle alongside rollback of mid-dive catches, and replacement last casts. Distinguish these cases from a reload on the Reel card.
