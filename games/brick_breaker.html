@@ -1253,7 +1253,7 @@ function step(dt){ if(!S||!S.started||S.over||!S.g) return;
   g.heightT-=dt; if(g.heightT<=0){ g.heightT=5; br=bottomRow(); var gap=br<0?Math.floor((DANGER-Y0-BRH)/BRH):Math.floor((DANGER-(rowY(br)+BRH))/BRH);   /* 12-17: an empty board scores like the highest wall (was 18 rows, less than 1 row left) */ if(gap>4&&T.heightPts){ var hb=pts((gap-4)*T.heightPts); S.score+=hb; fx('height',{p:hb}); } }
   if(g.left<=0){ if(g.hadB&&!(g.waveT>0)&&brickCount()===0) boardClear(); endRun(); return; }
   /* 12-13 play test: no card in the first 15 s of Overdrive; a nearly full bar just before Overdrive levels up early */
-  var odHold=g.od&&g.left>T.odSecs-15, preOd=!g.od&&g.left<=T.odSecs+10&&xpNow()>=0.6;
+  var odHold=(g.od&&g.left>T.odSecs-15)||(S.duel&&g.left<5),   /* 12-17 retest 2: no new card in a race's last 5 s */ preOd=!g.od&&g.left<=T.odSecs+10&&xpNow()>=0.6;
   g.nextCard-=dt; if(S.cards<T.maxCards&&(xpNow()>=1||preOd)&&!odHold&&g.t-g.lastCard>=T.minGap&&!held){ g.lvlT=T.lvlSecs||0.9; fx('levelup'); }
   if(S.cards>=T.maxCards&&!S.pick){ var evr=EVO.filter(function(e){ return g.up[e.a]>=T.evoLv&&g.up[e.b]>=T.evoLv; })[0]; if(evr) applyUp('evo:'+evr.k); } }   /* earned on the last card: evolve now */
 function xpNow(){ var g=S.g; return Math.min(1,g.bxp+Math.max(0,1-g.nextCard/(S.cards?T.cardEvery:T.firstCard))); }   /* 12-14 deep pass: the first level-up comes by ~12 s, not 36 */
@@ -1369,7 +1369,7 @@ function steer(b,dt){ var g=S.g, k=b.k; if(k!=='magnet'&&k!=='phantom'||b.vy>0&&
   if(tx==null) return; var sp=Math.hypot(b.vx,b.vy), want=Math.atan2(tx-b.x,-(ty-b.y)), now=Math.atan2(b.vx,-b.vy), turn=(lv*0.9)*dt, dlt=want-now;
   while(dlt>Math.PI) dlt-=2*Math.PI; while(dlt<-Math.PI) dlt+=2*Math.PI; now+=Math.max(-turn,Math.min(turn,dlt)); b.vx=Math.sin(now)*sp; b.vy=-Math.cos(now)*sp; }
 
-function sting(){ var g=S.g; for(var i=0;i<T.stingRows;i++) pushRow(); g.shortT=T.shortSecs; fx('sting'); }
+function sting(){ var g=S.g; if(g.chanceT>0) g.pendRows=(g.pendRows||0)+T.stingRows; else for(var i=0;i<T.stingRows;i++) pushRow();   /* 12-17 retest 2: card rows wait during a clear chance like misses */ g.shortT=T.shortSecs; fx('sting'); }
 function afterCard(r){ RES.push(r); S.cards++; var g=S.g; g.offer=null;
   if(r.right>=2){ g.offer=r.spare?1:2; var nb=brickCount();
     if(nb<T.refillAt&&wallRoom()>=9){ var bonus=pts(r.spare?150:300); S.score+=bonus; g.mega=1; g.megaReady=1; fx('thinwin',{p:bonus}); }   /* 12-17 play test: blasting a near-empty wall left the new ball nothing to hit */
@@ -1447,12 +1447,12 @@ function fx(kind,o){ o=o||{}; if(window.__BOT&&__BOT.fast) return; if(BB_FXSND[k
   else if(kind==='megaready') RK.fx.banner('Mega Ball ready','Smash to fire it',{limit:3,ms:1100});
   else if(kind==='push'){ RK.fx.shake(0.12); }
   else if(kind==='crush'){ RK.fx.banner('CRUSHED!',(S.g.lostPts?'−'+S.g.lostPts.toLocaleString('en-US')+' points, ':'')+'combo stuck at x1 for '+Math.ceil(S.g.dazeT||T.crushDaze)+' s',{kind:'bad',ms:1100}); RK.fx.shake(0.7); RK.fx.stop(90); RK.snd('crush'); }
-  else if(kind==='miss'){ RK.fx.pop(BX+BW/2,PADY-80,S.g.safeT>0?'Missed! Wall protected':'Missed! Wall +1','bad'); RK.snd('miss'); }
+  else if(kind==='miss'){ RK.fx.pop(BX+BW/2,PADY-80,S.g.chanceT>0?'Missed! Clear to cancel +1 row':S.g.safeT>0?'Missed! Wall protected':'Missed! Wall +1','bad'); RK.snd('miss'); }
   else if(kind==='overdrive'){ RK.fx.banner('OVERDRIVE!','double points, faster wall',{ms:1600}); }
   else if(kind==='height') RK.fx.pop(BX+BW+300,520,'+'+o.p+' wall held','good',{merge:false});
   else if(kind==='half'){ RK.fx.banner(o.done?'Two halves = a new ball!':'Half a ball!','One more half = a new squad ball',{kind:'good',ms:o.done?1100:1500}); RK.snd(o.done?'capsule':'pick'); }
   else if(kind==='halflast'){ RK.fx.banner('Last half ball','Mega Ball charged!',{kind:'good',ms:1400}); RK.snd('megaready'); }
-  else if(kind==='sting'){ RK.fx.banner('Wall +'+T.stingRows+', short paddle',T.shortSecs+' seconds',{kind:'bad',ms:1200}); }
+  else if(kind==='sting'){ RK.fx.banner(S.g.chanceT>0?'Short paddle '+T.shortSecs+' s':'Wall +'+T.stingRows+', short paddle',S.g.chanceT>0?'Clear the board to cancel +'+T.stingRows+' rows':T.shortSecs+' seconds',{kind:'bad',ms:1400}); }
   else if(kind==='pushback'){ RK.fx.banner('Wall pushed back!',o.n?o.n+' rows':'',{kind:'good',ms:1000}); }
   else if(kind==='clear'){ RK.fx.banner('BOARD CLEARED!','+'+o.p.toLocaleString('en-US')+' · BONUS WAVE INCOMING',{kind:'good',ms:1400}); RK.fx.shake(0.6); RK.fx.stop(120); RK.snd('evolve'); RK.snd('levelup'); burst(BX+BW/2,BY+260,'255,230,0',40,620); burst(BX+BW/2,BY+260,'255,43,214',24,480); J.flash=reduce?0:1; J.punch=1.2; }
   else if(kind==='slam'){ RK.fx.shake(0.8); RK.snd('crush'); RK.fx.pop(BX+BW/2,BY+340,o.w+' WAVE!','gold'); burst(BX+BW/2,BY+300,'255,196,40',30,560); }
@@ -1568,7 +1568,7 @@ function draw(){ var c=cv.begin(), now=performance.now()/1000;
   if(g.chanceT>0||g.waveT>0){ c.save(); c.textAlign='center'; c.textBaseline='middle'; var nb=brickCount();
     c.font='34px "Russo One"'; c.lineWidth=7; c.strokeStyle='rgba(8,4,24,0.9)'; c.fillStyle=g.waveT>0?'#FFE600':'#39FF88';
     var msg=g.waveT>0?'BONUS WAVE INCOMING':'CLEAR THE BOARD! '+Math.ceil(g.chanceT); c.strokeText(msg,BX+BW/2,DANGER-70); c.fillText(msg,BX+BW/2,DANGER-70);
-    if(g.chanceT>0){ c.font='24px "Russo One"'; c.fillStyle='#fff'; var m2=nb+(nb===1?' brick':' bricks')+' left'; c.strokeText(m2,BX+BW/2,DANGER-30); c.fillText(m2,BX+BW/2,DANGER-30); }
+    if(g.chanceT>0){ c.font='24px "Russo One"'; c.fillStyle='#fff'; var m2=nb+(nb===1?' brick':' bricks')+' left'+(g.pendRows?' · +'+g.pendRows+(g.pendRows===1?' row':' rows')+' if time runs out':''); c.strokeText(m2,BX+BW/2,DANGER-30); c.fillText(m2,BX+BW/2,DANGER-30); }
     c.restore(); }
   if(J.flash>0){ c.fillStyle='rgba(255,240,200,'+(0.55*J.flash)+')'; c.fillRect(BX,BY,BW,BH); J.flash=Math.max(0,J.flash-1/30); }
   /* capsules */
