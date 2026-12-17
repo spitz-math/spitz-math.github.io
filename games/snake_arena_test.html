@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="robots" content="noindex">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Spitz Arcade - Snake Arena (test mp4: play with friends)</title>
+<title>Spitz Arcade - Snake Arena (test mp5: play with friends)</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='88'%3E🐍%3C/text%3E%3C/svg%3E">
 <style>
 /* v5: the original Snake Arena fonts (Lilita One + Inter, latin only, inlined for the test copy; on the site link ../fonts/lilitaone-inter-9f3bbc.css) */
@@ -729,8 +729,13 @@ h1 { font: 400 52px var(--display); letter-spacing: 0.5px; color: var(--lime); -
 #lobStatus { min-height: 24px; color: #ffe9a8; }
 #lobStatus.bad { color: #ff9aa8; }
 #mpwait { background: #01110b88; }
-.roomboard { font: 700 15px var(--body); color: #e9fff4; margin: 4px auto; }
-.roomboard span { display: inline-block; margin: 0 7px; }
+.roomboard { font: 700 14px var(--body); color: #e9fff4; margin: 4px auto; }
+.roomwin { display: flex; gap: 12px; justify-content: center; margin: 6px auto 2px; }
+.rwin { flex: 0 1 230px; border: 2px solid var(--lime); border-radius: 12px; background: #0e1a24; padding: 4px 10px; display: flex; flex-direction: column; align-items: center; line-height: 1.15; }
+.rwin small { font: 700 12px var(--body); color: var(--lime); letter-spacing: 1px; }
+.rwin b { font: 400 22px var(--display); }
+.rwin em { font: 700 14px var(--body); font-style: normal; color: #e9fff4; }
+.roomboard > span { display: inline-block; margin: 0 7px; }
 </style>
 <main id="stage">
   <canvas width="960" height="540" id="field" aria-label="Snake Arena"></canvas>
@@ -6495,7 +6500,8 @@ const MPX = (() => {
       net.send(g.id, 'end', { st, score: R.score, place: R.place, bonus: R.bonus || 0, len: floor(s.len), cuts: R.cuts, ans: R.answered, cor: R.correct, best: R.best, pw: R.powers.join('') });
     }
   }
-  const standings = () => S.snakes.slice().sort(rank).map((s) => [s.id, s.name, floor(s.len), s.hum != null ? 1 : 0]);
+  // mp5: humans carry their score too, so the results can show Top Score beside Longest Snake
+  const standings = () => S.snakes.slice().sort(rank).map((s) => [s.id, s.name, floor(s.len), s.hum != null ? 1 : 0, s.hum == null ? 0 : s === player ? S.score | 0 : (S.pl[s.hum] && S.pl[s.hum].score) | 0]);
   // ---- guest side ----
   function guestMsg(m) {
     if (hostId && m.f !== hostId) return;
@@ -6823,8 +6829,15 @@ const MPX = (() => {
   }
   function endBoard() {
     const st = S.mp === 'host' ? standings() : S.standings || [];
-    const line = st.map((r, i) => (r[3] ? '<span style="color:' + colors[r[0]] + '">#' + (i + 1) + ' ' + esc(r[1]) + ' · ' + r[2] + '</span>' : '')).join('');
-    $('bonus').insertAdjacentHTML('beforeend', '<div class="roomboard">Friends: ' + line + '</div>');
+    // mp5: two equal winners among the friends: Longest Snake and Top Score
+    const hum = st.map((r, i) => ({ id: r[0], name: r[1], len: r[2], sc: r[4] | 0, rank: i + 1, h: r[3] })).filter((r) => r.h);
+    const tag = (r) => '<span style="color:' + colors[r.id] + '">' + esc(r.name) + '</span>';
+    if (hum.length) {
+      const longest = hum[0], top = hum.slice().sort((a, b) => b.sc - a.sc)[0];
+      const box = (lbl, r, val) => '<div class="rwin"><small>' + lbl + '</small><b>' + tag(r) + '</b><em>' + val + '</em></div>';
+      const rows = hum.map((r) => '<span>' + tag(r) + ' · #' + r.rank + ' · ' + r.len + ' long · ' + r.sc.toLocaleString() + ' pts</span>').join('');
+      $('bonus').insertAdjacentHTML('beforeend', '<div class="roomwin">' + box('LONGEST SNAKE', longest, longest.len + ' long') + box('TOP SCORE', top, top.sc.toLocaleString() + ' pts') + '</div><div class="roomboard">' + rows + '</div>');
+    }
     $('again').textContent = 'Back to room';
   }
   // ---- buttons ----
