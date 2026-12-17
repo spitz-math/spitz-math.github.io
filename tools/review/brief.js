@@ -69,4 +69,4 @@ packed.forEach((c, i) => { const b = head(i + 1, packed.length) + c; fs.writeFil
 console.log(`ChatGPT review needed: ${files.join(', ')}`);
 console.log(`${packed.length} brief(s) in qa-out/review/ (${packed.map((c, i) => 'brief-' + (i + 1) + '.txt').join(', ')}).`);
 if (packed.length > 3) console.log('More than 3 parts: review budget is 3 per PR. Send the parts for the riskiest files and say which were skipped.');
-console.log('Send each with Sprite Drop create_task: project "spitz-arcade", turn "chatgpt", title "Review: <PR title> (part N)", refs [the PR].');
+console.log('Paste each into a Sprite Drop review task for the OTHER AI: project "spitz-arcade", job type text, turn "chatgpt_chat" (Claude asking) or "claude_thread" (ChatGPT asking), title "Review: <PR title> (part N)", refs [the PR]. Never turn openai_worker or claude. See tools/review/README.md.');
