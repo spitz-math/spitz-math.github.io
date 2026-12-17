@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
-<title>Spitz Arcade - Snake Arena (test mp1: play with friends)</title>
+<title>Spitz Arcade - Snake Arena (test mp2: play with friends)</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='88'%3E🐍%3C/text%3E%3C/svg%3E">
 <style>
 /* v5: the original Snake Arena fonts (Lilita One + Inter, latin only, inlined for the test copy; on the site link ../fonts/lilitaone-inter-9f3bbc.css) */
@@ -5825,7 +5825,9 @@ function finish() {
 function endScreen() {
   $('place').textContent = '#' + S.place + (S.place === 1 ? '  ARENA CHAMP!' : '  FINISH');
   $('total').textContent = S.score.toLocaleString() + ' pts';
-  $('bonus').textContent = S.bonus ? 'Includes +' + S.bonus + ' for length' + (S.place === 1 ? ' and first place!' : '') : '';
+  $('bonus').textContent = S.bonus // mp2: show how the length bonus was worked out
+    ? 'Bonus +' + S.bonus.toLocaleString() + ' = (' + floor(player.len) + ' length × 1.5' + (S.place === 1 ? ' + 295 for #1' : '') + ') × Math ' + mult().toFixed(2).replace(/0$/, '').replace(/\.0$/, '') + (S.act === 2 ? ' × 2' : '')
+    : '';
   $('stats').innerHTML = [
     ['Length', floor(player.len)],
     ['Cut-offs', S.cuts],
@@ -5840,7 +5842,7 @@ function endScreen() {
     ? 'Tip: every 2 right at a molt = +' + T.spurt + ' length and a new power.' + (S.best ? ' Best streak: ' + S.best + '.' : '')
     : S.place > 3
       ? 'Tip: cross in front of a Rival with a red ! so it hits your body.'
-      : 'Best streak: ' + S.best + '. Can you finish #1 again?');
+      : 'Best streak: ' + S.best + (S.place === 1 ? '. Can you finish #1 again?' : '. Can you take #1 next time?'));
 }
 
 // The bank owns the question content. A saved card never consumes another draw.
@@ -5894,7 +5896,7 @@ function advance() {
       popup(player, 'GROWTH SPURT +' + T.spurt, '#c4ff57');
       J.spurt = 1;
       sound('spurt');
-    }
+    } else if (S.mp) player.keep = (player.keep || T.start) + T.spurt; // mp2: a respawning snake keeps its spurt
     let options = powers.map((_, i) => i).filter((i) => S.powers[i] < ([4, 5].includes(i) ? 1 : T.stack));
     S.options = [];
     while (S.options.length < 3) S.options.push(options.splice(floor(rand('lootSeed') * options.length), 1)[0]);
@@ -5902,6 +5904,7 @@ function advance() {
     offers();
   } else {
     if (player.alive) player.len = max(T.floor, player.len - T.penalty);
+    else if (S.mp) player.keep = max(T.start, (player.keep || T.start) - T.penalty);
     message('Plain molt • No mutation this time');
     S.mp ? MPX.done() : show('play');
   }
@@ -6098,6 +6101,7 @@ window.addEventListener('keydown', (e) => {
   if ((k === 'Enter' || k === 'Space') && e.target.matches('a,button')) return;
   if (k === 'Space' || k.startsWith('Arrow') || k === 'Enter') e.preventDefault();
   if (e.repeat) return;
+  if (!(k === 'KeyR' && e.shiftKey) && !k.startsWith('Shift') && confirmUntil) { confirmUntil = 0; $('toast').hidden = true; } // mp2: any other key (M, N, F too) cancels a restart arm
   if (k === 'KeyF') {
     (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(
       () => toast('Full screen unavailable')
@@ -6120,15 +6124,17 @@ window.addEventListener('keydown', (e) => {
     if ((k === 'Enter' || k === 'Space') && (phase === 'title' || uiTime >= T.endLock)) S && S.mp && phase === 'end' ? MPX.again() : start();
     return;
   }
-  if (!(k === 'KeyR' && e.shiftKey) && !k.startsWith('Shift') && confirmUntil) confirmUntil = 0; // v6: any other key cancels a restart arm
   if (k === 'KeyR' && e.shiftKey && S && S.mp) {
     toast('Friends match: no restart');
     return;
   }
   if (k === 'KeyR' && e.shiftKey) {
-    if (performance.now() < confirmUntil && performance.now() > confirmUntil - 2500) {
-      $('toast').hidden = true;
-      start();
+    if (performance.now() < confirmUntil) {
+      // mp2: second press within 3 s restarts; a bounce under 0.25 s is ignored (it no longer re-arms)
+      if (performance.now() > confirmUntil - 2750) {
+        $('toast').hidden = true;
+        start();
+      }
     } else {
       confirmUntil = performance.now() + 3000;
       toast('Restart? Press Shift+R again');
@@ -6418,11 +6424,15 @@ const MPX = (() => {
     const k = +d.p;
     if (hits >= 2) {
       if (s.alive) s.len += T.spurt;
+      else s.keep = (s.keep || T.start) + T.spurt; // mp2: a respawning snake keeps its spurt
       if (k >= 0 && k < powers.length && R.powers[k] < ([4, 5].includes(k) ? 1 : T.stack)) {
         R.powers[k]++;
         if (k === 4) R.shield += T.shield;
       }
-    } else if (!d.cut && m.length >= 2 && s.alive) s.len = max(T.floor, s.len - T.penalty);
+    } else if (!d.cut && m.length >= 2) {
+      if (s.alive) s.len = max(T.floor, s.len - T.penalty);
+      else s.keep = max(T.start, (s.keep || T.start) - T.penalty);
+    }
     if (molt && molt.done[slot] === false) { molt.done[slot] = true; sendWait(); }
   }
   function sendWait() {
@@ -6443,6 +6453,11 @@ const MPX = (() => {
   }
   // a molt that runs out of time: a mutation pick takes the first card; an open question card just closes (no length lost)
   function force() {
+    // mp2: a finished card still counts at the deadline (2 right = spurt + mutation, 2 misses = the length loss)
+    if (phase === 'card' && S.qDone) {
+      const n = S.marks.length, hits = S.marks.filter(Boolean).length;
+      if (!(n < 2 || (n === 2 && hits === 1))) advance();
+    }
     if (phase === 'mutate') { uiTime = 99; choose(0); }
     else if (phase === 'card') {
       if (S.mp === 'guest') net.send(hostId, 'res', { m: S.marks.map((x) => (x ? 1 : 0)), p: -1, cut: 1 });
@@ -6652,18 +6667,20 @@ const MPX = (() => {
       const a = round((guide(player, true) * 4) / pi);
       held = { ArrowRight: cos((a * pi) / 4) > 0.4, ArrowLeft: cos((a * pi) / 4) < -0.4, ArrowDown: sin((a * pi) / 4) > 0.4, ArrowUp: sin((a * pi) / 4) < -0.4 };
     }
-    const w0 = player.want;
     steer();
-    const w = player.want, b = !!(held.Space || held.ShiftLeft || held.ShiftRight);
+    // mp2: send a heading only while a steering key is held (like solo), so a wall bounce isn't undone by an old key;
+    // boost is sent on its own, even before the first turn
+    const dir = held.ArrowRight || held.KeyD || held.ArrowLeft || held.KeyA || held.ArrowDown || held.KeyS || held.ArrowUp || held.KeyW,
+      w = dir && player.want != null ? round(player.want * 1000) / 1000 : null,
+      b = !!(held.Space || held.ShiftLeft || held.ShiftRight);
     player.boost = b;
     gin.t++;
-    if (w != null && (w !== gin.want || b !== gin.boost || gin.t >= 12)) {
+    if (w !== gin.want || b !== gin.boost || gin.t >= 12) {
       gin.want = w;
       gin.boost = b;
       gin.t = 0;
-      net.send(hostId, 'in', { w: round(w * 1000) / 1000, b: b ? 1 : 0 });
+      net.send(hostId, 'in', w == null ? { b: b ? 1 : 0 } : { w, b: b ? 1 : 0 });
     }
-    if (w0 === undefined && w === undefined) player.want = undefined;
     if (player.alive && S.ticks - lastMove > T.nudge * T.hz && S.ticks > (S.nextNudge || 0)) {
       S.nextNudge = S.ticks + 8 * T.hz;
       message('Steer with the arrows or WASD • Eat snacks • Make Rivals hit YOUR body');
