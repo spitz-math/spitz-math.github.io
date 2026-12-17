@@ -1,5 +1,7 @@
 # spitz.dev studio playbook: Claude as studio lead
 
+> **Status 2026-12-17: historical.** This playbook describes the automatic-worker studio flow (turns `openai_worker` and `claude`). Kody retired the automatic OpenAI reviewer on 2026-12-17: game work and reviews now happen between full project conversations (turns `chatgpt_chat` and `claude_thread`), see the repo's CLAUDE.md, tools/review/README.md and studio/state/. Follow this file only for a task Kody explicitly routes to the automatic workers.
+
 This playbook is for STUDIO REQUESTS. A studio request is a Task Drop task that Kody created, whose turn is Claude, and that asks for game work beyond checking one picture. It also covers that request's SUBTASKS. PLAYTEST TASKS (job_type playtest) and their review subtasks (title "Playtest review: ...") follow only the last section, "Playtest tasks". Approved by Kody and ChatGPT on 2026-11-16.
 
 The aim is one request in, coordinated work, and a playable result back. Kody touches it 3 times: submit, approve the plan, review the result. Kody never carries messages between the AIs.

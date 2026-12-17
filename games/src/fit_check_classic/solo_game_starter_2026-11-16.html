@@ -1,0 +1,470 @@
+<!doctype html>
+<!--
+  SPITZ ARCADE: SOLO GAME STARTER (built 2026-10-17 from Paint Royale, live commit 389bfbe + later fixes)
+  The shared Spitz pieces are copied verbatim from the live games: brand CSS (credit, eyebrow), sound core, Spitz kit (N music, jingle),
+  music engine, time-based confetti, question panel (normal + fast facts), shop, 5-minute timer, start/end screens, score-code hook,
+  Shift+R "Start a new game?", M mute, F full screen hint, set name from the hub link, 1920x1080 stage that scales to any screen.
+  To make a new game:
+   1. Copy this file, pick a new 2-letter prefix and replace every "pr-" / 'pr' with it, and set KEY to a new save key.
+   2. Replace THE PLAY AREA section with the real game. Keep its contract: canPlay(), update(dt) only while playing, spend S.paint, add S.score.
+   3. Search for RENAME: resource name, title, colors (:root), fonts, song, sounds, upgrades and power-ups.
+   4. Keep questions.js and scorecode.js beside it (from the repo's games/ folder). The hub link ?set=<id>&topics=a,b picks the questions.
+   5. Make a _mult copy that opens in multiplication facts for testing, test at 6x CPU slowdown, then show Kody.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spitz Arcade - Starter Game</title>
+<link href="https://fonts.googleapis.com/css2?family=Bangers&family=Inter:wght@500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{ --paper:#0C0919; --panel:#171329; --panel-2:#221C3B; --text:#F7F3FF; --muted:#AAA1CC; --border:#372D5C; --accent:#FFC93C;
+  --gold:#FFC93C; --teal:#2EF2C4; --grape:#9C6BFF; --storm:#6B3FA0;
+  --c-line:#FF4B4B; --c-m:#FFC82E; --c-b:#FF3DB4; --c-pt:#FFF04D; --c-ans:#D9A6FF; --c-x:#2DE2C8; --ok:#4ADE80; --no:#FF7A7A;
+  --display:'Spitz Digits','Bangers','Inter',system-ui,sans-serif; --body:'Inter',system-ui,sans-serif;
+  --sz-mark:#FFC93C; --sz-ink:#AAA1CC; }
+*{ box-sizing:border-box; }
+html,body{ margin:0; height:100%; background:var(--paper); overflow:hidden; }
+body{ color:var(--text); font-family:var(--body); -webkit-user-select:none; user-select:none; touch-action:manipulation; }
+button{ font:inherit; color:inherit; cursor:pointer; border:0; background:none; -webkit-tap-highlight-color:transparent; }
+button:focus-visible{ outline:4px solid var(--accent); outline-offset:3px; }
+button:disabled{ cursor:default; }
+[hidden]{ display:none !important; }
+#stage{ position:absolute; left:0; top:0; width:1920px; height:1080px; transform-origin:0 0; padding:18px 28px 20px; display:grid; grid-template-rows:84px minmax(0,1fr); gap:16px;
+  background:radial-gradient(700px 420px at 72% 10%, rgba(156,107,255,.13), transparent 70%), radial-gradient(520px 340px at 0% 100%, rgba(46,242,196,.07), transparent 70%), var(--paper); }
+
+/* top bar: slanted plates */
+.pr-top{ display:flex; align-items:center; gap:14px; white-space:nowrap; }
+.pr-brand{ display:flex; flex-direction:column; gap:6px; margin-right:10px; }
+.pr-logo{ margin:0; display:flex; align-items:center; gap:12px; font:400 58px/1 var(--display); letter-spacing:.03em; }
+.pr-logo b{ color:var(--teal); font-weight:400; } .pr-logo i{ color:var(--gold); font-style:normal; }
+.pr-crown{ flex:none; width:50px; height:36px; background:var(--gold); clip-path:polygon(0 100%,0 22%,24% 56%,50% 0,76% 56%,100% 22%,100% 100%); }
+.pr-sp{ flex:1; }
+.pr-chip{ position:relative; height:76px; min-width:150px; padding:6px 24px 6px 30px; transform:skewX(-10deg); border-radius:10px; background:var(--panel); border:3px solid var(--border); display:flex; flex-direction:column; justify-content:center; }
+.pr-chip > *{ transform:skewX(10deg); }
+.pr-chip::before{ content:''; position:absolute; left:8px; top:10px; bottom:10px; width:7px; border-radius:4px; background:var(--c,var(--grape)); }
+.pr-chip .l{ font:800 19px/1 var(--body); letter-spacing:.12em; text-transform:uppercase; color:var(--muted); }
+.pr-chip .v{ font:400 40px/1.05 var(--display); letter-spacing:.03em; font-variant-numeric:tabular-nums; }
+#pr-timerchip{ --c:#6E64A0; min-width:170px; } #pr-timerchip .v{ font-size:44px; }
+#pr-scorechip{ --c:var(--grape); } #pr-paintchip{ --c:var(--teal); } #pr-cashchip{ --c:#4ADE80; } #pr-streakchip{ --c:var(--gold); }
+/* RENAME: "paint" is this game's resource; call it fuel, energy, ammo... */
+#pr-paintchip .v{ color:var(--teal); } #pr-cashchip .v{ color:#4ADE80; } #pr-streakchip .v{ color:var(--gold); }
+#pr-timerchip.low{ border-color:var(--no); } #pr-timerchip.low .v{ color:var(--no); }
+#pr-paintchip.empty{ border-color:var(--no); isolation:isolate; }
+#pr-paintchip.empty::after{ content:''; position:absolute; inset:0; border-radius:inherit; background:var(--no); opacity:0; z-index:-1; pointer-events:none; animation:prPulseO 1s infinite; }
+@keyframes prPulseO{ 50%{ opacity:.25; } }
+.pr-shopbtn{ margin-right:8px; height:76px; padding:0 30px; transform:skewX(-10deg); border-radius:10px; background:var(--gold); color:#2A1A00; font:400 38px/1 var(--display); letter-spacing:.04em; box-shadow:0 6px 0 #B8861A; }
+.pr-shopbtn span{ display:inline-block; transform:skewX(10deg); }
+
+/* main: questions on the left, the play area fills the right */
+#pr-main{ display:grid; grid-template-columns:minmax(0,1fr) 1060px; gap:20px; min-height:0; }
+.pr-arena{ position:relative; width:1060px; height:942px; border-radius:22px; overflow:hidden; border:3px solid #3B3166; background:#120E22; box-shadow:0 0 0 6px #140F26, 0 22px 50px rgba(0,0,0,.45); }
+#pr-canvas{ position:absolute; left:0; top:0; width:1054px; height:936px; cursor:crosshair; touch-action:none; }
+
+/* questions: a slanted scoreboard panel */
+.pr-q{ min-width:0; min-height:0; border-radius:22px; padding:22px 24px 20px; display:flex; flex-direction:column; gap:12px; position:relative; border:3px solid var(--border);
+  background:linear-gradient(180deg,#1A1530,#130F24); }
+.pr-q::before{ content:''; position:absolute; left:-3px; right:-3px; top:-3px; height:10px; border-radius:22px 22px 0 0; background:linear-gradient(90deg,var(--teal),var(--grape) 50%,var(--gold)); }
+.pr-q.need{ border-color:var(--teal); box-shadow:0 0 0 4px rgba(46,242,196,.25), 0 0 40px rgba(46,242,196,.22); }
+.pr-q.nudge{ animation:prNudge .5s 2; } @keyframes prNudge{ 25%{ transform:translateX(-10px); } 75%{ transform:translateX(10px); } }
+.pr-q > *{ flex:none; }
+.pr-qhead{ display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top:4px; }
+.pr-tag{ padding:9px 18px 7px; transform:skewX(-10deg); border-radius:8px; background:var(--grape); color:#fff; font:400 28px/1 var(--display); letter-spacing:.05em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:400px; }
+.pr-reward{ font:400 30px/1 var(--display); letter-spacing:.04em; color:var(--teal); white-space:nowrap; }
+.pr-reward .crate{ color:var(--gold); }
+.pr-prompt{ font:700 36px/1.3 var(--body); min-height:96px; }
+.pr-q.vis .pr-prompt{ min-height:0; }
+#pr-body{ display:flex; flex-direction:column; gap:12px; min-width:0; }
+.pr-q.vis #pr-body{ flex-direction:row; align-items:flex-start; gap:18px; }
+.pr-q.vis .pr-choices{ flex:1; min-width:0; }
+.pr-graph{ display:block; flex:none; border-radius:16px; background:#0F0C1E; border:2px solid var(--border); }
+.pr-eq{ white-space:nowrap; font-weight:800; }
+.c-m{ color:var(--c-m); } .c-pt{ color:var(--c-pt); } .c-b{ color:var(--c-b); } .c-x{ color:var(--c-x); } .c-ans{ color:var(--c-ans); }
+.pr-fr{ display:inline-flex; flex-direction:column; vertical-align:middle; text-align:center; font-size:.78em; line-height:1.05; margin:0 .08em; }
+.pr-fr span:first-child{ border-bottom:.08em solid currentColor; padding:0 .12em; }
+.pr-choices{ display:flex; flex-direction:column; gap:10px; }
+.pr-ch{ min-height:76px; display:flex; align-items:center; gap:18px; padding:8px 18px; border-radius:16px; background:var(--panel-2); border:3px solid var(--border); text-align:left; font:800 36px/1.15 var(--body); }
+.pr-ch .k{ flex:none; width:54px; height:54px; transform:skewX(-10deg); border-radius:10px; display:grid; place-items:center; color:#0C0919; font:400 34px/1 var(--display); background:var(--teal); box-shadow:inset 0 -4px 0 #17A988; }
+.pr-ch:not(:disabled):hover{ border-color:var(--teal); }
+.pr-ch.right{ border-color:var(--ok); background:color-mix(in srgb,var(--ok) 20%,var(--panel-2)); }
+.pr-ch.wrong{ border-color:var(--no); background:color-mix(in srgb,var(--no) 18%,var(--panel-2)); }
+.pr-ch:disabled:not(.right):not(.wrong){ opacity:.55; }
+.pr-fb{ min-height:150px; border-radius:16px; padding:16px 20px; background:#0F0C1E; border:2px dashed var(--border); font:600 28px/1.28 var(--body); color:var(--muted); }
+.pr-fb .h{ display:block; font:800 30px/1.2 var(--body); margin-bottom:6px; }
+.pr-fb.ok{ border:3px solid var(--ok); color:var(--text); } .pr-fb.ok .h{ color:var(--ok); }
+.pr-fb.bad{ border:3px solid var(--no); color:var(--text); } .pr-fb.bad .h{ color:var(--no); }
+.pr-next{ height:76px; border-radius:16px; background:var(--teal); color:#0C0919; font:400 36px/1 var(--display); letter-spacing:.04em; box-shadow:0 6px 0 #17A988; }
+.pr-next:disabled{ background:var(--panel-2); color:var(--muted); box-shadow:none; }
+/* fast facts: a big fact, four tiles that never move, no Next button */
+.pr-q.fast .pr-prompt{ font:400 110px/1 var(--display); letter-spacing:.03em; text-align:center; min-height:0; height:150px; display:flex; align-items:center; justify-content:center; white-space:nowrap; }
+.pr-q.fast .pr-choices{ display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+.pr-q.fast .pr-ch{ position:relative; min-height:150px; justify-content:center; border-radius:24px; font:400 72px/1 var(--display); }
+.pr-q.fast .pr-ch .k{ position:absolute; left:14px; top:14px; width:46px; height:46px; font-size:28px; }
+.pr-q.fast .pr-fb{ height:150px; min-height:0; overflow:hidden; }
+.pr-q.fast .pr-next{ display:none; }
+
+/* shop: over the arena */
+.pr-shop{ position:absolute; inset:0; z-index:5; background:rgba(12,9,25,.97); padding:18px 26px; display:flex; flex-direction:column; gap:12px; }
+.pr-shophead{ display:flex; align-items:center; gap:20px; }
+.pr-shophead h2{ margin:0; font:400 60px/1 var(--display); letter-spacing:.04em; color:var(--gold); }
+.pr-shophead .cash{ font:400 44px/1 var(--display); color:#4ADE80; }
+.pr-x{ width:76px; height:76px; border-radius:50%; background:var(--panel); border:2px solid var(--border); font:800 48px/1 var(--body); }
+.pr-sec{ font:800 24px/1 var(--body); letter-spacing:.14em; text-transform:uppercase; color:var(--muted); margin-top:4px; }
+.pr-grid{ display:grid; grid-template-columns:1fr 1fr; gap:14px; } .pr-grid.three{ grid-template-columns:1fr 1fr 1fr; }
+.pr-sc{ border-radius:16px; background:var(--panel); border:3px solid var(--border); border-left:10px solid var(--teal); padding:12px 18px 14px; display:flex; flex-direction:column; gap:8px; min-width:0; }
+.pr-grid:not(.three) .pr-sc{ display:grid; grid-template-columns:minmax(0,1fr) 160px; grid-template-rows:auto auto; column-gap:14px; row-gap:6px; align-items:center; }
+.pr-grid:not(.three) .pr-buy{ grid-column:2; grid-row:1 / span 2; margin:0; }
+.pr-grid.three .pr-sc{ border-left-color:var(--gold); }
+.pr-sc .top{ display:flex; align-items:center; justify-content:space-between; gap:10px; }
+.pr-grid:not(.three) .pr-sc .top{ flex-wrap:wrap; row-gap:8px; } .pr-grid:not(.three) .pr-sc .n{ flex-basis:100%; white-space:nowrap; }
+.pr-sc .n{ font:400 36px/1.05 var(--display); letter-spacing:.03em; } .pr-sc .d{ font:600 25px/1.25 var(--body); color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.pr-pips{ display:flex; gap:8px; } .pr-pips span{ width:22px; height:22px; transform:skewX(-10deg); border-radius:4px; background:var(--panel-2); } .pr-pips span.on{ background:var(--teal); }
+.pr-buy{ height:72px; border-radius:14px; background:var(--gold); color:#2A1A00; font:400 32px/1 var(--display); letter-spacing:.04em; margin-top:auto; }
+.pr-buy:disabled{ background:var(--panel-2); color:var(--muted); }
+
+/* start and end */
+.pr-over{ position:absolute; inset:0; z-index:15; display:grid; place-items:center; text-align:center;
+  background:radial-gradient(46% 40% at 50% 26%, rgba(156,107,255,.18), transparent 70%), radial-gradient(30% 30% at 12% 86%, rgba(46,242,196,.10), transparent 70%), radial-gradient(26% 26% at 90% 80%, rgba(255,201,60,.08), transparent 70%), rgba(12,9,25,.97); }
+.pr-box{ width:1280px; }
+.pr-big{ margin:0; display:flex; justify-content:center; align-items:center; gap:30px; font:400 180px/1 var(--display); letter-spacing:.03em; }
+.pr-big b{ color:var(--teal); font-weight:400; } .pr-big i{ color:var(--gold); font-style:normal; }
+.pr-big .pr-crown{ width:120px; height:86px; }
+.pr-sub{ font:700 34px/1.35 var(--body); color:var(--muted); margin:18px 0 30px; }
+.pr-steps{ display:grid; grid-template-columns:repeat(3,1fr); gap:22px; text-align:left; margin-bottom:30px; }
+.pr-step{ position:relative; border-radius:18px; background:var(--panel); border:3px solid var(--border); padding:22px 22px 22px 26px; font:600 29px/1.3 var(--body); }
+.pr-step b{ display:block; font:400 44px/1 var(--display); letter-spacing:.04em; color:var(--teal); margin-bottom:10px; }
+.pr-step:nth-child(2) b{ color:var(--grape); } .pr-step:nth-child(3) b{ color:var(--gold); }
+.pr-row{ display:flex; justify-content:center; align-items:center; gap:16px; margin-bottom:24px; flex-wrap:wrap; }
+.pr-input{ width:520px; height:84px; border-radius:18px; border:3px solid var(--border); background:var(--panel); color:var(--text); font:800 36px/1 var(--body); padding:0 30px; -webkit-user-select:text; user-select:text; }
+.pr-input:focus{ outline:none; border-color:var(--teal); }
+.pr-go{ height:96px; padding:0 90px; transform:skewX(-10deg); border-radius:16px; background:var(--teal); color:#0C0919; font:400 60px/1 var(--display); letter-spacing:.05em; box-shadow:0 8px 0 #17A988; }
+.pr-go span{ display:inline-block; transform:skewX(10deg); }
+.pr-go:disabled{ background:var(--panel-2); color:var(--muted); box-shadow:none; }
+.pr-keys{ margin-top:26px; font:600 25px/1.35 var(--body); color:var(--muted); }
+.pr-name{ font:400 64px/1.1 var(--display); letter-spacing:.03em; color:var(--teal); margin:10px 0 4px; word-break:break-word; }
+.pr-final{ font:400 130px/1 var(--display); letter-spacing:.03em; color:var(--gold); margin:6px 0 0; }
+.pr-stats{ display:grid; grid-template-columns:repeat(5,1fr); gap:14px; margin:22px 0 14px; }
+.pr-stat{ border-radius:16px; background:var(--panel); border:3px solid var(--border); padding:16px; }
+.pr-stat .l{ font:800 22px/1.2 var(--body); letter-spacing:.1em; text-transform:uppercase; color:var(--muted); }
+.pr-stat .v{ font:400 50px/1.1 var(--display); letter-spacing:.03em; }
+.pr-topics{ display:grid; grid-template-columns:repeat(auto-fit,minmax(0,1fr)); gap:14px; margin-bottom:22px; }
+.pr-again{ height:76px; padding:0 40px; border-radius:16px; background:var(--panel); border:3px solid var(--border); font:400 36px/1 var(--display); letter-spacing:.04em; }
+.pr-again.arm{ border-color:var(--no); color:var(--no); }
+.pr-credit{ font:800 18px/1 var(--body); letter-spacing:.14em; text-transform:uppercase; color:var(--muted); white-space:nowrap; }
+.pr-over .pr-credit{ position:absolute; right:36px; bottom:28px; font-size:24px; }
+.pr-toast{ position:absolute; left:1362px; top:420px; white-space:nowrap; transform:translateX(-50%); z-index:30; padding:16px 30px; border-radius:999px; background:var(--gold); color:#2A1A00; font:800 30px/1 var(--body); }
+#pr-confetti{ position:absolute; left:0; top:0; width:1920px; height:1080px; z-index:18; pointer-events:none; }
+
+@font-face{ font-family:'Spitz Digits'; font-style:normal; font-weight:100 900; font-display:block; unicode-range:U+0030-0039; src:url(data:font/woff2;base64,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) format('woff2'); }
+@font-face{ font-family:'Spitz Digits'; font-style:italic; font-weight:100 900; font-display:block; unicode-range:U+0030-0039; src:url(data:font/woff2;base64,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) format('woff2'); }
+/* ================= SPITZ ARCADE BRAND: the shared styles live in games/kit.js (anything below is this game's own) ================= */
+
+/* the full-screen reminder sits in the empty middle of the top bar */
+:root{ --sz-fs-x:0.42; --sz-fs-y:top; }   /* during play the hint sits at the top of the stage, between the Time chip and the score chips, and follows the stage at any window size */
+</style>
+<script src="kit.js"></script>
+</head>
+<body>
+<div id="stage">
+  <div class="pr-top">
+    <div class="pr-brand"><h1 class="pr-logo"><span class="pr-crown" aria-hidden="true"></span><span><b>STARTER</b> <i>GAME</i></span></h1><span class="pr-credit sz-credit">Made by Spitz <i class="sz-burger" aria-hidden="true"></i></span></div>
+    <div class="pr-chip" id="pr-timerchip"><span class="l">Time</span><span class="v" id="pr-time">5:00</span></div>
+    <span class="pr-sp"></span>
+    <div class="pr-chip" id="pr-scorechip"><span class="l">Score</span><span class="v" id="pr-score">0</span></div>
+    <div class="pr-chip" id="pr-paintchip"><span class="l">Paint</span><span class="v" id="pr-paint">0</span></div>
+    <div class="pr-chip" id="pr-cashchip"><span class="l">Cash</span><span class="v" id="pr-cash">$0</span></div>
+    <div class="pr-chip" id="pr-streakchip"><span class="l">Streak</span><span class="v" id="pr-streak">0</span></div>
+    <button class="pr-shopbtn" id="pr-shopbtn" aria-label="Open the shop, key B"><span>Shop</span></button>
+  </div>
+  <div id="pr-main">
+    <div class="pr-q" id="pr-q">
+      <div class="pr-qhead"><span class="pr-tag" id="pr-tag">Questions</span><span class="pr-reward" id="pr-reward"></span></div>
+      <div class="pr-prompt" id="pr-prompt"></div>
+      <div id="pr-body"><div id="pr-visual"></div><div class="pr-choices" id="pr-choices"></div></div>
+      <div class="pr-fb" id="pr-fb">Answer correctly to earn paint and cash.</div>
+      <button class="pr-next" id="pr-next" disabled>Next question ›</button>
+    </div>
+    <div class="pr-arena" id="pr-arena">
+      <canvas id="pr-canvas" width="1054" height="936" aria-label="The play area. Press Space or click the target to throw."></canvas>
+      <div class="pr-shop" id="pr-shop" hidden>
+        <div class="pr-shophead"><h2>Shop</h2><span class="cash" id="pr-shopcash">$0</span><span class="pr-sp"></span><button class="pr-x" id="pr-shopx" aria-label="Close the shop">×</button></div>
+        <div class="pr-sec">Upgrades (keep for the whole run)</div>
+        <div class="pr-grid" id="pr-upg"></div>
+        <div class="pr-sec">Power-ups (start right away)</div>
+        <div class="pr-grid three" id="pr-pow"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="pr-over" id="pr-start"><div class="pr-box">
+    <div class="sz-eyebrow">Spitz <b>Arcade</b></div><h2 class="pr-big"><span class="pr-crown" aria-hidden="true"></span><span><b>STARTER</b> <i>GAME</i></span></h2>
+    <p class="pr-sub"><span class="sz-setname">Slope-intercept form.</span> You have 5 minutes: answer questions to fill your paint, then spend it hitting the target.</p>
+    <div class="pr-steps">
+      <div class="pr-step"><b>1. Answer</b>Each right answer fills your paint and earns cash.</div>
+      <div class="pr-step"><b>2. Play</b>Press Space or click the target. Each throw costs 1 paint.</div>
+      <div class="pr-step"><b>3. Upgrade</b>Spend cash in the shop on upgrades and power-ups.</div>
+    </div>
+    <div class="pr-row"><input class="pr-input" id="pr-nameinput" maxlength="24" placeholder="First name + last initial" autocomplete="off" aria-label="Your name"><button class="sz-mus" id="sz-mus" aria-label="Music on or off, key N">♪ Music on</button></div>
+    <button class="pr-go" id="pr-go" disabled><span>Start</span></button>
+    <div class="pr-keys">Keys: 1–4 answer · Enter next question · Space throws (or click the target)<br>B shop · N music · M mute · Shift+R new game · F full screen</div>
+  </div><span class="pr-credit sz-credit">Made by Spitz <i class="sz-burger" aria-hidden="true"></i></span></div>
+
+  <div class="pr-over" id="pr-end" hidden><div class="pr-box"><div class="sz-eyebrow">Spitz <b>Arcade</b></div>
+    <p class="pr-sub" style="margin:0">Time!</p>
+    <div class="pr-name" id="pr-endname"></div>
+    <div class="pr-final" id="pr-endscore">0</div>
+    <div class="pr-stats" id="pr-endstats"></div>
+    <div class="pr-topics" id="pr-endtopics"></div>
+    <button class="pr-again" id="pr-again">Play again</button>
+  </div><span class="pr-credit sz-credit">Made by Spitz <i class="sz-burger" aria-hidden="true"></i></span></div>
+
+  <div class="pr-over sz-ask" id="sz-ask" hidden role="dialog" aria-modal="true" aria-labelledby="sz-asktitle"><div class="pr-box">
+    <h2 id="sz-asktitle">Start a new game?</h2>
+    <p class="pr-sub">This erases the current run and starts over from the beginning.</p>
+    <div class="sz-askrow"><button id="sz-askno">No, keep playing (N)</button><button id="sz-askyes">Yes, new game (Y)</button></div>
+  </div></div>
+  <canvas id="pr-confetti" width="960" height="540" aria-hidden="true"></canvas>
+  <div class="pr-toast" id="pr-toast" hidden></div>
+</div>
+
+<!-- questions.js, scorecode.js and kit.js are the shared Spitz Arcade files (repo games/ folder). Keep them next to this file. -->
+<script src="questions.js"></script>
+<script src="scorecode.js"></script>
+<script>
+(function(){
+'use strict';
+var $=function(id){ return document.getElementById(id); };
+var KEY='starter_game_v1';   // RENAME: a new save key per game; add it to the save-expiry list in scorecode.js at go-live
+/* question set + topics come from the hub link (questions.js). With no set in the link, the game plays the slope-intercept set. */
+var QS=window.SpitzQ?(window.SpitzQ.forGame('pr')||defaultSet()):null; if(QS) KEY+=QS.suffix;
+var FAST=!!(QS&&QS.set==='mult');
+function defaultSet(){ var set=SpitzQ.sets.slope, Q=set.make('pr'), tb=[], last='';
+  return { set:'slope', name:set.name, custom:false, suffix:'',
+    topicTable:function(){ var o={}; set.topics.forEach(function(t){ o[t[1]]=[0,0]; }); return o; },
+    next:function(){ if(!tb.length) tb=set.topics.slice().sort(function(){ return Math.random()-0.5; });
+      var t=tb.pop(), l=t[2], ty; do{ ty=l[Math.floor(Math.random()*l.length)]; }while(ty===last&&l.length>1); last=ty; var q=Q.build(ty); q.topic=t[1]; return q; } }; }
+
+
+/* ================= SOUND (synthesized) ================= */
+var AC=null, muted=false;
+function ac(){ if(!AC){ var C=window.AudioContext||window.webkitAudioContext; if(!C) return null; AC=new C(); } if(AC.state==='suspended') AC.resume(); return AC; }
+function count(){ window.__snd=(window.__snd||0)+1; }
+function tone(f1,f2,t0,dur,type,vol){ var a=ac(); if(!a||muted) return; var o=a.createOscillator(), g=a.createGain(), t=a.currentTime+t0;
+  o.type=type||'sine'; o.frequency.setValueAtTime(f1,t); if(f2&&f2!==f1) o.frequency.exponentialRampToValueAtTime(f2,t+dur);
+  g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(vol||0.25,t+0.015); g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+  o.connect(g); g.connect(a.destination); o.start(t); o.stop(t+dur+0.03); count(); }
+function noise(t0,vol,ms,hp,lp){ var a=ac(); if(!a||muted) return; var n=Math.floor(a.sampleRate*(ms||35)/1000), buf=a.createBuffer(1,n,a.sampleRate), d=buf.getChannelData(0);
+  for(var i=0;i<n;i++) d[i]=(Math.random()*2-1)*Math.pow(1-i/n,2);
+  var s=a.createBufferSource(), f=a.createBiquadFilter(), g=a.createGain(); s.buffer=buf; f.type=lp?'lowpass':'highpass'; f.frequency.value=lp||hp||1800; g.gain.value=vol||0.5;
+  s.connect(f); f.connect(g); g.connect(a.destination); s.start(a.currentTime+t0); count(); }
+function brass(f,t0,dur,vol){ var a=ac(); if(!a||muted) return; var t=a.currentTime+t0, g=a.createGain(), lp=a.createBiquadFilter(); vol=vol||0.14;
+  lp.type='lowpass'; lp.frequency.setValueAtTime(900,t); lp.frequency.linearRampToValueAtTime(3200,t+0.05); lp.frequency.linearRampToValueAtTime(1700,t+dur);
+  g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(vol,t+0.025); g.gain.setValueAtTime(vol,t+Math.max(0.03,dur-0.08)); g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+  [-6,6].forEach(function(det){ var o=a.createOscillator(); o.type='sawtooth'; o.frequency.value=f; o.detune.value=det; o.connect(lp); o.start(t); o.stop(t+dur+0.03); });
+  lp.connect(g); g.connect(a.destination); count(); }
+
+
+var C5=523.25,E5=659.25,G5=783.99,A5=880,B5=987.77,C6=1046.5,Cs6=1108.73,D6=1174.66,E6=1318.5,G6=1567.98,A6=1760,C7=2093;
+/* RENAME: give each game its own sounds. Answer sounds stay soft chimes (never clicks or drum hits). */
+var SND={
+  shot:function(){ tone(560,300,0,0.07,'sine',0.07); noise(0,0.05,45,0,1400); },
+  hit:function(){ tone(G5,G5,0,0.12,'triangle',0.09); tone(C6,C6,0.07,0.2,'triangle',0.08); },
+  empty:function(){ tone(330,300,0,0.06,'triangle',0.12); tone(330,300,0.1,0.06,'triangle',0.12); },
+  correct:function(){ tone(A5,A5,0,0.14,'sine',0.13); tone(Cs6,Cs6,0.07,0.14,'sine',0.12); tone(E6,E6,0.14,0.32,'triangle',0.1); },   // a soft rising chime
+  cash:function(){ tone(1568,1568,0,0.06,'triangle',0.1); tone(2093,2093,0.06,0.14,'triangle',0.09); },
+  miss:function(){ tone(233,175,0.02,0.36,'triangle',0.18); },
+  tick:function(){ tone(1200,1200,0,0.05,'triangle',0.1); },
+  win:function(){ var t=0.1; [G5/2,C5,E5,G5].forEach(function(f,i){ tone(f,f,t+i*0.1,0.16,'triangle',0.11); });
+    [C5,E5,G5].forEach(function(f){ tone(f,f,t+0.5,1.2,'triangle',0.07); tone(f/2,f/2,t+0.5,1.2,'sine',0.06); }); tone(130.81,130.81,t+0.5,1.1,'triangle',0.2); }
+};
+
+/* ================= SONG: "Drop Zone" (bouncy electro, 124 bpm, E minor) =================
+   RENAME: write a new song per game (tempo, chords, instruments). The music engine below plays whatever SONG says.
+   Pumping bass, offbeat hats, a plucked arpeggio and a hook every fourth bar. The top layer drops back while the student reads. */
+var PR_CH=[[82.41,[329.63,392.00,493.88]],[65.41,[261.63,329.63,392.00]],[98.00,[293.66,392.00,493.88]],[73.42,[293.66,369.99,440.00]]];
+var PR_ARP=[0,1,2,1,0,2,1,2], PR_HOOK=[[0,7],[3,10],[6,12],[8,10],[10,7],[12,5]];
+var SONG={ level:0.1, echo:0.24,
+  want:function(){ return !!S&&S.started&&!S.over; },
+  busy:function(){ return szActive(2500); },
+  sd:function(){ return 60/124/4; },
+  voice:function(f,t0,dur){ tone(f,f,t0,dur,'triangle',0.11); tone(f*2,f*2,t0,dur*0.4,'square',0.02); },
+  step:function(ctx,g,i,t,sd){ var bar=Math.floor(i/16), c=PR_CH[bar%4], k=i%16;
+    if(k%4===0) mKick(ctx,g.out,t,0.42,140,48);
+    if(k===4||k===12) mHit(ctx,g,g.act,t,0.09,0.05,1800,5200);                                        // a soft clap on 2 and 4
+    if(k%4===2) mHit(ctx,g,g.act,t,0.03,0.02,7500);                                                    // offbeat hats
+    if(k%2===0) mNote(ctx,g.out,'triangle',c[0]*(k%4===2?2:1),t,sd*1.6,0.32,700,null);                  // pumping bass
+    if(k%2===1) mNote(ctx,g.act,'square',c[1][PR_ARP[(k>>1)%8]%3]*(k>8?2:1),t,sd*0.8,0.012,1700,g.echo);  // plucked arpeggio
+    if(bar%4===3) PR_HOOK.forEach(function(m){ if(m[0]===k) mNote(ctx,g.act,'triangle',c[0]*4*Math.pow(2,m[1]/12),t,sd*1.8,0.05,2800,g.echo); });
+  } };
+
+/* ================= SPITZ KIT (games/kit.js, shared by every game: music switch, jingle, music engine, confetti, toast) =================
+   This game hands the kit its sound, song and confetti colors; N turns the music off, M mutes everything. */
+var KIT=SpitzKit.game({ ac:function(){ return AC; }, muted:function(){ return muted; }, song:function(){ return SONG; }, confetti:'pr-confetti', toast:'pr-toast', colors:['#2EF2C4','#FFC93C','#9C6BFF','#FF5FA2','#4DA3FF','#9BEA3C','#FFFFFF'] }),
+  szActive=KIT.active, musicToggle=KIT.musicToggle, musBtn=KIT.musBtn, jingle=KIT.jingle, confetti=KIT.confetti, toast=KIT.toast, stagePoint=KIT.stagePoint, musGraph=KIT.musGraph, mNote=KIT.mNote, mHit=KIT.mHit, mKick=KIT.mKick;
+
+/* ================= THE PLAY AREA (replace this whole section with the real game) =================
+   Demo only: a target drifts around; Space or a click on it throws (costs 1 paint). A real game keeps the same contract:
+   play time only runs while the student can play (canPlay), right answers give the resource, play spends it and earns S.score. */
+var W=1054, H=936;
+var cv=$('pr-canvas'), cx=cv.getContext('2d'), HELD={};
+var T={x:W/2,y:H/2,vx:230,vy:170,r:52}, shots=[], pops=[];
+function FONT(px){ return '400 '+px+'px '+getComputedStyle(document.documentElement).getPropertyValue('--display'); }
+var nudgeT=0; function nudge(){ if(now()-nudgeT<1200) return; nudgeT=now(); var q=$('pr-q'); q.classList.remove('nudge'); void q.offsetWidth; q.classList.add('nudge'); SND.empty(); toast('Out of paint: answer a question!'); }
+function tryFire(tx,ty){ if(!canPlay()) return; if(S.paint<1){ nudge(); return; }
+  S.paint--; var x=tx==null?T.x+T.vx/3:tx, y=ty==null?T.y+T.vy/3:ty;   /* Space aims where the target will be when the throw lands */ shots.push({x0:W/2,y0:H-40,x:x,y:y,t:0}); SND.shot(); hud(); }
+function update(dt){
+  T.x+=T.vx*dt; T.y+=T.vy*dt;
+  if(T.x<T.r||T.x>W-T.r){ T.vx*=-1; T.x=Math.max(T.r,Math.min(W-T.r,T.x)); }
+  if(T.y<T.r+60||T.y>H-T.r-120){ T.vy*=-1; T.y=Math.max(T.r+60,Math.min(H-T.r-120,T.y)); }
+  shots=shots.filter(function(s){ s.t+=dt*3; if(s.t<1) return true;
+    if(Math.hypot(s.x-T.x,s.y-T.y)<T.r+12){ var pts=U('points')*(S.buff.double>0?2:1); S.score+=pts; S.hits++; pops.push({x:T.x,y:T.y,t:0,txt:'+'+pts}); SND.hit(); hud(); }
+    return false; });
+  pops=pops.filter(function(p){ p.t+=dt; return p.t<0.9; });
+  if(S.buff.double>0) S.buff.double=Math.max(0,S.buff.double-dt); }
+function draw(){ var c=cx; c.fillStyle='#120E22'; c.fillRect(0,0,W,H);
+  c.strokeStyle='rgba(255,255,255,.05)'; c.lineWidth=2; for(var gx=0;gx<W;gx+=66){ c.beginPath(); c.moveTo(gx,0); c.lineTo(gx,H); c.stroke(); }
+  c.fillStyle='#FF5FA2'; c.beginPath(); c.arc(T.x,T.y,T.r,0,7); c.fill(); c.fillStyle='#fff'; c.beginPath(); c.arc(T.x,T.y,T.r*0.62,0,7); c.fill();
+  c.fillStyle='#FF5FA2'; c.beginPath(); c.arc(T.x,T.y,T.r*0.28,0,7); c.fill();
+  shots.forEach(function(s){ var x=s.x0+(s.x-s.x0)*s.t, y=s.y0+(s.y-s.y0)*s.t-Math.sin(s.t*Math.PI)*120; c.fillStyle='#2EF2C4'; c.beginPath(); c.arc(x,y,12,0,7); c.fill(); });
+  c.textAlign='center'; pops.forEach(function(p){ c.globalAlpha=1-p.t/0.9; c.fillStyle='#FFC93C'; c.font=FONT(54); c.fillText(p.txt,p.x,p.y-T.r-10-p.t*60); }); c.globalAlpha=1;
+  if(S.started&&!S.over&&S.paint<1){ c.fillStyle='rgba(12,9,25,.6)'; c.fillRect(0,H/2-70,W,140); c.fillStyle='#fff'; c.font=FONT(64); c.fillText('Answer a question for paint',W/2,H/2+22); }
+  if(S.buff.double>0){ c.fillStyle='#FFC93C'; c.font=FONT(40); c.fillText('DOUBLE POINTS '+Math.ceil(S.buff.double)+'s',W/2,52); } }
+var lastF=now();
+function loop(){ var t=now(), dt=Math.min(0.05,(t-lastF)/1000); lastF=t; if(canPlay()) update(dt); draw(); requestAnimationFrame(loop); }
+function toWorld(e){ var r=cv.getBoundingClientRect(); return {x:(e.clientX-r.left)*W/r.width,y:(e.clientY-r.top)*H/r.height}; }
+cv.addEventListener('pointerdown',function(e){ if(!canPlay()) return; e.preventDefault(); var p=toWorld(e); tryFire(p.x,p.y); });   // one click per action (trackpads)
+cv.addEventListener('contextmenu',function(e){ e.preventDefault(); });
+
+/* ================= GAME STATE ================= */
+/* RENAME: upgrades and power-ups for this game. FAST (multiplication facts) answers come quicker, so they pay less. */
+var UPG=[
+  {id:'bucket', name:'Bigger Bucket', vals:FAST?[4,5,7,9]:[6,9,13,18], cost:[30,70,150], fmt:function(v){ return '+'+v+' paint per answer'; }},
+  {id:'cash',   name:'Prize Money',   vals:FAST?[4,6,9,12]:[10,15,25,40], cost:[35,80,170], fmt:function(v){ return '$'+v+' per answer'; }},
+  {id:'points', name:'Bullseye',      vals:[100,150,220,300], cost:[40,90,190], fmt:function(v){ return v+' points a hit'; }}
+];
+var POW=[
+  {id:'double', name:'Double Points', cost:30, secs:20, d:'Hits score double'},
+  {id:'refill', name:'Paint Refill',  cost:20, d:'+10 paint'}
+];
+var S;
+function fresh(){ return { name:'', len:5, started:false, over:false, endAt:0, score:0, paint:0, cash:0, streak:0, best:0, answered:0, correct:0, hits:0,
+  topics:QS?QS.topicTable():{}, lv:{bucket:0,cash:0,points:0}, buff:{double:0}, q:null, qDone:false, picked:-1 }; }
+function save(){ try{ localStorage.setItem(KEY,JSON.stringify(S)); localStorage.setItem(KEY+'_mute',muted?'1':'0'); }catch(e){} }
+function load(){ try{ var v=JSON.parse(localStorage.getItem(KEY)||'null'); muted=localStorage.getItem(KEY+'_mute')==='1'; if(v&&v.topics&&v.lv&&v.buff) return v; }catch(e){} return null; }
+function U(id){ var u=UPG.filter(function(x){ return x.id===id; })[0]; return u.vals[S.lv[id]]; }
+function now(){ return Date.now(); }
+function canPlay(){ return !!(S.started&&!S.over&&$('pr-shop').hidden); }
+
+/* ================= HUD ================= */
+function streakBonus(st){ return FAST? Math.min(Math.floor(st/5),4) : Math.min(Math.max(st-1,0),5)*2; }
+function hud(){ $('pr-score').textContent=S.score.toLocaleString(); $('pr-paint').textContent=S.paint; $('pr-cash').textContent='$'+S.cash; $('pr-streak').textContent=S.streak;
+  var empty=S.started&&!S.over&&S.paint<1; $('pr-paintchip').classList.toggle('empty',empty); $('pr-q').classList.toggle('need',empty);
+  $('pr-reward').innerHTML='+'+U('bucket')+' paint · +$'+(U('cash')+streakBonus(S.streak+1));
+  $('pr-shopcash').textContent='$'+S.cash; if(!$('pr-shop').hidden) drawShop(); }
+function timerDraw(){ var left=S.started? Math.max(0,S.endAt-now()) : S.len*60000, s=Math.ceil(left/1000);
+  $('pr-time').textContent=Math.floor(s/60)+':'+('0'+(s%60)).slice(-2); $('pr-timerchip').classList.toggle('low',S.started&&s<=30);
+  if(S.started&&!S.over&&left<=0){ endRun(); return; } }
+
+/* ================= QUESTIONS UI ================= */
+var nextT=0, lockT=0;
+if(FAST) $('pr-q').classList.add('fast');
+function showQ(){ var q=S.q; $('pr-tag').textContent=q.topic; $('pr-prompt').innerHTML=q.prompt; $('pr-visual').innerHTML=q.visual||''; $('pr-q').classList.toggle('vis',!!q.visual);
+  $('pr-choices').innerHTML=q.choices.map(function(c,i){ return '<button class="pr-ch" data-i="'+i+'"><span class="k">'+(i+1)+'</span><span class="t">'+c.html+'</span></button>'; }).join('');
+  var fb=$('pr-fb'); if(!FAST){ fb.className='pr-fb'; fb.innerHTML='Answer correctly to earn paint and cash.'; } $('pr-next').disabled=true;
+  if(S.qDone) markAnswered(S.picked,false); hud(); }
+function newQ(){ clearTimeout(nextT); if(!QS) return; S.q=QS.next(); S.qDone=false; S.picked=-1; save(); showQ(); }
+function markAnswered(i,fresh){ var q=S.q, btns=$('pr-choices').querySelectorAll('.pr-ch'), c=q.choices[i], fb=$('pr-fb');
+  btns.forEach(function(b,j){ b.disabled=true; if(q.choices[j].ok) b.classList.add('right'); else if(j!==i&&!FAST) b.hidden=true; }); if(!c.ok) btns[i].classList.add('wrong');
+  if(c.ok){ fb.className='pr-fb ok'; fb.innerHTML='<span class="h">Correct!'+(fresh&&S.streak>1?' Streak '+S.streak+'.':'')+'</span>'+q.explain; $('pr-next').disabled=false; }
+  else { fb.className='pr-fb bad'; fb.innerHTML='<span class="h">Not quite.</span>'+c.why+(FAST?' ':'<br>')+q.explain;
+    $('pr-next').disabled=!!fresh; if(fresh&&!FAST){ clearTimeout(lockT); lockT=setTimeout(function(){ $('pr-next').disabled=false; },1800); } } }
+function answer(i){ if(!S.started||S.over||S.qDone||!S.q) return; var c=S.q.choices[i]; if(!c) return; S.qDone=true; S.picked=i; S.answered++;
+  if(!S.topics[S.q.topic]) S.topics[S.q.topic]=[0,0]; S.topics[S.q.topic][1]++;
+  var btn=$('pr-choices').querySelectorAll('.pr-ch')[i];
+  if(c.ok){ S.correct++; S.topics[S.q.topic][0]++; S.streak++; S.best=Math.max(S.best,S.streak); var np=U('bucket'), ca=U('cash')+streakBonus(S.streak);
+    S.paint+=np; S.cash+=ca; SND.correct(); markAnswered(i,true);
+    if(FAST) nextT=setTimeout(function(){ if(S.qDone&&!S.over) newQ(); },150);
+    else { var p=stagePoint(btn,60,40); confetti(p[0],p[1],40,2.2); toast('+'+np+' paint · +$'+ca); nextT=setTimeout(function(){ if(S.qDone&&!S.over) newQ(); },1600); } }
+  else { S.streak=0; S.cash=Math.max(0,S.cash-(FAST?3:5)); SND.miss(); markAnswered(i,true);
+    if(FAST) nextT=setTimeout(function(){ if(S.qDone&&!S.over) newQ(); },1200); }
+  save(); hud(); }
+$('pr-choices').addEventListener('click',function(e){ var b=e.target.closest('.pr-ch'); if(b) answer(+b.dataset.i); });
+$('pr-next').addEventListener('click',function(){ if(S.qDone) newQ(); });
+
+
+/* ================= SHOP ================= */
+function drawShop(){ $('pr-shopcash').textContent='$'+S.cash;
+  $('pr-upg').innerHTML=UPG.map(function(u){ var l=S.lv[u.id], max=l>=u.cost.length, pr=max?0:u.cost[l];
+    return '<div class="pr-sc"><div class="top"><div class="n">'+u.name+'</div><div class="pr-pips">'+
+      [0,1,2,3].map(function(k){ return '<span class="'+(k<=l?'on':'')+'"></span>'; }).join('')+'</div></div><div class="d">'+(max?u.fmt(u.vals[l]):u.fmt(u.vals[l]).replace(/ .*/,'')+' → '+u.fmt(u.vals[l+1]))+'</div><button class="pr-buy" data-u="'+u.id+'"'+(max||S.cash<pr?' disabled':'')+'>'+(max?'Maxed':'Buy $'+pr)+'</button></div>'; }).join('');
+  $('pr-pow').innerHTML=POW.map(function(p){ var on=S.buff[p.id]>0;
+    return '<div class="pr-sc"><div class="n">'+p.name+'</div><div class="d">'+p.d+(p.secs?' ('+p.secs+'s)':'')+'</div><button class="pr-buy" data-p="'+p.id+'"'+(on||S.cash<p.cost?' disabled':'')+'>'+(on?'Active':'Buy $'+p.cost)+'</button></div>'; }).join(''); }
+function openShop(o){ if(!S.started||S.over) return; $('pr-shop').hidden=!o; if(o){ HELD={}; drawShop(); } }
+$('pr-shopbtn').addEventListener('click',function(){ openShop($('pr-shop').hidden); });
+$('pr-shopx').addEventListener('click',function(){ openShop(false); });
+$('pr-shop').addEventListener('click',function(e){ var b=e.target.closest('.pr-buy'); if(!b||b.disabled) return;
+  if(b.dataset.u){ var u=UPG.filter(function(x){ return x.id===b.dataset.u; })[0], pr=u.cost[S.lv[u.id]]; if(S.cash<pr) return; S.cash-=pr; S.lv[u.id]++; toast(u.name+' upgraded!'); }
+  else { var p=POW.filter(function(x){ return x.id===b.dataset.p; })[0]; if(S.cash<p.cost) return; S.cash-=p.cost; if(p.id==='refill') S.paint+=10; else S.buff[p.id]=p.secs; toast(p.name+'!'); }
+  SND.cash(); save(); hud(); drawShop(); });
+
+/* ================= START / END ================= */
+$('pr-nameinput').addEventListener('input',function(){ $('pr-go').disabled=!this.value.trim(); });
+$('pr-nameinput').addEventListener('keydown',function(e){ if(e.key==='Enter'&&this.value.trim()) $('pr-go').click(); });
+$('pr-go').addEventListener('click',function(){ var n=$('pr-nameinput').value.trim(); if(!n) return; ac(); S.name=n; S.started=true; S.endAt=now()+S.len*60000; $('pr-start').hidden=true;
+  $('pr-nameinput').blur(); newQ(); save(); hud(); });
+function endRun(){ S.over=true; HELD={}; clearTimeout(nextT); $('pr-shop').hidden=true; save(); showEnd(true); }
+function showEnd(celebrate){ $('pr-endname').textContent=S.name; $('pr-endscore').textContent=S.score.toLocaleString();
+  var acc=S.answered?Math.round(100*S.correct/S.answered):0;
+  $('pr-endstats').innerHTML=[['Correct',S.correct+' / '+S.answered],['Accuracy',acc+'%'],['Best streak',S.best],['Hits',S.hits],['Cash left','$'+S.cash]].map(function(a){ return '<div class="pr-stat"><div class="l">'+a[0]+'</div><div class="v">'+a[1]+'</div></div>'; }).join('');
+  $('pr-endtopics').innerHTML=Object.keys(S.topics).map(function(k){ var t=S.topics[k]; return '<div class="pr-stat"><div class="l">'+k+'</div><div class="v">'+t[0]+' / '+t[1]+'</div></div>'; }).join('');
+  /* LEADERBOARD HOOK: the shared score code (scorecode.js) shows the student's code here.
+     RENAME: 'starter' must become the game's id in GAMES in scorecode.js (the sharing thread adds it at go-live); until then no code shows. */
+  if(window.SpitzCode&&SpitzCode.show) try{ SpitzCode.show('pr','starter',S); }catch(e){}
+  $('pr-end').hidden=false; if(celebrate){ SND.win(); [0,350,700,1100].forEach(function(ms,i){ setTimeout(function(){ confetti(200+i*500,1070,90,1.3); confetti(1720-i*500,1070,90,1.3); },ms); }); } }
+var armT=0; $('pr-again').addEventListener('click',function(){ var b=this; if(!b.classList.contains('arm')){ b.classList.add('arm'); b.textContent='Tap again to start over'; clearTimeout(armT); armT=setTimeout(function(){ b.classList.remove('arm'); b.textContent='Play again'; },3000); return; }
+  b.classList.remove('arm'); b.textContent='Play again'; var keepName=S.name; S=fresh(); S.name=keepName; shots=[]; pops=[];
+  $('pr-end').hidden=true; $('pr-start').hidden=false; $('pr-nameinput').value=keepName; $('pr-go').disabled=!keepName; save(); hud(); timerDraw();
+  $('pr-choices').innerHTML=''; $('pr-prompt').innerHTML=''; $('pr-visual').innerHTML=''; });
+
+/* ================= KEYS ================= */
+function fullscreen(){ var d=document, e=d.documentElement; if(d.fullscreenElement||d.webkitFullscreenElement) (d.exitFullscreen||d.webkitExitFullscreen).call(d);
+  else { var r=e.requestFullscreen||e.webkitRequestFullscreen; if(r){ var p=r.call(e); if(p&&p.catch) p.catch(function(){}); } } }
+function k0(e){ return (e.key||'').toLowerCase(); }
+document.addEventListener('keydown',function(e){ if(e.metaKey||e.ctrlKey||e.altKey) return; if(e.target&&/^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return;
+  if(!$('sz-ask').hidden){ e.preventDefault(); if(k0(e)==='y') newRun(); else if(k0(e)==='n'||e.key==='Escape') askNew(false); return; }
+  if(k0(e)==='r'&&e.shiftKey){ e.preventDefault(); if(S.started) askNew(true); return; } var k=k0(e);
+  if(k===' '){ e.preventDefault(); if(!e.repeat) tryFire(); return; }
+  if(k==='f'){ e.preventDefault(); fullscreen(); return; }
+  if(k==='n'){ e.preventDefault(); musicToggle(); return; }
+  if(k==='m'){ e.preventDefault(); muted=!muted; save(); toast(muted?'Sound off':'Sound on'); if(!muted) SND.tick(); return; }
+  if(e.key==='Escape'){ openShop(false); return; }
+  if(k==='b'){ e.preventDefault(); openShop($('pr-shop').hidden); return; }      // never put actions on W, A, S or D: many students move with them
+  if(/^[1-4]$/.test(e.key)){ answer(+e.key-1); return; }
+  if(e.key==='Enter'){ if(S.qDone&&!$('pr-next').disabled&&!FAST){ e.preventDefault(); newQ(); } return; } });
+addEventListener('blur',function(){ HELD={}; });
+function fit(){ var s=Math.min(innerWidth/1920,innerHeight/1080), y=$('stage').style; y.transform='scale('+s+')'; y.left=((innerWidth-1920*s)/2)+'px'; y.top=((innerHeight-1080*s)/2)+'px'; }
+addEventListener('resize',fit);
+function askNew(o){ $('sz-ask').hidden=!o; if(o) HELD={}; }
+function newRun(){ var n=S.name; S=fresh(); S.name=n; try{ localStorage.setItem(KEY,JSON.stringify(S)); }catch(e){} location.reload(); }   // S is replaced first, so a save that fires before the reload writes the fresh run
+$('sz-askyes').addEventListener('click',newRun); $('sz-askno').addEventListener('click',function(){ askNew(false); });
+document.querySelector('.pr-top .pr-logo').addEventListener('click',function(){ if(S.started) askNew(true); });
+$('sz-mus').addEventListener('click',function(e){ e.stopPropagation(); ac(); musicToggle(); }); musBtn();
+$('pr-go').addEventListener('click',function(){ if(S.started) jingle(); });
+
+/* ================= BOOT ================= */
+S=load()||fresh(); fit();
+if(!QS){ $('pr-prompt').textContent='questions.js is missing: keep it in the same folder as this game.'; }
+if(S.started){ $('pr-start').hidden=true;
+  if(S.over||S.endAt<=now()){ S.over=true; showEnd(false); }
+  else { if(S.q&&!(FAST&&S.qDone)) showQ(); else newQ(); } }
+else { $('pr-nameinput').value=S.name||''; $('pr-go').disabled=!S.name; }
+hud(); timerDraw(); setInterval(timerDraw,250); setInterval(function(){ if(S.started&&!S.over) save(); },1000); requestAnimationFrame(loop);
+
+/* test hooks */
+window.__G={ state:function(){ return S; }, answer:answer, tryFire:tryFire, update:update, canPlay:canPlay, end:function(){ S.endAt=now()-1; timerDraw(); }, fast:FAST };
+})();
+</script>
+<!-- ================= FULL SCREEN REMINDER: shows until the game is full screen; click it or press F ================= -->
+
+</body>
+</html>

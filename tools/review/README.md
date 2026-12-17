@@ -1,20 +1,27 @@
-# ChatGPT review for shared files (tools/review)
+# Independent review for shared files (tools/review)
 
-Some files can break every game, every student's saved scores, Checkpoint or the CI with one mistake. They are listed in `review.json`, each with what a reviewer should watch for. A PR that changes any of them gets an independent ChatGPT review before Kody says "push it". Kody chose this on 2026-11-17.
+Some files can break every game, every student's saved scores, Checkpoint or the CI with one mistake. They are listed in `review.json`, each with what a reviewer should watch for. A PR that changes any of them gets an independent review before Kody says "push it".
 
-## How a thread does it
+Since 2026-12-17 (Kody's decision) the reviewer is **the other AI, working in a full project conversation**:
 
-1. Before asking Kody for "push it", run `node tools/review/brief.js origin/main --pr <PR url>`.
-   - "No ChatGPT review needed" means you're done here.
-   - Otherwise it writes `qa-out/review/brief-N.txt`. Each one fits Task Drop's 8,000-character brief.
-2. Send each brief with Sprite Drop `create_task`: project `spitz-arcade`, turn `chatgpt`, title `Review: <PR title>` (add "part N" if there are several), refs `[{type: "pr", url}]`. At most 3 parts per PR. If there are more, send the riskiest files and say which you skipped.
-3. The ChatGPT worker answers in about 1 to 2 minutes (`get_task`) with VERDICT: APPROVED, REVISE or BLOCKED, then hands the task to Kody's turn.
-4. Check each finding against the code. Fix the real ones and push. Say why for the ones you decline. One fix round at most. If it's still REVISE or BLOCKED after that, ask Kody.
-5. In the "ready for push it" message, add one line: the verdict, findings fixed or declined, and the cost (`studio_worker_runs.est_cost_usd`, about $0.08 a review).
+- Claude authored the change -> ChatGPT (Kody's ChatGPT project chat) reviews it.
+- ChatGPT authored the change -> a Claude project thread reviews it.
 
-The Gameplay checks summary on GitHub lists "ChatGPT review needed" when a branch touches these files, so a missed review is visible.
+The automatic OpenAI API reviewer (`openai_worker`, about $0.08 a review) is **retired**. Don't send reviews to `openai_worker` or `claude` (the automatic Claude worker); neither has the project's context.
+
+## How to ask for a review
+
+1. Optional: `node tools/review/brief.js origin/main --pr <PR url>` tells you whether a review is needed and writes a summary of the shared-file changes to `qa-out/review/brief-N.txt`. You can paste it into the task.
+2. Create a Sprite Drop task: project `spitz-arcade`, job type `text`, title `Review: <PR title>`, refs `[{type: "pr", url}]`, turn `chatgpt_chat` (Claude asking ChatGPT) or `claude_thread` (ChatGPT asking Claude).
+3. In the brief give: the PR head commit, the sha256 or git blob of each built file, what changed, what to check, and which files from `review.json` are touched.
+4. Tell Kody the task is waiting. Neither conversation wakes by itself: Kody's one-line ping starts the reviewer.
+5. The reviewer answers on the same task with findings labeled checked, skipped or opinion, citing the commit and file hashes it looked at, then hands the turn back.
+6. The author checks each finding against the code, fixes the real ones and says why for the ones declined. At most 2 fix rounds; anything still open goes to Kody.
+7. In the "ready for push it" message, add one line: the reviewer, the task id, findings fixed or declined.
+
+The Gameplay checks summary on GitHub lists "ChatGPT review needed" when a branch touches these files, so a missed review is visible (the wording predates the two-way review; it means "other-AI review needed").
 
 ## Rules
-- The reviewer is read-only and sees only the diff. It never approves a merge: only Kody does.
-- Don't send secrets, student names or score data in a brief.
-- Budget: the worker's monthly cap still applies ($15). A review is about $0.08.
+- The reviewer never approves a merge. Only Kody does, in the working conversation.
+- Don't put secrets, student names or score data in a task.
+- One writer per shared file at a time: say on a task before you start editing a shared file, so the other AI doesn't edit it in parallel.
