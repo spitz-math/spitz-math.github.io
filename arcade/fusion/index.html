@@ -273,7 +273,14 @@ svg.cover{display:block}
 details .pill{margin-top:12px}
 .empty{color:var(--slate);padding:20px 0}
 body.coin dialog{opacity:.85;transition:opacity .3s}
-@media(max-width:900px){.sidefoot{margin:0;flex-direction:row;align-items:center}}
+@media(max-width:900px){.sidefoot{margin:0;flex-direction:row;align-items:center}.fast svg{display:none}}
+/* Splat banner on short screens (review 12-17): the middle layer fills the banner, and the left (shelf) and right (target) sides
+   are each drawn at the banner's full height from their own edge, so the whole target and shelf always show; soft masks blend them in */
+.spot .backdrop{object-position:50% 30%}
+.spot .backdrop:not(.side){object-view-box:inset(13% 31% 32% 31%);object-position:50% 50%}  /* middle layer: only the plain wood from the middle of the art */
+.spot .side{width:auto;height:118%;top:-9%;aspect-ratio:16/9;object-fit:cover}
+.spot .side.left{left:0;-webkit-mask-image:linear-gradient(90deg,#000 0 33%,transparent 50%);mask-image:linear-gradient(90deg,#000 0 33%,transparent 50%)}
+.spot .side.right{right:0;left:auto;-webkit-mask-image:linear-gradient(90deg,transparent 0 57%,#000 70%);mask-image:linear-gradient(90deg,transparent 0 57%,#000 70%)}
 @media(max-width:640px){.badge{font-size:10px;padding:4px 6px;top:5px;right:5px}}
 </style>
 </head>
@@ -392,8 +399,8 @@ function cur(){ return SETS.filter(function(s){ return s.id===st.set; })[0]; }
 /* ---------- sound (hub clicks only; M-style mute is remembered) ---------- */
 var mute=ls('spitz_fusion_mute')==='1', ac;
 function sound(k){ if(mute) return; k=k||'tick';
-  try{ ac=ac||new (window.AudioContext||window.webkitAudioContext)(); ac.resume(); var t=ac.currentTime+.006, seq={tick:[610],back:[784,523],game:[660,880],start:[988,1319],wear:[880,1175]}[k];
-    seq.forEach(function(n,i){ var a=ac.createOscillator(), g=ac.createGain(), when=t+i*.065, end=when+(k==='tick'?.065:k==='start'?.19:.128); a.frequency.value=n;
+  try{ ac=ac||new (window.AudioContext||window.webkitAudioContext)(); ac.resume(); var t=ac.currentTime+.006, seq={tick:[610],back:[784,523],game:[660,880],start:[988,1319],quick:[1319],wear:[880,1175]}[k];
+    seq.forEach(function(n,i){ var a=ac.createOscillator(), g=ac.createGain(), when=t+i*.065, end=when+(k==='tick'?.065:k==='quick'?.09:k==='start'?.19:.128); a.frequency.value=n;
       g.gain.setValueAtTime(0,when); g.gain.linearRampToValueAtTime(k==='tick'?.026:.055,when+.009); g.gain.exponentialRampToValueAtTime(.0001,end); a.connect(g).connect(ac.destination); a.start(when); a.stop(end+.006); }); }catch(e){} }
 
 /* ---------- page ---------- */
@@ -415,7 +422,7 @@ function render(){
   if(view==='games'){
     var rest=REM.filter(function(g){ return !SPOT||g.id!==SPOT.id; }), sg=SPOT&&G(SPOT.id);
     c='<div class="section line"><h2>Pick a game</h2>'+strip()+'</div>'+
-      (sg?'<button type="button" class="spot" data-act="pick:'+sg.id+'" aria-haspopup="dialog">'+badge(sg)+'<img class="backdrop" src="'+SPOT.bg+'" alt=""><img class="word" alt="'+esc(sg.name)+'" src="'+SPOT.word+'"><span class="play">Choose questions '+ic('go')+'</span></button>':'')+
+      (sg?'<button type="button" class="spot" data-act="pick:'+sg.id+'" aria-haspopup="dialog">'+badge(sg)+'<img class="backdrop" src="'+SPOT.bg+'" alt=""><img class="backdrop side left" src="'+SPOT.bg+'" alt=""><img class="backdrop side right" src="'+SPOT.bg+'" alt=""><img class="word" alt="'+esc(sg.name)+'" src="'+SPOT.word+'"><span class="play">Choose questions '+ic('go')+'</span></button>':'')+
       '<div class="grid">'+rest.map(card).join('')+
       (OLD.length&&rest.length%4?'<button type="button" class="tile extra" style="--ink:#ffd04d" data-act="go:classic"><div class="stack">'+OLD.slice(0,3).map(function(g){ return art(g); }).join('')+'</div><b>Browse classics</b><div class="info">'+OLD.length+' original games →</div></button>':'')+'</div>';
   }else if(view==='classic'){
@@ -446,7 +453,12 @@ function loadNews(){ var x=new XMLHttpRequest(); x.open('GET','../../data/news.j
 
 /* ---------- question picker (dialog) ---------- */
 var modal=$('dialog'), game='';
-function pick(id){ game=id; if(id){ st.game=id; save(); }
+/* picker edits are a draft (review 12-17): Press Start or Choose a game keeps them; Esc, X and the backdrop put them back */
+var draft=null;
+function begin(){ if(draft===null) draft=JSON.stringify({set:st.set,t:st.t}); }
+function commit(){ draft=null; save(); }
+function discard(){ if(draft===null) return; var d=JSON.parse(draft); draft=null; st.set=d.set; st.t=d.t; }
+function pick(id){ begin(); game=id; if(id) st.game=id;
   sound('game');
   var g=G(id);
   modal.innerHTML='<div class="line dh"><div class="row">'+(g?art(g):'')+'<div><div class="kicker">Choose questions</div><h2>'+(g?esc(g.name):esc(LEAD[0]&&LEAD[0].as?'Assigned by Mr. Spitz':'Mr. Spitz’s pick'))+'</h2></div></div>'+
@@ -485,23 +497,23 @@ function closeBox(){ if(modal.open){ modal.close(); sound('back'); } }
 /* ---------- clicks ---------- */
 document.addEventListener('click',function(e){
   var t=e.target.closest('[data-act],[data-g],[data-lead],[data-set],[data-topic],.detail a.play'); if(!t) return;
-  if(t.matches('.detail a.play')){ if(e.ctrlKey||e.metaKey||e.shiftKey||e.button) return; e.preventDefault(); var href=t.href; sound('start'); document.body.classList.add('coin'); setTimeout(function(){ location.href=href; },matchMedia('(prefers-reduced-motion: reduce)').matches?120:380); return; }
+  if(t.matches('.detail a.play')){ commit(); if(e.ctrlKey||e.metaKey||e.shiftKey||e.button) return; e.preventDefault(); var href=t.href, rm=matchMedia('(prefers-reduced-motion: reduce)').matches; sound(rm?'quick':'start'); document.body.classList.add('coin'); setTimeout(function(){ location.href=href; },rm?120:380); return; }
   if(t.dataset.g){ pick(t.dataset.g); return; }
-  if(t.dataset.lead!=null){ var k=LEAD[+t.dataset.lead]; st.set=k.s.id; st.t[k.s.id]=want(k); save(); sound(); drawSets(); detail(); warm(); return; }
-  if(t.dataset.set){ st.set=t.dataset.set; save(); sound(); drawSets(); detail(); warm(); return; }
-  if(t.dataset.topic){ var a=st.t[st.set], id=t.dataset.topic; if(a.indexOf(id)>=0) a.splice(a.indexOf(id),1); else a.push(id); save(); sound(); drawSets(); detail(); warm(); var f=document.getElementById('topic-'+id); if(f) f.focus(); return; }
+  if(t.dataset.lead!=null){ var k=LEAD[+t.dataset.lead]; st.set=k.s.id; st.t[k.s.id]=want(k); sound(); drawSets(); detail(); warm(); return; }
+  if(t.dataset.set){ st.set=t.dataset.set; sound(); drawSets(); detail(); warm(); return; }
+  if(t.dataset.topic){ var a=st.t[st.set], id=t.dataset.topic; if(a.indexOf(id)>=0) a.splice(a.indexOf(id),1); else a.push(id); sound(); drawSets(); detail(); warm(); var f=document.getElementById('topic-'+id); if(f) f.focus(); return; }
   var act=t.dataset.act;
   if(act.indexOf('go:')===0) go(act.slice(3));
   else if(act.indexOf('pick:')===0) pick(act.slice(5));
-  else if(act==='lead'){ var k0=LEAD[0]; st.set=k0.s.id; st.t[k0.s.id]=want(k0); save(); pick(''); }
+  else if(act==='lead'){ begin(); var k0=LEAD[0]; st.set=k0.s.id; st.t[k0.s.id]=want(k0); pick(''); }
   else if(act==='close') closeBox();
-  else if(act==='choose'){ closeBox(); if(view!=='games') go('games'); }
+  else if(act==='choose'){ commit(); closeBox(); if(view!=='games') go('games'); }
   else if(act==='pin'){ pin=pin===game?'':game; ls('spitz_fusion_pin',pin||null); sound(pin?'wear':'back'); updatePin(); render(); }
   else if(act==='mute'){ mute=!mute; ls('spitz_fusion_mute',mute?'1':'0'); render(); sound(); }
 });
 document.addEventListener('input',function(e){ if(e.target.matches('dialog input')) drawSets(); });
 modal.addEventListener('click',function(e){ if(e.target!==modal) return; var r=modal.getBoundingClientRect(); if(e.clientY<r.top||e.clientY>r.bottom||e.clientX<r.left||e.clientX>r.right) closeBox(); });
-modal.addEventListener('close',function(){ var c=document.querySelector('[data-g="'+game+'"],[data-act="pick:'+game+'"]'); if(c) c.focus({preventScroll:true}); });
+modal.addEventListener('close',function(){ discard(); var c=document.querySelector('[data-g="'+game+'"],[data-act="pick:'+game+'"]'); if(c) c.focus({preventScroll:true}); });
 addEventListener('pageshow',function(e){ if(e.persisted){ document.body.classList.remove('coin'); } });
 
 /* settings: use this browser's copy right away, then fetch the current file and redraw if it changed (same as the live hub) */
