@@ -1708,15 +1708,15 @@ var BBD=window.BBD=(function(){
     '#bb-duel .dl-code{font:400 120px/1 var(--rk-word);letter-spacing:22px;color:#FFE600;text-shadow:0 0 26px rgba(255,230,0,.6);margin:16px 0}'+
     '#bb-duel .dl-st{min-height:46px}#bb-duel .dl-st.bad{color:#FF6B8A}#bb-duel .dl-st.ok{color:#39FF88}'+
     '#bb-duel .dl-res{font:400 110px/1 var(--rk-word);margin:6px 0 12px}#bb-duel table{margin:10px auto;border-collapse:collapse;font:700 38px/1.3 Inter,sans-serif}#bb-duel td{padding:6px 26px}#bb-duel td.n{font-family:var(--rk-word);color:#fff}'+
-    '.bb-1v1{display:block;margin:18px auto 0;min-height:72px;padding:0 40px;font:400 34px/1 var(--rk-word);border-radius:10px;border:4px solid #FF2BD6;background:#0B0824;color:#fff;cursor:pointer}.bb-1v1:disabled{opacity:.4;cursor:default}';
+    '.bb-gorow{display:flex;justify-content:center;align-items:flex-start;gap:28px;flex-wrap:nowrap}.bb-gorow .rk-go{margin-bottom:34px}'+'.bb-1v1{height:96px;padding:0 40px;font:400 calc(34px*var(--rk-word-scale))/1 var(--rk-word);border-radius:var(--rk-radius);border:4px solid #FF2BD6;background:#0B0824;color:#fff;cursor:pointer;box-shadow:0 0 18px rgba(255,43,214,.45)}.bb-1v1:disabled{opacity:.4;cursor:default;box-shadow:none}';
   document.head.appendChild(css);
   var ov=document.createElement('div'); ov.className='rk-over'; ov.id='bb-duel'; ov.hidden=true; ov.innerHTML='<div class="rk-box" id="bb-dbox"></div>'; el('stage').appendChild(ov);
   function panel(h){ el('bb-dbox').innerHTML=h; ov.hidden=false; }
   function hidePanel(){ ov.hidden=true; }
   function myName(){ var i=el('bb-nameinput'); return (i&&i.value.trim().slice(0,24))||'Player'; }
   /* title screen: one extra button under Start; it unlocks with the name like Start does */
-  var btn=document.createElement('button'); btn.type='button'; btn.className='bb-1v1'; btn.textContent='⚔ 1v1 Race a friend'; btn.disabled=true;
-  var go=el('bb-go'); go.parentNode.insertBefore(btn,go.nextSibling);
+  var btn=document.createElement('button'); btn.type='button'; btn.className='bb-1v1'; btn.textContent='⚔ 1v1 Race'; btn.disabled=true;
+  var go=el('bb-go'), row=document.createElement('div'); row.className='bb-gorow'; go.parentNode.insertBefore(row,go); row.appendChild(go); row.appendChild(btn);   /* beside Start, so the title keeps its height (Kody 12-17: the button under Start overlapped the controls) */
   var inp=el('bb-nameinput'); function upd(){ btn.disabled=!inp.value.trim(); } inp.addEventListener('input',upd); setInterval(upd,500);
   btn.addEventListener('click',function(){ if(btn.disabled) return; title.hide(); menu(); });
   var setName=(window.SpitzQ&&QS&&QS.label)?QS.label:'';
