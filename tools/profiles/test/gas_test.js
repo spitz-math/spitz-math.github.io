@@ -11,7 +11,7 @@ const ctx={JSON,Date:class extends Date{static now(){return now}},Math,String,Nu
  CacheService:{getScriptCache:()=>({get:k=>cache[k]||null,put:(k,v)=>cache[k]=v,remove:k=>delete cache[k]})},
  LockService:{getScriptLock:()=>({waitLock(){},releaseLock(){}})},
  SpreadsheetApp:{openById:()=>({getSheetByName:sheet})},
- Utilities:{Charset:{UTF_8:1},getUuid:()=>crypto.randomUUID(),computeHmacSha256Signature:(v,k)=>crypto.createHmac('sha256',k).update(v).digest(),
+ Utilities:{Charset:{UTF_8:1},getUuid:()=>crypto.randomUUID(),computeHmacSha256Signature:(v,k)=>Array.from(crypto.createHmac('sha256',k).update(v).digest()).map(x=>x>127?x-256:x),
   base64EncodeWebSafe:(v)=>b64ws(typeof v==='string'?Buffer.from(v,'utf8'):v),base64DecodeWebSafe:s=>Buffer.from(s.replace(/-/g,'+').replace(/_/g,'/'),'base64'),
   newBlob:b=>({getDataAsString:()=>Buffer.from(b).toString('utf8')})},
  HtmlService:{XFrameOptionsMode:{ALLOWALL:1},createHtmlOutput:h=>({h,setTitle(){return this},setXFrameOptionsMode(){return this}})},
@@ -52,5 +52,8 @@ email='88002@misd.org'; {const N=hello(); t('not on roster -> needName',N.ok&&N.
  const N2=hello(); t('typed name comes back on any device',N2.hint==='Bobby T.'&&!N2.needName);
  rows.names.push(['88002@misd.org','Robert Tran']); delete cache['names_v1']; t('roster overrides typed name',hello().hint==='Robert T.');
  t('read returns name',post({op:'read',as:email}).name==='Robert T.');}
+{const key='ckkey123';props.CHECKPOINT_STUDENT_KEY=key;const em='99003@misd.org';
+ const code=[...crypto.createHmac('sha256',key).update(em).digest().slice(0,6)].map(x=>x.toString(16).padStart(2,'0')).join('').toUpperCase();
+ rows.names.push([code,'Alexis Rivera','3rd']); delete cache['names_v1']; email=em; t('Checkpoint code + full name -> Alexis R.',hello().hint==='Alexis R.');}
 console.log(ok+' pass, '+bad+' fail');
 {const H2=ctx.doGet({parameter:{origin:'https://spitzmath.com',nonce:'n1'}}).h;const js=H2.match(/<script>([\s\S]*)<\/script>/)[1];try{new Function(js);console.log('PASS bridge script parses')}catch(e){console.log('FAIL bridge script',e.message)}}

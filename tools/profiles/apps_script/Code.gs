@@ -162,7 +162,7 @@ function writeProfile_(pid, prof) {
 }
 
 // ---- names -----------------------------------------------------------------------------
-// Kody's Names tab: column A = school email OR the part before the @ (the student ID),
+// Kody's Names tab: column A = Checkpoint Student Code, school email, or the part before the @,
 // column B = the name to show ("Jane D."). It always wins over a typed name.
 function rosterNames_() {
   var c = CacheService.getScriptCache(), hit = c.get('names_v1');
@@ -178,11 +178,22 @@ function rosterNames_() {
 
 function displayName_(email, prof) {
   var roster = rosterNames_();
-  var key = String(email || '').toLowerCase(), id = key.split('@')[0];
-  var fromRoster = roster[key] || roster[id];
+  var key = String(email || '').toLowerCase(), id = key.split('@')[0], ck = checkpointCode_(key);
+  var fromRoster = roster[key] || roster[id] || (ck && roster[ck.toLowerCase()]);
   if (fromRoster) return { name: fromRoster, canType: false };
   if (NAME_MODE !== 'roster' && prof && prof.name) return { name: prof.name, canType: false };
   return { name: '', canType: NAME_MODE !== 'roster' };
+}
+
+// Kody's choice (12-18): his Checkpoint roster can be pasted into the Names tab as-is.
+// Checkpoint's Student Code is a keyed hash of the school email; with a copy of Checkpoint's
+// STUDENT_KEY in this script's properties (CHECKPOINT_STUDENT_KEY) the same code can be made
+// here. Only the key value is shared: this script never opens Checkpoint's files.
+function checkpointCode_(email) {
+  var k = PropertiesService.getScriptProperties().getProperty('CHECKPOINT_STUDENT_KEY');
+  if (!k || !email) return '';
+  var b = Utilities.computeHmacSha256Signature(String(email).trim().toLowerCase(), k);
+  return b.slice(0, 6).map(function (x) { var h = ((x + 256) % 256).toString(16); return h.length < 2 ? '0' + h : h; }).join('').toUpperCase();
 }
 
 // "jane d", "Jane D.", "JANE DOE" -> "Jane D." (letters, spaces, ' and - only; first name up to 14).
