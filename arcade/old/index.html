@@ -1,0 +1,629 @@
+<!doctype html>
+<html lang="en">
+<head>
+<!-- The Arcade hub before the Fusion swap (12-17). Kept only for rollback; not linked, not indexed. To roll back, revert the swap commit. -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Spitz Arcade - Math Games from Mr. Spitz</title>
+<meta name="description" content="Free math games from Mr. Spitz. Pick a game and a question set (multiplication, slope, functions, solving equations and more), then climb the leaderboard.">
+<meta name="robots" content="noindex">
+<link rel="canonical" href="https://spitzmath.com/arcade/">
+<!-- link preview card (Google Classroom, email, texts) -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Spitz Math">
+<meta property="og:title" content="Spitz Arcade">
+<meta property="og:description" content="Free math games from Mr. Spitz. Pick a game and a question set (multiplication, slope, functions, solving equations and more), then climb the leaderboard.">
+<meta property="og:url" content="https://spitzmath.com/arcade/">
+<meta property="og:image" content="https://spitzmath.com/og_neon.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/favicon-192.png" type="image/png" sizes="192x192">
+<link rel="icon" href="/burger_icon.png" type="image/png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link href="../../fonts/bungee-pressstart2p-nunito-5675ec.css" rel="stylesheet" onerror="this.onerror=null;this.href='https://fonts.googleapis.com/css2?family=Bungee&family=Press+Start+2P&family=Nunito:wght@600;700;800;900&display=swap'">
+<style>
+/* Arcade hub, neon look to match the spitzmath.com launch pad (same night sky, scanlines, floor grid, Bungee + Press Start 2P).
+   Pick a game (new and updated games get a bigger row up top), and its sheet opens: game art on the left, question sets on the
+   right (Mr. Spitz's suggested sets once, in gold, then the rest as a plain list), PRESS START always in view. 2026-11-05 cleanup:
+   only the game cards and the sheet are framed, glows mark state only, nothing pulses, corner sizes are --r-s / --r-l / 999px. */
+:root{
+  color-scheme:dark;
+  --bg:#06081a; --bg2:#02030c; --panel:rgba(8,11,36,.86); --panel2:#11163f; --line:#262d66;
+  --fg:#eaf6ff; --dim:rgba(234,246,255,.62);
+  --pink:#ff2bd6; --cyan:#21e6ff; --yellow:#ffe13a; --orange:#ff7a1a;
+  --ms:3600ms;
+  --r-s:6px; --r-l:14px;
+  /* a spring that overshoots a little and settles (CSS linear() easing, no library) */
+  --spring:linear(0, .009, .035 2.1%, .141, .281 6.7%, .723 12.9%, .938 16.7%, 1.017, 1.077, 1.121, 1.149 24.3%, 1.159, 1.163, 1.161, 1.154 29.9%, 1.129 32.8%, 1.051 39.6%, 1.017 43.1%, .991, .977 51%, .974 53.8%, .975 57.1%, .997 69.8%, 1.003 76.9%, 1);
+  --s2:8px; --s3:12px; --s4:24px; --s5:32px;
+  --display:'Bungee',Impact,sans-serif; --pixel:'Press Start 2P',monospace; --body:'Nunito',system-ui,sans-serif;
+}
+*{box-sizing:border-box}
+body{margin:0;color:var(--fg);font:600 16px/1.45 var(--body);min-height:100vh;position:relative;overflow-x:hidden;
+  background:linear-gradient(180deg,#0a0f33 0%,var(--bg) 40%,var(--bg2) 100%) fixed var(--bg);
+  padding:0 max(16px,env(safe-area-inset-right,0px)) 48px max(16px,env(safe-area-inset-left,0px))}
+.bgfx{position:fixed;inset:0;pointer-events:none;z-index:0;overflow:hidden;
+  background:repeating-linear-gradient(180deg,rgba(255,255,255,.03) 0 1px,transparent 1px 4px),radial-gradient(ellipse at 50% 120%,rgba(33,230,255,.14),transparent 55%)}
+.bgfx::after{content:"";position:absolute;left:-20%;right:-20%;bottom:0;height:34%;opacity:.55;
+  background:repeating-linear-gradient(90deg,rgba(255,43,214,.28) 0 2px,transparent 2px 70px),repeating-linear-gradient(180deg,rgba(33,230,255,.28) 0 2px,transparent 2px 46px);
+  transform:perspective(500px) rotateX(62deg);transform-origin:50% 100%;
+  -webkit-mask-image:linear-gradient(180deg,transparent,#000 60%);mask-image:linear-gradient(180deg,transparent,#000 60%)}
+.star{position:fixed;width:3px;height:3px;border-radius:50%;background:#fff;opacity:.5;pointer-events:none;z-index:0;animation:twinkle 2.6s ease-in-out infinite}
+.wrap{position:relative;z-index:1;max-width:1180px;margin:0 auto;display:flex;flex-direction:column;gap:var(--s5)}
+
+/* header: back link, burger + title, leaderboard */
+header{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;padding-top:18px}
+.home{justify-self:start;font-family:var(--pixel);font-size:10px;letter-spacing:.08em;color:var(--cyan);text-decoration:none;text-transform:uppercase;padding:10px 12px;border:2px solid transparent;border-radius:var(--r-s)}
+.home:hover,.home:focus-visible{border-color:var(--cyan);outline:none}
+.brand{display:flex;align-items:center;gap:14px}
+/* burger + starburst, same motion as the launch pad (slow bob, burst breathing, halo glow) */
+.logo{position:relative;flex:none;width:clamp(70px,8.4vw,104px);aspect-ratio:1312/1199}
+.logo img{position:absolute;inset:0;width:100%;height:100%;display:block;will-change:transform}
+.logo .burst{animation:burst calc(var(--ms)*1.25) ease-in-out infinite;filter:drop-shadow(0 0 3px #fff7b0) drop-shadow(0 0 8px var(--yellow)) drop-shadow(0 0 16px rgba(255,122,26,.7))}
+.logo .patty{animation:bob var(--ms) ease-in-out infinite;animation-delay:-700ms;transform-origin:50% 60%;filter:drop-shadow(0 6px 6px rgba(0,0,0,.5))}
+.logo .halo{position:absolute;inset:4%;border-radius:50%;background:radial-gradient(circle,var(--yellow) 0%,var(--orange) 30%,transparent 65%);opacity:.22;filter:blur(12px);animation:halo var(--ms) ease-in-out infinite}
+h1{font-family:var(--display);font-weight:400;margin:0;line-height:1;text-align:center;white-space:nowrap;
+  font-size:clamp(30px,5.2vw,62px);letter-spacing:.05em;text-transform:uppercase;padding:.04em .1em;
+  background:linear-gradient(180deg,#fff27a 0%,var(--yellow) 22%,#ff9d14 50%,var(--orange) 100%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;
+  -webkit-text-stroke:.07em #140800;paint-order:stroke fill;
+  filter:drop-shadow(.05em .06em 0 #140800) drop-shadow(0 0 3px #fff7b0) drop-shadow(0 0 12px #ffb21f) drop-shadow(0 0 26px rgba(255,122,26,.75));animation:sway var(--ms) ease-in-out infinite;will-change:transform}
+.sub{margin:8px 0 0;text-align:center;font:400 clamp(10px,.9vw,12px)/1.4 var(--pixel);letter-spacing:.14em;text-transform:uppercase;color:var(--pink);text-shadow:0 0 8px var(--pink)}
+.lb{justify-self:end;--c:var(--cyan);display:inline-flex;align-items:center;gap:10px;font-family:var(--pixel);font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:#fff;text-decoration:none;
+  padding:12px 16px;border-radius:var(--r-s);border:2px solid var(--c);background:rgba(4,6,28,.72);transition:transform .18s ease-out,box-shadow .18s}
+.lb span{font-size:18px}
+.lb:hover,.lb:focus-visible{transform:translateY(-2px);box-shadow:0 0 14px color-mix(in srgb,var(--c) 60%,transparent);outline:none}
+
+/* section labels: small pixel eyebrows, so the page title and the game names stay the loudest things */
+.lab2{display:flex;align-items:baseline;gap:12px;margin:0 0 var(--s3);font:400 12px/1.4 var(--pixel);letter-spacing:.1em;text-transform:uppercase;color:var(--pink)}
+.lab2 small{font:700 14px/1.3 var(--body);letter-spacing:0;text-transform:none;color:var(--dim)}
+#all .lab2{color:var(--cyan)}
+
+/* game cards: the only framed things on the page, because they're what you pick */
+.games{display:grid;grid-template-columns:repeat(auto-fill,minmax(196px,1fr));gap:var(--s3)}
+/* the button is a still hit area; only its .face moves, so tilting or lifting never slides the card out from under the pointer (no hover flicker) */
+.game{all:unset;box-sizing:border-box;display:block;cursor:pointer;min-width:0;border-radius:var(--r-l)}
+.face{box-sizing:border-box;position:relative;height:100%;display:flex;flex-direction:column;gap:4px;min-width:0;padding:8px 8px 12px;border-radius:var(--r-l);
+  background:linear-gradient(180deg,color-mix(in srgb,var(--acc) 8%,#0b0e2c),#070920);border:2px solid color-mix(in srgb,var(--acc) 28%,#1b2155);
+  transition:transform .18s ease-out,border-color .18s,box-shadow .18s;overflow:hidden}
+/* tilt toward the cursor (mouse/trackpad only) and one shine sweep on hover; set by JS through --rx/--ry */
+.face::after{content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;opacity:0;
+  background:linear-gradient(105deg,transparent 35%,rgba(255,255,255,.16) 48%,rgba(255,255,255,.05) 54%,transparent 62%) no-repeat;background-size:250% 100%;background-position:110% 0}
+@media (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){
+  .games .game.tilt .face{transform:perspective(800px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg)) translateY(-3px);transition:transform .12s ease-out,border-color .18s,box-shadow .18s}
+  .game:hover .face::after{opacity:1;background-position:-60% 0;transition:background-position .7s ease-out,opacity .1s}
+}
+.art{display:block;width:100%;height:auto;aspect-ratio:200/110;border-radius:var(--r-s);overflow:hidden;background:var(--gpanel)}
+.game b{margin-top:4px;font:900 16px/1.2 var(--body);letter-spacing:.04em;text-transform:uppercase;color:var(--acc);padding:2px 4px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.game small{font:700 13.5px/1.25 var(--body);color:var(--dim);padding-inline:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.game small.what{color:var(--cyan)}
+.game:hover .face,.game:focus-visible .face{transform:translateY(-3px);border-color:var(--acc);box-shadow:0 6px 18px color-mix(in srgb,var(--acc) 35%,transparent)}
+.game:focus-visible{outline:none}
+.game:active .face{transform:translateY(0);transition-duration:.08s}
+.game .new{position:absolute;top:2px;right:2px;z-index:1;font:400 12px/1 var(--pixel);letter-spacing:.06em;color:var(--bg);background:var(--yellow);padding:7px 8px;border-radius:var(--r-s)}
+.game .new.upd{background:var(--cyan)}
+
+/* the game sheet: opens when you pick a game. Art and name on the left, questions on the right, Press Start always in view */
+.sheet{padding:0;border:0;background:transparent;color:var(--fg);max-width:none;max-height:none;width:min(1000px,calc(100vw - 32px));height:min(560px,calc(100vh - 32px));overflow:visible}
+.sheet::backdrop{background:rgba(2,3,12,.78)}
+.sheet .box{height:100%;display:grid;grid-template-columns:minmax(0,320px) minmax(0,1fr);border-radius:var(--r-l);overflow:hidden;
+  background:#0a0d29;border:2px solid var(--acc,var(--line));box-shadow:0 20px 60px rgba(0,0,0,.6),0 0 28px color-mix(in srgb,var(--acc,var(--cyan)) 30%,transparent)}
+@media (prefers-reduced-motion:no-preference){ .sheet[open] .box{animation:fade .22s ease-out} .sheet[open]::backdrop{animation:fade .2s ease-out} }
+.gside{display:flex;flex-direction:column;gap:var(--s2);padding:var(--s4);background:linear-gradient(180deg,color-mix(in srgb,var(--acc) 14%,#0b0e2c),#080a22);min-width:0}
+.gside .art{border-radius:var(--r-s);border:2px solid color-mix(in srgb,var(--acc) 50%,transparent)}
+.gside h3{margin:var(--s3) 0 0;font:400 28px/1.05 var(--display);color:var(--acc);text-wrap:balance}
+.gside p{margin:0;color:var(--dim);font-size:15px}
+.gside p.what{color:var(--cyan)}
+.back{all:unset;box-sizing:border-box;cursor:pointer;margin-top:auto;align-self:flex-start;font:400 12px/1 var(--pixel);letter-spacing:.08em;text-transform:uppercase;color:var(--cyan);padding:10px 12px;border-radius:var(--r-s);border:2px solid transparent}
+.back:hover,.back:focus-visible{border-color:var(--cyan)}
+.qside{display:flex;flex-direction:column;min-width:0;min-height:0}
+.qlist{flex:1;min-height:0;overflow-y:auto;padding:var(--s4) var(--s4) var(--s3);overscroll-behavior:contain}
+.grp{margin:0 0 var(--s2);font:400 12px/1.5 var(--pixel);letter-spacing:.1em;text-transform:uppercase;color:var(--dim)}
+.grp.gold{color:var(--yellow)}
+.grp + .rows{margin-bottom:var(--s5)}
+.note{margin:0 0 var(--s3);color:var(--fg);font-size:15px}
+.rows{border-top:1px solid var(--line)}
+.row{border-bottom:1px solid var(--line)}
+.rh{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:var(--s3);width:100%;padding:10px 8px;border-radius:var(--r-s)}
+.rh:hover{background:rgba(255,255,255,.04)}
+.rh:focus-visible{outline:2px solid color-mix(in srgb,var(--cyan) 70%,transparent);outline-offset:-2px}
+.rh .dot{flex:none;width:18px;height:18px;border-radius:50%;border:2px solid var(--dim)}
+.rh .nm{flex:1;min-width:0}
+.rh b{display:block;font:800 16px/1.25 var(--body);color:#fff}
+.rh small{display:block;font:700 13px/1.3 var(--body);color:var(--dim)}
+.rh .bn{flex:none;font:800 13px/1 var(--body);color:var(--yellow)}
+.lead .rh b{color:var(--yellow)}
+.row.on .dot{border-color:var(--c);background:radial-gradient(circle,var(--c) 0 42%,transparent 48%)}
+@media (prefers-reduced-motion:no-preference){ .row.on .dot{animation:pop .5s var(--spring)} .chip input:checked + span{animation:pop .45s var(--spring)} .row.on .tp .chips,.row.on .tp .whole{animation:drop .35s var(--spring)} }
+.row{--c:var(--cyan)}
+.lead .row{--c:var(--yellow)}
+/* the picked set and its topic toggles share one highlighted block, with even space above and below */
+.row.on{background:color-mix(in srgb,var(--c) 10%,transparent);border-radius:var(--r-s);border-bottom-color:transparent}
+.row.on .rh:hover{background:none}
+.tp{padding:0 8px 12px 38px}
+.tp:empty{display:none}
+.tp .whole{margin:0;font:700 14px/1.3 var(--body);color:var(--fg)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{position:relative}
+.chip input{position:absolute;opacity:0;pointer-events:none}
+.chip span{display:block;padding:7px 12px;border-radius:999px;border:2px solid var(--line);color:var(--dim);font:800 14px/1.2 var(--body);cursor:pointer;transition:background .15s,color .15s}
+.chip span::before{content:"○ "}
+.chip input:checked + span{background:var(--c);border-color:var(--c);color:var(--bg)}
+.chip input:checked + span::before{content:"✓ "}
+.chip input:focus-visible + span{outline:2px solid color-mix(in srgb,var(--cyan) 70%,transparent);outline-offset:2px}
+.go{display:flex;align-items:center;gap:var(--s3);padding:var(--s3) var(--s4);border-top:1px solid var(--line);background:#070920}
+.go .sum{flex:1;min-width:0;font:800 15px/1.3 var(--body);color:var(--fg)}
+.go .sum small{display:block;font:400 11px/1.6 var(--pixel);letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}
+.go .sum .bn{color:var(--yellow)}
+/* Press Start: a real arcade button. It sits on a darker base and sinks when pressed (no looping glow) */
+.play{flex:none;font:400 15px/1 var(--pixel);letter-spacing:.06em;text-transform:uppercase;text-decoration:none;color:var(--bg);background:var(--yellow);padding:16px 22px;border-radius:var(--r-s);
+  box-shadow:0 5px 0 #b38a00,0 8px 18px rgba(255,225,58,.28);transition:transform .1s ease-out,box-shadow .1s ease-out}
+.play:hover{transform:translateY(-1px);box-shadow:0 6px 0 #b38a00,0 10px 22px rgba(255,225,58,.4)}
+.play:focus-visible{outline:none}
+.play:active{transform:translateY(5px);box-shadow:0 0 0 #b38a00,0 2px 8px rgba(255,225,58,.3)}
+.play[aria-disabled="true"]{background:#1a1f4a;color:var(--dim);box-shadow:none;pointer-events:none}
+
+/* suggestion box: a quiet line at the bottom, not another box */
+.ideas{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2) var(--s4);padding-top:var(--s4);border-top:1px solid var(--line);color:var(--dim);font-size:15px}
+.ideas[hidden]{display:none}
+.ideas a{font-weight:800;color:var(--fg);text-decoration:underline;text-decoration-color:var(--pink);text-underline-offset:4px;text-decoration-thickness:2px}
+.ideas a:hover,.ideas a:focus-visible{color:var(--pink);outline:none}
+.made{align-self:center;font-family:var(--display);font-size:12px;letter-spacing:.1em;background:#fff;color:var(--bg);padding:5px 12px;border-radius:var(--r-s)}
+.made img{height:1.2em;width:auto;vertical-align:-.25em}
+
+@keyframes sway{0%,100%{transform:translateY(0) rotate(-1.5deg)}50%{transform:translateY(-4px) rotate(1.5deg)}}
+@keyframes bob{0%,100%{transform:translateY(0) rotate(-2deg)}50%{transform:translateY(-5px) rotate(2deg)}}
+@keyframes burst{0%,100%{transform:scale(.95) rotate(-4deg)}50%{transform:scale(1.05) rotate(4deg)}}
+@keyframes halo{0%,100%{transform:scale(.9);opacity:.16}50%{transform:scale(1.1);opacity:.3}}
+@keyframes twinkle{50%{opacity:.1}}
+@keyframes fade{from{opacity:0}}
+@keyframes pop{from{transform:scale(.6)}to{transform:none}}
+@keyframes drop{from{transform:translateY(-6px);opacity:0}to{transform:none;opacity:1}}
+/* the picked card's art glides into the sheet: a copy flies from the card to its place (Web Animations, see open()) */
+.fly{position:fixed;margin:0;z-index:10;pointer-events:none;box-sizing:border-box;border-radius:var(--r-s);overflow:hidden;border:2px solid color-mix(in srgb,var(--acc) 50%,transparent)}
+.sheet.flying .gside .art{visibility:hidden}
+.sheet.out .box{opacity:0}
+/* insert coin: Press Start stays sunk, the art zooms toward you, the sheet dims, then the game loads */
+.sheet.coin .play{transform:translateY(5px);box-shadow:0 0 0 #b38a00,0 0 26px rgba(255,225,58,.55);transition:transform .08s,box-shadow .2s}
+.sheet.coin .gside .art{transform:scale(1.1);transition:transform .45s cubic-bezier(.5,0,.75,0)}
+.sheet.coin .box{opacity:0;transform:scale(1.04);transition:opacity .25s .2s ease-in,transform .45s cubic-bezier(.5,0,.75,0)}
+@media (prefers-reduced-motion:reduce){:root{--ms:7000ms}.star{animation:none}.face,.lb,.play,.chip span{transition:none}.sheet.coin .box,.sheet.coin .gside .art{transition:none;transform:none;opacity:1}}
+
+@media (max-width:760px){
+  header{grid-template-columns:1fr auto;grid-template-areas:"home lb" "brand brand"}
+  .home{grid-area:home}.lb{grid-area:lb;padding:10px 12px;font-size:9px}.brand{grid-area:brand;justify-self:center}
+  .games{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+  .sheet{width:100vw;height:calc(100dvh - 24px);margin:auto 0 0;max-width:100vw}
+  .sheet .box{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr);border-radius:var(--r-l) var(--r-l) 0 0;border-bottom:0}
+  .gside{display:grid;grid-template-columns:120px 1fr;align-items:center;gap:4px 12px;padding:12px 16px}
+  .gside .art{grid-row:span 3}
+  .gside h3{margin:0;font-size:20px}
+  .gside p.d{display:none}
+  .back{margin:0;grid-column:2;padding:6px 0}
+  .qlist{padding:12px 16px}
+  .go{padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px))}
+  .play{padding:14px 14px;font-size:12px}
+}
+/* page buttons look and press like Press Start (2026-11-05): a colored arcade button on a darker base that sinks when pressed */
+.navbtn{--c:var(--cyan);display:inline-flex;align-items:center;gap:10px;font:400 12px/1 var(--pixel);letter-spacing:.06em;text-transform:uppercase;text-decoration:none;color:var(--bg);background:var(--c);
+  padding:12px 16px;border:0;border-radius:6px;box-shadow:0 5px 0 color-mix(in srgb,var(--c) 55%,#000);transition:transform .1s ease-out,box-shadow .1s ease-out}
+.navbtn:hover{transform:translateY(-1px);box-shadow:0 6px 0 color-mix(in srgb,var(--c) 55%,#000),0 8px 18px color-mix(in srgb,var(--c) 30%,transparent)}
+.navbtn:focus-visible{outline:2px solid color-mix(in srgb,var(--c) 60%,transparent);outline-offset:4px}
+.navbtn:active,.navbtn.sunk{transform:translateY(5px);box-shadow:0 0 0 color-mix(in srgb,var(--c) 55%,#000)}
+/* pages fade in when they open and fade out when a button leaves */
+@media (prefers-reduced-motion:no-preference){ body{animation:pg-in .4s ease-out backwards} body.leaving{opacity:0;transition:opacity .3s .1s ease-in} }
+/* one light sweep across NEW / UPDATED badges when the hub opens (once, then still) */
+.game .new{overflow:hidden}
+@media (prefers-reduced-motion:no-preference){.game .new::after{content:"";position:absolute;inset:0;background:linear-gradient(105deg,transparent 30%,rgba(255,255,255,.85) 50%,transparent 70%);transform:translateX(-130%);animation:shine .9s .7s ease-in-out both;pointer-events:none}}
+@keyframes shine{to{transform:translateX(130%)}}
+/* magnetic Press Start: it leans a few px toward the pointer (translate, so the sink and hover transforms still work) */
+.play{translate:var(--mx,0) var(--my,0);transition:transform .1s ease-out,box-shadow .1s ease-out,translate .25s cubic-bezier(.2,.7,.2,1)}
+@keyframes pg-in{from{opacity:0}}
+/* Arcade news (2026-11-18): Mr. Spitz's posts (patch notes, in development, trailers, guides) from data/news.json, written on news.html.
+   One short row of post cards above the games, so the games stay in view; a card opens the whole post. */
+.news{min-width:0}
+.news[hidden]{display:none}
+/* one row only: as many cards as fit; nfit() hides the ones that wrap ("See all posts" lists every post) */
+.nrow{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:var(--s3)}
+.post[hidden]{display:none}
+.post{all:unset;box-sizing:border-box;cursor:pointer;scroll-snap-align:start;display:grid;grid-template-columns:76px minmax(0,1fr);gap:var(--s3);align-items:center;min-width:0;padding:8px 12px 8px 8px;border-radius:var(--r-l);
+  background:#0a0d29;border:2px solid #1b2155;transition:border-color .18s,transform .18s ease-out}
+.post:hover,.post:focus-visible{border-color:var(--k);transform:translateY(-2px)}
+.post:focus-visible{outline:none}
+.post .th{position:relative;width:76px;height:52px;border-radius:var(--r-s);overflow:hidden;background:var(--gpanel,#11163f);display:grid;place-items:center;font-size:26px}
+.post .th svg,.post .th img{display:block;width:100%;height:100%;object-fit:cover}
+.post .th .pl{position:absolute;inset:auto auto 4px 4px;font:400 11px/1 var(--pixel);color:var(--bg);background:var(--yellow);padding:4px 5px;border-radius:4px}
+.post .tx{min-width:0;display:flex;flex-direction:column;gap:3px}
+.post .k{white-space:nowrap;font:400 12px/1.3 var(--pixel);letter-spacing:.04em;text-transform:uppercase;color:var(--k)}
+.post b{font:800 15px/1.25 var(--body);color:#fff;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.post small{font:700 13px/1.2 var(--body);color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.post .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--yellow);margin-left:6px;vertical-align:1px}
+/* the post itself */
+.pdlg{padding:0;border:0;background:transparent;color:var(--fg);width:min(720px,calc(100vw - 32px));max-height:calc(100vh - 32px);overflow:visible}
+.pdlg::backdrop{background:rgba(2,3,12,.78)}
+.pdlg .pbox{max-height:calc(100vh - 32px);overflow-y:auto;overscroll-behavior:contain;border-radius:var(--r-l);background:#0a0d29;border:2px solid var(--k,var(--line));padding:var(--s4);display:flex;flex-direction:column;gap:var(--s3);box-shadow:0 20px 60px rgba(0,0,0,.6)}
+@media (prefers-reduced-motion:no-preference){ .pdlg[open] .pbox{animation:fade .22s ease-out} .pdlg[open]::backdrop{animation:fade .2s ease-out} }
+.pdlg .k{margin:0;font:400 12px/1.4 var(--pixel);letter-spacing:.06em;text-transform:uppercase;color:var(--k)}
+.pdlg h3{margin:0;font:400 clamp(22px,3.2vw,30px)/1.1 var(--display);color:#fff;text-wrap:balance}
+.pdlg .pt p{margin:0 0 var(--s2);font-size:16px}
+.pdlg .pt ul{margin:0 0 var(--s2);padding-left:22px;font-size:16px}
+.pdlg .pt li{margin:0 0 6px}
+.pdlg .pt li::marker{color:var(--k)}
+.pdlg video,.pdlg iframe,.pdlg .pimg{display:block;width:100%;aspect-ratio:16/9;height:auto;border:0;border-radius:var(--r-s);background:#000}
+.pdlg .pimg{object-fit:cover}
+.pdlg .pbar{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s3);margin-top:var(--s2)}
+.pdlg .pbar .back{margin:0}
+.pdlg .pbar .navbtn{margin-left:auto}
+/* every post, from the last card in the row */
+.plist{display:flex;flex-direction:column;gap:var(--s2)}
+.plist .post{grid-template-columns:76px minmax(0,1fr)}
+@media (max-width:760px){ .nrow{grid-template-columns:repeat(auto-fill,minmax(220px,1fr))} #news-h small{display:none} }
+.lab2 .nall{all:unset;cursor:pointer;margin-left:auto;font:800 14px/1.3 var(--body);letter-spacing:0;text-transform:none;color:var(--fg);text-decoration:underline;text-decoration-color:var(--yellow);text-underline-offset:4px;text-decoration-thickness:2px}
+.lab2 .nall:hover,.lab2 .nall:focus-visible{color:var(--yellow)}
+@media (prefers-reduced-motion:reduce){ .post{transition:none} }
+</style>
+</head>
+<body>
+<div class="bgfx" aria-hidden="true"></div>
+<span class="star" style="left:8%;top:12%"></span><span class="star" style="left:22%;top:30%;animation-delay:.7s"></span><span class="star" style="left:88%;top:18%;animation-delay:1.3s"></span><span class="star" style="left:76%;top:40%;animation-delay:.3s"></span><span class="star" style="left:14%;top:55%;animation-delay:1.9s"></span><span class="star" style="left:93%;top:52%;animation-delay:1.1s"></span><span class="star" style="left:40%;top:8%;animation-delay:2.2s"></span><span class="star" style="left:62%;top:6%;animation-delay:.5s"></span>
+
+<div class="wrap">
+  <header>
+    <a class="home navbtn" href="../../">◀ Spitz Math</a>
+    <div class="brand">
+      <div class="logo" aria-hidden="true"><div class="halo"></div><img class="burst" src="/launchpad_burst.webp" alt="" width="1312" height="1199"><img class="patty" src="/launchpad_patty.webp" alt="" width="1312" height="1199"></div>
+      <div><h1>Spitz Arcade</h1><p class="sub">Math games by Mr. Spitz</p></div>
+    </div>
+    <a class="lb navbtn" href="../../leaderboard.html" style="--c:var(--pink)"><span aria-hidden="true">🏆</span>Leaderboard</a>
+  </header>
+
+  <section class="news" id="news" hidden aria-labelledby="news-h">
+    <h2 class="lab2" id="news-h" style="color:var(--yellow)">Arcade news <small>Patch notes, trailers and what's coming next.</small><button class="nall" id="nall" type="button" aria-haspopup="dialog" hidden>See all posts ▶</button></h2>
+    <div class="nrow" id="nrow"></div>
+  </section>
+
+  <section id="all">
+    <h2 class="lab2" id="all-h">All games <small>Pick one to choose your questions.</small></h2>
+    <div class="games" id="games"></div>
+  </section>
+
+  <section id="classic" hidden>
+    <h2 class="lab2">Classics <small>The original Spitz Arcade games.</small></h2>
+    <div class="games" id="games2"></div>
+  </section>
+
+  <p class="ideas" id="ideas" hidden>Found a bug, or have an idea for a new game? Only Mr. Spitz sees what you send. <a id="idea-bug" target="_blank" rel="noopener" href="#">Report a bug</a> <a id="idea-game" target="_blank" rel="noopener" href="#">Suggest a game</a></p>
+
+  <span class="made">MADE BY SPITZ <img src="/burger_mark.png" alt="🍔"></span>
+</div>
+
+<dialog class="sheet" id="sheet" aria-labelledby="g-name">
+  <div class="box">
+    <div class="gside">
+      <svg class="art" id="g-art" viewBox="0 0 200 110" aria-hidden="true"></svg>
+      <h3 id="g-name"></h3>
+      <p class="d" id="g-d"></p>
+      <button class="back" id="back" type="button">◀ Back to games</button>
+    </div>
+    <div class="qside">
+      <div class="qlist" id="qlist"></div>
+      <div class="go">
+        <p class="sum" id="sum"></p>
+        <a class="play" id="play" href="#" aria-disabled="true">Press Start ▶</a>
+      </div>
+    </div>
+  </div>
+</dialog>
+
+<dialog class="pdlg" id="post" aria-labelledby="p-title">
+  <div class="pbox" id="pbox"></div>
+</dialog>
+
+<script src="../../games/catalog.js"></script>
+<script>
+var GAMES=window.SpitzGames;
+/* Grade levels (Kody, 2026-12-13): the hub and the teacher panel list sets under these headers, in this order. A set not named here is
+   Algebra 1. 6th and 7th grade sets come next; an empty level doesn't show. */
+var LEVELS=[['basics','Math basics'],['g6','6th grade'],['g7','7th grade'],['g8','8th grade'],['a1','Algebra 1']];
+var LEVEL_OF={ mult:'basics', div:'basics', int:'basics', sq:'basics', plot0:'g8', fslope:'g8', xform:'g8', prop:'g8', pyth:'g8', vol:'g8', real:'g8', angle:'g8',
+  slope:['g8','a1'], solve:['g8','a1'], rate:['g8','a1'] };   /* a list = shown under each of those levels (Kody, 2026-12-13) */
+var BY_LEVEL=false;   /* Kody, 2026-12-13: one big list for now. true = grade headers come back */
+function byLevel(list){ if(!BY_LEVEL) return [[null,list,'all']]; return LEVELS.map(function(L){ return [L[1],list.filter(function(s){ return [].concat(LEVEL_OF[s.id]||'a1').indexOf(L[0])>=0; }),L[0]]; }).filter(function(g){ return g[1].length; }); }
+var SETS=[
+  {id:'mult',name:'Multiplication facts',unit:'Times tables 0–12',whole:'All facts 0–12, mixed together',topics:[['f03','Facts 0–3'],['f46','Facts 4–6'],['f79','Facts 7–9'],['f1012','Facts 10–12']]},
+  {id:'slope',name:'Slope-intercept form',unit:'y = mx + b',topics:[['write','Write the equation'],['slope','Find slope or y-intercept'],['graph','Read a graph']]},
+  {id:'point',name:'Point-slope form',unit:'y − y₁ = m(x − x₁)',topics:[['write','Write the equation'],['point','Find the point'],['slope','Find the slope']]},
+  {id:'hoy',name:'HOY & VUX',unit:'Horizontal and vertical lines',topics:[['describe','Describe the line'],['graph','Match the graph'],['slope','Find the slope']]},
+  {id:'shift',name:'Linear transformations',unit:'Shifts, stretches and reflections',topics:[['vs','Vertical shifts'],['hs','Horizontal shifts'],['gr','Graphs'],['ne','New equations'],['st','Stretches & compressions'],['fl','Reflections'],['af','All together: a·f(x) + d']]},
+  {id:'func',name:'Functions',unit:'Is it a function?',topics:[['points','Ordered pairs'],['table','Tables'],['map','Mapping diagrams'],['graph','Graphs']]},
+  {id:'int',name:'Integers',unit:'Positive and negative numbers',topics:[['add','Adding'],['sub','Subtracting'],['mult','Multiplying']]},
+  {id:'sq',name:'Squares & roots',unit:'n² and √n',topics:[['square','Squaring'],['root','Square roots'],['neg','Negatives'],['est','Estimating roots']]},
+  {id:'plot0',name:'Graphing y = mx',unit:'Lines through the origin',topics:[['match','Pick the line'],['eq','Write the equation']]},
+  {id:'plot',name:'Graphing y = mx + b',unit:'Slope and y-intercept',topics:[['match','Pick the line'],['eq','Write the equation']]},
+  {id:'fam',name:'Function families',unit:'Linear, quadratic or exponential',topics:[['eq','From the equation'],['graph','From the graph']]},
+  {id:'fslope',name:'Finding slope',unit:'Rise over run',topics:[['pts','From two points'],['graph','From a graph'],['table','From a table'],['eq','From an equation']]},
+  {id:'stdform',name:'Standard form',unit:'Cover-up method',topics:[['x','x-intercept'],['y','y-intercept']]},
+  {id:'slide',name:'Slide and Slice',unit:'Standard to y = mx + b',topics:[['slide','Slide'],['slice','Slice'],['both','Both steps'],['slope','Find the slope']]},
+  {id:'perp',name:'Parallel & perpendicular',unit:'Same slope or opposite reciprocal',topics:[['par','Parallel slopes'],['perp','Perpendicular slopes'],['pair','Spot the pair']]},
+  {id:'solve',name:'Solving equations',unit:'Two-step and multi-step',topics:[['two','Two-step'],['dist','Distributing'],['both','Both sides'],['comb','Combine like terms']]},
+  {id:'evalf',name:'Evaluating functions',unit:'Find f(x) for a given x',topics:[['eq','From an equation'],['sq','With x²'],['graph','From a graph'],['table','From a table']]},
+  {id:'dr',name:'Domain & range',unit:'Inputs and outputs',topics:[['pts','Pairs and tables'],['graph','From a graph'],['story','Word problems'],['ends','Open & closed ends'],['stop','Graphs that stop']]},
+  {id:'rate',name:'Rate of change',unit:'How fast y changes',topics:[['table','From a table'],['graph','From a graph'],['story','Word problems'],['compare','Compare rates']]},
+  {id:'icpt',name:'Intercepts',unit:'Where a line crosses the axes',topics:[['graph','From a graph'],['table','From a table'],['eq','From y = mx + b'],['mean','What it means']]},
+  {id:'sys',name:'Systems of equations',unit:'Where two lines meet',topics:[['point','Point of intersection'],['graph','Solutions from a graph'],['eq','Solutions from equations'],['std','Standard form first'],['write','Write the system']]},
+  {id:'xform',name:'Transformations',unit:'Translate, reflect, rotate, dilate',topics:[['trans','Translations'],['refl','Reflections'],['rot','Rotations'],['dil','Dilations'],['rule','Transformation rules']]},
+  {id:'prop',name:'Proportional or not',unit:'Is it y = kx?',topics:[['table','From a table'],['graph','From a graph'],['eq','From an equation'],['story','Word problems']]},
+  {id:'div',name:'Division facts',unit:'Division 0–12',whole:'All facts 0–12, mixed together',topics:[['d13','Divide by 1–3'],['d46','Divide by 4–6'],['d79','Divide by 7–9'],['d1012','Divide by 10–12']]},
+  {id:'fb',name:'Find b',unit:'Write y = mx + b through a point',topics:[['point','Slope and a point'],['table','From a table'],['par','Parallel through a point'],['perp','Perpendicular through a point']]},
+  {id:'expo',name:'Exponent rules',unit:'Multiply, divide and raise powers',topics:[['prod','Multiplying powers'],['quot','Dividing powers'],['pow','Power of a power'],['zero','Zero & negative exponents']]},
+  {id:'factor',name:'Factoring',unit:'Trinomials, GCF, difference of squares',topics:[['tri','x² + bx + c'],['gcf','Greatest common factor'],['dos','Difference of squares'],['lead','ax² + bx + c']]},
+  {id:'quad',name:'Solving quadratics',unit:'Zero product, square roots, graphs',topics:[['zero','Zero product'],['root','Square roots'],['fact','Factor and solve'],['graph','From a graph']]},
+  {id:'expgd',name:'Exponential growth & decay',unit:'y = a·bˣ: growth, decay, percent rate',topics:[['eq','From the equation'],['story','Word problems'],['write','Write the function'],['table','From a table']]},
+  {id:'expft',name:'Exponential features',unit:'Increasing, y-intercept, asymptote',topics:[['inc','Increasing or decreasing'],['yint','y-intercept'],['asym','Asymptote']]},
+  {id:'parab',name:'Parabola features',unit:'Vertex, axis, max or min, intercept',topics:[['vertex','Vertex'],['axis','Axis of symmetry'],['max','Maximum or minimum'],['yint','y-intercept'],['dr','Domain & range']]},
+  {id:'qshift',name:'Quadratic transformations',unit:'Shifts, stretches and flips of y = x²',topics:[['vs','Up and down'],['hs','Left and right'],['st','Stretches & flips'],['write','Write the equation'],['graph','From a graph']]},
+  {id:'ineq',name:'Linear inequalities',unit:'Solve, write and graph inequalities',topics:[['solve','Solve'],['flip','Flip the sign'],['story','Word problems'],['graph','From a graph'],['point','Solution points']]},
+  {id:'seq',name:'Sequences',unit:'Arithmetic and geometric',topics:[['next','What comes next'],['rule','Find the rule'],['term','Find a term'],['write','Write the formula']]},
+  {id:'poly',name:'Polynomials',unit:'Add, subtract and multiply',topics:[['add','Adding'],['sub','Subtracting'],['mono','Monomial × polynomial'],['binom','Multiplying binomials']]},
+  {id:'lit',name:'Literal equations',unit:'Solve a formula for one letter',topics:[['one','One step'],['two','Two steps'],['std','Solve for y']]},
+  {id:'pyth',name:'Pythagorean theorem',unit:'Find a side, right triangles, distance',topics:[['hyp','Find the hypotenuse'],['leg','Find a leg'],['right','Is it a right triangle?'],['dist','Distance on a grid']]},
+  {id:'vol',name:'Volume',unit:'Cylinders, cones and spheres',topics:[['cyl','Cylinders'],['cone','Cones'],['sphere','Spheres'],['diam','Given the diameter']]},
+  {id:'real',name:'Real numbers',unit:'Rational, irrational, scientific notation',topics:[['irr','Rational or irrational'],['order','Order numbers'],['sci','Scientific notation'],['std','Standard form']]},
+  {id:'angle',name:'Angle relationships',unit:'Triangles and parallel lines',topics:[['tri','Triangle sum'],['ext','Exterior angles'],['par','Parallel lines'],['name','Name the angle pair']]}
+];
+/* Teacher settings (data/topics.json): Mr. Spitz changes them on topics.html, the teacher control panel; games/questions.js reads the same
+   file. hidden sets go away, topics that are off go away, and while assign lists sets students can only pick those sets and topics
+   (the banner says "Assigned by Mr. Spitz"). The last copy that loaded stays in this browser; DEF is used when neither is there. */
+var DEFT={ hidden:[], off:{}, assign:[], suggest:{ sets:[], note:'' }, bonus:25 }, TK='spitz_topics', ALL=SETS, TOPICS, OPEN, ASSIGN, FIRST, st, LOCK, LEAD, USED='';
+function norm(t){ if(!t||typeof t!=='object') t=DEFT;
+  function ids(a){ return Array.isArray(a)?a.filter(function(v){ return typeof v==='string'; }):[]; }
+  function list(a){ return Array.isArray(a)?a.filter(function(k){ return k&&typeof k.id==='string'; }).map(function(k){ return { id:k.id, topics:ids(k.topics) }; }):[]; }
+  var off={}; if(t.off&&typeof t.off==='object') Object.keys(t.off).forEach(function(s){ off[s]=ids(t.off[s]); });
+  var sg=t.suggest&&typeof t.suggest==='object'?t.suggest:{};
+  return { hidden:ids(t.hidden), off:off, assign:list(t.assign), suggest:{ sets:list(sg.sets), note:typeof sg.note==='string'?sg.note:'' },
+    bonus:typeof t.bonus==='number'&&t.bonus>=0?Math.min(100,Math.round(t.bonus)):DEFT.bonus };
+}
+/* retired topic ids in saved picks: slope's 'yint' merged into 'slope' (Kody, 2026-10-19) */
+var ALIAS={ slope:{ yint:'slope' } };
+function pick(k){ var s=OPEN.filter(function(x){ return x.id===k.id; })[0]; if(!s) return null;
+  var tp=k.topics.length?s.topics.filter(function(t){ return k.topics.indexOf(t[0])>=0; }):s.topics; return {id:s.id,name:s.name,unit:s.unit,whole:s.whole,topics:tp.length?tp:s.topics}; }
+/* a whole set (multiplication, Kody 2026-10-30) always plays every topic on offer: students can't pick single fact groups */
+function allOf(x){ return x.topics.map(function(t){ return t[0]; }); }
+/* build everything that depends on the teacher settings; runs again if a newer copy arrives after the page is up */
+function setup(raw){ var t=null; try{ t=JSON.parse(raw); }catch(e){} TOPICS=norm(t); USED=raw||'';
+  OPEN=ALL.filter(function(x){ return TOPICS.hidden.indexOf(x.id)<0; }).map(function(x){ var off=TOPICS.off[x.id]||[], tp=x.topics.filter(function(t){ return off.indexOf(t[0])<0; });
+    return {id:x.id,name:x.name,unit:x.unit,whole:x.whole,topics:tp.length?tp:x.topics}; });
+  ASSIGN=TOPICS.assign.map(pick).filter(Boolean);
+  SETS=ASSIGN.length?ASSIGN:OPEN;
+  /* first visit: start on the first suggested skill, so a student who only picks a game still plays what Mr. Spitz suggests */
+  FIRST=(TOPICS.suggest.sets.map(function(k){ return k.id; }).filter(function(id){ return SETS.some(function(x){ return x.id===id; }); })[0])||SETS[0].id;
+  st={game:null,set:FIRST,t:{}};
+  SETS.forEach(function(x){ st.t[x.id]=x.topics.map(function(t){ return t[0]; }); });
+  try{ var sv=JSON.parse(localStorage.getItem('spitz_hub2')||'null'); if(sv&&sv.t) SETS.forEach(function(x){ if(sv.t[x.id]) st.t[x.id]=sv.t[x.id].map(function(t){ return (ALIAS[x.id]||{})[t]||t; }).filter(function(t,i,a){ return a.indexOf(t)===i; }).filter(function(t){ return x.topics.some(function(y){ return y[0]===t; }); }); }), st.game=sv.game||null, st.set=sv.set||FIRST; }catch(e){}
+  if(!SETS.some(function(x){ return x.id===st.set; })) st.set=SETS[0].id;
+  SETS.forEach(function(x){ if(!st.t[x.id].length||x.whole) st.t[x.id]=allOf(x); });
+  LOCK=ASSIGN.length; LEAD=(function(){
+    var as=ASSIGN.map(function(s){ var o=OPEN.filter(function(x){ return x.id===s.id; })[0]; return {s:s,t:o&&s.topics.length<o.topics.length?s.topics.map(function(t){ return t[0]; }):[],as:1}; }),
+      sug=TOPICS.suggest.sets.map(function(k){ var s=SETS.filter(function(x){ return x.id===k.id; })[0]; return s&&{s:s,t:k.topics.filter(function(t){ return s.topics.some(function(y){ return y[0]===t; }); })}; }).filter(Boolean);
+    /* an assigned set that is also suggested with the same topics shows once, as suggested */
+    as=as.filter(function(a){ return !sug.some(function(k){ return k.s.id===a.s.id&&same(want(k),want(a)); }); });
+    return sug.concat(as);
+  })();
+    var leadIds=LEAD.map(function(k){ return k.s.id; }), rest=SETS.filter(function(s){ return leadIds.indexOf(s.id)<0; }), note=TOPICS.suggest.note.trim(), h='';
+    if(LEAD.length){ var anyAs=LEAD.some(function(k){ return k.as; }), anySug=LEAD.some(function(k){ return !k.as; });
+      h+='<p class="grp gold">'+(anyAs?'📌 Assigned':'')+(anyAs&&anySug?' and ':'')+(anySug?(anyAs?'suggested':'⭐ Suggested')+' by Mr. Spitz':' by Mr. Spitz')+(TOPICS.bonus?' · +'+TOPICS.bonus+'% score bonus':'')+'</p>'+
+        (note?'<p class="note">'+esc(note)+'</p>':'')+'<div class="rows lead">'+LEAD.map(function(k,i){ return rowHtml(k.s,k,i); }).join('')+'</div>'; }
+    byLevel(rest).forEach(function(g){ h+='<p class="grp">'+(g[0]?esc(g[0]):LEAD.length?'All question sets':'Question sets')+'</p><div class="rows">'+g[1].map(function(s){ return rowHtml(s,null).replace('<div class="row" ','<div class="row" data-lv="'+g[2]+'" '); }).join('')+'</div>'; });
+    $('qlist').innerHTML=h;
+}
+function $(i){ return document.getElementById(i); }
+function save(){ try{ localStorage.setItem('spitz_hub2',JSON.stringify(st)); }catch(e){} }
+function esc(v){ return String(v).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+
+function card(g){ return '<button class="game" type="button" style="--acc:'+g.acc+';--gpanel:'+g.panel+'" data-g="'+g.id+'" aria-haspopup="dialog">'+'<span class="face">'+(g.isNew?'<span class="new">NEW</span>':g.isUpd?'<span class="new upd">UPDATED</span>':'')+'<svg class="art" viewBox="0 0 200 110" aria-hidden="true">'+g.art+'</svg><b>'+g.name+'</b>'+(g.isUpd?'<small class="what" title="'+esc(g.more)+'">'+esc(g.what)+'</small>':'<small>'+g.d+'</small>')+'</span></button>'; }
+/* new and updated games lead the one grid with their badge (2026-11-19: the separate bigger row pushed All games below
+   the first screen on a 1366x620 Chromebook, so students scrolled every visit) */
+/* 2026-12-14 (Kody): remade games first, then the older ones under their own Classics label, so new and old aren't mixed.
+   catalog.js already sorts remade first; inside each group new and updated games still lead. */
+var SPLIT=true;
+function lead(list){ return list.filter(function(g){ return g.isNew||g.isUpd; }).concat(list.filter(function(g){ return !(g.isNew||g.isUpd); })); }
+var REM=GAMES.filter(function(g){ return g.remade; }), OLD=GAMES.filter(function(g){ return !g.remade; });
+if(SPLIT&&REM.length&&OLD.length){ $('games').innerHTML=lead(REM).map(card).join(''); $('games2').innerHTML=lead(OLD).map(card).join(''); $('classic').hidden=false;
+  $('all-h').innerHTML='Remade games <small>Rebuilt from the ground up. Pick one to choose your questions.</small>'; }
+else $('games').innerHTML=lead(REM).concat(lead(OLD)).map(card).join('');
+/* long game names (Football Buds BLITZ) fit their card: tighten and shrink a little (never under 13px); on narrow phone cards wrap to two lines instead */
+function fitNames(){ document.querySelectorAll('.game b').forEach(function(b){ b.style.fontSize=b.style.letterSpacing=b.style.whiteSpace='';
+  if(b.scrollWidth<=b.clientWidth) return; b.style.letterSpacing='.01em';
+  for(var f=15.5;f>=13&&b.scrollWidth>b.clientWidth;f-=.5) b.style.fontSize=f+'px';
+  if(b.scrollWidth>b.clientWidth){ b.style.fontSize=b.style.letterSpacing=''; b.style.whiteSpace='normal'; } }); }
+fitNames(); if(document.fonts&&document.fonts.ready) document.fonts.ready.then(fitNames);
+var fitT; addEventListener('resize',function(){ clearTimeout(fitT); fitT=setTimeout(fitNames,120); });
+
+/* does this pick earn the score bonus? Same rule as scorecode.js bonusPct: the set is suggested or assigned, and every topic played is one it names */
+function bonusFor(id,ts){ if(!(TOPICS.bonus>0)) return 0;
+  return TOPICS.suggest.sets.concat(TOPICS.assign).some(function(k){ return k.id===id&&(!k.topics.length||ts.every(function(t){ return k.topics.indexOf(t)>=0; })); })?TOPICS.bonus:0; }
+function gameOf(){ return GAMES.filter(function(x){ return x.id===st.game; })[0]; }
+function same(a,b){ return a.length===b.length&&a.every(function(t){ return b.indexOf(t)>=0; }); }
+
+/* Suggested skills (Kody, 2026-10-19): Mr. Spitz points students at what to practice, set on topics.html (TOPICS.suggest). A suggestion can
+   name topics; picking it picks exactly those. Suggested and assigned runs earn TOPICS.bonus percent on the score (scorecode.js).
+   While the lock is on, the assigned sets lead the list and only suggestions inside the assignment show.
+   Each set shows once: a set in the gold group is left out of "All question sets". */
+function want(k){ return k.t.length&&!k.s.whole?k.t.slice():allOf(k.s); }
+function rowHtml(s,k,i){ var tn=k&&k.t.length?k.t.map(function(t){ return s.topics.filter(function(y){ return y[0]===t; })[0][1]; }):[], bn=k?bonusFor(s.id,want(k)):0;
+  return '<div class="row" data-s="'+s.id+'"'+(k?' data-k="'+i+'"':'')+'><button class="rh" type="button" aria-pressed="false"><span class="dot" aria-hidden="true"></span><span class="nm"><b>'+esc(s.name)+'</b><small>'+esc(tn.length?tn.join(', '):s.unit)+'</small></span>'+(bn?'<span class="bn">⭐ +'+bn+'%</span>':'')+'</button><div class="tp"></div></div>'; }
+/* which row is lit: a gold row whose topics match, else the first gold row of that set, else the set's own row */
+function activeRow(){ var ts=st.t[st.set], k=-1;
+  LEAD.forEach(function(x,i){ if(k<0&&x.s.id===st.set&&same(want(x),ts)) k=i; });
+  if(k<0) LEAD.forEach(function(x,i){ if(k<0&&x.s.id===st.set) k=i; });
+  if(k>=0) return document.querySelector('.row[data-k="'+k+'"]');
+  return (curLv&&document.querySelector('.row[data-s="'+st.set+'"][data-lv="'+curLv+'"]:not([data-k])'))||document.querySelector('.row[data-s="'+st.set+'"]:not([data-k])'); }
+var curLv='';   /* a set listed under two levels opens in the copy the student clicked */
+function render(){
+  var g=gameOf(), s=SETS.filter(function(x){ return x.id===st.set; })[0], ts=st.t[st.set], ok=g&&ts.length, p=$('play'), bn=bonusFor(st.set,ts), on=activeRow();
+  document.querySelectorAll('.row').forEach(function(r){ var a=r===on; r.classList.toggle('on',a); r.querySelector('.rh').setAttribute('aria-pressed',a?'true':'false');
+    var tp=r.querySelector('.tp'); if(!a){ tp.innerHTML=''; return; }
+    if(tp.dataset.s!==st.set||!tp.innerHTML) tp.innerHTML=s.whole?'<p class="whole">'+esc(s.whole)+'</p>':'<div class="chips">'+s.topics.map(function(t){ return '<label class="chip"><input type="checkbox" id="t-'+s.id+'-'+t[0]+'" data-s="'+s.id+'" value="'+t[0]+'"><span>'+t[1]+'</span></label>'; }).join('')+'</div>';
+    tp.dataset.s=st.set; });
+  document.querySelectorAll('.chip input').forEach(function(c){ c.checked=st.t[c.dataset.s].indexOf(c.value)>=0; });
+  p.setAttribute('aria-disabled',ok?'false':'true');
+  p.href=ok?'../../games/'+g.id+'.html?set='+st.set+'&topics='+ts.join(','):'#';
+  $('sum').innerHTML='<small>Questions</small>'+(!ts.length?'Turn on at least one topic':esc(s.name)+(s.whole?'':ts.length<s.topics.length?' · '+ts.length+' of '+s.topics.length+' topics':' · all topics')+(bn?' <span class="bn">⭐ +'+bn+'%</span>':''));
+  if(g){ var b=$('sheet').querySelector('.box'); b.style.setProperty('--acc',g.acc); $('g-art').style.setProperty('--gpanel',g.panel); $('g-art').innerHTML=g.art; $('g-name').textContent=g.name;
+    $('g-d').className=g.isUpd?'d what':'d'; $('g-d').textContent=g.isUpd?g.more:g.d; }
+}
+var sheet=$('sheet'), RM=matchMedia('(prefers-reduced-motion: reduce)');
+function cardOf(id){ return document.querySelector('.game[data-g="'+id+'"]'); }
+/* card -> sheet glide: a copy of the card's art flies from the card to the sheet's art spot with a spring, then the real art shows.
+   Plain Web Animations on one element (transform only), no page snapshots, so nothing on screen swaps or blinks. */
+function glide(c){ var from=c&&c.querySelector('.art'), to=$('g-art'); if(!from||RM.matches||!to.animate) return;
+  var f=from.getBoundingClientRect(), t=to.getBoundingClientRect(); if(!f.width||!t.width) return;
+  /* the copy changes its real size (not a scaled snapshot), so the picture is drawn sharp every frame and the copy matches
+     the real art pixel for pixel when it lands: it is simply removed, nothing redraws or resizes after the slide */
+  var fly=to.cloneNode(true); fly.removeAttribute('id'); fly.classList.add('fly'); fly.style.setProperty('--acc',getComputedStyle(sheet.querySelector('.box')).getPropertyValue('--acc'));
+  sheet.appendChild(fly); sheet.classList.add('flying');
+  function box(r){ return {left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px'}; }
+  var an=fly.animate([box(f),box(t)],{duration:420,easing:'cubic-bezier(.22,1,.36,1)',fill:'both'});
+  function end(){ sheet.classList.remove('flying'); fly.remove(); }
+  an.onfinish=end; an.oncancel=end; }
+/* Instant Press Start (2026-11-06): while the sheet is open the browser quietly fetches the game and its shared files,
+   so the game is already on the Chromebook when Press Start is clicked. Once per address; skipped on Data Saver. */
+var warmed={};
+function warm(){ var h=$('play').href, c=navigator.connection; if(!h||/#$/.test(h)||(c&&c.saveData)) return;
+  ['../../games/kit.js','../../games/questions.js','../../games/scorecode.js',h].forEach(function(u){ if(warmed[u]) return; warmed[u]=1;
+    var l=document.createElement('link'); l.rel='prefetch'; l.href=u; document.head.appendChild(l); }); }
+function open(id){ var c=cardOf(id); st.game=id; save(); render(); warm(); sheet.classList.remove('coin','out');
+  if(!sheet.open){ if(sheet.showModal) sheet.showModal(); else sheet.setAttribute('open',''); glide(c); }
+  /* the list always opens at the top so the suggested sets show first (the picked set is named beside Press Start) */
+  $('qlist').scrollTop=0; $('play').focus({preventScroll:true,focusVisible:false}); }
+function shut(){ var c=cardOf(st.game);
+  function done(){ sheet.classList.remove('out'); if(sheet.close) sheet.close(); else sheet.removeAttribute('open'); if(c) c.focus({preventScroll:true,focusVisible:false}); }
+  if(RM.matches||!sheet.animate){ done(); return; }
+  /* a quick fade and drop instead of a hard cut */
+  sheet.classList.add('out'); sheet.querySelector('.box').animate([{opacity:1,transform:'none'},{opacity:0,transform:'translateY(12px) scale(.98)'}],{duration:160,easing:'ease-in'}).onfinish=done; }
+/* cards lean toward the cursor (mouse and trackpad only; reduce-motion turns it off in CSS) */
+(function(){ var raf=0, cur=null, ev=null;
+  function apply(){ raf=0; if(!cur||!ev) return; var r=cur.getBoundingClientRect(), x=(ev.clientX-r.left)/r.width-.5, y=(ev.clientY-r.top)/r.height-.5;
+    cur.style.setProperty('--ry',(x*10).toFixed(2)+'deg'); cur.style.setProperty('--rx',(-y*8).toFixed(2)+'deg'); }
+  document.addEventListener('pointermove',function(e){ if(e.pointerType!=='mouse') return; var c=e.target.closest&&e.target.closest('.game');
+    if(c!==cur){ if(cur){ cur.classList.remove('tilt'); cur.style.removeProperty('--rx'); cur.style.removeProperty('--ry'); } cur=c; if(cur) cur.classList.add('tilt'); }
+    ev=e; if(cur&&!raf) raf=requestAnimationFrame(apply); },{passive:true});
+})();
+/* insert coin: a soft two-note chime (sine, quiet), Press Start stays sunk and the art zooms in, then the game loads */
+function coin(){ try{ var C=window.AudioContext||window.webkitAudioContext, ac=new C(), t=ac.currentTime;
+  [[988,0],[1319,.09]].forEach(function(n){ var o=ac.createOscillator(), g=ac.createGain(); o.type='sine'; o.frequency.value=n[0];
+    g.gain.setValueAtTime(0,t+n[1]); g.gain.linearRampToValueAtTime(.09,t+n[1]+.012); g.gain.exponentialRampToValueAtTime(.0001,t+n[1]+.5);
+    o.connect(g); g.connect(ac.destination); o.start(t+n[1]); o.stop(t+n[1]+.55); }); }catch(e){} }
+$('play').addEventListener('click',function(e){ if(this.getAttribute('aria-disabled')==='true'||e.ctrlKey||e.metaKey||e.shiftKey||e.button) return;
+  e.preventDefault(); var href=this.href; coin(); if(RM.matches){ setTimeout(function(){ location.href=href; },180); return; }
+  sheet.classList.add('coin'); setTimeout(function(){ location.href=href; },480); });
+/* coming back with the browser's Back button: don't stay on the faded sheet */
+addEventListener('pageshow',function(e){ if(e.persisted){ sheet.classList.remove('coin'); } });
+document.querySelectorAll('.games').forEach(function(el){ el.addEventListener('click',function(e){ var b=e.target.closest('.game'); if(b) open(b.dataset.g); }); });
+$('back').addEventListener('click',shut);
+sheet.addEventListener('cancel',function(e){ e.preventDefault(); shut(); });   /* Esc closes with the same glide */
+sheet.addEventListener('click',function(e){ if(e.target===sheet) shut(); });   /* a click on the dark backdrop closes it */
+$('qlist').addEventListener('click',function(e){ var h=e.target.closest('.rh'); if(!h) return; var r=h.parentNode;
+  if(r.dataset.k!=null){ var k=LEAD[+r.dataset.k]; st.set=k.s.id; st.t[k.s.id]=want(k); } else { st.set=r.dataset.s; curLv=r.dataset.lv||''; } save(); render(); if(sheet.open) warm(); });
+$('qlist').addEventListener('change',function(e){ var el=e.target;
+  var a=st.t[el.dataset.s]; if(el.checked){ if(a.indexOf(el.value)<0) a.push(el.value); } else st.t[el.dataset.s]=a.filter(function(v){ return v!==el.value; }); st.set=el.dataset.s;
+  save(); render(); });
+/* Teacher settings load without holding up the page: use the copy this browser already has (or the defaults), show the page,
+   then fetch the current file in the background and rebuild the question list if it changed (2026-11-05). */
+setup((function(){ try{ return localStorage.getItem(TK)||''; }catch(e){ return ''; } })());
+render();
+(function(){ var age=0; try{ age=Date.now()-(+localStorage.getItem(TK+'_at')||0); }catch(e){} if(USED&&age<60e3) return;
+  var x=new XMLHttpRequest(); x.open('GET','../../data/topics.json?v='+Math.floor(Date.now()/60000)); x.timeout=15000;
+  x.onload=function(){ if(x.status!==200) return; var txt=x.responseText; try{ JSON.parse(txt); }catch(e){ return; }
+    try{ localStorage.setItem(TK,txt); localStorage.setItem(TK+'_at',String(Date.now())); }catch(e){}
+    if(txt!==USED){ setup(txt); render(); } };
+  x.send(); })();
+
+/* Suggestion box: Kody's Google Form. "Report a bug" picks Bug Report; "Suggest a game" fills "New game" for which game. */
+var SUGGEST={ url:'https://docs.google.com/forms/d/e/1FAIpQLSfJp4VJRFwsSnooAHdo0IaZJ6xIkwfvS65QXhhmjwP0glgwQQ/viewform', bug:'entry.93708501=Bug+Report', idea:'entry.634051978=New+game' };
+(function(){ if(!SUGGEST.url) return;
+  $('idea-bug').href=SUGGEST.url+'?usp=pp_url&'+SUGGEST.bug; $('idea-game').href=SUGGEST.url+'?usp=pp_url&'+SUGGEST.idea; $('ideas').hidden=false; })();
+/* Arcade news (2026-11-18): posts from data/news.json, which Mr. Spitz writes on news.html. Shows the copy this browser already has right
+   away, then fetches the current file in the background (same as the teacher settings). Posts show in the file's order (newest first).
+   A post's text is plain: a line that starts with "- " is a bullet, a blank line starts a new paragraph. */
+var NK='spitz_news', NSEEN='spitz_news_seen', NUSED='', NEWS=[],
+  KIND={ patch:{l:'Patch notes',c:'var(--cyan)',i:'🛠️'}, dev:{l:'In development',c:'var(--pink)',i:'🚧'}, trailer:{l:'Trailer',c:'var(--yellow)',i:'🎬'}, guide:{l:'Guide',c:'#7dff8a',i:'📘'} };
+function nseen(){ try{ return JSON.parse(localStorage.getItem(NSEEN)||'[]')||[]; }catch(e){ return []; } }
+function nmedia(u){ u=String(u||'').trim(); if(!u) return ''; if(/^https:\/\//i.test(u)) return u; if(/^[\w\-\/\.]+$/.test(u)&&!/\.\./.test(u)) return '../../'+u.replace(/^\/+/,''); return ''; }
+function ntube(u){ var m=/^https:\/\/(?:www\.|m\.)?(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/)|youtu\.be\/)([\w-]{11})/i.exec(u||''); return m?m[1]:''; }
+function nday(d){ var t=Date.parse(d+'T12:00:00'); return isNaN(t)?'':new Date(t).toLocaleDateString([], {month:'short',day:'numeric'}); }
+function ngame(id){ return id?GAMES.filter(function(g){ return g.id===id; })[0]:null; }
+function nsetup(raw){ var j=null; try{ j=JSON.parse(raw); }catch(e){} NUSED=raw||'';
+  NEWS=(j&&Array.isArray(j.posts)?j.posts:[]).filter(function(p){ return p&&p.show!==false&&typeof p.title==='string'&&p.title.trim()&&KIND[p.type]; }).slice(0,30); }
+function nthumb(p){ var g=ngame(p.game), img=nmedia(p.image), k=KIND[p.type];
+  return '<span class="th" aria-hidden="true"'+(g?' style="--gpanel:'+g.panel+'"':'')+'>'+(img?'<img src="'+esc(img)+'" alt="" loading="lazy">':g?'<svg viewBox="0 0 200 110" preserveAspectRatio="xMidYMid slice">'+g.art+'</svg>':k.i)+
+    (p.type==='trailer'?'<span class="pl">▶</span>':'')+'</span>'; }
+function ncard(p,i){ var g=ngame(p.game), k=KIND[p.type], fresh=Date.now()-Date.parse(p.date+'T12:00:00')<14*864e5&&nseen().indexOf(p.id)<0;
+  return '<button class="post" type="button" data-p="'+i+'" style="--k:'+k.c+'" aria-haspopup="dialog">'+nthumb(p)+'<span class="tx"><span class="k">'+k.l+(fresh?'<span class="dot" title="New"></span>':'')+'</span><b>'+esc(p.title)+'</b><small>'+esc((g?g.name+' · ':'')+nday(p.date))+'</small></span></button>'; }
+function nrender(){ $('nrow').innerHTML=NEWS.slice(0,6).map(ncard).join(''); $('news').hidden=!NEWS.length; nfit(); }
+/* "See all posts" shows only when some cards don't fit in the one row */
+function nfit(){ var r=$('nrow'), cs=[].slice.call(r.children), cut=false; if(!cs.length) return;
+  cs.forEach(function(c){ c.hidden=false; }); var top=cs[0].offsetTop;
+  cs.forEach(function(c){ if(c.offsetTop>top){ c.hidden=true; cut=true; } }); $('nall').hidden=!(cut||NEWS.length>6); }
+addEventListener('resize',function(){ if(NEWS.length) nfit(); });
+$('nall').addEventListener('click',function(){ nopen('all'); });
+function nbody(t){ var out='', ul=false;
+  String(t||'').split(/\r?\n/).forEach(function(l){ l=l.trim(); var b=/^[-•*]\s+/.test(l);
+    if(ul&&!b){ out+='</ul>'; ul=false; }
+    if(b){ if(!ul){ out+='<ul>'; ul=true; } out+='<li>'+esc(l.replace(/^[-•*]\s+/,''))+'</li>'; }
+    else if(l) out+='<p>'+esc(l)+'</p>'; });
+  return out+(ul?'</ul>':''); }
+var pdlg=$('post');
+function nopen(i){ var box=$('pbox'), h;
+  if(i==='all'){ box.style.setProperty('--k','var(--yellow)');
+    h='<p class="k">Arcade news</p><h3 id="p-title">All posts</h3><div class="plist">'+NEWS.map(ncard).join('')+'</div>'; }
+  else { var p=NEWS[+i]; if(!p) return; var k=KIND[p.type], g=ngame(p.game), v=nmedia(p.video), yt=ntube(p.video), img=nmedia(p.image);
+    box.style.setProperty('--k',k.c);
+    h='<p class="k">'+k.l+esc(g?' · '+g.name:'')+esc(p.date?' · '+nday(p.date):'')+'</p><h3 id="p-title">'+esc(p.title)+'</h3>'+
+      (yt?'<iframe src="https://www.youtube-nocookie.com/embed/'+yt+'" title="'+esc(p.title)+'" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen loading="lazy"></iframe>':
+       v?'<video controls playsinline preload="metadata" src="'+esc(v)+'"'+(img?' poster="'+esc(img)+'"':'')+'></video>':
+       img?'<img class="pimg" src="'+esc(img)+'" alt="">':'')+
+      '<div class="pt">'+nbody(p.text)+'</div>';
+    try{ var s=nseen(); if(s.indexOf(p.id)<0){ s.push(p.id); localStorage.setItem(NSEEN,JSON.stringify(s.slice(-60))); } }catch(e){} }
+  h+='<div class="pbar"><button class="back" type="button" data-close>◀ Back to games</button>'+(i!=='all'&&ngame(NEWS[+i].game)?'<button class="navbtn" type="button" data-play="'+esc(NEWS[+i].game)+'" style="--c:var(--yellow)">Play '+esc(ngame(NEWS[+i].game).name)+' ▶</button>':'')+'</div>';
+  box.innerHTML=h; if(!pdlg.open){ if(pdlg.showModal) pdlg.showModal(); else pdlg.setAttribute('open',''); }
+  box.scrollTop=0; var f=box.querySelector('[data-play]')||box.querySelector('[data-close]'); if(f) f.focus({preventScroll:true,focusVisible:false}); }
+function nshut(){ var v=pdlg.querySelector('video'); if(v) v.pause(); $('pbox').innerHTML=''; if(pdlg.close) pdlg.close(); else pdlg.removeAttribute('open'); nrender(); }
+$('nrow').addEventListener('click',function(e){ var b=e.target.closest('.post'); if(b) nopen(b.dataset.p); });
+pdlg.addEventListener('click',function(e){ if(e.target===pdlg||e.target.closest('[data-close]')){ nshut(); return; }
+  var c=e.target.closest('.post'); if(c){ nopen(c.dataset.p); return; }
+  var pl=e.target.closest('[data-play]'); if(pl){ var id=pl.dataset.play; nshut(); open(id); } });
+pdlg.addEventListener('cancel',function(e){ e.preventDefault(); nshut(); });
+nsetup((function(){ try{ return localStorage.getItem(NK)||''; }catch(e){ return ''; } })()); nrender();
+(function(){ var x=new XMLHttpRequest(); x.open('GET','../../data/news.json?v='+Math.floor(Date.now()/60000)); x.timeout=15000;
+  x.onload=function(){ if(x.status!==200) return; var txt=x.responseText; try{ JSON.parse(txt); }catch(e){ return; }
+    try{ localStorage.setItem(NK,txt); }catch(e){} if(txt!==NUSED){ nsetup(txt); nrender(); } };
+  x.send(); })();
+</script>
+<script>
+/* page buttons: the soft two-note chime, the button stays sunk, the page fades out, then the next page loads (same as Press Start) */
+(function(){ var RM=matchMedia('(prefers-reduced-motion: reduce)');
+function chime(){ try{ var C=window.AudioContext||window.webkitAudioContext, ac=new C(), t=ac.currentTime;
+  [[988,0],[1319,.09]].forEach(function(n){ var o=ac.createOscillator(), g=ac.createGain(); o.type='sine'; o.frequency.value=n[0];
+    g.gain.setValueAtTime(0,t+n[1]); g.gain.linearRampToValueAtTime(.09,t+n[1]+.012); g.gain.exponentialRampToValueAtTime(.0001,t+n[1]+.5);
+    o.connect(g); g.connect(ac.destination); o.start(t+n[1]); o.stop(t+n[1]+.55); }); }catch(e){} }
+document.querySelectorAll('a.navbtn').forEach(function(a){ a.addEventListener('click',function(e){ if(e.ctrlKey||e.metaKey||e.shiftKey||e.button) return;
+  e.preventDefault(); var href=a.href; chime(); a.classList.add('sunk'); if(RM.matches){ setTimeout(function(){ location.href=href; },180); return; }
+  document.body.classList.add('leaving'); setTimeout(function(){ location.href=href; },420); }); });
+addEventListener('pageshow',function(e){ if(e.persisted){ document.body.classList.remove('leaving'); document.querySelectorAll('.navbtn.sunk').forEach(function(a){ a.classList.remove('sunk'); }); } });
+})();
+</script>
+<script>
+/* magnetic buttons: lean up to 6px toward a nearby pointer; mouse/trackpad only, off with reduce motion */
+(function(){ if(!matchMedia('(hover:hover) and (pointer:fine)').matches||matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  var R=90, M=6;
+  addEventListener('pointermove',function(e){ var b=document.getElementById('play'); if(!b||!b.offsetParent) return;
+    var r=b.getBoundingClientRect(), cx=r.left+r.width/2, cy=r.top+r.height/2, dx=e.clientX-cx, dy=e.clientY-cy,
+      near=Math.abs(dx)<r.width/2+R&&Math.abs(dy)<r.height/2+R&&b.getAttribute('aria-disabled')!=='true';
+    b.style.setProperty('--mx',near?Math.max(-M,Math.min(M,dx*.12)).toFixed(1)+'px':'0px');
+    b.style.setProperty('--my',near?Math.max(-M,Math.min(M,dy*.18)).toFixed(1)+'px':'0px'); },{passive:true});
+})();
+</script>
+</body>
+</html>
