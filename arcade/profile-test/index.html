@@ -171,7 +171,7 @@
     SP.finishMatch(t).then(function (r) {
       var msg = r.counted ? 'Match counted. Finished matches: ' + r.matches + '.'
         : r.reason === 'ALREADY' ? 'Already counted. No extra credit (this is the right answer).'
-        : r.reason === 'QUEUED' ? 'Offline: saved on this Chromebook for you only, sent next time you sign in.'
+        : r.reason === 'PENDING' ? (r.saved ? 'Couldn\'t reach the server: kept on this Chromebook for you only and retried.' : 'Couldn\'t reach the server, and this Chromebook couldn\'t keep it either.')
         : 'Not counted: ' + r.reason;
       $('status').textContent = msg;
       log((repeat ? 'Resent: ' : 'Final whistle: ') + msg, r.counted || r.reason === 'ALREADY' ? 'ok' : 'no');
