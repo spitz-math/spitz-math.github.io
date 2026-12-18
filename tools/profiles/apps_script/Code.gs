@@ -58,7 +58,7 @@ function doGet(e) {
   }
   var html = '<!DOCTYPE html><html><head><meta charset="utf-8"></head>' +
     '<body style="font:16px Arial;background:#14121f;color:#fff;padding:24px;text-align:center">' +
-    '<p>' + (msg.ok ? 'Signed in. Keep this small window open while you play.' : 'Not signed in with a school account.') + '</p>' +
+    '<p>' + (msg.ok ? 'Signed in. Keep this small window open while you play.' : 'Not signed in with a school account (' + (msg.reason || '?') + ').') + '</p>' +
     '<script>(function(){var m=' + JSON.stringify(msg).replace(/</g, '\\u003c') + ',o=' + JSON.stringify(origin) + ',n=m.nonce;' +
     'var targets=[];try{targets.push(window.top)}catch(e){}' +
     (mode === 'popup' ? 'try{if(window.top.opener)targets.push(window.top.opener)}catch(e){}' : '') +
@@ -153,16 +153,14 @@ function writeProfile_(pid, prof) {
 // ---- identity -------------------------------------------------------------------------
 function who_() {
   var email = String(Session.getActiveUser().getEmail() || '').trim().toLowerCase();
-  var domains = allowedDomains_();
   var dom = email.split('@')[1] || '';
-  return { email: email, school: !!email && domains.indexOf(dom) >= 0 };
-}
-
-function allowedDomains_() {
+  // The deployment's "Anyone within <district>" setting is the real school check: Google
+  // only lets district accounts reach this script at all. Student accounts often use a
+  // different domain from staff, so any email that got through counts as school, unless
+  // Kody lists domains in the DOMAINS script property.
   var set = PropertiesService.getScriptProperties().getProperty('DOMAINS');
-  if (set) return set.toLowerCase().split(/\s*,\s*/);
-  var mine = String(Session.getEffectiveUser().getEmail() || '').toLowerCase().split('@')[1];
-  return mine ? [mine] : [];
+  var ok = !!email && (!set || set.toLowerCase().split(/\s*,\s*/).indexOf(dom) >= 0);
+  return { email: email, school: ok };
 }
 
 // Profile id = keyed hash of the email. Stable for the same student on any device,
@@ -259,7 +257,7 @@ function setup() {
   secret_('PID_SALT');
   secret_('TOKEN_KEY');
   Logger.log('Sheet: https://docs.google.com/spreadsheets/d/' + props.getProperty('SHEET_ID'));
-  Logger.log('School domains accepted: ' + allowedDomains_().join(', '));
+  Logger.log('School check: anyone the deployment lets in (set DOMAINS to narrow it).');
 }
 
 // Recovery by hand: look a student up by school email, then give back credit if needed.
