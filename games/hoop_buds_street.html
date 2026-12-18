@@ -1162,7 +1162,7 @@ function sfx(id,level=1,rate=1,delay=0,loop=false){
  source.buffer=buffers[id];source.loop=loop;source.playbackRate.value=rate;v.gain.value=level
  source.connect(v);v.connect(effectsGain);source.start(ac.currentTime+delay)
 }
-function clearFx(){fx=[];shake=badgeTicks=prevMove=0;prevGround=false;lastShoe=-60}
+function clearFx(){fx=[];shake=badgeTicks=prevMove=badgeHold=0;badgeNext=null;prevGround=false;lastShoe=-60}
 function burst(type,x,y,color,len=19){
  if(lab.motion&&!reduced)fx.push({type,x,y,color,len,t:0})
 }
@@ -1302,7 +1302,7 @@ function gsShot(q,s,d,dist,covered,pressure,err,far){
     else hit=false}
    else if(!pressure)hit=true
    else{let thr=fin();e.p=1-thr;hit=grand()>thr}
-   if(hit&&q.sign>0&&GS.math.coldDunk&&gsMathOn()&&game&&game.cold&&!game.ft){e.cold=GS.math.coldDunk;if(grand()<e.cold){hit=false;notice('COLD HANDS  -  IT SLIPPED',40)}}   // GS.math: Cold Hands reaches dunks
+   if(hit&&q.sign>0&&GS.math.coldDunk&&gsMathOn()&&game&&game.cold&&!game.ft){e.cold=GS.math.coldDunk;if(grand()<e.cold){hit=false;notice('COLD HANDS: DUNK SLIPPED',60,60)}}   // GS.math: Cold Hands reaches dunks
   }else{
    let rate=gsMeter(q),pen=gsPen(d,covered?2:pressure?1:0)*cx+(lock?GS.p2.ai.lockTicks:0),wT=s.window/rate-pen,eT=abs(err)/rate,pr=clamp(wT-eT+1)
    e.win=s.window/rate;e.pen=pen;e.err=err/rate;e.p=pr
@@ -1874,7 +1874,8 @@ function syncButtons(){
  $('crossBox').hidden=loose; $('third').textContent=attack?'Juke':'Steal'
  $('tip').textContent=loose?'Jump for the board':attack?'Release at the top':'Time your jump'
 }
-function notice(t,n=46){badge=t;badgeTicks=n}
+let badgeHold=0,badgeNext=null
+function notice(t,n=46,hold=0){if(hold){badge=t;badgeTicks=Math.max(n,hold);badgeHold=hold;badgeNext=null;return}if(badgeHold>0){badgeNext={t,n,at:serial};return}badge=t;badgeTicks=n}
 function take(q,msg){
  let a=game,newSide=q.slot<2?0:1,change=newSide!==a.side,turn0=a.turn
  if(change||!a.turn||flight?.kind==='board'){a.t=0;a.turn++;a.aiPass=0;a.reach=0;a.side=newSide;a.lane=q.y<213?1:-1}
@@ -2221,7 +2222,7 @@ function tick(){
  if(a.over){if(a.net){a.net--;orb.z=Math.max(8,86-(19-a.net)**2*.31);fx=fx.filter(e=>++e.t<e.len)}return}
  if(HBS.qtick(a))return
  clock++;serial++;a.t++;a.hold++
- if(shake)shake--;if(badgeTicks)badgeTicks--;if(a.net)a.net--;if(a.red)a.red--
+ if(shake)shake--;if(badgeTicks)badgeTicks--;if(badgeHold&&!--badgeHold&&badgeNext){let x=badgeNext,left=x.n-(serial-x.at);badgeNext=null;if(left>8){badge=x.t;badgeTicks=left}}if(a.net)a.net--;if(a.red)a.red--
  fx=fx.filter(e=>++e.t<e.len)
  for(let q of team){
  q.px=q.x;q.py=q.y
@@ -2633,6 +2634,8 @@ var card=RK.card({ fast:!!(QS&&QS.set==='mult'), kinds:{
     done:function(r){ freeThrows(r.right); } },
   clutch:{ title:'Crunch time!', rewards:['No heat.','1 heat','2 heat'], icon:'🔥',
     done:function(r){ addHeat(r.right); } } } });
+/* after a miss, a number key continues too (kit PR 432): say so on the footer (ChatGPT retest 12-17). Only this game's card; remake_kit.js is shared and unchanged. */
+try{ document.querySelectorAll('.rk-next').forEach(function(b){ b.textContent='Space, Enter or 1-4 ›'; }); }catch(e){}
 function addHeat(right){ var n=HEAT_FOR[Math.min(2,right)]; if(!n) return; S.heat+=n; save(); notice('+'+n+' HEAT: NEXT BUCKETS +1',60); }
 
 function reward(right, quarter){
@@ -2642,7 +2645,7 @@ function reward(right, quarter){
   if(S.edge===2&&(GS.math.comeback|0)>0&&gsMathOn()&&a.qn>1&&a.score[0]<a.score[1]&&!GS.diff.boss&&GS.diff.lvl==null){ S.mcb=(S.mcb|0)+(GS.math.comeback|0); S.cbNow=true; } else S.cbNow=false;
   mathSub();
   if(right>=1){ offerPlays(right>=2?3:2, (a.qn||1)*7); S.offer=offer.slice(); after=go;
-    if(!pick.open(1, right>=2?'Two right! +2 heat. Pick a play.':'One right. +1 heat. Pick a play.')){ after=null; go(); } return; }
+    if(!pick.open(1, right>=2?(S.cbNow?'Two right! +2 heat, and the Rivals do not step up. Pick a play.':'Two right! +2 heat. Pick a play.'):'One right. +1 heat. Pick a play.')){ after=null; go(); } return; }
   S.play=null; a.cold=coldLen(); save();
   go();
 }
@@ -2658,7 +2661,7 @@ function freeThrows(right){ var a=game; a.toDone=true;
 function ftNext(made){ var a=game; a.ft.left--; a.ft.spent=false; save(); a.wait=50;
   a.then=a.ft.left>0?function(){ ftSetup(); }:function(){ a.ft=null; quarterStart(!!a.toRivals,a.toRivals?'RIVALS BALL':'YOUR BALL'); }; }
 function startQuarter(){ var a=game; a.qt=QLEN; a.toDone=false; a.ft=null; quarterStart(a.qn%2===0, a.qn===1?'TIP-OFF':'Q'+a.qn);
-  if(a.cold) notice(GS.math.add>0?'COLD HANDS  -  RIVALS FIRED UP':'COLD HANDS',60); else if(GS.math.add>0) notice('RIVALS FIRED UP',60); else if(S.cbNow) notice('COMEBACK  -  THE RIVALS DID NOT STEP UP',80); else if(S.play) notice(PLAYS[S.play].name.toUpperCase(),50); }
+  if(a.cold) notice(GS.math.add>0?'COLD HANDS  -  RIVALS FIRED UP':'COLD HANDS',60); else if(GS.math.add>0) notice('RIVALS FIRED UP',60); else if(S.cbNow) notice('COMEBACK: RIVALS DID NOT STEP UP',120,120); else if(S.play) notice(PLAYS[S.play].name.toUpperCase(),50); }
 function huddle(){ card.open('huddle'); }
 function endQuarter(){ var a=game; notice(a.qn===2?'HALFTIME':'END OF Q'+a.qn,80); try{ sfx('buzzer',.74); }catch(e){}
   if(!a.ot) quarterDone(a);
@@ -2723,7 +2726,8 @@ var api={
     save(); setTimeout(showEnd,1600); },
   boot:function(){ var v=saved; saved=null; if(!v) return;
     /* student play: a saved game with a player this Chromebook has not unlocked is not restored (it opens at the start screen) */
-    if(!dev&&window.HB5&&HB5.on()&&!(HB5.avail(S.player)&&HB5.avail(S.mate))){ S=fresh(''); try{ localStorage.removeItem(KEY); }catch(e){}
+    var V5=window.HB5&&HB5.on(), mine=function(i){ return V5?HB5.avail(i):i<NREG; };   /* without the V5 picker only the 14 regular players exist */
+    if(!dev&&!(mine(S.player)&&mine(S.mate))){ S=fresh(''); try{ localStorage.removeItem(KEY); }catch(e){}
       var st=document.getElementById('hb-start'); if(st) st.hidden=false; return; }
     resume(v.m); },
   blur:function(){ if(inMatch()) pauseBox.open(); },
@@ -2753,7 +2757,7 @@ function loading(){ var w=!!(game&&game.qn&&!selecting&&typeof xready==='functio
    Free throws left are still yours; one already in the air is gone. In live play the Rivals get the ball, so a reload can't save a
    bad possession, and from the second live reload of a match the Rivals also get 2 points, so reloading can't be used to stall them. */
 var saved=null, resuming=false;
-function load(){ try{ var v=JSON.parse(localStorage.getItem(KEY)||'null'), m=v&&v.m, n=dev?NSEC:NREG,
+function load(){ try{ var v=JSON.parse(localStorage.getItem(KEY)||'null'), m=v&&v.m, n=NSEC,   /* all 16 playable slots (bosses 16-17 never); boot() checks the unlocks (ChatGPT retest 12-17: Venus and Waddles, 14 and 15, were refused here) */
     int=function(x,lo,hi){ return Number.isInteger(x)&&x>=lo&&x<=hi; };
   if(!v||v.ver!==2||!v.started||v.over||!m||!v.seed) return null;
   if(dev&&!(Date.now()-v.devT<20*60e3)) return null;   /* a testing game expires like a student one */
