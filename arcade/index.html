@@ -1304,10 +1304,10 @@ function nmedia(u){ u=String(u||'').trim(); if(!u) return ''; if(/^https:\/\//i.
 function nday(d){ var t=Date.parse(d+'T12:00:00'); return isNaN(t)?'':new Date(t).toLocaleDateString([],{month:'short',day:'numeric'}); }
 function ntext(t){ return esc(t).split(/\n/).map(function(l){ return /^- /.test(l)?'• '+l.slice(2):l; }).join('\n'); }
 function newsHtml(){
-  var h='<div class="feed"><div class="section line"><h2>Arcade news</h2><a class="pill" href="../news.html">See all posts →</a></div>';
+  var h='<div class="feed"><div class="section line"><h2>Arcade news</h2></div>';   /* every post shows here (news.html is the teacher's editor, so students get no link to it) */
   if(NEWS===null) h+='<p class="empty">Loading news…</p>';
   else if(!NEWS.length) h+='<p class="empty">No news yet.</p>';
-  else h+=NEWS.slice(0,8).map(function(n,i){ var v=nmedia(n.video), g=G(n.game);
+  else h+=NEWS.map(function(n,i){ var v=nmedia(n.video), g=G(n.game);
     return '<details'+(i?'':' open')+'><summary>'+esc(n.title)+' <span class="info"> · '+(g?esc(g.name)+' · ':'')+nday(n.date)+'</span></summary><p>'+ntext(n.text||'')+'</p>'+(v?'<a class="pill" href="'+esc(v)+'" target="_blank" rel="noopener">Watch trailer →</a>':'')+(g?btn('pick:'+g.id,'▶ Play '+esc(g.name),'pill'):'')+'</details>'; }).join('');
   return h+'<div class="ideas"><a class="pill" target="_blank" rel="noopener" href="'+SUGGEST.url+'?usp=pp_url&'+SUGGEST.bug+'">Report a bug</a><a class="pill" target="_blank" rel="noopener" href="'+SUGGEST.url+'?usp=pp_url&'+SUGGEST.idea+'">Suggest a game</a></div></div>'; }
 /* unread dot (Kody 12-17): a post from the last 14 days that this browser hasn't seen (same rule and saved key as the live hub's
