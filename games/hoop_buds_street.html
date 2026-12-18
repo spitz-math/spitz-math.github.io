@@ -2714,7 +2714,9 @@ function huddleIntro(c){ var top=huddleLines()[2], first=!!(game&&game.qn===1&&!
   var base=c.n>2?'Spare question: get it right for '+top+'.':c.n===1?'2 right: <b>'+top+'</b>. Miss one and you get a spare question.':
     c.got?'Get this one right too for <b>'+top+'</b>.':'Get this one right, then the spare question.';
   return (first&&c.n===1?'<b>Heat</b> = your next baskets are worth +1. A <b>play</b> lasts until the next huddle.<br>':'')+base; }
-var pick=RK.pick({ title:'Pick your play (it lasts until the next huddle)', options:function(){ return offer.map(function(id){ var p=PLAYS[id]; return { id:id, name:p.name, desc:p.desc, icon:p.icon, off:false }; }); },
+/* FIT (12-18, Kody: text ran outside the picker after a huddle): the long title ran past the window edge at every screen size
+   (the kit title never wraps). Short title; "lasts until the next huddle" moves to the tip line, which wraps. */
+var pick=RK.pick({ title:'Pick your play', options:function(){ return offer.map(function(id){ var p=PLAYS[id]; return { id:id, name:p.name, desc:p.desc, icon:p.icon, off:false }; }); },
   onPick:function(id){ S.play=id; save(); }, done:function(){ var f=after; after=null; if(f) f(); } });
 var card=RK.card({ fast:!!(QS&&QS.set==='mult'), kinds:{
   huddle:{ title:'Team huddle', get rewards(){ return huddleLines(); }, icon:'🏀', intro:huddleIntro,
@@ -2734,7 +2736,7 @@ function reward(right, quarter){
   if(S.edge===2&&(GS.math.comeback|0)>0&&gsMathOn()&&a.qn>1&&a.score[0]<a.score[1]&&!GS.diff.boss&&GS.diff.lvl==null){ S.mcb=(S.mcb|0)+(GS.math.comeback|0); S.cbNow=true; } else S.cbNow=false;
   mathSub();
   if(right>=1){ offerPlays(right>=2?3:2, (a.qn||1)*7); S.offer=offer.slice(); after=go;
-    if(!pick.open(1, right>=2?(S.cbNow?'Two right! +2 heat. Rivals don\'t get harder. Pick a play.':'Two right! +2 heat. Pick a play.'):'One right. +1 heat. Pick a play.')){ after=null; go(); } return; }
+    if(!pick.open(1, (right>=2?(S.cbNow?'Two right! +2 heat. Rivals don\'t get harder. Pick a play.':'Two right! +2 heat. Pick a play.'):'One right. +1 heat. Pick a play.')+' It lasts until the next huddle.')){ after=null; go(); } return; }
   S.play=null; a.cold=coldLen(); save();
   go();
 }
