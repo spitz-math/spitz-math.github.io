@@ -1,4 +1,4 @@
-/* Hoop Buds STREET adapter (tier 1). Plays the UNLISTED test page games/hoop_buds_street.html (not in the catalog, not on the hub).
+/* Hoop Buds STREET adapter (tier 2: its own three loading checks + the seven repeat-bug checks). Plays the UNLISTED test page games/hoop_buds_street.html (not in the catalog, not on the hub).
    Shape: kit title (name, Start) -> player picker (you + your Bud) -> a huddle card of 2 questions (a spare third after a miss)
    -> a play pick after a right answer -> a timed 2v2 game of four quarters -> kit end screen.
    Real input throughout: clicks on the picker tiles and Play, number keys answer and pick, Space goes on and shoots (or jumps on defense),
@@ -86,7 +86,84 @@ const A = {
   },
 };
 
-/* the seven repeat-bug checks every remake gets (Shift+R box, reload after a miss, second tab, settings, card, one loop, whole-pixel blits) */
-A.scenarios = [...require('./_common').scenarios(A)];
+/* RELIABILITY (12-18, Sprite Drop 28d950ec). Both checks open a brand-new browser (empty cache, nothing saved) and do NOT reload first,
+   so they see what a student sees on the very first visit. rAF calls are counted from the first script on, to catch a second game loop. */
+const painted = () => { const sr = document.getElementById('v5').shadowRoot, c = [...sr.querySelectorAll('.tile canvas')];
+  return c.length >= 4 && c.slice(0, 4).every(x => { const d = x.getContext('2d').getImageData(0, 0, x.width, x.height).data; for (let i = 3; i < d.length; i += 4) if (d[i]) return true; return false; }); };
+async function fresh(r, sheetBlocked) {
+  const pg = await r.page('chromebook'), errs = [], art = []; let block = sheetBlocked;
+  pg.on('pageerror', e => errs.push(e.message.slice(0, 160)));
+  pg.on('requestfinished', q => { const u = q.url(); if (/hoop_buds_street_art\//.test(u)) art.push(u.split('/').pop()); });
+  await pg.route(/script\.google\.com/, x => x.abort());
+  await pg.route(/hoop_buds_street_art\/sheet_a_/, x => (block ? x.abort() : x.continue()));
+  await pg.addInitScript(() => { const raf = window.requestAnimationFrame; window.__rafN = 0; window.requestAnimationFrame = function (f) { window.__rafN++; return raf.call(window, f); }; });
+  await pg.goto(pg.qaUrl(URL + '?set=mult'), { waitUntil: 'domcontentloaded' });
+  return { pg, errs, art, unblock: () => { block = false; } };
+}
+const rafRate = async pg => { const a = await pg.evaluate(() => window.__rafN); await sleep(2000); return ((await pg.evaluate(() => window.__rafN)) - a) / 2; };
+const firstCard = pg => pg.waitForFunction(() => { const S = __G.state(); return S.started && S.card && S.q && !S.qDone; }, null, { timeout: 40000 }).then(() => true, () => false);
+A.scenarios = [
+  { name: 'first visit on an empty browser: title, picker with the starter portraits, the court, the first question (no reload first)', async run(r) {
+    const { pg, errs, art } = await fresh(r, false);
+    await pg.locator('#hb-nameinput').waitFor({ state: 'visible', timeout: 30000 });
+    r.check('nothing is saved before the first visit', 0, await pg.evaluate(() => Object.keys(localStorage).filter(k => /^(hoop_buds|hbs_)/.test(k)).length));
+    await pg.fill('#hb-nameinput', 'Test S'); await pg.click('#hb-go');
+    await pg.locator('#v5 .tile').nth(15).waitFor({ state: 'visible', timeout: 30000 });
+    r.check('the four starter portraits are drawn on the picker', true, await pg.waitForFunction(painted, null, { timeout: 20000 }).then(() => true, () => false));
+    await pickDuo(pg);
+    r.check('after Play the court comes up and the first question opens', true, await firstCard(pg));
+    r.check('the court sheet was fetched once', 1, art.filter(n => /^sheet_a_/.test(n)).length);
+    const rate = await rafRate(pg); r.note(`${rate} frame callbacks a second`); r.check('one game loop (under 90 frame callbacks a second)', true, rate > 0 && rate < 90);
+    r.check('no page errors', '[]', JSON.stringify(errs));
+    await r.shot(pg, 'first_visit_card'); await pg.context().close();
+  } },
+  { name: 'a court sheet that does not arrive: a Try again panel, R brings the game back once the Wi-Fi is back, one game loop', async run(r) {
+    const { pg, errs, unblock } = await fresh(r, true);
+    await pg.locator('#hb-nameinput').waitFor({ state: 'visible', timeout: 30000 });
+    await pg.fill('#hb-nameinput', 'Test S'); await pg.click('#hb-go');
+    const panel = await pg.waitForFunction(() => { const e = document.getElementById('hb-loadfail'); return !!(e && e.open); }, null, { timeout: 25000 }).then(() => true, () => false);
+    r.check('the "did not load" panel opens', true, panel);
+    r.check('Try again has the keyboard focus', 'hb-lf-r', await pg.evaluate(() => document.activeElement && document.activeElement.id));
+    await r.shot(pg, 'court_did_not_load');
+    unblock(); await pg.keyboard.press('KeyR');
+    r.check('R tries again and the court comes up', true, await pg.waitForFunction(() => typeof XUP !== 'undefined' && !!XUP, null, { timeout: 30000 }).then(() => true, () => false));
+    await pickDuo(pg);
+    r.check('the first question opens', true, await firstCard(pg));
+    const rate = await rafRate(pg); r.note(`${rate} frame callbacks a second`); r.check('one game loop (under 90 frame callbacks a second)', true, rate > 0 && rate < 90);
+    r.check('no page errors', '[]', JSON.stringify(errs));
+    await pg.context().close();
+  } },
+  /* REL2 (ChatGPT review of 28d950ec): a reload into a saved match while the court sheet request hangs (no error, no answer) used to leave a
+     blank court with no way out. Now the same "still loading" panel opens by 20 s; R asks again while the first request still hangs. */
+  { name: 'reload into a saved match while the court sheet hangs: the panel opens, R brings the same match back, one game loop', async run(r) {
+    const pg = await r.page('chromebook'), errs = [], held = []; let hold = false;
+    pg.on('pageerror', e => errs.push(e.message.slice(0, 160)));
+    await pg.route(/script\.google\.com/, x => x.abort());
+    await pg.route(/hoop_buds_street_art\/sheet_a_/, x => (hold && !/[?&]r=/.test(x.request().url()) ? held.push(x) : x.continue()));
+    await pg.addInitScript(() => { const raf = window.requestAnimationFrame; window.__rafN = 0; window.requestAnimationFrame = function (f) { window.__rafN++; return raf.call(window, f); }; });
+    await pg.goto(pg.qaUrl(URL + '?set=mult'), { waitUntil: 'load' });
+    await pg.locator('#hb-nameinput').waitFor({ state: 'visible', timeout: 30000 });
+    await pg.fill('#hb-nameinput', 'Test S'); await pg.click('#hb-go'); await pickDuo(pg);
+    r.check('the first question opens', true, await firstCard(pg)); await sleep(800);
+    const M = () => pg.evaluate(() => { const S = __G.state(); return JSON.stringify([S.seed, S.player, S.mate, S.answered, S.heat, S.q && S.q.text, !!S.card]); });
+    const before = await M();
+    hold = true; const t0 = Date.now(); await pg.reload({ waitUntil: 'domcontentloaded' });
+    const panel = await pg.waitForFunction(() => { const e = document.getElementById('hb-loadfail'); return !!(e && e.open); }, null, { timeout: 30000 }).then(() => true, () => false);
+    r.note(`panel after ${((Date.now() - t0) / 1000).toFixed(1)} s`);
+    r.check('the "still loading" panel opens', true, panel);
+    r.check('Try again has the keyboard focus', 'hb-lf-r', await pg.evaluate(() => document.activeElement && document.activeElement.id));
+    await r.shot(pg, 'saved_reload_court_hangs');
+    await pg.keyboard.press('KeyR');
+    r.check('R asks again and the court comes up', true, await pg.waitForFunction(() => typeof XUP !== 'undefined' && !!XUP, null, { timeout: 30000 }).then(() => true, () => false));
+    await sleep(1500);
+    r.check('the same match comes back (players, question, answers, heat)', before, await M());
+    hold = false; for (const x of held.splice(0)) await x.continue().catch(() => {});
+    const rate = await rafRate(pg); r.note(`${rate} frame callbacks a second`); r.check('one game loop (under 90 frame callbacks a second)', true, rate > 0 && rate < 90);
+    r.check('no page errors', '[]', JSON.stringify(errs));
+    await pg.context().close();
+  } },
+  /* the seven repeat-bug checks every remake gets (Shift+R box, reload after a miss, second tab, settings, card, one loop, whole-pixel blits) */
+  ...require('./_common').scenarios(A),
+];
 
 module.exports = A;
