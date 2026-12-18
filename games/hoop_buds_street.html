@@ -2520,7 +2520,10 @@ if(!dev) document.body.classList.add('hb-arcade');
 /* Testing games (dev=1) keep their own save, apart from student play (ChatGPT play test 12-17: a testing game with locked players and the
    bosses came back on the student address, and its answers went into the class answer log). The testing key does not start with the
    run key scorecode.js watches (data-save hoop_buds_v2), so a testing game is never logged, and a student game never opens in testing. */
-var QS=window.SpitzQ?SpitzQ.forGame('hb'):null, KEY=(dev?'hbs_test_v2':'hoop_buds_v2')+(QS?QS.suffix:'');
+/* Each testing preset (&math=...) keeps its own save too (ChatGPT retest 12-18: a comeback game reopened on the plain testing address
+   and kept its easier Rivals, which spoils A/B checks). The plain testing key is unchanged. */
+var MP=dev?((/[?&]math=([a-z0-9,]+)/.exec(location.search)||[])[1]||''):'';
+var QS=window.SpitzQ?SpitzQ.forGame('hb'):null, KEY=(dev?'hbs_test_v2'+(MP?'_m'+MP.replace(/,/g,'_'):''):'hoop_buds_v2')+(QS?QS.suffix:'');
 function nextQuestion(){ return QS?QS.next():null; }   /* questions arrive in M3 */
 function fresh(name){ return { ver:2, name:name||'', started:false, over:false, score:0, you:0, them:0, buckets:0,
   answered:0, correct:0, streak:0, best:0, topics:QS?QS.topicTable():{}, q:null, qDone:false, picked:-1, card:null, pick:null,
@@ -2568,7 +2571,7 @@ var pauseBox=RK.pause({ when:inMatch, controls:CONTROLS,
 var bqLive=false;   /* King and Queen were earned in the game that is on (S is replaced between games, so this outlives it) */
 function setDiff(){ var D=GS.diff, f=D.force, m=/[?&]lvl=([0-6])(&|$)/.exec(location.search);
   D.lvl=f?f.lvl:(dev&&m)?+m[1]:null; D.boss=f?!!f.boss:!!api.boss; GS.math.add=S.madd|0; mathSub(); }   /* the huddle's Rival shift (GS.math.step) rides in the save */
-function mathSub(){ var e=gsMathOn()?GS.math.ease|0:0; GS.math.sub=(e>0?e*(S.qw||[]).filter(function(q){ return q&&q[0]<q[1]; }).length:0)+(gsMathOn()?S.mcb|0:0); }   /* GS.math.ease: quarters you lost so far */
+function mathSub(){ var e=gsMathOn()?GS.math.ease|0:0; GS.math.sub=(e>0?e*(S.qw||[]).filter(function(q){ return q&&q[0]<q[1]; }).length:0)+(gsMathOn()&&(GS.math.comeback|0)>0?S.mcb|0:0); }   /* GS.math.ease: quarters you lost so far */
 function diffLive(){ var D=GS.diff; return !!D.on&&GS.on&&GS.p2.on&&!D.force&&D.lvl==null; }
 /* the quarter that just ended: who took it (saved, so a reload keeps the count) */
 function quarterDone(a){ var b=S.qb||[0,0], y=a.score[0]-b[0], t=a.score[1]-b[1]; if(!S.qw) S.qw=[];
@@ -2624,7 +2627,7 @@ function qLabel(){ var a=game; if(!a||!a.qn) return 'Q1  '+mmss(QLEN); if(a.ot) 
 /* the huddle card's three lines. With every GS.math lever off they are the lines the card always had. */
 function huddleLines(){ var M=GS.math, f=function(n){ return M.step&&(M.step[n]|0)>0?(M.lead!=null?' Ahead? The Rivals get fired up.':' The Rivals get fired up.'):''; };
   return ['No play, and Cold Hands: harder '+(M.coldDunk&&gsMathOn()?'shots and dunks':'jump shots')+' for '+Math.round(coldLen()/60)+' s.'+f(0),
-    'a play (pick 1 of 2) + 1 heat'+(f(1)?'. But the Rivals get fired up':''), 'a play (pick 1 of 3) + 2 heat'+((M.comeback|0)>0&&gsMathOn()?'. Behind? The Rivals do not step up':'')]; }
+    'a play (pick 1 of 2) + 1 heat'+(f(1)?'. But the Rivals get fired up':''), 'a play (pick 1 of 3) + 2 heat'+((M.comeback|0)>0&&gsMathOn()?'. Behind? Rivals don\'t get harder':'')]; }
 var pick=RK.pick({ title:'Pick your play', options:function(){ return offer.map(function(id){ var p=PLAYS[id]; return { id:id, name:p.name, desc:p.desc, icon:p.icon, off:false }; }); },
   onPick:function(id){ S.play=id; save(); }, done:function(){ var f=after; after=null; if(f) f(); } });
 var card=RK.card({ fast:!!(QS&&QS.set==='mult'), kinds:{
@@ -2645,7 +2648,7 @@ function reward(right, quarter){
   if(S.edge===2&&(GS.math.comeback|0)>0&&gsMathOn()&&a.qn>1&&a.score[0]<a.score[1]&&!GS.diff.boss&&GS.diff.lvl==null){ S.mcb=(S.mcb|0)+(GS.math.comeback|0); S.cbNow=true; } else S.cbNow=false;
   mathSub();
   if(right>=1){ offerPlays(right>=2?3:2, (a.qn||1)*7); S.offer=offer.slice(); after=go;
-    if(!pick.open(1, right>=2?(S.cbNow?'Two right! +2 heat, and the Rivals do not step up. Pick a play.':'Two right! +2 heat. Pick a play.'):'One right. +1 heat. Pick a play.')){ after=null; go(); } return; }
+    if(!pick.open(1, right>=2?(S.cbNow?'Two right! +2 heat. Rivals don\'t get harder. Pick a play.':'Two right! +2 heat. Pick a play.'):'One right. +1 heat. Pick a play.')){ after=null; go(); } return; }
   S.play=null; a.cold=coldLen(); save();
   go();
 }
@@ -2661,7 +2664,7 @@ function freeThrows(right){ var a=game; a.toDone=true;
 function ftNext(made){ var a=game; a.ft.left--; a.ft.spent=false; save(); a.wait=50;
   a.then=a.ft.left>0?function(){ ftSetup(); }:function(){ a.ft=null; quarterStart(!!a.toRivals,a.toRivals?'RIVALS BALL':'YOUR BALL'); }; }
 function startQuarter(){ var a=game; a.qt=QLEN; a.toDone=false; a.ft=null; quarterStart(a.qn%2===0, a.qn===1?'TIP-OFF':'Q'+a.qn);
-  if(a.cold) notice(GS.math.add>0?'COLD HANDS  -  RIVALS FIRED UP':'COLD HANDS',60); else if(GS.math.add>0) notice('RIVALS FIRED UP',60); else if(S.cbNow) notice('COMEBACK: RIVALS DID NOT STEP UP',120,120); else if(S.play) notice(PLAYS[S.play].name.toUpperCase(),50); }
+  if(a.cold) notice(GS.math.add>0?'COLD HANDS  -  RIVALS FIRED UP':'COLD HANDS',60); else if(GS.math.add>0) notice('RIVALS FIRED UP',60); else if(S.cbNow) notice('COMEBACK: RIVALS DON\'T GET HARDER',120,120); else if(S.play) notice(PLAYS[S.play].name.toUpperCase(),50); }
 function huddle(){ card.open('huddle'); }
 function endQuarter(){ var a=game; notice(a.qn===2?'HALFTIME':'END OF Q'+a.qn,80); try{ sfx('buzzer',.74); }catch(e){}
   if(!a.ot) quarterDone(a);
