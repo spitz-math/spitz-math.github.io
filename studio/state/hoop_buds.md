@@ -10,7 +10,7 @@ Classic catalog game · STREET test · Score ID 22 · Reviewed December 17, 2026
 
 The catalog game plays to 21. Score ID 22 records points. Preserve the separate historical scoring format for ID 6.
 
-**STREET** is a separate timed 2v2 game with a fourth-quarter opponent change when earned. Originally [#448](https://github.com/spitz-math/spitz-math.github.io/pull/448). Updated in [#459](https://github.com/spitz-math/spitz-math.github.io/pull/459) (Git blob `405178a857920fb7a532d4581661e73e551dccaa`, independently reviewed). Updated by the balance pass ([#467](https://github.com/spitz-math/spitz-math.github.io/pull/467), Git blob `c2c5190bc9508fce5184938a3c82bfedaf77c5d4`). Updated by the fix pass ([#468](https://github.com/spitz-math/spitz-math.github.io/pull/468), Git blob `a686ee36e228afc076bd96497f198f1801aefdb6`). Updated again by the testing-save follow-up PR on December 18: `games/hoop_buds_street.html` has Git blob `19a9ea97bc84d9f73101bd9e21c8222678ff1741`. The 36 art files did not change.
+**STREET** is a separate timed 2v2 game with a fourth-quarter opponent change when earned. Originally [#448](https://github.com/spitz-math/spitz-math.github.io/pull/448). Updated in [#459](https://github.com/spitz-math/spitz-math.github.io/pull/459) (Git blob `405178a857920fb7a532d4581661e73e551dccaa`, independently reviewed). Updated by the balance pass ([#467](https://github.com/spitz-math/spitz-math.github.io/pull/467), Git blob `c2c5190bc9508fce5184938a3c82bfedaf77c5d4`). Updated by the fix pass ([#468](https://github.com/spitz-math/spitz-math.github.io/pull/468), Git blob `a686ee36e228afc076bd96497f198f1801aefdb6`). Updated by the testing-save follow-up ([#470](https://github.com/spitz-math/spitz-math.github.io/pull/470), Git blob `19a9ea97bc84d9f73101bd9e21c8222678ff1741`). Updated again by the loading PR on December 18: `games/hoop_buds_street.html` has Git blob `d0ca3ea8f427d6d2363f85cd833657f0e30a5d72`; the art folder now has 37 files (a smaller engine sheet and the engine sounds as one `.wav`).
 
 ### STREET roster decisions · December 17
 
@@ -36,6 +36,12 @@ Corrections from the second balance retest by the other AI. Cold Hands chance an
 - **Comeback rule ready for testing.** Still off for students (`&dev=1&math=comeback` only). When it applies, the reward line and a court message say the Rivals don't get harder.
 - **Follow-up after the PR 468 retest (9.0/10, gameplay direction approved, STREET stays unlisted).** Each testing preset (`&math=...`) keeps its own saved game, so a comeback game no longer reopens on the plain testing address with easier Rivals. Simpler comeback wording. Gameplay tuning unchanged.
 
+### STREET Hot Hand check and loading pass · December 18
+
+- **Hot Hand check (author report).** In 360 simulated matches across four release-precision levels, three shot styles and every play, hunting threes with Hot Hand was the best choice at every level, by 17 to 46 points of margin over the next play. Hot Hand doubles a three's green window (a two gains half), so a precise release makes nearly every covered three. Drivers and dunkers do best with Lockdown. A testing-only switch (`&dev=1&math=hot1`) gives threes +1 instead of +2; the student game is unchanged until Kody decides.
+- **Faster loading, same game.** The engine sounds moved out of the page into one `.wav` file loaded after the court (same samples), the smaller engine sheet dropped the pictures the game can no longer draw (same drawn pixels), both sheets load after the title picture, and an early Start shows "Loading the court...". Measured locally at 4 Mbps and 6x CPU slowdown: title text 2.1 s instead of 7.2 s, Start ready at 16 s instead of 22 s. Frame rate (about 53 fps at 6x slowdown) and memory (about 14 MB, flat over four matches) were already fine.
+- **Gameplay checks cover STREET.** A QA adapter now plays the unlisted page in CI with the seven repeat-bug checks.
+
 ## Test evidence
 
 [Quick checks for #432](https://github.com/spitz-math/spitz-math.github.io/actions/runs/49722601519/job/153169710695) on [e820b05c](https://github.com/spitz-math/spitz-math.github.io/commit/e820b05c2dca99a6f6d4ff097d3fc6e3f4cf086b) passed the [hoop_buds adapter](../../tools/qa/adapters/hoop_buds.js) baseline at Chromebook size. This run shows baseline coverage only.
@@ -50,6 +56,8 @@ Corrections from the second balance retest by the other AI. Cold Hands chance an
 - **Fix pass (author report, not yet independently reviewed)** — The rebuilt page matched a second build from the same source commit. New fix checks 42/42, including both secret players as player and as Bud through a reload. Local suite on the final build: math switches 27/27, missed-answer keys 5/5, earlier fixes 14/14, quarter curve 25/25, passives 278/278, picker and unlocks 50/50, reload 23/23 on both paths, site behavior 21/21 on both pages, simulated host 7/7, isolation 15/15, one real-time match, 18 soak matches with no bad state. Simulated matches with each secret player in each seat finished without errors. With the math switches off the game matched the #459 build tick for tick. No scores were submitted. No student has played it. Offline play, sound and school devices remain unverified.
 
 - **Follow-up (author report, not yet independently reviewed)** — New crossover checks 3/3 (fix checks 45/45). The full local suite passed again, and every simulated match, including both secret players in both seats, matched the #468 build tick for tick. Site behavior 21/21, isolation 15/15, simulated host 7/7. No scores were submitted.
+
+- **Loading pass (author report, not yet independently reviewed)** — Every simulated match, both secret players in both seats included, matched the #470 build tick for tick. Fix checks 45/45, local suite unchanged and passing, site behavior 22/22 on both pages (new row: sounds arrive as one file), isolation 15/15, simulated host 7/7, the new gameplay-check adapter 8/8. All 17 sound buffers matched the inline sounds sample for sample. Not tested: school Chromebooks, real Wi-Fi, audible sound.
 
 ## Open work
 
