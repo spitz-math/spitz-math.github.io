@@ -31,6 +31,7 @@ var WAIT = 2500;
 function networkFirst(req, key, e){
   key = key || req;
   var net = fetch(req).then(function(res){ return put(key, res, e); });
+  if(e) try{ e.waitUntil(net.catch(function(){})); }catch(x){}   // keep the worker alive past respondWith when the cached copy wins at WAIT and the site answers late
   return new Promise(function(done){
     var settled = false, timer = setTimeout(function(){ caches.match(key).then(function(hit){ if(hit && !settled){ settled = true; done(hit); } }); }, WAIT);
     net.then(function(res){ if(!settled){ settled = true; clearTimeout(timer); done(res); } },

@@ -32,6 +32,7 @@ function staleWhileRevalidate(req, e){
 var WAIT = 2500;
 function networkFirst(req, key, e){
   var net = fetch(req).then(function(res){ return put(key, res, e); });
+  if(e) try{ e.waitUntil(net.catch(function(){})); }catch(x){}   // keep the worker alive past respondWith when the cached copy wins at WAIT and the site answers late
   var saved = function(){ return caches.open(CACHE).then(function(ca){ return ca.match(key); }); };
   return new Promise(function(done){
     var settled = false, timer = setTimeout(function(){ saved().then(function(hit){ if(hit && !settled){ settled = true; done(hit); } }); }, WAIT);
