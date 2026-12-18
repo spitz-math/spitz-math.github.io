@@ -42,5 +42,23 @@ const { chromium } = require('playwright'); const mock = require('./mock.js') /*
   check('guest: 4 starters', (await p.textContent('#who')) === 'Playing as a guest' && (await p.$$eval('.p.on', e => e.length)) === 4);
   check('device keeps only the test label', JSON.stringify(await p.evaluate(() => Object.keys(localStorage))) === '["spitz_signin_test_device"]');
   check('no page errors', errs.length === 0);
+  // stale read: the frame's read never answers, page settles guest at 9 s, student signs in by popup,
+  // then the first read times out at 20 s; the newer sign-in must survive (same student and another).
+  for (const [frameWho, popWho] of [['A', 'A'], ['B', 'A']]) {
+    let drop = 1;
+    const st = { hello: (n, mode) => ({ type: 'spitz-profile-hello', nonce: n, ok: true, pid: pidOf[mode === 'popup' ? popWho : frameWho] }),
+      api: async q => { if (q.op === 'read' && drop > 0) { drop--; return { __drop: true }; }
+        if (q.op === 'read') return { ok: true, pid: q.expect, profile: { games: { poc: { matches: 2 } } }, name: 'Bobby T.', needName: false };
+        if (q.op === 'startMatch') return { ok: true, ticket: 'TS' + Date.now(), pid: q.expect }; } };
+    const c2 = await b.newContext(); const p2 = await c2.newPage(); p2.on('pageerror', e => errs.push(e.message)); await mock(c2, st);   // context-wide, so the popup is mocked too
+    await p2.goto('http://localhost:8765/arcade/profile-test/'); await p2.waitForTimeout(9600);
+    const s1 = await p2.evaluate(() => SpitzProfile.status);
+    await p2.evaluate(() => SpitzProfile.signIn()); await p2.waitForTimeout(1500);
+    const s2 = await p2.evaluate(() => [SpitzProfile.status, SpitzProfile.matches()]);
+    await p2.waitForTimeout(10500);   // past the first read's 20 s timeout
+    const s3 = await p2.evaluate(async () => [SpitzProfile.status, SpitzProfile.matches(), SpitzProfile.pid, !!(await SpitzProfile.startMatch())]);
+    check(`stale read (${frameWho} frame, ${popWho} popup): guest -> signed 2 -> still signed 2 with tickets`, s1 === 'guest' && s2[0] === 'signed' && s2[1] === 2 && s3[0] === 'signed' && s3[1] === 2 && s3[2] === pidOf[popWho] && s3[3] && (await p2.$$eval('.p.on', e => e.length)) === 8);
+    await c2.close();
+  }
   await b.close(); console.log(bad ? bad + ' failed' : 'all passed'); process.exit(bad ? 1 : 0);
 })();
