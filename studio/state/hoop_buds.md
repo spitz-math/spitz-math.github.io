@@ -10,7 +10,7 @@ Classic catalog game · STREET test · Score ID 22 · Reviewed December 17, 2026
 
 The catalog game plays to 21. Score ID 22 records points. Preserve the separate historical scoring format for ID 6.
 
-**STREET** is a separate timed 2v2 game with a fourth-quarter opponent change when earned. Originally [#448](https://github.com/spitz-math/spitz-math.github.io/pull/448). Updated in [#459](https://github.com/spitz-math/spitz-math.github.io/pull/459) (Git blob `405178a857920fb7a532d4581661e73e551dccaa`, independently reviewed). Updated by the balance pass ([#467](https://github.com/spitz-math/spitz-math.github.io/pull/467), Git blob `c2c5190bc9508fce5184938a3c82bfedaf77c5d4`). Updated again by the fix pass PR on December 18: `games/hoop_buds_street.html` has Git blob `a686ee36e228afc076bd96497f198f1801aefdb6`. The 36 art files did not change.
+**STREET** is a separate timed 2v2 game with a fourth-quarter opponent change when earned. Originally [#448](https://github.com/spitz-math/spitz-math.github.io/pull/448). Updated in [#459](https://github.com/spitz-math/spitz-math.github.io/pull/459) (Git blob `405178a857920fb7a532d4581661e73e551dccaa`, independently reviewed). Updated by the balance pass ([#467](https://github.com/spitz-math/spitz-math.github.io/pull/467), Git blob `c2c5190bc9508fce5184938a3c82bfedaf77c5d4`). Updated by the fix pass ([#468](https://github.com/spitz-math/spitz-math.github.io/pull/468), Git blob `a686ee36e228afc076bd96497f198f1801aefdb6`). Updated again by the testing-save follow-up PR on December 18: `games/hoop_buds_street.html` has Git blob `19a9ea97bc84d9f73101bd9e21c8222678ff1741`. The 36 art files did not change.
 
 ### STREET roster decisions · December 17
 
@@ -33,7 +33,8 @@ Corrections from the second balance retest by the other AI. Cold Hands chance an
 - **Secret players resume.** A saved game with Venus or Waddles, as player or Bud, now comes back after a reload. Before, it went back to the title and the save was lost. A save with a player that profile has not unlocked, or with King or Queen, is still refused.
 - **Slipped dunk message stays up.** "COLD HANDS: DUNK SLIPPED" holds for one second. Court messages that arrive during that second wait their turn or drop if they would be stale.
 - **Missed-answer prompt names the number keys.** The continue line reads "Space, Enter or 1-4". The shared remake kit did not change.
-- **Comeback rule ready for testing.** Still off for students (`&dev=1&math=comeback` only). When it applies, the reward line and a court message say the Rivals did not step up.
+- **Comeback rule ready for testing.** Still off for students (`&dev=1&math=comeback` only). When it applies, the reward line and a court message say the Rivals don't get harder.
+- **Follow-up after the PR 468 retest (9.0/10, gameplay direction approved, STREET stays unlisted).** Each testing preset (`&math=...`) keeps its own saved game, so a comeback game no longer reopens on the plain testing address with easier Rivals. Simpler comeback wording. Gameplay tuning unchanged.
 
 ## Test evidence
 
@@ -48,6 +49,8 @@ Corrections from the second balance retest by the other AI. Cold Hands chance an
 
 - **Fix pass (author report, not yet independently reviewed)** — The rebuilt page matched a second build from the same source commit. New fix checks 42/42, including both secret players as player and as Bud through a reload. Local suite on the final build: math switches 27/27, missed-answer keys 5/5, earlier fixes 14/14, quarter curve 25/25, passives 278/278, picker and unlocks 50/50, reload 23/23 on both paths, site behavior 21/21 on both pages, simulated host 7/7, isolation 15/15, one real-time match, 18 soak matches with no bad state. Simulated matches with each secret player in each seat finished without errors. With the math switches off the game matched the #459 build tick for tick. No scores were submitted. No student has played it. Offline play, sound and school devices remain unverified.
 
+- **Follow-up (author report, not yet independently reviewed)** — New crossover checks 3/3 (fix checks 45/45). The full local suite passed again, and every simulated match, including both secret players in both seats, matched the #468 build tick for tick. Site behavior 21/21, isolation 15/15, simulated host 7/7. No scores were submitted.
+
 ## Open work
 
-Independent review of the balance and fix passes. Add a `tools/qa/apps.json` entry for the unlisted STREET page. Add dedicated STREET coverage and check sound and performance on school devices. Test with students before tuning further: how beginners do against the quarter curve, and whether skilled players engage with the math.
+Independent review of the balance and fix passes. Persistent student profiles (school sign-in test) come before any public launch; STREET's browser-only unlocks are shared by everyone on one browser profile. Add a `tools/qa/apps.json` entry for the unlisted STREET page. Add dedicated STREET coverage and check sound and performance on school devices. Test with students before tuning further: how beginners do against the quarter curve, and whether skilled players engage with the math.
