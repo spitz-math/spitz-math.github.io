@@ -1,0 +1,26 @@
+# Fit Check rebuild (source)
+
+The rebuilt Fit Check (sketchbook stylist game: three looks, judges, rivals, photoshoots, magazine covers, a career saved on the student's school account). ChatGPT built the prototype; Claude owns the code from 2026-12-18 and ChatGPT reviews.
+
+- `source/game.html.in`: the game, with `@@FIT:<asset>@@` placeholders for the 38 art, font and audio files beside it and `@@QUESTIONS@@` for the scripts.
+- `source/fc_accounts.js`: the account host (`window.fitCheckAccounts`) on the shared `games/profile.js`. Careers live only on the account (Apps Script `loadProgress`/`saveProgress`, game key `fit_check`); nothing is saved on the device. Saves are revision-checked, carry a save id (a lost reply is never counted twice) and merge with another device's newer career.
+- `tools/build.py`:
+  - `python3 games/src/fit_check_remake/tools/build.py --test .` writes `games/fit_check_test.html`, the UNLISTED Chromebook test page (noindex, not in the catalog, no score codes, no answer log). Student sign-in turns on only when it is served from spitzmath.com.
+  - `--site .` writes a local-only `games/fit_check_private.html` (accounts only on localhost with `?accounts=1`); `--standalone . <out.html>` inlines questions.js and profile.js into one file. Neither is committed.
+- The classic game (`games/fit_check.html`, score ID 20, its own adapter) is untouched until launch.
+
+## Tests (serve the repo on :8765 first: `python3 -m http.server 8765`)
+
+Build `--site .` first, then from `games/src/fit_check_remake/tools/`:
+
+- `node merge_sim.js ../../../../tools/profiles/apps_script/Code.gs`: host + real Code.gs in Node (lost replies, second device, save-id history rollover, 60 + 60 favourites, identity loss after a halted save).
+- `node acct_test.js ../../../..`: browser account suite on synthetic school accounts (guest, save + reload, dropped save, lost reply, background retry, second device, B takes over, two devices, invalid STALE then B, bad record fails closed).
+- `node sets_parity.js <site url> <standalone url> <standalone file>`: question-set rules match the site in both builds.
+- `node max_start.js`: no look ever starts at a perfect 85 style score (all 12 themes).
+- `node balance.js <right|wrong|random|one|mash|spam|idle> <skilled|random|none|mash> <runs>` (env `TIP=1`, `STYLE=n`): star economy trials.
+- Gameplay check: `node tools/qa/run.js fit_check_test`.
+
+## Rules settled with Kody (2026-12-18)
+
+- Stars only for a look the student restyled for its theme (its style score must beat the outfit the look started in); then up to 9 for the score, +1 per pair of right answers, +1 for 80+. Mashing through earns 0. No spam detector (card, 2026-12-18).
+- At launch the Fit Check leaderboard (score ID 20) is reset and older scores show as "Fit Check (before)". Nothing changes before launch.

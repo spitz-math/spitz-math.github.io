@@ -1,27 +1,30 @@
 # Fit Check
 
-Classic · Score ID 20 · Reviewed December 17, 2026
+Classic live · Rebuild on an unlisted test page · Score ID 20 · Updated December 18, 2026
 
-- **Owner** — ChatGPT proposed for the rebuild, Claude for independent review. Confirm assignment before editing.
-- **Catalog build** — [games/fit_check.html](https://github.com/spitz-math/spitz-math.github.io/blob/60328bb83a45b9e0d69cb4f8052011abd24be787/games/fit_check.html)
-- **Git blob** — `e98d4d78795217a66858324e043bea074a79c8eb`
+- **Owner** — Claude owns the rebuild's code from December 18, 2026 (Kody: "Accept ownership and begin the private integration build"); ChatGPT built the prototype and reviews. The classic page stays as it is until launch.
+- **Catalog build (classic, unchanged)** — [games/fit_check.html](https://github.com/spitz-math/spitz-math.github.io/blob/60328bb83a45b9e0d69cb4f8052011abd24be787/games/fit_check.html), Git blob `e98d4d78795217a66858324e043bea074a79c8eb`
+- **Rebuild test page** — `games/fit_check_test.html` (unlisted, noindex, not in the catalog), Git blob `04c9a9925c4dbf6646ce70fcb36bc20c03b65b45`, built by `python3 games/src/fit_check_remake/tools/build.py --test .` from [games/src/fit_check_remake/](../../games/src/fit_check_remake/README.md). Gameplay check: [fit_check_test adapter](../../tools/qa/adapters/fit_check_test.js).
 
 ## Current behavior and decisions
 
-The runway is the payoff for assembling an outfit.
+Classic: the runway is the payoff for assembling an outfit. Its HTML contains the game logic and draws its art in code. Historical helper scripts are in `games/src/fit_check_classic/` and no longer reproduce the page.
 
-The classic HTML contains the game logic and draws its art in code. Preserve this baseline. Historical helper scripts no longer reproduce the current page.
+Rebuild (Kody, December 18, 2026):
 
-- Shared scripts at 60328bb8 include `kit.js` (70d41e13), `questions.js` (000a05b4) and `scorecode.js` (8f188939). Questions use prefix `fc`. The save key starts with `fit_check_v1` and includes the question set suffix.
-- Preserve score ID 20 (points). Decide save compatibility and treatment of prior scores before release.
-- Proposed review points are the visual prototype and design, first playable build and release candidate. For a separate test page, isolate saves, disable score generation and production logging, keep it off the hub and add its own QA mapping.
+- Careers live on the student's school account only (Apps Script `loadProgress`/`saveProgress`, game key `fit_check`). No device saves, no transferable codes. Guests play a session that a reload clears. On the test page sign-in turns on only at spitzmath.com.
+- Stars come only from a look the student restyled for its theme (its style score must beat the outfit the look started in): then up to 9 for the score, +1 per pair of right answers, +1 for 80+. Mashing through a look earns 0. No spam detector (decision card).
+- A look never starts at a perfect 85 style score: it takes another theme and says so.
+- The test page makes no score codes and writes no answer log. At launch the Fit Check leaderboard (score ID 20) is reset and older scores show as "Fit Check (before)". Nothing changes before launch.
+- Classic saves (`fit_check_v1` keys) are not migrated.
 
 ## Test evidence
 
-[Quick checks for #432](https://github.com/spitz-math/spitz-math.github.io/actions/runs/49722601519/job/153169710784) on [e820b05c](https://github.com/spitz-math/spitz-math.github.io/commit/e820b05c2dca99a6f6d4ff097d3fc6e3f4cf086b) passed the [fit_check adapter](../../tools/qa/adapters/fit_check.js) baseline at Chromebook size. This run shows baseline coverage only.
+Rebuild, December 18, 2026 (author results): Code.gs suite 68/68, account host simulation 26/26, browser account suite 27/27 on synthetic accounts, question-set parity in both builds, no look starts at 85 (12 themes), Gameplay check and Safety check pass locally on the test page. ChatGPT's independent retests passed v4 (accounts, profiles change) and v5 (gameplay). Not yet tested: real school sign-in, the live Sheet, physical Chromebooks, classroom pacing.
 
-Claude reported a Chromebook-size baseline pass at 8e0cbe7 with two checks skipped. This covers Classic only.
+Classic: [Quick checks for #432](https://github.com/spitz-math/spitz-math.github.io/actions/runs/49722601519/job/153169710784) on [e820b05c](https://github.com/spitz-math/spitz-math.github.io/commit/e820b05c2dca99a6f6d4ff097d3fc6e3f4cf086b) passed the [fit_check adapter](../../tools/qa/adapters/fit_check.js) baseline.
 
 ## Open work
 
-Check what outfit choices remain available after missed answers and whether players can still reach the runway.
+1. Kody's controlled Chromebook test of the test page with real student sign-ins (after the new Code.gs is pasted, `setup()` run and a New version deployed).
+2. Classroom pacing, music approval, launch pass; then the launch PR (catalog swap, leaderboard reset with "(before)").

@@ -1,6 +1,6 @@
 # Arcade student profiles: sign-in proof of concept
 
-A standalone, unlisted test of school Google sign-in for Arcade profiles. No game uses it yet.
+School Google sign-in for Arcade profiles. Used by Hoop Buds STREET (match tickets) and the Fit Check rebuild test page (saved careers).
 Separate from Checkpoint: its own Apps Script project, its own Sheet, its own secrets.
 
 - `apps_script/Code.gs`: the web app (Kody deploys it from his school account).
@@ -22,6 +22,9 @@ A profile id (keyed hash of the email), a display hint for the student's own scr
 - The page saves nothing about the student on the device (only a random Chromebook label for test reports).
 - Guests get the 4 starters and nothing is saved or queued for them.
 - One finished match counts once: server-signed match tickets, a minimum match length, a match id list and spacing between counted matches.
+
+## Saved careers (Fit Check, 2026-12-18)
+`loadProgress` / `saveProgress` keep one record per student per game in the `progress` tab (row key `profile_id|game`; only games listed in `PROGRESS_GAMES`, today `fit_check`, up to 45,000 characters). Every save names the revision it was built on (a stale save is refused with the newer career, which the game merges) and carries a save id: the last 40 ids are kept, so a resend after a lost reply answers `dup` instead of counting twice. A row that can't be read fails closed (nothing is overwritten). After pasting this version: run `setup()` once (it adds the `progress` tab), then Manage deployments > New version.
 
 ## Recovery
 Add a row to the `recover` tab (school email, game id, matches to add) and run `recoverFromSheet()` from the editor. Each row applies once. **Always add new rows at the bottom; never reuse, sort or move recover rows** (a row's number is part of its recovery id). Later: a per-row UUID.

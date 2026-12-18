@@ -11,7 +11,7 @@ Ask Kody before taking an unassigned game. Check with the current developer befo
 | [Burger Blaster Deluxe](burger_blaster.md) | `burger_blaster` | 13 | Unassigned. Ask Kody. |
 | [Burger Shop](burger_shop.md) | `burger_shop` | 12 | Unassigned. Ask Kody. |
 | [Dash](dash.md) | `dash` | 7 | Unassigned. Ask Kody. |
-| [Fit Check](fit_check.md) | `fit_check` | 20 | ChatGPT (proposed rebuild lead) |
+| [Fit Check](fit_check.md) | `fit_check` | 20 | Claude (rebuild; ChatGPT reviews) |
 | [Football Buds BLITZ](football_buds.md) | `football_buds` | 29 | Unassigned. Ask Kody. |
 | [Go Fish: Midnight Trench](fishing.md) | `fishing` | 10 | Claude |
 | [Hoop Buds](hoop_buds.md) | `hoop_buds` | 22 | Claude (STREET) |
