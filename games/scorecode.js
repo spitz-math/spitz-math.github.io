@@ -253,8 +253,10 @@ function button(link,code){ return prefilled()? '<a href="'+link+'" target="_bla
 
   /* Answer log for Kody's Class Stats page (2026-10-16). Every game saves its run right after an answer, so when a save shows
      answered going up we log that question (topic, right or wrong, the prompt) to Kody's private Google Sheet through LOG.
-     Off while LOG is empty (the link is scrambled, see unhide() above). Nothing is shown to students and nothing here ever reaches a public page. */
-  var LOG=unhide('Y2V4ZS9RbWZncHQ5QVVMdm1GMjJybEVWRUhnenRtdU5HNGNsZVZzOUNuWVdlcFBIUm94VzVUUk54VzllX01QMk1reElZUWVyemJjeWZLQS9zL3NvcmNhbS9tb2MuZWxnb29nLnRwaXJjcy8vOnNwdHRo'), QK='spitz_log_q', DK='spitz_dev', seen={}, timer=0;
+     Off while LOG is empty (the link is scrambled, see unhide() above). Nothing is shown to students and nothing here ever reaches a public page.
+     Only the live site logs (2026-12-18): _mult copies opened from a file and localhost test pages were adding fake rows ("Bot", "Tester"),
+     so anywhere other than spitzmath.com LOG stays empty and nothing is queued or sent. Missed questions still go back to the bank. */
+  var LOG=/^(www\.)?spitzmath\.com$/i.test(location.hostname)?unhide('Y2V4ZS9RbWZncHQ5QVVMdm1GMjJybEVWRUhnenRtdU5HNGNsZVZzOUNuWVdlcFBIUm94VzVUUk54VzllX01QMk1reElZUWVyemJjeWZLQS9zL3NvcmNhbS9tb2MuZWxnb29nLnRwaXJjcy8vOnNwdHRo'):'', QK='spitz_log_q', DK='spitz_dev', seen={}, timer=0;
   function plain(h){ return String(h||'').replace(/<span class="[a-z]+-fr"><span>(.*?)<\/span><span>(.*?)<\/span><\/span>/g,'$1/$2').replace(/<[^>]+>/g,'').replace(/&nbsp;/g,' ').replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/\s+/g,' ').trim(); }
   function queue(){ try{ return JSON.parse(ls.getItem(QK)||'[]')||[]; }catch(e){ return []; } }
   function dev(){ var d=''; try{ d=ls.getItem(DK); if(!d){ d=Math.random().toString(36).slice(2,10); set.call(ls,DK,d); } }catch(e){} return d; }
