@@ -165,7 +165,7 @@ window.SpitzGames=[
   var ADDED={ fishing:'2026-12-17T18:45' /* Go Fish: Midnight Trench replaced Go Fish (same id 10 and leaderboard): NEW tag like Brick Breaker Overdrive; set to the real go-live time at merge */, hill_climb:'2026-12-12T23:02' /* Monster Hill Climb replaced Hill Climb (NEW tag, as Shift Racer Turbo had) */, shift_racer:'2026-11-30T16:00' /* Shift Racer Turbo replaced Shift Racer: Kody 2026-11-30 wants the NEW tag */, splat_range:'2026-12-12T23:02' /* Splat Carnival replaced Splat Range (same id, save and leaderboard): Kody 2026-12-12 "Push it", NEW tag like Shift Racer Turbo */, brick_breaker:'2026-12-13T18:30' /* Brick Breaker Overdrive replaced Brick Breaker (same id 11 and leaderboard): Kody 2026-12-13 "Push this live", NEW tag like Splat Carnival */, mini_golf:'2026-10-10T20:30', burger_blaster:'2026-10-11T04:15', rocket_buds:'2026-10-11T04:25', paint_royale:'2026-10-11T04:30', snake_arena:'2026-10-11T19:20', brawl_buds:'2026-10-11T19:25', pinball:'2026-10-11T20:00', fit_check:'2026-10-24T14:30' };
   /* Remade games (Kody, 2026-12-14): the games rebuilt from the ground up sort ahead of the older games, so new and old aren't mixed.
      When a remake goes live, add its id here. */
-  var REMADE=['rook_and_ruin','star_swarm','burger_blaster','jump_man_multiplication','football_buds','shift_racer','hill_climb','splat_range','brick_breaker','fishing'];
+  var REMADE=['rook_and_ruin','star_swarm','burger_blaster','jump_man_multiplication','football_buds','shift_racer','hill_climb','splat_range','brick_breaker','fishing','snake_arena'];
   var BEST=['hoop_buds','football_buds','rocket_buds','paint_royale','snake_arena','brawl_buds','pinball','hill_climb','rook_and_ruin','fit_check','burger_blaster','burger_shop','mini_golf','skate','dash','fishing','brick_breaker','star_swarm','splat_range','shift_racer','jump_man_multiplication'];
   /* Drip release (Kody, 2026-10-11): students start with 10 games and more unlock each week. A game listed in UNLOCK is hidden from the hub
      and leaderboard until its date (UTC); null = locked until Kody says so. To unlock, set the date: the game appears then with a NEW badge.
@@ -174,7 +174,7 @@ window.SpitzGames=[
   var UNLOCK={ football_buds:'2026-11-30T12:00', /* Football Buds BLITZ: Kody 2026-11-30 "make it live" (unlock today; was a secret link since 2026-11-22) */
     star_swarm:'2026-11-30T12:00', /* Star Swarm HD: Kody 2026-11-30 "make it live" (unlock today; was a secret link since 2026-11-25) */
     jump_man_multiplication:'2026-11-30T12:00', /* Super Jump Man: Kody 2026-11-30 "no more secret link make it public and available for all" (unlock today; v47, was a secret link since 2026-11-27) */
-    mini_golf:'2026-10-19T12:00', brick_breaker:'2026-12-13T18:30', /* Brick Breaker Overdrive went live 2026-12-13: this date overrides ADDED, so it sets the NEW tag */ snake_arena:'2026-10-19T12:00',
+    mini_golf:'2026-10-19T12:00', brick_breaker:'2026-12-13T18:30', /* Brick Breaker Overdrive went live 2026-12-13: this date overrides ADDED, so it sets the NEW tag */ snake_arena:'2026-12-18T02:00', /* the Snake Arena rebuild (solo + Play with friends) replaced the classic game, same id 16; old scores moved to a (before) board in teacher.html. This date overrides ADDED, so it sets the NEW tag; set to the real go-live time at merge */
     burger_blaster:'2026-11-30T12:00', /* Burger Blaster Deluxe: Kody 2026-11-30 "push it live... make it public" (unlock today; was a secret link) */
     pinball:'2026-10-26T12:00',
     rocket_buds:'2026-11-02T12:00', brawl_buds:'2026-11-02T12:00',
@@ -184,8 +184,7 @@ window.SpitzGames=[
      for NEW_DAYS days, and the game sorts up with the new ones. at = when it went live (UTC). */
   var UPDATED={ hoop_buds:{ at:'2026-10-30T16:00', what:'New: points & All-Pro', more:'Now with a real points score, All-Pro mode and 3 challenges every game' },
     pinball:{ at:'2026-11-09T18:15', what:'New: All-Pro & challenges', more:'All-Pro mode, 3 challenges every game and double points in the last 30 seconds' },
-    skate:{ at:'2026-11-09T18:15', what:'New: special tricks', more:'Fill the Special meter for triple-point tricks, plus All-Pro mode, 3 challenges and a double-points finish' },
-    snake_arena:{ at:'2026-11-17T14:30', what:'New: full-screen arena', more:'A full-screen arena, Rivals that each hunt their own way, All-Pro mode, 3 challenges and double points in the last 30 seconds' } };
+    skate:{ at:'2026-11-09T18:15', what:'New: special tricks', more:'Fill the Special meter for triple-point tricks, plus All-Pro mode, 3 challenges and a double-points finish' } };   /* snake_arena's 2026-11-17 entry left when the rebuild replaced the classic game (it named All-Pro and challenges, which the rebuild dropped) */
   var now=Date.now(), G=window.SpitzGames;
   window.SpitzLocked=Object.keys(UNLOCK).filter(function(id){ return !UNLOCK[id]||Date.parse(UNLOCK[id]+'Z')>now; });
   Object.keys(UNLOCK).forEach(function(id){ if(UNLOCK[id]) ADDED[id]=UNLOCK[id]; });

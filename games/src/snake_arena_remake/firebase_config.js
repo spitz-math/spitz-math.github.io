@@ -1,0 +1,1 @@
+SpitzMP.FIREBASE={ apiKey:"AIzaSyCqRoCp-ilnJUdJ4tz82ITmKAI7j5YthU8", authDomain:"spitz-arcade-live.firebaseapp.com", databaseURL:"https://spitz-arcade-live-default-rtdb.firebaseio.com", projectId:"spitz-arcade-live", storageBucket:"spitz-arcade-live.firebasestorage.app", messagingSenderId:"580350837817", appId:"1:580350837817:web:ca0b7634c5d8c537b9f9e8" };
