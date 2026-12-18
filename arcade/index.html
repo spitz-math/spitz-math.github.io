@@ -1420,6 +1420,6 @@ if(PREVIEW){ var pv=document.createElement('script'); pv.src='fusion/preview.js'
 loadNews();
 </script>
 
-<script>/* offline copy for slow Wi-Fi: /sw.js */if('serviceWorker' in navigator && location.protocol==='https:') addEventListener('load',function(){ try{ var first=!navigator.serviceWorker.controller; navigator.serviceWorker.register('/sw.js',{scope:'/'}).then(function(){ if(!first) return; navigator.serviceWorker.ready.then(function(r){ if(r.active) r.active.postMessage({warm:[location.href].concat(performance.getEntriesByType('resource').map(function(x){ return x.name; }))}); }); }).catch(function(){}); /* 12-18: first visit warms the offline copy */ }catch(e){} });</script>
+<script>/* offline copy for slow Wi-Fi: /sw.js */if('serviceWorker' in navigator && location.protocol==='https:') addEventListener('load',function(){ try{ var own=new URL('/sw.js',location.href).href, ctl=navigator.serviceWorker.controller, first=!(ctl&&ctl.scriptURL===own); navigator.serviceWorker.register('/sw.js',{scope:'/'}).then(function(reg){ if(!first) return; var send=function(w){ w.postMessage({warm:[location.href].concat(performance.getEntriesByType('resource').map(function(x){ return x.name; }))}); }; if(reg.active) return send(reg.active); var w=reg.installing||reg.waiting; if(w) w.addEventListener('statechange',function(){ if(w.state==='activated') send(w); }); }).catch(function(){}); /* 12-18: first visit warms the offline copy */ }catch(e){} });</script>
 </body>
 </html>

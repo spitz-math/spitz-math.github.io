@@ -17,19 +17,21 @@ self.addEventListener('activate', function(e){
     .then(function(){ return self.clients.claim(); }));
 });
 
-function put(key, res){ if(res && res.status === 200 && res.type === 'basic'){ var c = res.clone(); caches.open(CACHE).then(function(ca){ ca.put(key, c); }); } return res; }
-function cacheFirst(req){ return caches.open(CACHE).then(function(ca){ return ca.match(req).then(function(hit){ return hit || fetch(req).then(function(res){ return put(req, res); }); }); }); }
+/* 12-18 review: every cache write is handed to the event's waitUntil, so the worker is not stopped before the copy is saved */
+function save(key, res){ if(!(res && res.status === 200 && res.type === 'basic')) return Promise.resolve(); var c = res.clone(); return caches.open(CACHE).then(function(ca){ return ca.put(key, c); }).catch(function(){}); }
+function put(key, res, e){ var w = save(key, res); if(e) try{ e.waitUntil(w); }catch(x){} return res; }
+function cacheFirst(req, e){ return caches.open(CACHE).then(function(ca){ return ca.match(req).then(function(hit){ return hit || fetch(req).then(function(res){ return put(req, res, e); }); }); }); }
 /* saved copy now, fresh copy saved for next time (pictures) */
 function staleWhileRevalidate(req, e){
   return caches.open(CACHE).then(function(ca){ return ca.match(req).then(function(hit){
-    var net = fetch(req).then(function(res){ return put(req, res); });
+    var net = fetch(req).then(function(res){ return put(req, res, e); });
     if(hit){ e.waitUntil(net.catch(function(){})); return hit; }   // keeps the worker alive until the fresh copy is saved
     return net;
   }); });
 }
 var WAIT = 2500;
-function networkFirst(req, key){
-  var net = fetch(req).then(function(res){ return put(key, res); });
+function networkFirst(req, key, e){
+  var net = fetch(req).then(function(res){ return put(key, res, e); });
   var saved = function(){ return caches.open(CACHE).then(function(ca){ return ca.match(key); }); };
   return new Promise(function(done){
     var settled = false, timer = setTimeout(function(){ saved().then(function(hit){ if(hit && !settled){ settled = true; done(hit); } }); }, WAIT);
@@ -49,8 +51,8 @@ function rule(u){ var p = u.pathname;
 self.addEventListener('fetch', function(e){
   var req = e.request; if(req.method !== 'GET') return;
   var u = new URL(req.url), r = rule(u);
-  if(r === 'page') return e.respondWith(networkFirst(req, u.origin + u.pathname));      // one copy per page, whatever ?v= it was asked with
-  if(r === 'font') return e.respondWith(cacheFirst(req));
+  if(r === 'page') return e.respondWith(networkFirst(req, u.origin + u.pathname, e));      // one copy per page, whatever ?v= it was asked with
+  if(r === 'font') return e.respondWith(cacheFirst(req, e));
   if(r === 'pic') return e.respondWith(staleWhileRevalidate(req, e));
 });
 /* 12-18: on a first visit the page loaded before this worker was running, so nothing was saved and the page did not open offline
@@ -59,5 +61,5 @@ self.addEventListener('fetch', function(e){
 self.addEventListener('message', function(e){
   var list = e.data && e.data.warm; if(!Array.isArray(list)) return;
   e.waitUntil(Promise.all(list.slice(0, 200).map(function(s){ try{ var u = new URL(s, location.href), r = rule(u); if(!r) return null;
-    return fetch(u.href).then(function(res){ put(r === 'page' ? u.origin + u.pathname : u.href, res); }).catch(function(){}); }catch(x){ return null; } })));
+    return fetch(u.href).then(function(res){ return save(r === 'page' ? u.origin + u.pathname : u.href, res); }).catch(function(){}); }catch(x){ return null; } })));
 });
