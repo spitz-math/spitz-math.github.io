@@ -20,6 +20,8 @@ vm.createContext(ctx); vm.runInContext(src,ctx); props.SHEET_ID='x';
 const hello=()=>{const h=ctx.doGet({parameter:{origin:'https://spitzmath.com',nonce:'n1'}}).h;return JSON.parse(h.match(/var m=(\{.*?\}),o=/)[1])};
 const post=b=>{const e=email;email=b.as;const r=ctx.api(b);email=e;return JSON.parse(JSON.stringify(r))};const AE='jane.doe@school.org',BE='sam.lee@school.org';
 let ok=0,bad=0;const t=(n,c)=>{c?ok++:bad++;console.log((c?'PASS ':'FAIL ')+n)};
+email='kid123@students.school.org'; {const K=hello(); t('student domain accepted by default (gate does the school check)',K.ok&&K.hint==='your school account');}
+props.DOMAINS='school.org'; email='jane.doe@school.org';
 let A=hello(); t('A signs in, hint Jane D.',A.ok&&A.hint==='Jane D.'&&!JSON.stringify(A).includes('@'));
 const H=ctx.doGet({parameter:{origin:'https://spitzmath.com',nonce:'n1'}}).h; t('bridge html escapes and calls api',H.includes('google.script.run')&&H.includes('.api(r.req)'));
 let A2=hello(); t('same student -> same pid',A2.pid===A.pid);
@@ -40,6 +42,6 @@ t('bad game',post({op:'startMatch',game:'zzz',as:AE}).reason==='BADGAME');
 t('signed-out call refused',post({op:'read',as:''}).reason==='NOSIGNIN');
 let old=post({op:'startMatch',game:'poc',as:AE}).ticket; now+=4*3600e3; t('old ticket refused',post({op:'finishMatch',ticket:old,as:AE}).reason==='OLDTICKET');
 t('forged ticket refused',post({op:'finishMatch',ticket:old.replace(/.$/,'A')==old?old.replace(/.$/,'B'):old.replace(/.$/,'A'),as:AE}).reason==='BADTICKET');
-t('people tab has emails only there',rows.people.length===3 && !JSON.stringify(rows.profiles).includes('@'));
+t('people tab has emails only there',rows.people.length===4 && !JSON.stringify(rows.profiles).includes('@'));
 console.log(ok+' pass, '+bad+' fail');
 {const H2=ctx.doGet({parameter:{origin:'https://spitzmath.com',nonce:'n1'}}).h;const js=H2.match(/<script>([\s\S]*)<\/script>/)[1];try{new Function(js);console.log('PASS bridge script parses')}catch(e){console.log('FAIL bridge script',e.message)}}

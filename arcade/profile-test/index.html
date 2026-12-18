@@ -178,7 +178,7 @@
   // Only Google's side checks identity: every call runs there as the signed-in student.
   var answered = false;
   window.addEventListener('message', function (ev) {
-    if (!/^https:\/\/[a-z0-9-]+\.script\.googleusercontent\.com$/.test(ev.origin) && ev.origin !== 'https://script.google.com') return;
+    if (!/^https:\/\/[a-z0-9-]+-script\.googleusercontent\.com$|^https:\/\/[a-z0-9-]+\.script\.googleusercontent\.com$/.test(ev.origin) && ev.origin !== 'https://script.google.com') return;
     var m = ev.data;
     if (m && m.type === 'spitz-profile-reply' && m.nonce === nonce && waiting[m.id]) { var done = waiting[m.id]; delete waiting[m.id]; done(m.res || { ok: false, reason: 'EMPTY' }); return; }
     if (!m || m.type !== 'spitz-profile-hello' || m.nonce !== nonce || answered) return;
