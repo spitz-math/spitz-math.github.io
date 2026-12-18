@@ -43,7 +43,8 @@ const ctx = {
 vm.createContext(ctx); vm.runInContext(src, ctx); props.SHEET_ID = 'x';
 
 const hello = as => { email = as; const h = ctx.doGet({ parameter: { origin: 'https://spitzmath.com', nonce: 'n1' } }).h; return { m: JSON.parse(h.match(/var m=(\{.*?\}),o=/)[1]), h }; };
-const api = (as, req) => { email = as; return JSON.parse(JSON.stringify(ctx.api(req))); };
+const pidFor = as => { email = as; const m = JSON.parse(ctx.doGet({ parameter: { nonce: 'x' } }).h.match(/var m=(\{.*?\}),o=/)[1]); return m.pid; };
+const api = (as, req, expect) => { const e = expect !== undefined ? expect : (as ? pidFor(as) : 'none'); email = as; return JSON.parse(JSON.stringify(ctx.api(Object.assign({ expect: e }, req)))); };
 let ok = 0, bad = 0; const t = (n, c) => { c ? ok++ : bad++; console.log((c ? 'PASS ' : 'FAIL ') + n); };
 const A = 'jane.doe@school.org', B = 'sam.lee@school.org';
 
@@ -95,6 +96,14 @@ rows.profiles.splice(1, 0, ['pZZZ', '{}', '']); t('after an inserted row reads s
 lockFree = false; let s3 = start(A); now += 21000; t('lock busy -> BUSY (retryable)', finish(A, s3).reason === 'BUSY'); lockFree = true;
 t('the busy ticket counts on retry', finish(A, s3).counted);
 
+// another student takes over the browser: nothing runs for either of them (ChatGPT repro)
+{ const U1 = 'unnamed1@misd.org', U2 = 'unnamed2@misd.org'; api(U1, { op: 'read' }); api(U2, { op: 'read' });
+  const w = api(U2, { op: 'setName', name: 'Jane D' }, pidFor(U1));
+  t('mismatched student -> WRONGSTUDENT, no profile', !w.ok && w.reason === 'WRONGSTUDENT' && !w.profile);
+  t('...neither student changed', api(U2, { op: 'read' }).needName && api(U1, { op: 'read' }).needName);
+  t('...U2 can still choose a name', api(U2, { op: 'setName', name: 'Lee K' }).name === 'Lee K.');
+  t('missing expect refused', api(U1, { op: 'read' }, '').reason === 'WRONGSTUDENT'); }
+
 // names
 const C = '88002@misd.org';
 t('roster tab name by student ID', api('77001@misd.org', { op: 'read' }).name === 'Maria L.');
@@ -116,6 +125,7 @@ t('ID with leading zero stays a string key', (rows.names.push(['00123', 'Ann Lee
 email = OWNER; rows.recover.push([C, 'poc', 2, '']); ctx.recoverFromSheet();
 t('recover adds once and marks done', api(C, { op: 'read' }).profile.games.poc.matches === 2 && String(rows.recover[1][3]).startsWith('added'));
 email = OWNER; ctx.recoverFromSheet(); t('recover row not applied twice', api(C, { op: 'read' }).profile.games.poc.matches === 2);
+rows.recover[1][3] = ''; email = OWNER; ctx.recoverFromSheet(); t('recover cut off before marking done still adds once', api(C, { op: 'read' }).profile.games.poc.matches === 2);
 
 t('emails only in the people tab', !JSON.stringify(rows.profiles).includes('@') && !JSON.stringify(rows.grants).includes('@') && JSON.stringify(rows.people).includes('@'));
 console.log(ok + ' pass, ' + bad + ' fail');

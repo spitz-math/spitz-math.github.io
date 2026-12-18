@@ -8,7 +8,8 @@
  * a button) loads the Spitz Arcade Profiles Apps Script, which runs inside the district's
  * Google account and recognises the signed-in school account. Every call goes through that
  * frame with google.script.run, so identity always comes from Google, never from the page.
- * Every answer names the profile id it was made for; a mismatch signs the page out.
+ * Every call names the student the page signed in as; the server refuses to act if Google
+ * says someone else is calling, and the page signs out.
  * The page only sees a profile id (a keyed hash) and "First L." for the student's own
  * screen. No email, password or token is held here.
  *
@@ -150,11 +151,13 @@
       var id = nextId++;
       waiting[id] = resolve;
       setTimeout(function () { if (waiting[id]) { delete waiting[id]; resolve({ ok: false, reason: 'OFFLINE' }); } }, CALL_WAIT_MS);
-      try { bridge.postMessage({ type: 'spitz-profile-call', nonce: nonce, id: id, req: req }, bridgeOrigin); }
+      // expect = the student this page signed in as; the server refuses to act for anyone else.
+      var body = {}; for (var k in req) body[k] = req[k]; body.expect = forPid;
+      try { bridge.postMessage({ type: 'spitz-profile-call', nonce: nonce, id: id, req: body }, bridgeOrigin); }
       catch (e) { delete waiting[id]; resolve({ ok: false, reason: 'OFFLINE' }); }
     }).then(function (r) {
       r = r || { ok: false, reason: 'EMPTY' };
-      if (r.pid && r.pid !== forPid) { signOut(); return { ok: false, reason: 'WRONGSTUDENT' }; }
+      if ((r.pid && r.pid !== forPid) || r.reason === 'WRONGSTUDENT') { signOut(); return { ok: false, reason: 'WRONGSTUDENT' }; }
       if (r.reason === 'NOSIGNIN') signOut();
       return r;
     });

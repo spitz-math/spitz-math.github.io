@@ -89,7 +89,12 @@ function api(req) {
   try {
     var who = who_();
     if (!who.email || !who.school) return { ok: false, reason: 'NOSIGNIN' };
-    var pid = pid_(who.email), out = route_(pid, req || {}, who.email);
+    var pid = pid_(who.email);
+    req = req || {};
+    // The page says which student it signed in as; Google says who is actually calling.
+    // If they differ (another student took over the browser), nothing runs at all.
+    if (req.expect !== pid) return { ok: false, reason: 'WRONGSTUDENT' };
+    var out = route_(pid, req, who.email);
     out.pid = pid;
     return out;
   } catch (err) {
@@ -404,20 +409,27 @@ function recoverFromSheet() {
   ownerOnly_();
   var sh = sheet_('recover'), n = sh.getLastRow() - 1;
   if (n < 1) return Logger.log('Nothing to recover.');
-  var rows = sh.getRange(2, 1, n, 4).getValues();
-  rows.forEach(function (r, i) {
-    var email = String(r[0] || '').trim().toLowerCase(), game = String(r[1] || '').trim(), add = Math.floor(Number(r[2]) || 0);
-    if (!email || !GAMES[game] || add <= 0 || r[3]) return;
-    var pid = pid_(email);
+  for (var i = 0; i < n; i++) {
+    var rowNo = i + 2;
     withLock_(function () {
+      // Re-read the row inside the lock, and record a recovery id in the profile in the
+      // same write, so a second run (or a run cut off half way) never adds twice.
+      var r = sh.getRange(rowNo, 1, 1, 4).getValues()[0];
+      var email = String(r[0] || '').trim().toLowerCase(), game = String(r[1] || '').trim(), add = Math.floor(Number(r[2]) || 0);
+      if (!email || !GAMES[game] || add <= 0 || r[3]) return;
+      var pid = pid_(email), recId = 'R' + rowNo + ':' + game + ':' + add;
       var prof = readProfile_(pid);
-      var g = prof.games[game] || (prof.games[game] = { matches: 0, recent: [] });
-      g.matches += add;
-      writeProfile_(pid, prof);
-      log_(pid, game, 'by-hand', '+' + add);
+      prof.recovered = Array.isArray(prof.recovered) ? prof.recovered : [];
+      if (prof.recovered.indexOf(recId) < 0) {
+        var g = prof.games[game] || (prof.games[game] = { matches: 0, recent: [] });
+        g.matches += add;
+        prof.recovered.push(recId);
+        writeProfile_(pid, prof);
+        log_(pid, game, 'by-hand row ' + rowNo, '+' + add);
+      }
+      sh.getRange(rowNo, 4).setValue('added ' + add + ' on ' + new Date().toLocaleString());
     });
-    sh.getRange(i + 2, 4).setValue('added ' + add + ' on ' + new Date().toLocaleString());
-  });
+  }
 }
 
 // Look a student up (run from the editor after typing the email into the recover tab's A2).
