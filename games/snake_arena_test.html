@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="robots" content="noindex">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Spitz Arcade - Snake Arena (test mp7: play with friends)</title>
+<title>Spitz Arcade - Snake Arena (test mp8: play with friends)</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='88'%3E🐍%3C/text%3E%3C/svg%3E">
 <style>
 /* v5: the original Snake Arena fonts (Lilita One + Inter, latin only, inlined for the test copy; on the site link ../fonts/lilitaone-inter-9f3bbc.css) */
@@ -713,7 +713,18 @@ h1 { font: 400 52px var(--display); letter-spacing: 0.5px; color: var(--lime); -
   }
 }
 /* mp1: play with friends */
-#sn-mp { position: absolute; top: 18px; right: 22px; background: #2a0b20ee; border: 2px solid var(--pink); border-radius: 24px; padding: 8px 16px; font-size: 17px; color: #ffd8ef; }
+/* mp8: Play with friends sits beside START (like Brick Breaker's 1v1 Race); START stays the form's Enter action */
+.sn-gorow { display: flex; justify-content: center; align-items: center; gap: 16px; margin: 13px auto; }
+.sn-gorow .big { margin: 0; }
+#sn-mp { font: 400 24px var(--display); border: 3px solid var(--pink); border-radius: 999px; background: #2a0b20; color: #ffe3f3; padding: 12px 22px; box-shadow: 0 6px #7a1d58, 0 10px #020806; cursor: pointer; white-space: nowrap; }
+#sn-mp:focus-visible, #sn-go:focus-visible { outline: 3px solid #fff; outline-offset: 4px; }
+#sn-codebox { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 4px 12px; margin: 6px auto 8px; padding: 8px 12px; border: 2px solid var(--line); border-radius: 14px; background: #06110f; }
+#sn-codebox[hidden] { display: none; }
+#sn-codebox .l { font: 700 14px var(--body); color: #93b8ab; }
+#sn-codebox .v { font: 800 28px/1 ui-monospace, Menlo, Consolas, monospace; letter-spacing: .05em; color: #fff; }
+#sn-codebox .b, #sn-codebox .spz-board { flex-basis: 100%; font: 800 15px/1.3 var(--body) !important; color: var(--gold) !important; margin: 0 !important; }
+#sn-codebox a { font: 800 16px/1 var(--body); color: #0b2200; background: var(--lime); padding: 8px 14px; border-radius: 10px; text-decoration: none; }
+#sn-codebox .n { flex-basis: 100%; font: 600 13px var(--body); color: #93b8ab; }
 .lob { width: 600px; padding: 16px 26px 18px; background: #061d19f5; border: 3px solid var(--pink); border-radius: 25px; box-shadow: 0 9px #020e09; }
 .lob h1 { font-size: 44px; color: var(--pink); text-shadow: 0 4px #5a1240, 0 7px #03120c; }
 .lob p, .lob label { font: 700 17px var(--body); color: #e9fff4; }
@@ -749,11 +760,11 @@ h1 { font: 400 52px var(--display); letter-spacing: 0.5px; color: var(--lime); -
 <main id="stage">
   <canvas width="960" height="540" id="field" aria-label="Snake Arena"></canvas>
   <section id="title">
-    <a href="/arcade/" class="back">← Back to Arcade</a>
+    <a href="/arcade/" class="back spz-hub">← Back to Arcade</a>
     <form id="entry"
       ><label for="name">First name and last initial</label>
       <input id="name" maxlength="20" autocomplete="off" placeholder="Kody S" />
-      <button class="big" id="sn-go"><span class="triangle"></span> START</button>
+      <div class="sn-gorow"><button class="big" id="sn-go"><span class="triangle"></span> START</button><button type="button" id="sn-mp">👥 Play with friends</button></div>
       <p>Eat snacks. Cut off rivals. Finish longest!</p></form
     >
     <div class="controls" id="keycaps"
@@ -762,7 +773,6 @@ h1 { font: 400 52px var(--display); letter-spacing: 0.5px; color: var(--lime); -
       ><b>Boost</b><kbd>Space</kbd></div
     >
     <div class="hint">Press F for full screen</div><div class="credit">Made by Spitz</div>
-    <button type="button" id="sn-mp">👥 Play with friends</button>
   </section>
   <section class="overlay" id="lobby" hidden>
     <a href="/arcade/" class="back">← Back to Arcade</a>
@@ -819,10 +829,10 @@ h1 { font: 400 52px var(--display); letter-spacing: 0.5px; color: var(--lime); -
     ></section
   >
   <section class="overlay" id="end" hidden>
-    <a href="/arcade/" class="back">← Back to Arcade</a
+    <a href="/arcade/" class="back spz-hub">← Back to Arcade</a
     ><article
       ><h1 id="place"></h1><div id="total"></div><p id="bonus"></p><div id="stats"></div
-      ><div id="collection"></div><button id="again" class="big">Play again</button></article
+      ><div id="collection"></div><div class="spz-code" id="sn-codebox" hidden><span class="l">Score code</span><span class="v" id="sn-endcode"></span></div><button id="again" class="big">Play again</button></article
     >
     <div class="credit">Made by Spitz</div></section
   >
@@ -4942,6 +4952,7 @@ const TUNE = {
   reach: 3, // Extra eating radius per stack
   stack: 2, // Usual mutation stack ceiling
   keep: 0.4, // v2: share of your length you keep after a crash
+  bumpSafe: 0.6, // mp8: seconds of protection after an equal-length head-on bounce (friends matches)
   bonk: 0.15, // v2: share of length lost when you bump the hedge wall (no crash)
   bonkSafe: 1, // v2: safe seconds after a hedge bump
   spurt: 12, // v2: length gained for 2 right at a molt (on top of the mutation)
@@ -5026,7 +5037,7 @@ function write(k, v) {
 }
 // URL bots are isolated from student saves.
 function save() {
-  if (S && !bot && !S.mp && !MPX.live) write(key, JSON.stringify(S));
+  if (S && !bot && !S.mp && !MPX.live && phase !== 'lobby' && phase !== 'mpwait') write(key, JSON.stringify(S));
 }
 let music = read(musicKey) !== '0',
   mute = read(muteKey) === '1';
@@ -5572,6 +5583,14 @@ function hit(s) {
     if (s === o || !o.alive || o.safe) continue;
     let d = (rad(s) + rad(o) - 3) ** 2;
     if (dist(s, o) < d) {
+      if (S.mp && floor(s.len) === floor(o.len)) {
+        let a = atan2(s.y - o.y, s.x - o.x), mx = (s.x + o.x) / 2, my = (s.y + o.y) / 2, h = sqrt(d) / 2 + 3;
+        s.x = mx + cos(a) * h; s.y = my + sin(a) * h; o.x = mx - cos(a) * h; o.y = my - sin(a) * h;
+        s.a = s.want = a; o.a = o.want = a + pi;
+        s.safe = max(s.safe, round(T.bumpSafe * T.hz)); o.safe = max(o.safe, round(T.bumpSafe * T.hz));
+        if (abs(mx - S.camX) < 520 && abs(my - S.camY) < 300) sound('bonk');
+        return;
+      }
       if (rank(s, o) > 0) {
         crash(s, o);
         return;
@@ -5781,9 +5800,9 @@ function step() {
       if (s.alive) eat(s);
     }
   let L = S.act && leader();
-  if (L && isH(L) && ++P(L).crownTicks >= T.hz) {
-    P(L).crownTicks = 0;
-    add(T.crown * (1 + T.royal * P(L).powers[8]), L);
+  if (L) for (let o of S.mp ? S.snakes : [L]) if (o.alive && isH(o) && floor(o.len) === floor(L.len) && ++P(o).crownTicks >= T.hz) {
+    P(o).crownTicks = 0;
+    add(T.crown * (1 + T.royal * P(o).powers[8]), o);
   }
   S.camX += (player.x - S.camX) * 0.14;
   S.camY += (player.y - S.camY) * 0.14;
@@ -5851,8 +5870,11 @@ function endScreen() {
     .map(([k, v]) => '<div><b>' + v + '</b>' + k + '</div>')
     .join('');
   $('collection').innerHTML = build(true) || 'No mutations this match. Two right at a molt grows one!';
+  // mp8: solo shows the Spitz score code (scorecode.js on the public page); friends matches never make one
+  $('sn-codebox').hidden = !!S.mp || !window.SpitzCode;
+  if (!S.mp && window.SpitzCode) SpitzCode.show('sn', 'snake_arena', { name: S.name, score: S.score, answered: S.answered, correct: S.correct });
   if (S.mp) MPX.endBoard();
-  else MPX.fitEnd(false);
+  else { MPX.fitEnd(false); requestAnimationFrame(() => MPX.fitEnd(false)); setTimeout(() => MPX.fitEnd(false), 1200); }
   let pct = S.answered ? S.correct / S.answered : 0;
   $('bonus').innerHTML += '<br>' + (pct < 0.5
     ? 'Tip: every 2 right at a molt = +' + T.spurt + ' length and a new power.' + (S.best ? ' Best streak: ' + S.best + '.' : '')
@@ -5878,7 +5900,7 @@ function answer(i) {
   let q = S.q,
     ch = q.choices[i];
   S.qDone = true;
-  S.chosen = i;
+  S.chosen = S.picked = i; // mp8: scorecode.js reads picked for the Class Stats answer log
   S.answered++;
   S.marks.push(ch.ok);
   if (!Object.hasOwn(S.topics, q.topic))
@@ -5897,7 +5919,7 @@ function answer(i) {
   S.wait = 0;
   save();
   card();
-  if (window.SpitzQ && !ch.ok) SpitzQ.missed(q);
+  if (window.SpitzQ && !ch.ok && (S.mp || !window.SpitzCode)) SpitzQ.missed(q); // mp8: with scorecode.js loaded, it re-queues solo misses from the save (no double)
 }
 function advance() {
   if (phase !== 'card' || !S.qDone) return;
@@ -6408,7 +6430,7 @@ const MPX = (() => {
     message('Friends match! Eat snacks • Cut off Rivals AND friends');
     snap();
   }
-  function snap() {
+  function snap(full) {
     if (!net || !guests.length || S.mp !== 'host') return;
     snapN++;
     const sn = S.snakes.map((s) => [round(s.x), round(s.y), round(s.a * 100), round(s.len * 10), (s.alive ? 1 : 0) | (s.safe ? 2 : 0) | (s.boost ? 4 : 0) | (s.hunting ? 8 : 0), s.hunting ? s.tgt ?? 0 : -1, s.death | 0]),
@@ -6419,7 +6441,7 @@ const MPX = (() => {
     for (const n of sent) if (!cur.has(n)) rem.push(n);
     sent = cur;
     const base = { k: S.ticks, r: round(S.radius), w: S.warning, a: S.act, f: S.final ? 1 : 0, sn };
-    if (snapN % 100 === 1) base.fz = S.food.map((b) => [b.n, round(b.x), round(b.y), b.v]);
+    if (full || snapN % 100 === 1) base.fz = S.food.map((b) => [b.n, round(b.x), round(b.y), b.v]);
     else { if (add.length) base.fa = add; if (rem.length) base.fr = rem; }
     for (const g of guests) {
       const R = S.pl[g.slot];
@@ -6430,6 +6452,7 @@ const MPX = (() => {
     }
   }
   function moltStart() {
+    snap(true); // mp8: one full, final arena snapshot (all snacks) right before the freeze, so every frozen screen matches the host
     molt = { t0: performance.now(), done: { 0: false } };
     for (const g of guests) if (S.snakes[SLOTS[g.slot]].hum === g.slot) { molt.done[g.slot] = false; net.send(g.id, 'molt', { n: S.molts }); }
     waitW = [];
@@ -6862,12 +6885,11 @@ const MPX = (() => {
     fitEnd(true);
     requestAnimationFrame(() => fitEnd(true)); // mp7: refit once the tip and button text are in
   }
-  // mp6: friends results get a compact layout and always fit the 960x540 stage
+  // mp6: friends results get a compact layout; mp8: every results panel (solo too, with its score code) is scaled to fit the 960x540 stage
   function fitEnd(on) {
     const a = $('end').querySelector('article');
     a.classList.toggle('mpend', on);
     a.style.transform = '';
-    if (!on) return;
     const H = $('end').clientHeight - 30, h = a.offsetHeight;
     if (H > 0 && h > H) a.style.transform = 'scale(' + (H / h).toFixed(3) + ')';
   }
