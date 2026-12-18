@@ -39,12 +39,25 @@ function networkFirst(req, key){
 }
 
 var PAGES = /^\/(index\.html)?$|^\/arcade\/(index\.html)?$|^\/leaderboard(\.html)?$|^\/games\/catalog\.js$|^\/data\/(topics|leaderboard|news)\.json$|^\/arcade\/fusion\/(index\.html)?$/;
+/* which rule a same-site address follows: 'page' (site first, one copy per path), 'font', 'pic', or nothing */
+function rule(u){ var p = u.pathname;
+  if(u.origin !== location.origin || /^\/(checkpoint|teacher|topics|stats|board|warmup)/.test(p)) return '';
+  if(PAGES.test(p)) return 'page';
+  if(/^\/fonts\/|^\/arcade\/fusion\/fonts\//.test(p)) return 'font';
+  if(/^\/games\/cards\/|^\/arcade\/fusion\/img\/|^\/[^\/]+\.(png|webp|jpg|svg|ico)$/.test(p)) return 'pic';
+  return ''; }
 self.addEventListener('fetch', function(e){
   var req = e.request; if(req.method !== 'GET') return;
-  var u = new URL(req.url); if(u.origin !== location.origin) return;
-  var p = u.pathname;
-  if(/^\/(checkpoint|teacher|topics|stats|board|warmup)/.test(p)) return;
-  if(PAGES.test(p)) return e.respondWith(networkFirst(req, u.origin + p));      // one copy per page, whatever ?v= it was asked with
-  if(/^\/fonts\/|^\/arcade\/fusion\/fonts\//.test(p)) return e.respondWith(cacheFirst(req));
-  if(/^\/games\/cards\/|^\/arcade\/fusion\/img\/|^\/[^\/]+\.(png|webp|jpg|svg|ico)$/.test(p)) return e.respondWith(staleWhileRevalidate(req, e));
+  var u = new URL(req.url), r = rule(u);
+  if(r === 'page') return e.respondWith(networkFirst(req, u.origin + u.pathname));      // one copy per page, whatever ?v= it was asked with
+  if(r === 'font') return e.respondWith(cacheFirst(req));
+  if(r === 'pic') return e.respondWith(staleWhileRevalidate(req, e));
+});
+/* 12-18: on a first visit the page loaded before this worker was running, so nothing was saved and the page did not open offline
+   until a second visit. The page now sends the files it already loaded; each one this worker would save is fetched (usually from the
+   browser's own cache, so no extra download) and saved under the same key the fetch rules use. */
+self.addEventListener('message', function(e){
+  var list = e.data && e.data.warm; if(!Array.isArray(list)) return;
+  e.waitUntil(Promise.all(list.slice(0, 200).map(function(s){ try{ var u = new URL(s, location.href), r = rule(u); if(!r) return null;
+    return fetch(u.href).then(function(res){ put(r === 'page' ? u.origin + u.pathname : u.href, res); }).catch(function(){}); }catch(x){ return null; } })));
 });

@@ -36,11 +36,24 @@ function networkFirst(req, key){
   });
 }
 
+/* which rule a same-site address follows: 'font', 'pic', 'page' (site first, one copy per game) or nothing */
+function rule(u){ var p = u.pathname; if(u.origin !== location.origin) return '';           // Google Forms, the answer log etc. go straight to the network
+  if(/\/fonts\/|\.woff2$/.test(p)) return 'font';
+  if(/\.(png|webp|jpg|svg|ico|ogg|mp3|wav|m4a)$/.test(p)) return 'pic';
+  if(/\/games\/[^\/]+\.(html|js)$/.test(p) && !/\/sw\.js$/.test(p)) return 'page';
+  return ''; }
 self.addEventListener('fetch', function(e){
   var req = e.request; if(req.method !== 'GET') return;
-  var u = new URL(req.url); if(u.origin !== location.origin) return;          // Google Forms, the answer log etc. go straight to the network
-  var p = u.pathname;
-  if(/\/fonts\/|\.woff2$/.test(p)) return e.respondWith(cacheFirst(req));
-  if(/\.(png|webp|jpg|svg|ico|ogg|mp3|wav|m4a)$/.test(p)) return e.respondWith(staleWhileRevalidate(req, e));
-  if(/\/games\/[^\/]+\.(html|js)$/.test(p) && !/\/sw\.js$/.test(p)) return e.respondWith(networkFirst(req, u.origin + p));   // one copy per game, whatever ?set= it opened with
+  var u = new URL(req.url), r = rule(u);
+  if(r === 'font') return e.respondWith(cacheFirst(req));
+  if(r === 'pic') return e.respondWith(staleWhileRevalidate(req, e));
+  if(r === 'page') return e.respondWith(networkFirst(req, u.origin + u.pathname));   // one copy per game, whatever ?set= it opened with
+});
+/* 12-18: on a first visit the game loaded before this worker was running, so nothing was saved and it did not open offline until a
+   second visit. kit.js now sends the files the page already loaded; each one this worker would save is fetched (usually from the
+   browser's own cache, so no extra download) and saved under the same key the fetch rules use. */
+self.addEventListener('message', function(e){
+  var list = e.data && e.data.warm; if(!Array.isArray(list)) return;
+  e.waitUntil(Promise.all(list.slice(0, 200).map(function(s){ try{ var u = new URL(s, location.href), r = rule(u); if(!r) return null;
+    return fetch(u.href).then(function(res){ put(r === 'page' ? u.origin + u.pathname : u.href, res); }).catch(function(){}); }catch(x){ return null; } })));
 });

@@ -1235,7 +1235,9 @@ addEventListener('hashchange',function(){ var w=viewFor(location.hash);
   else{ if(w.maybe){ boardWanted=w.maybe; if(!BOARD&&!boardLoading) loadBoards(); } if(w.v!==view) go(w.v); } });
 
 var BOOT=viewFor(location.hash), view=BOOT.v;
-if(view==='scores'){ selectedBoard=BOOT.id; boardWanted=BOOT.id; } else if(BOOT.maybe) boardWanted=BOOT.maybe;
+/* 12-18: sent here by leaderboard.html#id: open the Leaderboard even when the id is not a board (#bogus shows the first board, and the hash is corrected) */
+(function(){ var fwd=false; try{ fwd=sessionStorage.getItem('spitz_lb_fwd')==='1'; sessionStorage.removeItem('spitz_lb_fwd'); }catch(e){} if(fwd&&view==='games'){ view='scores'; BOOT={v:'scores',id:'',maybe:BOOT.maybe}; } })();
+if(view==='scores'){ selectedBoard=BOOT.id; boardWanted=BOOT.id||BOOT.maybe||''; } else if(BOOT.maybe) boardWanted=BOOT.maybe;
 var pin=ls('spitz_fusion_pin')||'';
 if(pin&&!G(pin)) pin='';
 var logo='<div class="logo"><img alt="" src="../launchpad_burst.webp"><img alt="" src="../launchpad_patty.webp"></div>';
@@ -1418,6 +1420,6 @@ if(PREVIEW){ var pv=document.createElement('script'); pv.src='fusion/preview.js'
 loadNews();
 </script>
 
-<script>/* offline copy for slow Wi-Fi: /sw.js */if('serviceWorker' in navigator && location.protocol==='https:') addEventListener('load',function(){ try{ navigator.serviceWorker.register('/sw.js',{scope:'/'}).catch(function(){}); }catch(e){} });</script>
+<script>/* offline copy for slow Wi-Fi: /sw.js */if('serviceWorker' in navigator && location.protocol==='https:') addEventListener('load',function(){ try{ var first=!navigator.serviceWorker.controller; navigator.serviceWorker.register('/sw.js',{scope:'/'}).then(function(){ if(!first) return; navigator.serviceWorker.ready.then(function(r){ if(r.active) r.active.postMessage({warm:[location.href].concat(performance.getEntriesByType('resource').map(function(x){ return x.name; }))}); }); }).catch(function(){}); /* 12-18: first visit warms the offline copy */ }catch(e){} });</script>
 </body>
 </html>
