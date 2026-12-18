@@ -1079,7 +1079,7 @@ function cheer(){
 /* ---------- leaderboard (approved v1 design, 12-17): real scores from data/leaderboard.json, read only ----------
    Same rules as leaderboard.html: catalog games (locked ones are already gone), then any posted board whose game left the
    catalog (shown with a trophy, no Play), never a locked id. Teacher tools write the file; nothing here writes or scores. */
-var asList=false, selectedBoard='', BOARD=null, BOARD_ERR=false, BOARD_AT='', boardWanted='';
+var BOARD_RAW='', asList=false, selectedBoard='', BOARD=null, BOARD_ERR=false, BOARD_AT='', boardWanted='';
 var LOCKED=window.SpitzLocked||[];
 function boardOk(id){ return typeof id==='string'&&/^[a-z0-9_]{1,40}$/.test(id); }
 function cleanEntry(e){
@@ -1121,7 +1121,8 @@ function focusThumb(instant){
   if(a.left<b.left+3||a.right>b.right-3) rail.scrollBy({left:a.left-b.left+(a.width-b.width)/2,behavior:instant||matchMedia('(prefers-reduced-motion:reduce)').matches?'instant':'smooth'}); }
 function showScores(id,viaNav){
   if(id){ selectedBoard=id; if(!BOARD) boardWanted=id; }
-  if(!BOARD&&!BOARD_ERR&&!boardLoading) loadBoards();
+  /* fresh scores every time the Leaderboard opens (ChatGPT review 12-17); a failed refresh keeps what is shown */
+  if(!boardLoading&&(viaNav||view!=='scores'||!BOARD)) loadBoards();
   if(view!=='scores'||viaNav){ view='scores'; render(); scrollTo(0,0); var f=$('.boxart[aria-pressed=true]'); if(f) f.focus({preventScroll:true}); }
   else fillBoard(true);
   sound('tick'); var h=selectedBoard?'#'+selectedBoard:'#leaderboard'; if(location.hash!==h) history.replaceState(null,'',h); }
@@ -1198,17 +1199,21 @@ function firstBoard(){ var list=boardList();
   return (list.filter(function(g){ return topOf(g.id).length; })[0]||list[0]||{id:''}).id; }
 var boardLoading=false;
 function loadBoards(){
-  BOARD_ERR=false; boardLoading=true; if(view==='scores') fillBoard(false);
-  fetch('../../data/leaderboard.json?t='+Date.now(),{cache:'no-store'}).then(function(r){ if(!r.ok) throw r; return r.json(); }).then(function(d){
-    if(!d||typeof d!=='object') throw d;
+  var again=!!BOARD; BOARD_ERR=false; boardLoading=true; if(view==='scores'&&!again) fillBoard(false);
+  fetch('../../data/leaderboard.json?t='+Date.now(),{cache:'no-store'}).then(function(r){ if(!r.ok) throw r; return r.text(); }).then(function(txt){
+    if(again&&txt===BOARD_RAW){ boardLoading=false; return; }
+    var d=JSON.parse(txt); if(!d||typeof d!=='object') throw d; BOARD_RAW=txt;
     BOARD=boardData(d);
     var t=d.updated?new Date(d.updated):null; BOARD_AT=t&&!isNaN(t)?t.toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'';
     /* a #id for a retired game is only known once the file is in */
     if(view==='games'&&boardWanted&&location.hash==='#'+boardWanted&&boardList().some(function(g){ return g.id===boardWanted; })) view='scores';
-    var had=selectedBoard; selectedBoard=firstBoard(); boardWanted='';
-    if(view==='scores'){ render(); if(location.hash!=='#'+selectedBoard) history.replaceState(null,'','#'+selectedBoard); var f=$('.boxart[aria-pressed=true]'); if(f&&(document.activeElement===document.body||!document.activeElement)) f.focus({preventScroll:true}); }
+    var had=selectedBoard; selectedBoard=again&&boardList().some(function(g){ return g.id===had; })?had:firstBoard(); boardWanted='';
+    if(view==='scores'&&again&&!(panel&&panel.open)&&!(modal&&modal.open)){ var fx=document.activeElement&&document.activeElement.closest&&document.activeElement.closest('[data-board],[data-score],[data-swap],[data-move]'), key=fx?['board','score','swap','move'].filter(function(k){ return k in fx.dataset; }).map(function(k){ return '[data-'+k+(fx.dataset[k]?'="'+fx.dataset[k]+'"':'')+']'; })[0]:''; fillBoard(false); var nf=key&&document.querySelector('#root '+key); if(nf) nf.focus({preventScroll:true}); }
+    else if(view==='scores'&&!again){ render(); if(location.hash!=='#'+selectedBoard) history.replaceState(null,'','#'+selectedBoard); var f=$('.boxart[aria-pressed=true]'); if(f&&(document.activeElement===document.body||!document.activeElement)) f.focus({preventScroll:true}); }
     boardLoading=false;
   }).catch(function(){ boardLoading=false; if(BOARD) return; BOARD_ERR=true; if(view==='scores') fillBoard(false); }); }
+/* back from a game (page restored from memory) on the Leaderboard: check for new scores too */
+addEventListener('pageshow',function(e){ if(e.persisted&&view==='scores'&&!boardLoading) loadBoards(); });
 /* which view a #hash opens: #classic and #news keep their meaning; #leaderboard or a game id opens that game's board */
 function viewFor(h){ h=String(h||'').replace(/^#/,''); try{ h=decodeURIComponent(h); }catch(e){ h=''; }
   if(h==='classic'||h==='news'||h==='games') return {v:h};
