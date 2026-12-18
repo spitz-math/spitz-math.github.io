@@ -25,7 +25,7 @@
 // ---- settings -------------------------------------------------------------------------
 var ALLOWED_ORIGINS = ['https://spitzmath.com', 'https://www.spitzmath.com', 'https://spitz-math.github.io'];
 var TICKET_MAX_HOURS = 3;            // a match must finish within 3 h of tipoff
-var MIN_MATCH_SECONDS = { poc: 20, hoop_buds_street: 240 };   // shortest real match per game
+var MIN_MATCH_SECONDS = { poc: 20, hoop_buds_street: 200 };   // shortest real match per game
 var DEFAULT_MIN_MATCH_SECONDS = 120;
 var KEEP_MATCH_IDS = 60;             // per game, for duplicate checks
 var ALLOW_SELF_RESET = true;         // proof of concept only: "start over" button on the test page
