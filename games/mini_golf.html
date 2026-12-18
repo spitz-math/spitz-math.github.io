@@ -208,7 +208,7 @@ button:disabled{ cursor:default; }
     <div class="mg-chip" id="mg-ballchip"><span class="l">Balls</span><span class="v" id="mg-balls">0</span></div>
     <div class="mg-chip" id="mg-cashchip"><span class="l">Cash</span><span class="v" id="mg-cash">$0</span></div>
     <div class="mg-chip" id="mg-streakchip"><span class="l">Streak</span><span class="v" id="mg-streak">0</span></div>
-    <button class="mg-shopbtn" id="mg-shopbtn" aria-label="Open the Pro Shop, key S">Pro Shop</button>
+    <button class="mg-shopbtn" id="mg-shopbtn" aria-label="Open the Pro Shop, key B">Pro Shop</button>
   </div>
   <div id="mg-main">
     <div class="mg-q" id="mg-q">
@@ -256,7 +256,7 @@ button:disabled{ cursor:default; }
     </div>
     <div class="mg-row"><input class="mg-input" id="mg-nameinput" maxlength="24" placeholder="First name + last initial" autocomplete="off" aria-label="Your name"><button class="sz-mus" id="sz-mus" aria-label="Music on or off, key N">♪ Music on</button></div>
     <button class="mg-go" id="mg-go" disabled>Start</button>
-    <div class="mg-keys"><div class="sz-ctl" data-ctl="1234=Answer | ARROWS=Aim | Space=Hold to putt | S=Shop"></div>N music · M mute · Shift+R new game · F full screen</div>
+    <div class="mg-keys"><div class="sz-ctl" data-ctl="1234=Answer | ARROWS/WASD=Aim | Space=Hold to putt | B=Shop"></div>N music · M mute · Shift+R new game · F full screen</div>
   </div><span class="mg-credit sz-credit">Made by Spitz <i class="sz-burger" aria-hidden="true"></i></span></div>
 
   <div class="mg-over" id="mg-end" hidden><div class="mg-box"><div class="sz-eyebrow">Spitz <b>Arcade</b></div>
@@ -860,12 +860,12 @@ document.addEventListener('keydown',function(e){ if(e.metaKey||e.ctrlKey||e.altK
   if(k==='n'){ e.preventDefault(); musicToggle(); return; }
   if(k==='m'){ e.preventDefault(); muted=!muted; save(); toast(muted?'Sound off':'Sound on'); if(!muted) SND.tick(); return; }
   if(e.key==='Escape'){ openShop(false); return; }
-  if(k==='s'){ e.preventDefault(); openShop($('mg-shop').hidden); return; }
-  if(/^[1-4]$/.test(e.key)){ answer(+e.key-1); return; }
   if(/^[abcd]$/.test(k)&&S.ss&&S.ss.state==='pick'){ e.preventDefault(); ssPick('abcd'.indexOf(k)); return; }
+  if(k==='b'){ e.preventDefault(); if(!e.repeat) openShop($('mg-shop').hidden); return; }   /* 12-18: B = shop (S aims now, like the arrows); a held key toggles once */
+  if(/^[1-4]$/.test(e.key)){ answer(+e.key-1); return; }
   if(e.key==='Enter'){ if(S.qDone&&!$('mg-next').disabled&&!FAST){ e.preventDefault(); newQ(); } return; }
   if(e.key===' '){ e.preventDefault(); if(!e.repeat&&S.started&&!S.over) chargeStart('key'); return; }
-  var arr={ArrowRight:[1,0],ArrowLeft:[-1,0],ArrowUp:[0,1],ArrowDown:[0,-1]}[e.key];
+  var arr={ArrowRight:[1,0],ArrowLeft:[-1,0],ArrowUp:[0,1],ArrowDown:[0,-1]}[e.key]||{d:[1,0],a:[-1,0],w:[0,1],s:[0,-1]}[k];   /* 12-18: WASD = arrows */
   if(arr){ e.preventDefault(); if(ready()&&!CH.on){ setAim(S.aim[0]+arr[0],S.aim[1]+arr[1]); save(); } } });
 function fit(){ var s=Math.min(innerWidth/1920,innerHeight/1080), y=$('stage').style; y.transform='scale('+s+')'; y.left=((innerWidth-1920*s)/2)+'px'; y.top=((innerHeight-1080*s)/2)+'px'; }
 addEventListener('resize',fit);

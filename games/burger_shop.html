@@ -234,7 +234,7 @@ button:disabled{ cursor:default; }
     </div>
     <div class="bs-row"><input class="bs-input" id="bs-nameinput" maxlength="24" placeholder="First name + last initial" autocomplete="off" aria-label="Your name"><button class="sz-mus" id="sz-mus" aria-label="Music on or off, key N">♪ Music on</button></div>
     <button class="bs-go" id="bs-go" disabled>Start</button>
-    <div class="bs-keys"><div class="sz-ctl" data-ctl="1234=Answer | G=Grill | LR=Pick a layer | Space=Drop it | S=Shop"></div>N music · M mute · Shift+R new game · F full screen</div>
+    <div class="bs-keys"><div class="sz-ctl" data-ctl="1234=Answer | G=Grill | LR/AD=Pick a layer | Space/W=Drop it | S=Shop"></div>N music · M mute · Shift+R new game · F full screen</div>
   </div><span class="bs-credit sz-credit">Made by Spitz <i class="sz-burger" aria-hidden="true"></i></span></div>
 
   <div class="bs-over" id="bs-end" hidden><div class="bs-box"><div class="sz-eyebrow">Spitz <b>Arcade</b></div>
@@ -354,7 +354,7 @@ var ING=[
   {id:'tomato',  name:'Tomato',  key:'t'},
   {id:'pickles', name:'Pickles', key:'k', unlock:2},
   {id:'onion',   name:'Onion',   key:'o', unlock:4},
-  {id:'bacon',   name:'Bacon',   key:'a', unlock:6}
+  {id:'bacon',   name:'Bacon',   key:'e', unlock:6}
 ];
 var LNAME={ bunB:'Bottom bun', bunT:'Top bun', patty:'Patty', cheese:'Cheese', lettuce:'Lettuce', tomato:'Tomato', pickles:'Pickles', onion:'Onion', bacon:'Bacon' };
 var LH={ bunB:30, bunT:58, patty:34, cheese:14, lettuce:20, tomato:18, pickles:16, onion:14, bacon:16 };   // drawn thickness of each layer at full size
@@ -803,13 +803,13 @@ document.addEventListener('keydown',function(e){ if(e.metaKey||e.ctrlKey||e.altK
   if(k==='n'){ e.preventDefault(); musicToggle(); return; }
   if(k==='m'){ e.preventDefault(); muted=!muted; save(); toast(muted?'Sound off':'Sound on'); if(!muted) SND.tick(); return; }
   if(e.key==='Escape'){ openShop(false); return; }
-  if(k==='s'){ e.preventDefault(); openShop($('bs-shop').hidden); return; }
+  if(k==='s'){ e.preventDefault(); if(!e.repeat) openShop($('bs-shop').hidden); return; }   /* 12-18: a held S toggles once */
   if(/^[1-4]$/.test(e.key)){ answer(+e.key-1); return; }
   if(e.key==='Enter'){ if(S.qDone&&!$('bs-next').disabled&&!FAST){ e.preventDefault(); newQ(); } return; }
   if(k==='g'&&!e.repeat){ e.preventDefault(); grillKey(); return; }
   if(BINKEY[k]&&!e.repeat){ e.preventDefault(); S.sel=ING.findIndex(function(g){ return g.key===k; }); add(BINKEY[k]); return; }
-  if(e.key==='ArrowLeft'||e.key==='ArrowRight'){ e.preventDefault(); S.sel=(S.sel+(e.key==='ArrowRight'?1:ING.length-1))%ING.length; drawBins(); return; }
-  if((e.key===' '||e.key==='ArrowUp')&&!e.repeat){ e.preventDefault(); if(S.started&&!S.over){ if(DROP.load) dropLoaded(); else add(ING[S.sel].id); } return; } });
+  if(e.key==='ArrowLeft'||e.key==='ArrowRight'||k==='a'||k==='d'){ e.preventDefault(); S.sel=(S.sel+(e.key==='ArrowRight'||k==='d'?1:ING.length-1))%ING.length; drawBins(); return; }   /* 12-18: A/D = arrows */
+  if((e.key===' '||e.key==='ArrowUp'||k==='w')&&!e.repeat){ e.preventDefault(); if(S.started&&!S.over){ if(DROP.load) dropLoaded(); else add(ING[S.sel].id); } return; } });
 function fit(){ var s=Math.min(innerWidth/1920,innerHeight/1080), y=$('stage').style; y.transform='scale('+s+')'; y.left=((innerWidth-1920*s)/2)+'px'; y.top=((innerHeight-1080*s)/2)+'px'; }
 addEventListener('resize',fit);
 function askNew(o){ $('sz-ask').hidden=!o; }

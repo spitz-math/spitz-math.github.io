@@ -15,6 +15,10 @@ Solo stays the default. The wall refills below 30 bricks. The clear window lasts
 - **Race build** — [games/brick_breaker_1v1.html](https://github.com/spitz-math/spitz-math.github.io/blob/dc361efc28d450724a93ee1ed01650f805048cc3/games/brick_breaker_1v1.html)
 - **Git blob** — `5f484aa35b85a352deae8cb3023fd26a50a01bf1`
 
+**Backdrop size (maintenance pass, 2026-12-18)** — The backdrop canvas (bb-bg) now matches the play canvas size (cv.k) instead of a fixed 1920x1080, and the board well copies it 1:1 in screen pixels. Solo play went from about 22 to about 30 fps at 6x CPU slowdown in headless Chromium, with the same picture. The 1v1 Race page was not rebuilt in this pass.
+
+**1v1 Race tab (maintenance pass, 2026-12-18)** — The tab title is now "Spitz Arcade - Brick Breaker Overdrive 1v1" without "(test)". The same change was made in the duel build.py in project files (games/multiplayer/brick_breaker_duel/).
+
 ## Test evidence
 
 - **Solo** — [Catalog checks](https://github.com/spitz-math/spitz-math.github.io/actions/runs/50130931365/job/154578030477) at [281ca20a](https://github.com/spitz-math/spitz-math.github.io/commit/281ca20a20be417a4b6ea321cd42f9bcc818f50e) passed the Chromebook-size baseline, Smash, wall pressure, question rewards and reload checks. The [source suite](https://github.com/spitz-math/spitz-math.github.io/actions/runs/50130931365/job/154578030543) also ran.

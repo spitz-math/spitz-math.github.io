@@ -302,5 +302,5 @@ function endShow(){
 if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',endShow); else endShow();
 
 /* ---------- offline cache (games/sw.js): a game opens from the Chromebook's cache, then refreshes in the background ---------- */
-if('serviceWorker' in navigator && location.protocol==='https:') addEventListener('load',function(){ try{ navigator.serviceWorker.register('sw.js',{scope:'./'}).catch(function(){}); }catch(e){} });
+if('serviceWorker' in navigator && location.protocol==='https:') addEventListener('load',function(){ try{ var own=new URL('sw.js',location.href).href, ctl=navigator.serviceWorker.controller, first=!(ctl&&ctl.scriptURL===own); navigator.serviceWorker.register('sw.js',{scope:'./'}).then(function(reg){ if(!first) return; var send=function(w){ w.postMessage({warm:[location.href].concat(performance.getEntriesByType('resource').map(function(x){ return x.name; }))}); }; if(reg.active) return send(reg.active); var w=reg.installing||reg.waiting; if(w) w.addEventListener('statechange',function(){ if(w.state==='activated') send(w); }); }).catch(function(){}); /* 12-18: the first visit saves this game for offline, not only the second */ }catch(e){} });
 })();
