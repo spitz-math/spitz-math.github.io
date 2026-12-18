@@ -186,10 +186,12 @@ select{ background:var(--paper); color:var(--ink); border:2px solid var(--line);
 var $=function(i){ return document.getElementById(i); }, C=window.SpitzCode;
 var KEY='spitz_leaderboard_v1', HKEY='spitz_hidden_v1', OKEY='spitz_counted_v1', okd={}, TKEY='spitz_gh_key', entries=[], problems=[], st={game:null,set:'*',when:'all'}, hidden={};
 /* Thanksgiving 2026 reset (Kody, 2026-11-22): the boards start over. Codes from runs before SEASON are left out, and a run needs FLOOR right. */
-/* A rebuilt game that keeps its code id: its codes from before the rebuild went live go on their own "(before)" board (Kody, 2026-12-17:
+/* A rebuilt game that keeps its code id: its codes from before the rebuild go on their own "(before)" board (Kody, 2026-12-17:
    the Snake Arena rebuild scores on a different scale, so classic runs move aside the way Star Swarm and BLITZ did with new ids). Every
-   code id is taken (5 bits), so the split is by the day in the code. The (before) board gets an id no code decodes to (a negative number). */
-var SPLIT={ snake_arena:{ day:Date.UTC(2026,11,18), id:'snake_arena_v1', name:'Snake Arena (before)' } };
+   code id is taken (5 bits), so the split reads the code's len field (run minutes): classic Snake Arena always put 5 there (S.len:5 since
+   2026-11-17), the rebuild puts 0. That works on the launch day too, unlike a date (ChatGPT review 2026-12-18). The (before) board gets an
+   id no code decodes to (a negative number). */
+var SPLIT={ snake_arena:{ old:function(r){ return r.len===5; }, id:'snake_arena_v1', name:'Snake Arena (before)' } };
 Object.keys(SPLIT).forEach(function(g){ var b=SPLIT[g]; if(C.GAMES[g]&&!C.GAMES[b.id]) C.GAMES[b.id]=[-C.GAMES[g][0],b.name,C.GAMES[g][2],C.GAMES[g][3]]; });
 var SEASON='2026-11-22', SEASON_DAY=Date.UTC(2026,10,22), FLOOR=C.FLOOR||0.7, skipped={old:0,floor:0};
 /* School sign-in on the form gives every row the student's school email (an ID number). The first time an ID sends a score, Kody approves
@@ -244,7 +246,7 @@ function parse(text){ entries=[]; problems=[]; skipped={old:0,floor:0}; var seen
     var gj=C.GAMES[r.game]; if(gj&&gj[4]) r.game=gj[4];   /* an older id that shares a board (Star Swarm codes from before 2026-11-17) */
     if(!r.date) r.date=stampDate(fields);
     if(r.old||!r.date||r.date.getTime()<SEASON_DAY){ skipped.old++; return; }   /* from before the reset */
-    if(SPLIT[r.game]&&r.date.getTime()<SPLIT[r.game].day) r.game=SPLIT[r.game].id;   /* a run of the game before it was rebuilt */
+    if(SPLIT[r.game]&&SPLIT[r.game].old(r)) r.game=SPLIT[r.game].id;   /* a run of the game before it was rebuilt */
     r.typed=name; r.email=email; r.who=email?'@'+email:C.normName(name); r.name=email?(boardNames[email]||''):name;
     if(!r.answered||r.correct/r.answered<FLOOR){ skipped.floor++; r.under=true; }
     entries.push(r); });

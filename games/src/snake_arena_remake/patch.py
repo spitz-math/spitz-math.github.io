@@ -590,6 +590,20 @@ R('''    <a href="/arcade/" class="back">← Back to Arcade</a>
     <form id="entry"''', '''    <a href="/arcade/" class="back spz-hub">← Back to Arcade</a>
     <form id="entry"''')
 
+# ---------- mp9 (go-live review, ChatGPT 12-17): one save per assignment, never shared with another set or the classic game ----------
+# The site page's tabs lock per set (scorecode.js), so two assignments in two tabs each kept a run under ONE key and the second tab
+# restored the first one's card. Now the key carries the question set + topics (SpitzQ suffix), with an "_r" so it can never equal a
+# classic save key (snake_arena_v1_<set>_...), and a restore checks the save belongs to this assignment.
+R("""  key = 'snake_arena_v1',""", """  assign = (window.SpitzQ && SpitzQ.forGame('sn')?.suffix) || '', // mp9: this page's set + topics
+  key = 'snake_arena_v1_r' + assign, // mp9: one save per assignment ("_r" = the rebuild; classic keys were snake_arena_v1_<set>_...)""")
+R("""  if (!data || data.ver !== 4 || data.over || !data.snakes?.length) return;""", """  if (!data || data.ver !== 4 || data.over || !data.snakes?.length || data.assign !== assign) return; // mp9: only this assignment's run""")
+R("""    topics: {},
+    ticks: 0,
+    duration,""", """    topics: {},
+    assign, // mp9
+    ticks: 0,
+    duration,""")
+
 # ---------- the multiplayer layer itself ----------
 mp = open(mpjs, encoding='utf8').read()
 cfg = open(fbcfg, encoding='utf8').read().strip()

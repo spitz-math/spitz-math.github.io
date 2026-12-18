@@ -2,8 +2,8 @@
 """Snake Arena (rebuild, 2026-12): build the site page and test copies from this folder.
 
   python3 build_site.py                 -> games/snake_arena.html (the live game: questions.js + scorecode.js, score code on the solo end screen)
-  python3 build_site.py --mult OUT      -> a self-contained test copy (inlines games/questions.js, opens on multiplication, save key snake_arena_v1)
-  python3 build_site.py --test OUT      -> an unlisted test page (noindex, own save key snake_arena_test_v1, no score code)
+  python3 build_site.py --mult OUT      -> a self-contained test copy (inlines games/questions.js, opens on multiplication, save keys snake_arena_v1_r<set+topics>)
+  python3 build_site.py --test OUT      -> an unlisted test page (noindex, own save keys snake_arena_test_v1<set+topics>, no score code)
 
 Pieces: base_v6.html = the solo game (Astra v1 + Claude fixes through v6), patch.py = everything since (multiplayer mp1-mp8, end-screen code box),
 snake_mp.js = the shared-arena room layer (own Firebase rooms, 2-4 players; mpkit.js untouched), firebase_config.js = the Arcade's public web config
@@ -37,7 +37,7 @@ def test_page(s):
         nonlocal s; assert s.count(a) == 1, a[:60]; s = s.replace(a, b)
     R('<meta charset="utf-8">\n', '<meta charset="utf-8">\n<meta name="robots" content="noindex">\n')
     R('<script>/* test copy: opens on', '<script>/* unlisted test page (not on the hub, no leaderboard): opens on')
-    R("  key = 'snake_arena_v1',", "  key = 'snake_arena_test_v1', // test page: its own save, never the live game's snake_arena_v1")
+    R("  key = 'snake_arena_v1_r' + assign,", "  key = 'snake_arena_test_v1' + assign, // test page: its own saves, never the live game's")
     return s
 if __name__ == '__main__':
     a = sys.argv[1:]; s = patched()

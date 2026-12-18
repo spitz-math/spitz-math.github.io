@@ -43,6 +43,9 @@ class Run {
   /* A fresh page that records script errors, missing files and console errors for the current test. */
   async page(viewport = 'chromebook', cpu = 1) {
     const ctx = await this.browser.newContext({ viewport: VIEWPORTS[viewport] || viewport, serviceWorkers: 'block' });
+    /* Test runs never reach Kody's Class Stats sheet (scorecode.js posts each answer to a Google Apps Script; ChatGPT review 2026-12-18
+       caught a synthetic row being sent). Blocked for every page of the context, fetch and sendBeacon alike, before anything loads. */
+    await ctx.route(/^https:\/\/script\.google(usercontent)?\.com\//, rt => { this.blockedLog = (this.blockedLog || 0) + 1; return rt.abort(); });
     const pg = await ctx.newPage(); const log = this.cur ? this.cur.log : [];
     pg.on('pageerror', e => log.push('script error: ' + String(e.message || e).split('\n')[0].slice(0, 200)));
     pg.on('console', m => { if (m.type() === 'error' && !/ERR_TUNNEL|net::ERR|Failed to load resource/.test(m.text())) log.push('console error: ' + m.text().slice(0, 200)); });
