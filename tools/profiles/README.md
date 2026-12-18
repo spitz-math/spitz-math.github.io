@@ -11,10 +11,10 @@ Separate from Checkpoint: its own Apps Script project, its own Sheet, its own se
 1. script.google.com > New project "Spitz Arcade Profiles". Paste `Code.gs`.
 2. Run `setup()` once and accept the prompt. It makes the Sheet "Spitz Arcade Profiles (not Checkpoint)" in your Drive.
 3. Deploy > New deployment > Web app. Execute as: **Me**. Who has access: **Anyone within the school domain**.
-4. Open `https://spitzmath.com/arcade/profile-test/?api=<the /exec URL>` (or the Claude thread bakes the URL into the page).
+4. Updating the code later: Deploy > Manage deployments > pencil > Version: New version > Deploy. The URL stays the same.
 
 ## What leaves the script
-A profile id (keyed hash of the email), a display hint for the student's own screen ("Jane D." or "your school account"), signed tokens and the profile JSON. Emails stay in the Sheet's `people` tab for recovery only.
+A profile id (keyed hash of the email), a display hint for the student's own screen ("Jane D." or "your school account"), signed match tickets and the profile JSON. Every call runs through the hidden sign-in frame with google.script.run, signed in as the student: a domain-only web app refuses plain fetch calls from another site. Emails stay in the Sheet's `people` tab for recovery only.
 
 ## Rules this keeps
 - Score codes, the Google Form and the leaderboard are untouched. Nothing here loads scorecode.js.

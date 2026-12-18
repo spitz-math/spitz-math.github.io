@@ -88,7 +88,7 @@
   var SECRET = { Venus: 1, Waddles: 1 };
   var GAME = 'poc', MATCH_SECS = 20, HELLO_WAIT_MS = 9000;
 
-  var state = { token: null, pid: null, hint: null, guest: false, profile: null, ticket: null, how: '' };
+  var state = { pid: null, hint: null, guest: false, profile: null, ticket: null, how: '' };
   var nonce = Math.random().toString(36).slice(2) + Date.now().toString(36);
   var $ = function (id) { return document.getElementById(id); };
 
@@ -152,10 +152,17 @@
     drawRoster();
   }
 
-  function call(body) {
-    body.token = state.token;
-    return fetch(API, { method: 'POST', body: JSON.stringify(body), redirect: 'follow' })
-      .then(function (r) { return r.json(); });
+  // Every call goes through the sign-in frame (or pop-up), which runs it on Google's side
+  // as the signed-in student. The page never holds a password, token or email.
+  var bridge = null, bridgeOrigin = '', waiting = {}, nextId = 1;
+  function call(req) {
+    return new Promise(function (resolve, reject) {
+      if (!bridge) return reject(new Error('not signed in'));
+      var id = nextId++;
+      waiting[id] = resolve;
+      setTimeout(function () { if (waiting[id]) { delete waiting[id]; reject(new Error('no answer in 20 s')); } }, 20000);
+      bridge.postMessage({ type: 'spitz-profile-call', nonce: nonce, id: id, req: req }, bridgeOrigin);
+    });
   }
 
   function loadProfile() {
@@ -168,22 +175,23 @@
   }
 
   // Sign-in answer from the Apps Script page (hidden frame or popup).
-  // Only the server checks identity: the token is signed there and every call sends it back.
+  // Only Google's side checks identity: every call runs there as the signed-in student.
   var answered = false;
   window.addEventListener('message', function (ev) {
     if (!/^https:\/\/[a-z0-9-]+\.script\.googleusercontent\.com$/.test(ev.origin) && ev.origin !== 'https://script.google.com') return;
     var m = ev.data;
+    if (m && m.type === 'spitz-profile-reply' && m.nonce === nonce && waiting[m.id]) { var done = waiting[m.id]; delete waiting[m.id]; done(m.res || { ok: false, reason: 'EMPTY' }); return; }
     if (!m || m.type !== 'spitz-profile-hello' || m.nonce !== nonce || answered) return;
     answered = true;
     if (!m.ok) { log('Sign-in answer: ' + m.reason, 'no'); showGuest(m.reason === 'NOTSCHOOL' ? 'Not a school account' : 'No school sign-in found'); return; }
-    state.token = m.token; state.pid = m.pid; state.hint = m.hint; state.guest = false;
+    bridge = ev.source; bridgeOrigin = ev.origin; state.pid = m.pid; state.hint = m.hint; state.guest = false;
     log('Signed in (' + state.how + '), profile ' + short(m.pid) + '.', 'ok');
     loadProfile().catch(function (e) { log('Could not load profile: ' + e.message, 'no'); showGuest('Profile server did not answer'); });
   });
 
   function hello(mode) {
     var src = API + '?op=hello&mode=' + mode + '&origin=' + encodeURIComponent(location.origin) + '&nonce=' + nonce;
-    if (mode === 'popup') { state.how = 'signed in with the button'; window.open(src, 'spitz_signin', 'width=480,height=600'); return; }
+    if (mode === 'popup') { state.how = 'signed in with the button'; window.open(src, 'spitz_signin', 'width=420,height=260'); return; }
     state.how = 'signed in automatically';
     var f = document.createElement('iframe');
     f.src = src; f.title = 'sign-in check'; f.style.cssText = 'position:absolute;width:1px;height:1px;border:0;left:-9999px';

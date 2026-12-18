@@ -11,18 +11,19 @@
  *        Execute as:      Me
  *        Who has access:  Anyone within <the school domain>
  *   4. Copy the /exec URL and send it to the Claude thread (or add ?api=<url> to the test page).
+ *   Updating later: Deploy > Manage deployments > pencil > Version: New version > Deploy (same URL).
  *
  * Students never see a permission prompt: the script runs as Kody and only asks Google
  * which school account is visiting (Session.getActiveUser), the same way Checkpoint does.
  *
  * What leaves this script: a profile id (a keyed hash, never the email), a short display
- * hint for the student's own screen ("Jane D." or "your school account"), and the profile.
+ * hint for the student's own screen ("Jane D." or "your school account"), signed match
+ * tickets and the profile.
  * Emails stay in Kody's Sheet (tab "people") for recovery only.
  */
 
 // ---- settings -------------------------------------------------------------------------
 var ALLOWED_ORIGINS = ['https://spitzmath.com', 'https://www.spitzmath.com', 'https://spitz-math.github.io'];
-var TOKEN_HOURS = 8;                 // a sign-in lasts one school day at most
 var TICKET_MAX_HOURS = 3;            // a match must finish within 3 h of tipoff
 var MIN_MATCH_SECONDS = { poc: 20, hoop_buds_street: 240 };   // shortest real match per game
 var DEFAULT_MIN_MATCH_SECONDS = 120;
@@ -31,6 +32,10 @@ var ALLOW_SELF_RESET = true;         // proof of concept only: "start over" butt
 var GAMES = { poc: 1, hoop_buds_street: 1 };   // games allowed to record matches
 
 // ---- web app entry points -------------------------------------------------------------
+// The page on spitzmath.com loads this as a hidden frame (or a small pop-up). The frame is
+// the BRIDGE: it says hello, then passes the page's requests to api() with
+// google.script.run, which runs signed in as the visiting student. This is needed because
+// a domain-only web app refuses plain fetch calls from another site (they arrive signed out).
 function doGet(e) {
   var p = (e && e.parameter) || {};
   var origin = ALLOWED_ORIGINS.indexOf(p.origin) >= 0 ? p.origin : ALLOWED_ORIGINS[0];
@@ -47,40 +52,40 @@ function doGet(e) {
       msg.ok = true;
       msg.pid = pid;
       msg.hint = hint_(who.email);
-      msg.token = sign_({ p: pid, h: msg.hint, e: Date.now() + TOKEN_HOURS * 3600e3 });
     }
   } catch (err) {
     msg.reason = 'SERVER';
   }
   var html = '<!DOCTYPE html><html><head><meta charset="utf-8"></head>' +
     '<body style="font:16px Arial;background:#14121f;color:#fff;padding:24px;text-align:center">' +
-    '<p id="t">' + (msg.ok ? 'Signed in. You can close this tab.' : 'Not signed in with a school account.') + '</p>' +
-    '<script>var m=' + JSON.stringify(msg).replace(/</g, '\\u003c') + ',o=' + JSON.stringify(origin) + ';' +
-    'try{window.top.postMessage(m,o)}catch(e){}' +
-    (mode === 'popup' ? 'try{if(window.top.opener){window.top.opener.postMessage(m,o);setTimeout(function(){try{window.top.close()}catch(e){}},400)}}catch(e){}' : '') +
-    '</script></body></html>';
+    '<p>' + (msg.ok ? 'Signed in. Keep this small window open while you play.' : 'Not signed in with a school account.') + '</p>' +
+    '<script>(function(){var m=' + JSON.stringify(msg).replace(/</g, '\\u003c') + ',o=' + JSON.stringify(origin) + ',n=m.nonce;' +
+    'var targets=[];try{targets.push(window.top)}catch(e){}' +
+    (mode === 'popup' ? 'try{if(window.top.opener)targets.push(window.top.opener)}catch(e){}' : '') +
+    'targets.forEach(function(t){try{t.postMessage(m,o)}catch(e){}});' +
+    'if(!m.ok)return;' +
+    'window.addEventListener("message",function(ev){var r=ev.data;if(ev.origin!==o||!r||r.type!=="spitz-profile-call"||r.nonce!==n)return;' +
+    'var src=ev.source,send=function(x){try{src.postMessage({type:"spitz-profile-reply",nonce:n,id:r.id,res:x},o)}catch(e){}};' +
+    'google.script.run.withSuccessHandler(send).withFailureHandler(function(err){send({ok:false,reason:"SERVER"})}).api(r.req);});' +
+    '})();</script></body></html>';
   return HtmlService.createHtmlOutput(html)
     .setTitle('Spitz Arcade sign-in')
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
 }
 
-// Calls from the page: fetch(url, {method:'POST', body: JSON.stringify({...})}) with a
-// text/plain body (no CORS preflight). Identity comes ONLY from the signed token.
-function doPost(e) {
-  var out;
+// Called by the bridge with google.script.run. Identity comes ONLY from Google's
+// signed-in session (Session.getActiveUser), never from anything the page sends.
+function api(req) {
   try {
-    var req = JSON.parse((e && e.postData && e.postData.contents) || '{}');
-    out = route_(req);
+    var who = who_();
+    if (!who.email || !who.school) return { ok: false, reason: 'NOSIGNIN' };
+    return route_(pid_(who.email), req || {});
   } catch (err) {
-    out = { ok: false, reason: String(err && err.message || err).slice(0, 80) };
+    return { ok: false, reason: String(err && err.message || err).slice(0, 80) };
   }
-  return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
 }
 
-function route_(req) {
-  var tok = verify_(req.token);
-  if (!tok) return { ok: false, reason: 'BADTOKEN' };
-  var pid = tok.p;
+function route_(pid, req) {
   if (req.op === 'read') return { ok: true, profile: readProfile_(pid) };
   if (req.op === 'startMatch') {
     var g = String(req.game || '');
@@ -184,7 +189,7 @@ function remember_(pid, email) {
   c.put('seen_' + pid, '1', 21600);
 }
 
-// ---- signed tokens --------------------------------------------------------------------
+// ---- signed match tickets --------------------------------------------------------------------
 function sign_(obj) {
   var body = Utilities.base64EncodeWebSafe(JSON.stringify(obj), Utilities.Charset.UTF_8).replace(/=+$/, '');
   return body + '.' + mac_(body);
