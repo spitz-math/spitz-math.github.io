@@ -40,7 +40,9 @@
  *                                        reason 'PENDING' = kept on this device and retried
  *                                        (saved false = the device couldn't store it).
  *   SpitzProfile.loadProgress(game)   signed only -> Promise of { ok, rev, data } (data null = new career)
- *   SpitzProfile.saveProgress(game, rev, data)  -> Promise of { ok, rev } or { ok:false, reason }.
+ *   SpitzProfile.saveProgress(game, rev, data, id)  -> Promise of { ok, rev } or { ok:false, reason }.
+ *                                        id = a new id per save (resend the SAME id + data after
+ *                                        OFFLINE: the server answers dup if it was already applied).
  *                                        rev = the revision the data was built on. STALE = another
  *                                        device saved first; the answer carries the newer rev + data.
  *                                        Careers live on the account only, never on this device.
@@ -239,9 +241,9 @@
     if (P.status !== 'signed') return Promise.resolve({ ok: false, reason: 'GUEST' });
     return call({ op: 'loadProgress', game: String(game || P.game) });
   }
-  function saveProgress(game, rev, data) {
+  function saveProgress(game, rev, data, id) {
     if (P.status !== 'signed') return Promise.resolve({ ok: false, reason: 'GUEST' });
-    return call({ op: 'saveProgress', game: String(game || P.game), rev: rev, data: data });
+    return call({ op: 'saveProgress', game: String(game || P.game), rev: rev, data: data, id: String(id || '') });
   }
 
   // A student not on Kody's Names tab types "First L." once. Kody's tab always wins.

@@ -121,7 +121,7 @@ function route_(pid, req, email) {
   }
   if (req.op === 'finishMatch') return finishMatch_(pid, req.ticket);
   if (req.op === 'loadProgress') return loadProgress_(pid, String(req.game || ''));
-  if (req.op === 'saveProgress') return saveProgress_(pid, String(req.game || ''), req.rev, req.data);
+  if (req.op === 'saveProgress') return saveProgress_(pid, String(req.game || ''), req.rev, req.data, req.id);
   return { ok: false, reason: 'BADOP' };
 }
 
@@ -163,31 +163,41 @@ function finishMatch_(pid, ticket) {
 // Fails closed: a row that can't be read stops the call instead of starting the student over.
 function readProgress_(pid, game) {
   var key = pid + '|' + game, row = findRow_('progress', key);
-  if (!row) return { rev: 0, data: null };
+  if (!row) return { rev: 0, data: null, ops: [] };   // only a missing row means a new career
   var v = sheet_('progress').getRange(row, 1, 1, 2).getValues()[0];
   if (String(v[0]) !== key) throw new Error('row moved');
   var rec;
   try { rec = JSON.parse(String(v[1])); } catch (e) { throw new Error('unreadable progress ' + key); }
-  if (!rec || typeof rec.rev !== 'number' || rec.rev < 1) throw new Error('unreadable progress ' + key);
+  if (!rec || typeof rec.rev !== 'number' || rec.rev < 1 || Math.floor(rec.rev) !== rec.rev ||
+      !rec.data || typeof rec.data !== 'object' || Array.isArray(rec.data)) throw new Error('unreadable progress ' + key);
+  if (!Array.isArray(rec.ops)) rec.ops = [];
   return rec;
 }
+function progressGame_(game) { return Object.prototype.hasOwnProperty.call(PROGRESS_GAMES, game) ? PROGRESS_GAMES[game] : 0; }
+var OP_ID_ = /^[A-Za-z0-9_-]{8,64}$/;
+var KEEP_OPS = 40;   // recent save ids kept, so a save whose reply was lost is never applied twice
 function loadProgress_(pid, game) {
-  if (!PROGRESS_GAMES[game]) return { ok: false, reason: 'BADGAME' };
+  if (!progressGame_(game)) return { ok: false, reason: 'BADGAME' };
   var rec = readProgress_(pid, game);
   return { ok: true, rev: rec.rev, data: rec.data };
 }
-// Final answers: saved, STALE (rev differs, newer record returned), TOOBIG, BADDATA, BADGAME.
-function saveProgress_(pid, game, rev, data) {
-  var max = PROGRESS_GAMES[game];
+// Final answers: saved, DUP (this save id was already applied: its reply was lost), STALE (rev
+// differs, newer record returned), TOOBIG, BADDATA, BADGAME. Every save carries an id (op); the
+// server remembers the last KEEP_OPS ids, so resending a save after a lost reply never counts twice.
+function saveProgress_(pid, game, rev, data, op) {
+  var max = progressGame_(game);
   if (!max) return { ok: false, reason: 'BADGAME' };
+  if (typeof op !== 'string' || !OP_ID_.test(op)) return { ok: false, reason: 'BADDATA' };
   if (typeof rev !== 'number' || rev < 0 || Math.floor(rev) !== rev) return { ok: false, reason: 'BADDATA' };
   if (!data || typeof data !== 'object' || Array.isArray(data)) return { ok: false, reason: 'BADDATA' };
   var json = JSON.stringify(data);
   if (json.length > max) return { ok: false, reason: 'TOOBIG' };
   return withLock_(function () {
     var cur = readProgress_(pid, game);
+    if (cur.ops.indexOf(op) >= 0) return { ok: true, dup: true, rev: cur.rev, data: cur.data };
     if (cur.rev !== rev) return { ok: false, reason: 'STALE', rev: cur.rev, data: cur.data };
-    var next = { rev: cur.rev + 1, data: data }, key = pid + '|' + game;
+    var ops = cur.ops.concat([op]).slice(-KEEP_OPS);
+    var next = { rev: cur.rev + 1, data: data, ops: ops }, key = pid + '|' + game;
     var sh = sheet_('progress'), body = JSON.stringify(next), row = findRow_('progress', key);
     if (row) {
       if (String(sh.getRange(row, 1).getValue()) !== key) throw new Error('row moved');

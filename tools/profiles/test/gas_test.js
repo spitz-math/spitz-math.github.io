@@ -131,16 +131,25 @@ rows.recover[1][3] = ''; email = OWNER; ctx.recoverFromSheet(); t('recover cut o
 { const D = 'dana.k@school.org', E = 'eli.m@school.org';
   t('progress: unknown game refused', api(D, { op: 'loadProgress', game: 'zzz' }).reason === 'BADGAME');
   let l0 = api(D, { op: 'loadProgress', game: 'fit_check' }); t('progress: new career -> rev 0, data null', l0.ok && l0.rev === 0 && l0.data === null);
-  let s1 = api(D, { op: 'saveProgress', game: 'fit_check', rev: 0, data: { stars: 9 } }); t('progress: first save -> rev 1', s1.ok && s1.rev === 1);
-  t('progress: same base again -> STALE with newer record', (r => !r.ok && r.reason === 'STALE' && r.rev === 1 && r.data.stars === 9)(api(D, { op: 'saveProgress', game: 'fit_check', rev: 0, data: { stars: 99 } })));
+  let s1 = api(D, { op: 'saveProgress', game: 'fit_check', rev: 0, id: 'op-0001-aaaa', data: { stars: 9 } }); t('progress: first save -> rev 1', s1.ok && s1.rev === 1);
+  t('progress: same base again -> STALE with newer record', (r => !r.ok && r.reason === 'STALE' && r.rev === 1 && r.data.stars === 9)(api(D, { op: 'saveProgress', game: 'fit_check', rev: 0, id: 'op-0002-aaaa', data: { stars: 99 } })));
   t('progress: other student sees nothing of it', api(E, { op: 'loadProgress', game: 'fit_check' }).data === null);
-  t('progress: other student cannot write it (pid mismatch)', api(E, { op: 'saveProgress', game: 'fit_check', rev: 1, data: { stars: 1 } }, pidFor(D)).reason === 'WRONGSTUDENT');
-  t('progress: too big refused', api(D, { op: 'saveProgress', game: 'fit_check', rev: 1, data: { s: 'x'.repeat(46000) } }).reason === 'TOOBIG');
-  t('progress: array / bad rev refused', api(D, { op: 'saveProgress', game: 'fit_check', rev: 1, data: [1] }).reason === 'BADDATA' && api(D, { op: 'saveProgress', game: 'fit_check', rev: 1.5, data: {} }).reason === 'BADDATA');
-  t('progress: second save -> rev 2, load returns it', api(D, { op: 'saveProgress', game: 'fit_check', rev: 1, data: { stars: 18 } }).rev === 2 && api(D, { op: 'loadProgress', game: 'fit_check' }).data.stars === 18);
-  lockFree = false; t('progress: busy lock -> BUSY', api(D, { op: 'saveProgress', game: 'fit_check', rev: 2, data: { stars: 27 } }).reason === 'BUSY'); lockFree = true;
+  t('progress: other student cannot write it (pid mismatch)', api(E, { op: 'saveProgress', game: 'fit_check', rev: 1, id: 'op-0003-aaaa', data: { stars: 1 } }, pidFor(D)).reason === 'WRONGSTUDENT');
+  t('progress: too big refused', api(D, { op: 'saveProgress', game: 'fit_check', rev: 1, id: 'op-0004-aaaa', data: { s: 'x'.repeat(46000) } }).reason === 'TOOBIG');
+  t('progress: array / bad rev refused', api(D, { op: 'saveProgress', game: 'fit_check', rev: 1, id: 'op-0005-aaaa', data: [1] }).reason === 'BADDATA' && api(D, { op: 'saveProgress', game: 'fit_check', rev: 1.5, id: 'op-0006-aaaa', data: {} }).reason === 'BADDATA');
+  t('progress: second save -> rev 2, load returns it', api(D, { op: 'saveProgress', game: 'fit_check', rev: 1, id: 'op-0007-aaaa', data: { stars: 18 } }).rev === 2 && api(D, { op: 'loadProgress', game: 'fit_check' }).data.stars === 18);
+  lockFree = false; t('progress: busy lock -> BUSY', api(D, { op: 'saveProgress', game: 'fit_check', rev: 2, id: 'op-0008-aaaa', data: { stars: 27 } }).reason === 'BUSY'); lockFree = true;
   const ip = rows.progress.findIndex(x => String(x[0]).endsWith('|fit_check') && x[1].includes('18')); const keep = rows.progress[ip][1]; rows.progress[ip][1] = '{bad';
   t('progress: unreadable row fails closed', api(D, { op: 'loadProgress', game: 'fit_check' }).reason === 'SERVER'); rows.progress[ip][1] = keep;
+  t('progress: save without an id refused', api(D, { op: 'saveProgress', game: 'fit_check', rev: 2, data: { stars: 1 } }).reason === 'BADDATA');
+  t('progress: resent id after a lost reply -> dup, not applied twice', (r => r.ok && r.dup && r.rev === 2 && r.data.stars === 18)(api(D, { op: 'saveProgress', game: 'fit_check', rev: 1, id: 'op-0007-aaaa', data: { stars: 18 } })));
+  t('progress: dup still recognised after another device saved', api(D, { op: 'saveProgress', game: 'fit_check', rev: 2, id: 'op-0009-aaaa', data: { stars: 30 } }).rev === 3 && (r => r.dup && r.rev === 3 && r.data.stars === 30)(api(D, { op: 'saveProgress', game: 'fit_check', rev: 1, id: 'op-0007-aaaa', data: { stars: 18 } })));
+  t('progress: game key must be own (no __proto__/toString)', api(D, { op: 'loadProgress', game: '__proto__' }).reason === 'BADGAME' && api(D, { op: 'loadProgress', game: 'toString' }).reason === 'BADGAME');
+  { const i2 = rows.progress.findIndex(x => String(x[0]).endsWith('|fit_check') && x[1].includes('"rev":3')); const k2 = rows.progress[i2][1]; rows.progress[i2][1] = '{"rev":1}';
+    t('progress: existing row with no data fails closed on load', api(D, { op: 'loadProgress', game: 'fit_check' }).reason === 'SERVER');
+    t('progress: ...and a save cannot overwrite it', api(D, { op: 'saveProgress', game: 'fit_check', rev: 1, id: 'op-0010-aaaa', data: { stars: 1 } }).reason === 'SERVER' && rows.progress[i2][1] === '{"rev":1}');
+    rows.progress[i2][1] = '{"rev":2,"data":[1]}'; t('progress: array data fails closed', api(D, { op: 'loadProgress', game: 'fit_check' }).reason === 'SERVER');
+    rows.progress[i2][1] = k2; }
   t('progress: no emails in progress tab', !JSON.stringify(rows.progress).includes('@')); }
 
 t('emails only in the people tab', !JSON.stringify(rows.profiles).includes('@') && !JSON.stringify(rows.grants).includes('@') && JSON.stringify(rows.people).includes('@'));
