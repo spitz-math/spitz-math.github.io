@@ -174,7 +174,7 @@ window.SpitzGames=[
   var UNLOCK={ football_buds:'2026-11-30T12:00', /* Football Buds BLITZ: Kody 2026-11-30 "make it live" (unlock today; was a secret link since 2026-11-22) */
     star_swarm:'2026-11-30T12:00', /* Star Swarm HD: Kody 2026-11-30 "make it live" (unlock today; was a secret link since 2026-11-25) */
     jump_man_multiplication:'2026-11-30T12:00', /* Super Jump Man: Kody 2026-11-30 "no more secret link make it public and available for all" (unlock today; v47, was a secret link since 2026-11-27) */
-    mini_golf:'2026-10-19T12:00', brick_breaker:'2026-12-13T18:30', /* Brick Breaker Overdrive went live 2026-12-13: this date overrides ADDED, so it sets the NEW tag */ snake_arena:'2026-12-18T02:00', /* the Snake Arena rebuild (solo + Play with friends) replaced the classic game, same id 16; old scores moved to a (before) board in teacher.html. This date overrides ADDED, so it sets the NEW tag; set to the real go-live time at merge */
+    mini_golf:'2026-10-19T12:00', brick_breaker:'2026-12-13T18:30', /* Brick Breaker Overdrive went live 2026-12-13: this date overrides ADDED, so it sets the NEW tag */ snake_arena:'2026-12-18T11:50', /* the Snake Arena rebuild (solo + Play with friends) replaced the classic game, same id 16; old scores moved to a (before) board in teacher.html. This date overrides ADDED, so it sets the NEW tag; set to the real go-live time at merge */
     burger_blaster:'2026-11-30T12:00', /* Burger Blaster Deluxe: Kody 2026-11-30 "push it live... make it public" (unlock today; was a secret link) */
     pinball:'2026-10-26T12:00',
     rocket_buds:'2026-11-02T12:00', brawl_buds:'2026-11-02T12:00',
