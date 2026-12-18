@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Arcade sign-in test</title>
+<link rel="icon" href="../../favicon.svg">
+<style>
+  :root { --bg:#14121f; --card:#1f1b33; --line:#3a3360; --txt:#f4f1ff; --dim:#b9b2d9; --good:#4ee39a; --bad:#ff6b7d; --gold:#ffcf4a; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--txt); font:16px/1.45 Nunito, Arial, sans-serif; }
+  main { max-width:880px; margin:0 auto; padding:24px 18px 48px; }
+  h1 { font-size:26px; margin:0 0 4px; }
+  .sub { color:var(--dim); margin:0 0 18px; font-size:15px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:18px; margin-bottom:16px; }
+  .who { font-size:22px; font-weight:800; }
+  .who.good { color:var(--good); } .who.guest { color:var(--gold); }
+  .meta { color:var(--dim); font-size:15px; margin-top:4px; }
+  button { font:inherit; font-weight:800; font-size:16px; border:0; border-radius:10px; padding:11px 16px; margin:6px 8px 6px 0; cursor:pointer; background:#6c4cff; color:#fff; }
+  button.alt { background:#2c2750; color:var(--txt); border:1px solid var(--line); }
+  button:disabled { opacity:.45; cursor:default; }
+  .grid { display:grid; grid-template-columns:repeat(4, 1fr); gap:8px; margin-top:10px; }
+  .p { border:1px solid var(--line); border-radius:10px; padding:10px 8px; text-align:center; font-weight:800; font-size:15px; }
+  .p.on { background:#22402f; border-color:var(--good); }
+  .p.off { color:#8a83ad; }
+  .p small { display:block; font-weight:600; font-size:12px; color:var(--dim); }
+  ol { margin:6px 0 0 20px; padding:0; } li { margin:4px 0; }
+  #log { font:14px/1.5 ui-monospace, Menlo, Consolas, monospace; white-space:pre-wrap; color:var(--dim); max-height:220px; overflow:auto; }
+  .ok { color:var(--good); } .no { color:var(--bad); }
+  code { color:var(--gold); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Arcade sign-in test</h1>
+  <p class="sub">A test page for Mr. Spitz. It has no game, and nothing here touches scores or the leaderboard.</p>
+
+  <section class="card">
+    <div id="who" class="who">Checking your school account…</div>
+    <div id="meta" class="meta"></div>
+    <div style="margin-top:10px">
+      <button id="popup" class="alt" hidden>Sign in with my school account</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <strong>Your Hoop Buds roster (pretend)</strong>
+    <div class="meta" id="ladder">Each finished match unlocks the next pair. 6 matches opens everyone.</div>
+    <div class="grid" id="roster"></div>
+    <div style="margin-top:12px">
+      <button id="play" disabled>Play a pretend match (20 s)</button>
+      <button id="again" class="alt" disabled>Send the same match again</button>
+      <button id="reset" class="alt" disabled>Start over (test only)</button>
+    </div>
+    <div class="meta" id="status"></div>
+  </section>
+
+  <section class="card">
+    <strong>Test on school Chromebooks</strong>
+    <ol>
+      <li>Same student, two Chromebooks: sign in, play 1 pretend match, then open this page on a second Chromebook. The <b>profile code</b> must match and the roster must show the same unlocks.</li>
+      <li>Two students, one Chromebook: student B signs in to the Chromebook and opens this page. B gets a <b>different</b> profile code and only the first 4.</li>
+      <li>Guest: open this page in a Guest session or signed in with a personal Gmail. It must say Guest, show only the first 4, and save nothing.</li>
+      <li>Double credit: after a match, press "Send the same match again". It must say it was already counted.</li>
+    </ol>
+    <button id="copy" class="alt">Copy my test result</button>
+  </section>
+
+  <section class="card">
+    <strong>Log</strong>
+    <div id="log"></div>
+  </section>
+</main>
+<script>
+(function () {
+  'use strict';
+  // The Apps Script /exec address. Kody deploys it; until then add ?api=<url> to this page.
+  var API = '';
+  var q = new URLSearchParams(location.search);
+  if (/^https:\/\/script\.google\.com\/[A-Za-z0-9_\/.-]+\/exec$/.test(q.get('api') || '')) API = q.get('api');
+
+  var LADDER = [
+    ['Ace', 'Lucky', 'Tank', 'Peaches'],
+    ['Viper', 'Pockets'], ['The Wall', 'Professor'], ['Ghost', 'Showtime'],
+    ['Ice', 'Rocket'], ['Stretch', 'Rhythm'], ['Venus', 'Waddles']
+  ];
+  var SECRET = { Venus: 1, Waddles: 1 };
+  var GAME = 'poc', MATCH_SECS = 20, HELLO_WAIT_MS = 9000;
+
+  var state = { token: null, pid: null, hint: null, guest: false, profile: null, ticket: null, how: '' };
+  var nonce = Math.random().toString(36).slice(2) + Date.now().toString(36);
+  var $ = function (id) { return document.getElementById(id); };
+
+  // A label for this Chromebook only, so Kody can tell devices apart in test results.
+  // This is the ONLY thing the page keeps on the device. No profile, no progress.
+  var device = '';
+  try {
+    device = localStorage.getItem('spitz_signin_test_device') || '';
+    if (!device) { device = 'D-' + Math.random().toString(36).slice(2, 6).toUpperCase(); localStorage.setItem('spitz_signin_test_device', device); }
+  } catch (e) { device = 'D-none'; }
+
+  function log(t, cls) {
+    var d = document.createElement('div');
+    if (cls) d.className = cls;
+    d.textContent = new Date().toLocaleTimeString() + '  ' + t;
+    $('log').prepend(d);
+  }
+
+  function matches() {
+    var g = state.profile && state.profile.games && state.profile.games[GAME];
+    return g ? g.matches : 0;
+  }
+
+  function drawRoster() {
+    var n = state.guest ? 0 : matches(), box = $('roster');
+    box.innerHTML = '';
+    LADDER.forEach(function (pair, step) {
+      pair.forEach(function (name) {
+        var on = step <= n, d = document.createElement('div');
+        d.className = 'p ' + (on ? 'on' : 'off');
+        d.textContent = on || !SECRET[name] ? name : '?';
+        var s = document.createElement('small');
+        s.textContent = step === 0 ? 'starter' : (on ? 'unlocked' : 'after ' + step + ' match' + (step > 1 ? 'es' : ''));
+        d.appendChild(s);
+        box.appendChild(d);
+      });
+    });
+    $('ladder').textContent = state.guest
+      ? 'Guest: the first 4 only. Nothing is saved.'
+      : 'Finished matches: ' + n + '. Each one unlocks the next pair; 6 opens everyone.';
+  }
+
+  function short(pid) { return pid ? pid.slice(1, 7).toUpperCase() : '-'; }
+
+  function showSignedIn() {
+    $('who').className = 'who good';
+    $('who').textContent = 'Signed in as ' + state.hint;
+    $('meta').textContent = 'Profile code ' + short(state.pid) + ' · this Chromebook ' + device + ' · ' + state.how;
+    $('popup').hidden = true;
+    $('play').disabled = false; $('reset').disabled = false;
+    drawRoster();
+  }
+
+  function showGuest(why) {
+    state.guest = true;
+    $('who').className = 'who guest';
+    $('who').textContent = 'Playing as a guest';
+    $('meta').textContent = why + ' · this Chromebook ' + device;
+    $('popup').hidden = !API;
+    $('play').disabled = true; $('again').disabled = true; $('reset').disabled = true;
+    drawRoster();
+  }
+
+  function call(body) {
+    body.token = state.token;
+    return fetch(API, { method: 'POST', body: JSON.stringify(body), redirect: 'follow' })
+      .then(function (r) { return r.json(); });
+  }
+
+  function loadProfile() {
+    return call({ op: 'read' }).then(function (r) {
+      if (!r.ok) throw new Error(r.reason);
+      state.profile = r.profile;
+      showSignedIn();
+      log('Profile loaded: ' + matches() + ' finished matches.', 'ok');
+    });
+  }
+
+  // Sign-in answer from the Apps Script page (hidden frame or popup).
+  // Only the server checks identity: the token is signed there and every call sends it back.
+  var answered = false;
+  window.addEventListener('message', function (ev) {
+    if (!/^https:\/\/[a-z0-9-]+\.script\.googleusercontent\.com$/.test(ev.origin) && ev.origin !== 'https://script.google.com') return;
+    var m = ev.data;
+    if (!m || m.type !== 'spitz-profile-hello' || m.nonce !== nonce || answered) return;
+    answered = true;
+    if (!m.ok) { log('Sign-in answer: ' + m.reason, 'no'); showGuest(m.reason === 'NOTSCHOOL' ? 'Not a school account' : 'No school sign-in found'); return; }
+    state.token = m.token; state.pid = m.pid; state.hint = m.hint; state.guest = false;
+    log('Signed in (' + state.how + '), profile ' + short(m.pid) + '.', 'ok');
+    loadProfile().catch(function (e) { log('Could not load profile: ' + e.message, 'no'); showGuest('Profile server did not answer'); });
+  });
+
+  function hello(mode) {
+    var src = API + '?op=hello&mode=' + mode + '&origin=' + encodeURIComponent(location.origin) + '&nonce=' + nonce;
+    if (mode === 'popup') { state.how = 'signed in with the button'; window.open(src, 'spitz_signin', 'width=480,height=600'); return; }
+    state.how = 'signed in automatically';
+    var f = document.createElement('iframe');
+    f.src = src; f.title = 'sign-in check'; f.style.cssText = 'position:absolute;width:1px;height:1px;border:0;left:-9999px';
+    document.body.appendChild(f);
+    setTimeout(function () {
+      if (answered) return;
+      log('No automatic answer after ' + HELLO_WAIT_MS / 1000 + ' s.', 'no');
+      showGuest('Automatic sign-in did not answer');
+    }, HELLO_WAIT_MS);
+  }
+
+  $('popup').onclick = function () { answered = false; nonce = Math.random().toString(36).slice(2) + Date.now().toString(36); hello('popup'); };
+
+  $('play').onclick = function () {
+    $('play').disabled = true; $('again').disabled = true;
+    call({ op: 'startMatch', game: GAME }).then(function (r) {
+      if (!r.ok) throw new Error(r.reason);
+      state.ticket = r.ticket;
+      var left = MATCH_SECS + 1;
+      log('Tipoff. Match ticket received.');
+      var timer = setInterval(function () {
+        left -= 1;
+        $('status').textContent = 'Pretend match: ' + left + ' s left';
+        if (left > 0) return;
+        clearInterval(timer);
+        finish(false);
+      }, 1000);
+    }).catch(function (e) { log('Could not start: ' + e.message, 'no'); $('play').disabled = false; });
+  };
+
+  function finish(repeat) {
+    call({ op: 'finishMatch', ticket: state.ticket }).then(function (r) {
+      if (!r.ok) throw new Error(r.reason);
+      state.profile = r.profile;
+      var msg = r.counted ? 'Match counted. Finished matches: ' + matches() + '.'
+        : (r.reason === 'ALREADY' ? 'Already counted. No extra credit (this is the right answer).' : 'Not counted: ' + r.reason);
+      $('status').textContent = msg;
+      log((repeat ? 'Resent: ' : 'Final whistle: ') + msg, r.counted || r.reason === 'ALREADY' ? 'ok' : 'no');
+      drawRoster();
+      $('play').disabled = false; $('again').disabled = false;
+    }).catch(function (e) { log('Finish failed: ' + e.message, 'no'); $('play').disabled = false; });
+  }
+  $('again').onclick = function () { finish(true); };
+
+  $('reset').onclick = function () {
+    call({ op: 'resetMe' }).then(function (r) {
+      if (!r.ok) throw new Error(r.reason);
+      state.profile = r.profile; drawRoster(); $('status').textContent = 'Profile cleared.'; log('Profile cleared (test only).');
+    }).catch(function (e) { log('Reset failed: ' + e.message, 'no'); });
+  };
+
+  $('copy').onclick = function () {
+    var t = 'Arcade sign-in test ' + new Date().toLocaleString() + '\nChromebook: ' + device +
+      '\nResult: ' + (state.guest ? 'guest' : (state.pid ? 'signed in as ' + state.hint + ' (' + state.how + ')' : 'still checking')) +
+      '\nProfile code: ' + short(state.pid) + '\nFinished matches: ' + (state.guest ? 0 : matches()) + '\nBrowser: ' + navigator.userAgent;
+    (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { log('Copied.', 'ok'); }, function () { log(t); });
+  };
+
+  drawRoster();
+  if (!API) { showGuest('Test server not set up yet'); log('No test server address yet (needs Kody\'s Apps Script deploy).', 'no'); }
+  else hello('frame');
+})();
+</script>
+</body>
+</html>
