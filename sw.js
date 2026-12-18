@@ -3,12 +3,13 @@
    - the launch pad (/), the hub (/arcade/), the leaderboard, games/catalog.js, data/topics.json, data/leaderboard.json:
      asked from the site first, so a change shows up on the very next visit. If the site hasn't answered in 2.5 s
      (crawling school Wi-Fi) or fails, the saved copy opens instead.
-   - fonts: kept once fetched (a changed font gets a new file name).
+   - fonts (also the hub's own in arcade/fusion/fonts/): kept once fetched (a changed font gets a new file name).
+   - 12-17 swap: the hub is the Fusion page; news.json and the old /arcade/fusion/ address (now a forwarder) are asked from the site first too.
    - pictures (game cards, launch pad art): the saved copy opens at once and a fresh copy is fetched behind it, so a replaced
      picture shows on the next visit without bumping VERSION (2026-11-19: a replaced card picture used to stay old forever).
    Everything else (Checkpoint, teacher pages, the answer log, Google) goes straight to the network.
    Bump VERSION to throw away every old copy at once. */
-var VERSION = 'spitz-root-v2', CACHE = VERSION;
+var VERSION = 'spitz-root-v3', CACHE = VERSION;
 
 self.addEventListener('install', function(){ self.skipWaiting(); });
 self.addEventListener('activate', function(e){
@@ -37,13 +38,13 @@ function networkFirst(req, key){
   });
 }
 
-var PAGES = /^\/(index\.html)?$|^\/arcade\/(index\.html)?$|^\/leaderboard(\.html)?$|^\/games\/catalog\.js$|^\/data\/(topics|leaderboard)\.json$/;
+var PAGES = /^\/(index\.html)?$|^\/arcade\/(index\.html)?$|^\/leaderboard(\.html)?$|^\/games\/catalog\.js$|^\/data\/(topics|leaderboard|news)\.json$|^\/arcade\/fusion\/(index\.html)?$/;
 self.addEventListener('fetch', function(e){
   var req = e.request; if(req.method !== 'GET') return;
   var u = new URL(req.url); if(u.origin !== location.origin) return;
   var p = u.pathname;
   if(/^\/(checkpoint|teacher|topics|stats|board|warmup)/.test(p)) return;
   if(PAGES.test(p)) return e.respondWith(networkFirst(req, u.origin + p));      // one copy per page, whatever ?v= it was asked with
-  if(/^\/fonts\//.test(p)) return e.respondWith(cacheFirst(req));
-  if(/^\/games\/cards\/|^\/[^\/]+\.(png|webp|jpg|svg|ico)$/.test(p)) return e.respondWith(staleWhileRevalidate(req, e));
+  if(/^\/fonts\/|^\/arcade\/fusion\/fonts\//.test(p)) return e.respondWith(cacheFirst(req));
+  if(/^\/games\/cards\/|^\/arcade\/fusion\/img\/|^\/[^\/]+\.(png|webp|jpg|svg|ico)$/.test(p)) return e.respondWith(staleWhileRevalidate(req, e));
 });
