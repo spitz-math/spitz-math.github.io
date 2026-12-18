@@ -1503,13 +1503,14 @@ var bgc=$('bb-bg'), BG=bgc.getContext('2d'), cv=RK.canvas($('bb-canvas')), STARS
 (function(){ var s=11; function r(){ s=(s*16807)%2147483647; return s/2147483647; } for(var i=0;i<120;i++) STARS.push([r()*W,r()*560,0.2+r()*0.6]); var x=-40; while(x<W+80){ PEAKS.push([x,520-r()*150]); x+=60+r()*90; } })();
 function rr(c,x,y,w,h,r){ c.beginPath(); c.moveTo(x+r,y); c.arcTo(x+w,y,x+w,y+h,r); c.arcTo(x+w,y+h,x,y+h,r); c.arcTo(x,y+h,x,y,r); c.arcTo(x,y,x+w,y,r); c.closePath(); }
 /* static backdrop drawn once */
-function drawStatic(){ var c=BG, g=c.createLinearGradient(0,0,0,H); g.addColorStop(0,'#04030C'); g.addColorStop(0.5,'#120634'); g.addColorStop(0.56,'#3A0A55'); g.addColorStop(0.6,'#0A0420'); g.addColorStop(1,'#04030C'); c.fillStyle=g; c.fillRect(0,0,W,H);
+var bgK=0;   /* perf 12-18: the backdrop canvas matches the play canvas size (cv.k), not a fixed 1920x1080 */
+function drawStatic(){ var c=BG, k=cv.k||1; bgK=k; if(bgc.width!==Math.round(W*k)){ bgc.width=Math.round(W*k); bgc.height=Math.round(H*k); } c.setTransform(k,0,0,k,0,0); var g=c.createLinearGradient(0,0,0,H); g.addColorStop(0,'#04030C'); g.addColorStop(0.5,'#120634'); g.addColorStop(0.56,'#3A0A55'); g.addColorStop(0.6,'#0A0420'); g.addColorStop(1,'#04030C'); c.fillStyle=g; c.fillRect(0,0,W,H);
   STARS.forEach(function(s){ c.fillStyle='rgba(200,220,255,'+s[2]+')'; c.fillRect(s[0],s[1],2,2); });
   var hg=c.createRadialGradient(W/2,600,20,W/2,600,900); hg.addColorStop(0,'rgba(255,43,214,0.45)'); hg.addColorStop(0.4,'rgba(120,40,255,0.18)'); hg.addColorStop(1,'rgba(0,0,0,0)'); c.fillStyle=hg; c.fillRect(0,250,W,600);
   c.save(); c.shadowColor='#FF2BD6'; c.shadowBlur=14; c.strokeStyle='rgba(255,43,214,0.8)'; c.lineWidth=2.5; c.beginPath(); c.moveTo(PEAKS[0][0],600); PEAKS.forEach(function(p){ c.lineTo(p[0],p[1]+40); }); c.lineTo(W+80,600); c.stroke(); c.restore();
   c.fillStyle='#050212'; c.fillRect(0,600,W,H-600); c.fillStyle='rgba(255,43,214,0.9)'; c.fillRect(0,599,W,3);
   /* title screen backdrop = scenery without the board (copy kept before the frame is drawn) */
-  SCEN.getContext('2d').clearRect(0,0,W,H); SCEN.getContext('2d').drawImage(bgc,0,0);
+  SCEN.getContext('2d').clearRect(0,0,W,H); SCEN.getContext('2d').drawImage(bgc,0,0,W,H);
   /* board well + neon frame */
   rr(c,BX-10,BY-10,BW+20,BH+4,16); c.fillStyle='rgba(4,3,14,0.94)'; c.fill();
   c.save(); c.shadowColor='#00F0FF'; c.shadowBlur=26; c.strokeStyle='#00F0FF'; c.lineWidth=5; rr(c,BX-14,BY-14,BW+28,BH+12,18); c.stroke();
@@ -1540,7 +1541,7 @@ function floorLines(k){ if(FLOORK===k) return FLOOR; FLOORK=k; FLOOR.width=Math.
   var c=FLOOR.getContext('2d'); c.setTransform(k,0,0,k,0,0); c.globalCompositeOperation='lighter'; var hor=600, vx=W/2;
   for(var i=-24;i<=24;i++){ var xb=vx+i*170; c.strokeStyle='rgba(0,240,255,'+(0.16-Math.abs(i)*0.004)+')'; c.lineWidth=6; c.beginPath(); c.moveTo(vx+i*14,hor); c.lineTo(xb,H); c.stroke(); c.strokeStyle='rgba(120,250,255,'+(0.4-Math.abs(i)*0.01)+')'; c.lineWidth=1.5; c.stroke(); }
   return FLOOR; }
-function draw(){ var c=cv.begin(), now=performance.now()/1000;
+function draw(){ if(bgK!==cv.k) drawStatic(); var c=cv.begin(), now=performance.now()/1000;
   c.clearRect(0,0,W,H);
   var onTitle=!(S&&S.started)||S.over; if(onTitle) c.drawImage(SCEN,0,0);
   /* Tron floor scrolling toward you (no blur: two strokes fake the glow) */
@@ -1552,7 +1553,7 @@ function draw(){ var c=cv.begin(), now=performance.now()/1000;
   c.restore();
   if(onTitle) return;
   /* board interior redrawn over the floor */
-  c.save(); rr(c,BX,BY,BW,BH-6,14); c.clip(); c.drawImage(bgc,BX,BY,BW,BH,BX,BY,BW,BH);
+  c.save(); rr(c,BX,BY,BW,BH-6,14); c.clip(); var bx0=Math.floor(BX*bgK), by0=Math.floor(BY*bgK), bw0=Math.ceil((BX+BW)*bgK)-bx0, bh0=Math.ceil((BY+BH)*bgK)-by0; c.setTransform(1,0,0,1,0,0); c.drawImage(bgc,bx0,by0,bw0,bh0,bx0,by0,bw0,bh0); c.setTransform(cv.k,0,0,cv.k,0,0);   /* 1:1 copy in screen pixels (the clip above stays) */
   if(!S||!S.g){ c.restore(); return; }
   var g=S.g;
   /* danger line */
