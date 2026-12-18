@@ -197,8 +197,9 @@ window.SpitzGames=[
 /* Real screenshots on the cards (2026-10-24): a game listed in SHOTS shows a picture from the game itself (games/cards/<id>.webp, 400x220)
    instead of its drawing. Take a game out of the list to bring its drawing back (kept in g.drawn). */
 (function(){
-  var SHOTS=['brawl_buds','brick_breaker','burger_blaster','fishing','football_buds','hill_climb','hoop_buds','pinball','rocket_buds','jump_man_multiplication','rook_and_ruin','shift_racer','skate','splat_range','star_swarm'];
-  /* pictures also ready in games/cards/ (busier at card size, so they keep their drawings for now): burger_shop, fit_check, paint_royale, snake_arena */
+  var SHOTS=['brawl_buds','brick_breaker','burger_blaster','fishing','football_buds','hill_climb','hoop_buds','pinball','rocket_buds','jump_man_multiplication','rook_and_ruin','shift_racer','skate','snake_arena','splat_range','star_swarm'];
+  /* pictures also ready in games/cards/ (busier at card size, so they keep their drawings for now): burger_shop, fit_check, paint_royale.
+     snake_arena joined SHOTS 2026-12-18 with Kody's approved painted card, Sprite Drop asset 9ee0c14d */
   var me=document.currentScript&&document.currentScript.src, base=me?me.replace(/catalog\.js(\?.*)?$/,''):'/games/';
   window.SpitzGames.forEach(function(g){ if(SHOTS.indexOf(g.id)<0) return; g.drawn=g.art;
     g.art='<rect width="200" height="110" fill="'+g.panel+'"/><image href="'+base+'cards/'+g.id+'.webp" width="200" height="110" preserveAspectRatio="xMidYMid slice"/>'; });
