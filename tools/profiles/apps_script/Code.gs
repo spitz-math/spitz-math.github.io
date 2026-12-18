@@ -54,7 +54,7 @@ function doGet(e) {
       msg.hint = hint_(who.email);
     }
   } catch (err) {
-    msg.reason = 'SERVER';
+    msg.reason = 'SERVER: ' + String(err && err.message || err).replace(/[<>&]/g, '').slice(0, 120);
   }
   var html = '<!DOCTYPE html><html><head><meta charset="utf-8"></head>' +
     '<body style="font:16px Arial;background:#14121f;color:#fff;padding:24px;text-align:center">' +
