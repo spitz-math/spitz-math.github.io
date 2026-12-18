@@ -5,7 +5,7 @@ const src = fs.readFileSync(process.argv[2], 'utf8');
 let email = '', now = Date.now(), lockFree = true;
 const OWNER = 'kody@school.org';
 const props = {}, cache = {};
-const rows = { profiles: [['h']], people: [['h']], grants: [['h']], names: [['h'], ['77001', 'maria lopez']], recover: [['h']] };
+const rows = { progress: [['h']], profiles: [['h']], people: [['h']], grants: [['h']], names: [['h'], ['77001', 'maria lopez']], recover: [['h']] };
 const b64ws = b => Buffer.from(b).toString('base64').replace(/\+/g, '-').replace(/\//g, '_');
 const sheet = n => ({
   getLastRow: () => rows[n].length,
@@ -126,6 +126,22 @@ email = OWNER; rows.recover.push([C, 'poc', 2, '']); ctx.recoverFromSheet();
 t('recover adds once and marks done', api(C, { op: 'read' }).profile.games.poc.matches === 2 && String(rows.recover[1][3]).startsWith('added'));
 email = OWNER; ctx.recoverFromSheet(); t('recover row not applied twice', api(C, { op: 'read' }).profile.games.poc.matches === 2);
 rows.recover[1][3] = ''; email = OWNER; ctx.recoverFromSheet(); t('recover cut off before marking done still adds once', api(C, { op: 'read' }).profile.games.poc.matches === 2);
+
+// saved careers
+{ const D = 'dana.k@school.org', E = 'eli.m@school.org';
+  t('progress: unknown game refused', api(D, { op: 'loadProgress', game: 'zzz' }).reason === 'BADGAME');
+  let l0 = api(D, { op: 'loadProgress', game: 'fit_check' }); t('progress: new career -> rev 0, data null', l0.ok && l0.rev === 0 && l0.data === null);
+  let s1 = api(D, { op: 'saveProgress', game: 'fit_check', rev: 0, data: { stars: 9 } }); t('progress: first save -> rev 1', s1.ok && s1.rev === 1);
+  t('progress: same base again -> STALE with newer record', (r => !r.ok && r.reason === 'STALE' && r.rev === 1 && r.data.stars === 9)(api(D, { op: 'saveProgress', game: 'fit_check', rev: 0, data: { stars: 99 } })));
+  t('progress: other student sees nothing of it', api(E, { op: 'loadProgress', game: 'fit_check' }).data === null);
+  t('progress: other student cannot write it (pid mismatch)', api(E, { op: 'saveProgress', game: 'fit_check', rev: 1, data: { stars: 1 } }, pidFor(D)).reason === 'WRONGSTUDENT');
+  t('progress: too big refused', api(D, { op: 'saveProgress', game: 'fit_check', rev: 1, data: { s: 'x'.repeat(46000) } }).reason === 'TOOBIG');
+  t('progress: array / bad rev refused', api(D, { op: 'saveProgress', game: 'fit_check', rev: 1, data: [1] }).reason === 'BADDATA' && api(D, { op: 'saveProgress', game: 'fit_check', rev: 1.5, data: {} }).reason === 'BADDATA');
+  t('progress: second save -> rev 2, load returns it', api(D, { op: 'saveProgress', game: 'fit_check', rev: 1, data: { stars: 18 } }).rev === 2 && api(D, { op: 'loadProgress', game: 'fit_check' }).data.stars === 18);
+  lockFree = false; t('progress: busy lock -> BUSY', api(D, { op: 'saveProgress', game: 'fit_check', rev: 2, data: { stars: 27 } }).reason === 'BUSY'); lockFree = true;
+  const ip = rows.progress.findIndex(x => String(x[0]).endsWith('|fit_check') && x[1].includes('18')); const keep = rows.progress[ip][1]; rows.progress[ip][1] = '{bad';
+  t('progress: unreadable row fails closed', api(D, { op: 'loadProgress', game: 'fit_check' }).reason === 'SERVER'); rows.progress[ip][1] = keep;
+  t('progress: no emails in progress tab', !JSON.stringify(rows.progress).includes('@')); }
 
 t('emails only in the people tab', !JSON.stringify(rows.profiles).includes('@') && !JSON.stringify(rows.grants).includes('@') && JSON.stringify(rows.people).includes('@'));
 console.log(ok + ' pass, ' + bad + ' fail');

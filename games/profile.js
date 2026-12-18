@@ -39,6 +39,11 @@
  *                                        { counted, reason, matches, saved }. Never throws.
  *                                        reason 'PENDING' = kept on this device and retried
  *                                        (saved false = the device couldn't store it).
+ *   SpitzProfile.loadProgress(game)   signed only -> Promise of { ok, rev, data } (data null = new career)
+ *   SpitzProfile.saveProgress(game, rev, data)  -> Promise of { ok, rev } or { ok:false, reason }.
+ *                                        rev = the revision the data was built on. STALE = another
+ *                                        device saved first; the answer carries the newer rev + data.
+ *                                        Careers live on the account only, never on this device.
  */
 (function () {
   'use strict';
@@ -55,7 +60,7 @@
   var P = {
     status: 'checking', hint: '', pid: '', connected: false, profile: null, game: '', needName: false,
     matches: matches, onChange: onChange, init: init, signIn: signIn, setName: setName,
-    startMatch: startMatch, finishMatch: finishMatch
+    startMatch: startMatch, finishMatch: finishMatch, loadProgress: loadProgress, saveProgress: saveProgress
   };
   var listeners = [], nonce = '', bridge = null, bridgeOrigin = '', popup = null, viaPopup = false;
   var waiting = {}, nextId = 1, firstAnswer = null, firstResolve = null, sending = Promise.resolve(), retryTimer = 0;
@@ -227,6 +232,16 @@
   function scheduleRetry() {
     if (retryTimer) return;
     retryTimer = setTimeout(function () { retryTimer = 0; if (P.status === 'signed') flushQueue(); }, RETRY_MS);
+  }
+
+  // Saved careers: one record per student per game, on the account only (nothing kept here).
+  function loadProgress(game) {
+    if (P.status !== 'signed') return Promise.resolve({ ok: false, reason: 'GUEST' });
+    return call({ op: 'loadProgress', game: String(game || P.game) });
+  }
+  function saveProgress(game, rev, data) {
+    if (P.status !== 'signed') return Promise.resolve({ ok: false, reason: 'GUEST' });
+    return call({ op: 'saveProgress', game: String(game || P.game), rev: rev, data: data });
   }
 
   // A student not on Kody's Names tab types "First L." once. Kody's tab always wins.

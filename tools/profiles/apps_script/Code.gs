@@ -29,6 +29,11 @@ var MIN_MATCH_SECONDS = { poc: 20, hoop_buds_street: 200 };   // shortest real m
 var DEFAULT_MIN_MATCH_SECONDS = 120;
 var KEEP_MATCHES = 60;               // per game: recent counted matches kept for duplicate/overlap checks
 var GAMES = { poc: 1, hoop_buds_street: 1 };   // games allowed to record matches
+// Games that keep a saved career on the student's account (not on the device), with the
+// largest saved record each may write, in characters. One record per student per game,
+// in the "progress" tab. A save names the revision it was built on; if another device
+// saved first the server answers STALE with the newer record, and the game merges.
+var PROGRESS_GAMES = { fit_check: 45000 };
 // Names (student emails are ID numbers, so Google can't say who they are):
 //   'roster+type' = Kody's Names tab first; a student not on it types First L. once.
 //   'roster'      = Names tab only.
@@ -115,6 +120,8 @@ function route_(pid, req, email) {
     return { ok: true, ticket: sign_({ p: pid, g: g, m: Utilities.getUuid(), t: Date.now() }) };
   }
   if (req.op === 'finishMatch') return finishMatch_(pid, req.ticket);
+  if (req.op === 'loadProgress') return loadProgress_(pid, String(req.game || ''));
+  if (req.op === 'saveProgress') return saveProgress_(pid, String(req.game || ''), req.rev, req.data);
   return { ok: false, reason: 'BADOP' };
 }
 
@@ -147,6 +154,48 @@ function finishMatch_(pid, ticket) {
     writeProfile_(pid, prof);
     log_(pid, t.g, t.m, 'counted');
     return { ok: true, counted: true, profile: prof };
+  });
+}
+
+// ---- saved careers (progress tab) -----------------------------------------------------
+// Row key = profile id + '|' + game, so one student's row can never answer for another.
+// The record is { rev, data }; data is the game's own career object, stored as JSON.
+// Fails closed: a row that can't be read stops the call instead of starting the student over.
+function readProgress_(pid, game) {
+  var key = pid + '|' + game, row = findRow_('progress', key);
+  if (!row) return { rev: 0, data: null };
+  var v = sheet_('progress').getRange(row, 1, 1, 2).getValues()[0];
+  if (String(v[0]) !== key) throw new Error('row moved');
+  var rec;
+  try { rec = JSON.parse(String(v[1])); } catch (e) { throw new Error('unreadable progress ' + key); }
+  if (!rec || typeof rec.rev !== 'number' || rec.rev < 1) throw new Error('unreadable progress ' + key);
+  return rec;
+}
+function loadProgress_(pid, game) {
+  if (!PROGRESS_GAMES[game]) return { ok: false, reason: 'BADGAME' };
+  var rec = readProgress_(pid, game);
+  return { ok: true, rev: rec.rev, data: rec.data };
+}
+// Final answers: saved, STALE (rev differs, newer record returned), TOOBIG, BADDATA, BADGAME.
+function saveProgress_(pid, game, rev, data) {
+  var max = PROGRESS_GAMES[game];
+  if (!max) return { ok: false, reason: 'BADGAME' };
+  if (typeof rev !== 'number' || rev < 0 || Math.floor(rev) !== rev) return { ok: false, reason: 'BADDATA' };
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return { ok: false, reason: 'BADDATA' };
+  var json = JSON.stringify(data);
+  if (json.length > max) return { ok: false, reason: 'TOOBIG' };
+  return withLock_(function () {
+    var cur = readProgress_(pid, game);
+    if (cur.rev !== rev) return { ok: false, reason: 'STALE', rev: cur.rev, data: cur.data };
+    var next = { rev: cur.rev + 1, data: data }, key = pid + '|' + game;
+    var sh = sheet_('progress'), body = JSON.stringify(next), row = findRow_('progress', key);
+    if (row) {
+      if (String(sh.getRange(row, 1).getValue()) !== key) throw new Error('row moved');
+      sh.getRange(row, 2, 1, 2).setValues([[body, new Date()]]);
+    } else {
+      sh.appendRow([key, body, new Date()]);
+    }
+    return { ok: true, rev: next.rev };
   });
 }
 
@@ -393,6 +442,7 @@ function setup() {
   if (!names) names = book.insertSheet('names');
   if (!names.getRange(1, 1).getValue()) names.getRange(1, 1, 1, 3).setValues([['Checkpoint code, student ID or school email', 'name (full name or First L.)', 'note']]);
   names.getRange('A:A').setNumberFormat('@');   // keeps leading zeros in IDs
+  if (!book.getSheetByName('progress')) book.insertSheet('progress').getRange(1, 1, 1, 3).setValues([['profile_id|game', 'saved career json', 'updated']]);
   var rec = book.getSheetByName('recover');
   if (!rec) book.insertSheet('recover').getRange(1, 1, 1, 4).setValues([['school email', 'game (e.g. hoop_buds_street)', 'matches to add', 'done (filled in by recoverFromSheet)']]);
   var ppl = book.getSheetByName('people');
