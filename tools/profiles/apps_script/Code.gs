@@ -30,6 +30,11 @@ var DEFAULT_MIN_MATCH_SECONDS = 120;
 var KEEP_MATCH_IDS = 60;             // per game, for duplicate checks
 var ALLOW_SELF_RESET = true;         // proof of concept only: "start over" button on the test page
 var GAMES = { poc: 1, hoop_buds_street: 1 };   // games allowed to record matches
+// Names (student emails are ID numbers, so Google can't say who they are):
+//   'roster+type' = Kody's Names tab first; a student not on it types First L. once.
+//   'type'        = every student types First L. once (Names tab still overrides).
+//   'roster'      = Names tab only.
+var NAME_MODE = 'roster+type';
 
 // ---- web app entry points -------------------------------------------------------------
 // The page on spitzmath.com loads this as a hidden frame (or a small pop-up). The frame is
@@ -49,9 +54,11 @@ function doGet(e) {
     else {
       var pid = pid_(who.email);
       remember_(pid, who.email);
+      var nm = displayName_(who.email, readProfile_(pid));
       msg.ok = true;
       msg.pid = pid;
-      msg.hint = hint_(who.email);
+      msg.hint = nm.name || hint_(who.email);
+      msg.needName = nm.canType;
     }
   } catch (err) {
     msg.reason = 'SERVER: ' + String(err && err.message || err).replace(/[<>&]/g, '').slice(0, 120);
@@ -79,14 +86,18 @@ function api(req) {
   try {
     var who = who_();
     if (!who.email || !who.school) return { ok: false, reason: 'NOSIGNIN' };
-    return route_(pid_(who.email), req || {});
+    return route_(pid_(who.email), req || {}, who.email);
   } catch (err) {
     return { ok: false, reason: String(err && err.message || err).slice(0, 80) };
   }
 }
 
-function route_(pid, req) {
-  if (req.op === 'read') return { ok: true, profile: readProfile_(pid) };
+function route_(pid, req, email) {
+  if (req.op === 'read') {
+    var prof = readProfile_(pid), nm = displayName_(email, prof);
+    return { ok: true, profile: prof, name: nm.name, needName: nm.canType };
+  }
+  if (req.op === 'setName') return setName_(pid, email, req.name);
   if (req.op === 'startMatch') {
     var g = String(req.game || '');
     if (!GAMES[g]) return { ok: false, reason: 'BADGAME' };
@@ -148,6 +159,56 @@ function writeProfile_(pid, prof) {
   var sh = sheet_('profiles'), row = findRow_('profiles', pid), json = JSON.stringify(prof);
   if (row) sh.getRange(row, 2, 1, 2).setValues([[json, new Date()]]);
   else { sh.appendRow([pid, json, new Date()]); CacheService.getScriptCache().remove('row_profiles_' + pid); }
+}
+
+// ---- names -----------------------------------------------------------------------------
+// Kody's Names tab: column A = school email OR the part before the @ (the student ID),
+// column B = the name to show ("Jane D."). It always wins over a typed name.
+function rosterNames_() {
+  var c = CacheService.getScriptCache(), hit = c.get('names_v1');
+  if (hit) return JSON.parse(hit);
+  var map = {}, sh = sheet_('names');
+  if (sh && sh.getLastRow() > 1) sh.getRange(2, 1, sh.getLastRow() - 1, 2).getValues().forEach(function (r) {
+    var k = String(r[0] || '').trim().toLowerCase(), v = cleanName_(r[1]);
+    if (k && v) map[k] = v;
+  });
+  try { c.put('names_v1', JSON.stringify(map), 300); } catch (e) {}
+  return map;
+}
+
+function displayName_(email, prof) {
+  var roster = rosterNames_();
+  var key = String(email || '').toLowerCase(), id = key.split('@')[0];
+  var fromRoster = roster[key] || roster[id];
+  if (fromRoster) return { name: fromRoster, canType: false };
+  if (NAME_MODE !== 'roster' && prof && prof.name) return { name: prof.name, canType: false };
+  return { name: '', canType: NAME_MODE !== 'roster' };
+}
+
+// "jane d", "Jane D.", "JANE DOE" -> "Jane D." (letters, spaces, ' and - only; first name up to 14).
+function cleanName_(raw) {
+  var t = String(raw || '').replace(/[^A-Za-z' -]/g, ' ').replace(/\s+/g, ' ').trim();
+  var m = t.match(/^([A-Za-z][A-Za-z'-]{0,13})(?: ([A-Za-z]))?/);
+  if (!m) return '';
+  var first = m[1].charAt(0).toUpperCase() + m[1].slice(1).toLowerCase();
+  return m[2] ? first + ' ' + m[2].toUpperCase() + '.' : first;
+}
+
+// A student may set their own name once, only when Kody's tab has none for them.
+// Kody fixes a name by adding the student to the Names tab.
+function setName_(pid, email, raw) {
+  var nm = cleanName_(raw);
+  if (!/ [A-Z]\.$/.test(nm)) return { ok: false, reason: 'NAMEFORMAT' };
+  return withLock_(function () {
+    var prof = readProfile_(pid), cur = displayName_(email, prof);
+    if (!cur.canType) return { ok: false, reason: 'NAMESET', name: cur.name };
+    prof.name = nm;
+    prof.nameBy = 'student';
+    writeProfile_(pid, prof);
+    var row = findRow_('people', pid);
+    if (row) sheet_('people').getRange(row, 4).setValue(nm);
+    return { ok: true, name: nm, profile: prof };
+  });
 }
 
 // ---- identity -------------------------------------------------------------------------
@@ -221,7 +282,9 @@ function secret_(name) {
 function sheet_(name) {
   var id = PropertiesService.getScriptProperties().getProperty('SHEET_ID');
   if (!id) throw new Error('Run setup() first');
-  return SpreadsheetApp.openById(id).getSheetByName(name);
+  var sh = SpreadsheetApp.openById(id).getSheetByName(name);
+  if (!sh && name !== 'names') throw new Error('Missing tab ' + name + ': run setup()');
+  return sh;
 }
 
 function findRow_(tab, pid) {
@@ -254,6 +317,10 @@ function setup() {
     ss.insertSheet('grants').appendRow(['time', 'profile_id', 'game', 'match_id', 'result']);
     props.setProperty('SHEET_ID', ss.getId());
   }
+  var book = SpreadsheetApp.openById(props.getProperty('SHEET_ID'));
+  if (!book.getSheetByName('names')) book.insertSheet('names').appendRow(['student ID or school email', 'name to show (First L.)', 'note']);
+  var ppl = book.getSheetByName('people');
+  if (ppl && !ppl.getRange(1, 4).getValue()) ppl.getRange(1, 4).setValue('name the student typed');
   secret_('PID_SALT');
   secret_('TOKEN_KEY');
   Logger.log('Sheet: https://docs.google.com/spreadsheets/d/' + props.getProperty('SHEET_ID'));

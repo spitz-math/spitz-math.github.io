@@ -1,10 +1,10 @@
 const fs=require('fs'),crypto=require('crypto'),vm=require('vm');
 const src=fs.readFileSync(process.argv[2],'utf8');
 let email='jane.doe@school.org', now=Date.now();
-const props={}, cache={}, rows={profiles:[['h']],people:[['h']],grants:[['h']]};
+const props={}, cache={}, rows={profiles:[['h']],people:[['h']],grants:[['h']],names:[['h'],['77001','maria lopez']]};
 const b64ws=b=>Buffer.from(b).toString('base64').replace(/\+/g,'-').replace(/\//g,'_');
-const sheet=n=>({appendRow:r=>rows[n].push(r),getRange:(a,b,c,d)=>{ if(a==='A:A') return {createTextFinder:t=>({matchEntireCell:()=>({findNext:()=>{const i=rows[n].findIndex(r=>r[0]===t);return i<0?null:{getRow:()=>i+1}}})})};
-  return {getValue:()=>rows[n][a-1][b-1],setValues:v=>{v[0].forEach((x,k)=>rows[n][a-1][b-1+k]=x)}}}});
+const sheet=n=>({getLastRow:()=>rows[n].length,appendRow:r=>rows[n].push(r),getRange:(a,b,c,d)=>{ if(c&&d&&a===2&&b===1) return {getValues:()=>rows[n].slice(1,1+c).map(r=>r.slice(0,d))}; if(a==='A:A') return {createTextFinder:t=>({matchEntireCell:()=>({findNext:()=>{const i=rows[n].findIndex(r=>r[0]===t);return i<0?null:{getRow:()=>i+1}}})})};
+  return {getValue:()=>(rows[n][a-1]||[])[b-1],setValue:v=>{rows[n][a-1][b-1]=v},setValues:v=>{v[0].forEach((x,k)=>rows[n][a-1][b-1+k]=x)}}}});
 const ctx={JSON,Date:class extends Date{static now(){return now}},Math,String,Number,
  Session:{getActiveUser:()=>({getEmail:()=>email}),getEffectiveUser:()=>({getEmail:()=>'kody@school.org'})},
  PropertiesService:{getScriptProperties:()=>({getProperty:k=>props[k]||null,setProperty:(k,v)=>props[k]=v})},
@@ -43,5 +43,14 @@ t('signed-out call refused',post({op:'read',as:''}).reason==='NOSIGNIN');
 let old=post({op:'startMatch',game:'poc',as:AE}).ticket; now+=4*3600e3; t('old ticket refused',post({op:'finishMatch',ticket:old,as:AE}).reason==='OLDTICKET');
 t('forged ticket refused',post({op:'finishMatch',ticket:old.replace(/.$/,'A')==old?old.replace(/.$/,'B'):old.replace(/.$/,'A'),as:AE}).reason==='BADTICKET');
 t('people tab has emails only there',rows.people.length===4 && !JSON.stringify(rows.profiles).includes('@'));
+props.DOMAINS='';
+email='77001@misd.org'; {const M=hello(); t('roster tab name by student ID',M.ok&&M.hint==='Maria L.'&&!M.needName);}
+email='88002@misd.org'; {const N=hello(); t('not on roster -> needName',N.ok&&N.needName&&N.hint==='your school account');
+ t('bad name refused',post({op:'setName',name:'Bobby',as:email}).reason==='NAMEFORMAT');
+ const r=post({op:'setName',name:'bobby  t',as:email}); t('typed name saved as First L.',r.ok&&r.name==='Bobby T.');
+ t('second set refused',post({op:'setName',name:'Evil X',as:email}).reason==='NAMESET');
+ const N2=hello(); t('typed name comes back on any device',N2.hint==='Bobby T.'&&!N2.needName);
+ rows.names.push(['88002@misd.org','Robert Tran']); delete cache['names_v1']; t('roster overrides typed name',hello().hint==='Robert T.');
+ t('read returns name',post({op:'read',as:email}).name==='Robert T.');}
 console.log(ok+' pass, '+bad+' fail');
 {const H2=ctx.doGet({parameter:{origin:'https://spitzmath.com',nonce:'n1'}}).h;const js=H2.match(/<script>([\s\S]*)<\/script>/)[1];try{new Function(js);console.log('PASS bridge script parses')}catch(e){console.log('FAIL bridge script',e.message)}}

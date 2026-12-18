@@ -39,6 +39,11 @@
   <section class="card">
     <div id="who" class="who">Checking your school account…</div>
     <div id="meta" class="meta"></div>
+    <div id="namebox" hidden style="margin-top:12px">
+      <label for="name">What should the Arcade call you? First name and last initial:</label><br>
+      <input id="name" maxlength="24" placeholder="Jane D." style="font:inherit;padding:9px 12px;border-radius:10px;border:1px solid var(--line);background:#14121f;color:var(--txt);margin:6px 8px 0 0">
+      <button id="savename">Save my name</button>
+    </div>
     <div style="margin-top:10px">
       <button id="popup" class="alt" hidden>Sign in with my school account</button>
     </div>
@@ -51,7 +56,7 @@
     <div style="margin-top:12px">
       <button id="play" disabled>Play a pretend match (20 s)</button>
       <button id="again" class="alt" disabled>Send the same match again</button>
-      <button id="reset" class="alt" disabled>Start over (test only)</button>
+      <button id="reset" class="alt" disabled hidden>Start over (test only)</button>
     </div>
     <div class="meta" id="status"></div>
   </section>
@@ -72,28 +77,22 @@
     <div id="log"></div>
   </section>
 </main>
+<script src="../../games/profile.js"></script>
 <script>
 (function () {
   'use strict';
-  // The Apps Script /exec address. Kody deploys it; until then add ?api=<url> to this page.
-  var API = 'https://script.google.com/a/macros/misdtx.net/s/AKfycbzH0gT5aNu9YkesvNHL-pL6nm-gPOh3p1u-DfvI5HYbw4xC1kg_KcI3-dNLkSwHwmqu/exec';
-  var q = new URLSearchParams(location.search);
-  if (/^https:\/\/script\.google\.com\/[A-Za-z0-9_\/.-]+\/exec$/.test(q.get('api') || '')) API = q.get('api');
-
+  // Uses the shared helper games/profile.js, the same code a game would load.
+  var SP = window.SpitzProfile;
   var LADDER = [
     ['Ace', 'Lucky', 'Tank', 'Peaches'],
     ['Viper', 'Pockets'], ['The Wall', 'Professor'], ['Ghost', 'Showtime'],
     ['Ice', 'Rocket'], ['Stretch', 'Rhythm'], ['Venus', 'Waddles']
   ];
   var SECRET = { Venus: 1, Waddles: 1 };
-  var GAME = 'poc', MATCH_SECS = 20, HELLO_WAIT_MS = 9000;
-
-  var state = { pid: null, hint: null, guest: false, profile: null, ticket: null, how: '' };
-  var nonce = Math.random().toString(36).slice(2) + Date.now().toString(36);
+  var MATCH_SECS = 20, ticket = null, how = '';
   var $ = function (id) { return document.getElementById(id); };
 
   // A label for this Chromebook only, so Kody can tell devices apart in test results.
-  // This is the ONLY thing the page keeps on the device. No profile, no progress.
   var device = '';
   try {
     device = localStorage.getItem('spitz_signin_test_device') || '';
@@ -106,14 +105,10 @@
     d.textContent = new Date().toLocaleTimeString() + '  ' + t;
     $('log').prepend(d);
   }
+  function short(pid) { return pid ? pid.slice(1, 7).toUpperCase() : '-'; }
 
-  function matches() {
-    var g = state.profile && state.profile.games && state.profile.games[GAME];
-    return g ? g.matches : 0;
-  }
-
-  function drawRoster() {
-    var n = state.guest ? 0 : matches(), box = $('roster');
+  function draw() {
+    var signed = SP.status === 'signed', n = SP.matches(), box = $('roster');
     box.innerHTML = '';
     LADDER.forEach(function (pair, step) {
       pair.forEach(function (name) {
@@ -126,133 +121,76 @@
         box.appendChild(d);
       });
     });
-    $('ladder').textContent = state.guest
-      ? 'Guest: the first 4 only. Nothing is saved.'
-      : 'Finished matches: ' + n + '. Each one unlocks the next pair; 6 opens everyone.';
+    if (SP.status === 'checking') return;
+    $('ladder').textContent = signed ? 'Finished matches: ' + n + '. Each one unlocks the next pair; 6 opens everyone.' : 'Guest: the first 4 only. Nothing is saved.';
+    $('who').className = 'who ' + (signed ? 'good' : 'guest');
+    $('who').textContent = signed ? 'Signed in as ' + SP.hint : 'Playing as a guest';
+    $('meta').textContent = signed
+      ? 'Profile code ' + short(SP.pid) + ' · this Chromebook ' + device + ' · ' + how + (SP.connected ? '' : ' · sign-in window closed')
+      : 'No school sign-in found · this Chromebook ' + device;
+    $('popup').hidden = signed && SP.connected;
+    $('namebox').hidden = !(signed && SP.needName);
+    $('play').disabled = !signed || !!ticket; $('reset').disabled = !signed;
+    $('again').disabled = !signed || !lastTicket;
   }
 
-  function short(pid) { return pid ? pid.slice(1, 7).toUpperCase() : '-'; }
-
-  function showSignedIn() {
-    $('who').className = 'who good';
-    $('who').textContent = 'Signed in as ' + state.hint;
-    $('meta').textContent = 'Profile code ' + short(state.pid) + ' · this Chromebook ' + device + ' · ' + state.how;
-    $('popup').hidden = true;
-    $('play').disabled = false; $('reset').disabled = false;
-    drawRoster();
-  }
-
-  function showGuest(why) {
-    state.guest = true;
-    $('who').className = 'who guest';
-    $('who').textContent = 'Playing as a guest';
-    $('meta').textContent = why + ' · this Chromebook ' + device;
-    $('popup').hidden = !API;
-    $('play').disabled = true; $('again').disabled = true; $('reset').disabled = true;
-    drawRoster();
-  }
-
-  // Every call goes through the sign-in frame (or pop-up), which runs it on Google's side
-  // as the signed-in student. The page never holds a password, token or email.
-  var bridge = null, bridgeOrigin = '', waiting = {}, nextId = 1;
-  function call(req) {
-    return new Promise(function (resolve, reject) {
-      if (!bridge) return reject(new Error('not signed in'));
-      var id = nextId++;
-      waiting[id] = resolve;
-      setTimeout(function () { if (waiting[id]) { delete waiting[id]; reject(new Error('no answer in 20 s')); } }, 20000);
-      bridge.postMessage({ type: 'spitz-profile-call', nonce: nonce, id: id, req: req }, bridgeOrigin);
-    });
-  }
-
-  function loadProfile() {
-    return call({ op: 'read' }).then(function (r) {
-      if (!r.ok) throw new Error(r.reason);
-      state.profile = r.profile;
-      showSignedIn();
-      log('Profile loaded: ' + matches() + ' finished matches.', 'ok');
-    });
-  }
-
-  // Sign-in answer from the Apps Script page (hidden frame or popup).
-  // Only Google's side checks identity: every call runs there as the signed-in student.
-  var answered = false;
-  window.addEventListener('message', function (ev) {
-    if (!/^https:\/\/[a-z0-9-]+-script\.googleusercontent\.com$|^https:\/\/[a-z0-9-]+\.script\.googleusercontent\.com$/.test(ev.origin) && ev.origin !== 'https://script.google.com') return;
-    var m = ev.data;
-    if (m && m.type === 'spitz-profile-reply' && m.nonce === nonce && waiting[m.id]) { var done = waiting[m.id]; delete waiting[m.id]; done(m.res || { ok: false, reason: 'EMPTY' }); return; }
-    if (!m || m.type !== 'spitz-profile-hello' || m.nonce !== nonce || answered) return;
-    answered = true;
-    if (!m.ok) { log('Sign-in answer: ' + m.reason, 'no'); showGuest(m.reason === 'NOTSCHOOL' ? 'Not a school account' : 'No school sign-in found'); return; }
-    bridge = ev.source; bridgeOrigin = ev.origin; state.pid = m.pid; state.hint = m.hint; state.guest = false;
-    log('Signed in (' + state.how + '), profile ' + short(m.pid) + '.', 'ok');
-    loadProfile().catch(function (e) { log('Could not load profile: ' + e.message, 'no'); showGuest('Profile server did not answer'); });
+  var lastTicket = null;
+  SP.onChange(draw);
+  SP.init({ game: 'poc', allowHttp: location.hostname === 'localhost' }).then(function (st) {
+    how = 'signed in automatically';
+    log(st === 'signed' ? 'Signed in automatically, profile ' + short(SP.pid) + ', ' + SP.matches() + ' finished matches.' : 'No automatic sign-in.', st === 'signed' ? 'ok' : 'no');
+    draw();
   });
 
-  function hello(mode) {
-    var src = API + '?op=hello&mode=' + mode + '&origin=' + encodeURIComponent(location.origin) + '&nonce=' + nonce;
-    if (mode === 'popup') { state.how = 'signed in with the button'; window.open(src, 'spitz_signin', 'width=420,height=260'); return; }
-    state.how = 'signed in automatically';
-    var f = document.createElement('iframe');
-    f.src = src; f.title = 'sign-in check'; f.style.cssText = 'position:absolute;width:1px;height:1px;border:0;left:-9999px';
-    document.body.appendChild(f);
-    setTimeout(function () {
-      if (answered) return;
-      log('No automatic answer after ' + HELLO_WAIT_MS / 1000 + ' s.', 'no');
-      showGuest('Automatic sign-in did not answer');
-    }, HELLO_WAIT_MS);
-  }
+  $('popup').onclick = function () { how = 'signed in with the button'; SP.signIn(); log('Opened the sign-in window.'); };
 
-  $('popup').onclick = function () { answered = false; nonce = Math.random().toString(36).slice(2) + Date.now().toString(36); hello('popup'); };
+  $('savename').onclick = function () {
+    SP.setName($('name').value).then(function (r) {
+      if (r.ok) log('Name saved: ' + r.name, 'ok');
+      else log(r.reason === 'NAMEFORMAT' ? 'Type a first name and a last initial, like Jane D.' : 'Name not saved: ' + r.reason, 'no');
+    });
+  };
 
   $('play').onclick = function () {
-    $('play').disabled = true; $('again').disabled = true;
-    call({ op: 'startMatch', game: GAME }).then(function (r) {
-      if (!r.ok) throw new Error(r.reason);
-      state.ticket = r.ticket;
+    $('play').disabled = true;
+    SP.startMatch().then(function (t) {
+      if (!t) { log('Could not start a match ticket.', 'no'); draw(); return; }
+      ticket = t; log('Tipoff. Match ticket received.');
       var left = MATCH_SECS + 1;
-      log('Tipoff. Match ticket received.');
       var timer = setInterval(function () {
         left -= 1;
         $('status').textContent = 'Pretend match: ' + left + ' s left';
         if (left > 0) return;
         clearInterval(timer);
-        finish(false);
+        finish(ticket, false);
       }, 1000);
-    }).catch(function (e) { log('Could not start: ' + e.message, 'no'); $('play').disabled = false; });
+    });
   };
 
-  function finish(repeat) {
-    call({ op: 'finishMatch', ticket: state.ticket }).then(function (r) {
-      if (!r.ok) throw new Error(r.reason);
-      state.profile = r.profile;
-      var msg = r.counted ? 'Match counted. Finished matches: ' + matches() + '.'
-        : (r.reason === 'ALREADY' ? 'Already counted. No extra credit (this is the right answer).' : 'Not counted: ' + r.reason);
+  function finish(t, repeat) {
+    SP.finishMatch(t).then(function (r) {
+      var msg = r.counted ? 'Match counted. Finished matches: ' + r.matches + '.'
+        : r.reason === 'ALREADY' ? 'Already counted. No extra credit (this is the right answer).'
+        : r.reason === 'QUEUED' ? 'Offline: saved on this Chromebook for you only, sent next time you sign in.'
+        : 'Not counted: ' + r.reason;
       $('status').textContent = msg;
       log((repeat ? 'Resent: ' : 'Final whistle: ') + msg, r.counted || r.reason === 'ALREADY' ? 'ok' : 'no');
-      drawRoster();
-      $('play').disabled = false; $('again').disabled = false;
-    }).catch(function (e) { log('Finish failed: ' + e.message, 'no'); $('play').disabled = false; });
+      lastTicket = t; ticket = null; draw();
+    });
   }
-  $('again').onclick = function () { finish(true); };
+  $('again').onclick = function () { if (lastTicket) finish(lastTicket, true); };
 
-  $('reset').onclick = function () {
-    call({ op: 'resetMe' }).then(function (r) {
-      if (!r.ok) throw new Error(r.reason);
-      state.profile = r.profile; drawRoster(); $('status').textContent = 'Profile cleared.'; log('Profile cleared (test only).');
-    }).catch(function (e) { log('Reset failed: ' + e.message, 'no'); });
-  };
+  $('reset').onclick = function () { log('Start over is no longer on this page; ask Claude to clear a test profile.'); };
 
   $('copy').onclick = function () {
+    var signed = SP.status === 'signed';
     var t = 'Arcade sign-in test ' + new Date().toLocaleString() + '\nChromebook: ' + device +
-      '\nResult: ' + (state.guest ? 'guest' : (state.pid ? 'signed in as ' + state.hint + ' (' + state.how + ')' : 'still checking')) +
-      '\nProfile code: ' + short(state.pid) + '\nFinished matches: ' + (state.guest ? 0 : matches()) + '\nBrowser: ' + navigator.userAgent;
+      '\nResult: ' + (signed ? 'signed in as ' + SP.hint + ' (' + how + ')' : SP.status) +
+      '\nProfile code: ' + short(SP.pid) + '\nFinished matches: ' + SP.matches() + '\nBrowser: ' + navigator.userAgent;
     (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { log('Copied.', 'ok'); }, function () { log(t); });
   };
 
-  drawRoster();
-  if (!API) { showGuest('Test server not set up yet'); log('No test server address yet (needs Kody\'s Apps Script deploy).', 'no'); }
-  else hello('frame');
+  draw();
 })();
 </script>
 </body>
