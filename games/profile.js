@@ -59,6 +59,8 @@
   };
   var listeners = [], nonce = '', bridge = null, bridgeOrigin = '', popup = null, viaPopup = false;
   var waiting = {}, nextId = 1, firstAnswer = null, firstResolve = null, sending = Promise.resolve(), retryTimer = 0;
+  // session = which accepted hello is current; answers that started under an older one are ignored.
+  var session = 0;
 
   function newNonce() { return Math.random().toString(36).slice(2) + Date.now().toString(36); }
   function emit() { listeners.forEach(function (fn) { try { fn(P); } catch (e) {} }); }
@@ -69,7 +71,7 @@
     emit();
   }
   function signOut() {
-    bridge = null; P.pid = ''; P.hint = ''; P.profile = null; P.needName = false; P.connected = false;
+    session++; bridge = null; P.pid = ''; P.hint = ''; P.profile = null; P.needName = false; P.connected = false;
     settle('guest');
   }
 
@@ -127,9 +129,11 @@
     if (!m.ok || !m.pid) { if (P.status === 'checking') settle('guest'); return; }
     // A new hello replaces everything from before; nothing carries over between students.
     if (P.pid && P.pid !== m.pid) signOut();
+    var mine = ++session;
     bridge = ev.source; bridgeOrigin = ev.origin; viaPopup = fromPopup(ev.source);
     P.pid = m.pid; P.connected = true;
     call({ op: 'read' }).then(function (r) {
+      if (mine !== session) return;   // a newer sign-in took over while this read was out
       if (!r.ok) { signOut(); return; }   // signed in only after a good read
       P.profile = r.profile; P.hint = r.name || 'your school account'; P.needName = !!r.needName;
       settle('signed');
@@ -145,7 +149,7 @@
 
   // Every answer must be for the student this page signed in as; anything else signs out.
   function call(req) {
-    var forPid = P.pid;
+    var forPid = P.pid, gen = session;
     return new Promise(function (resolve) {
       if (!bridgeOpen()) return resolve({ ok: false, reason: 'OFFLINE' });
       var id = nextId++;
@@ -157,6 +161,7 @@
       catch (e) { delete waiting[id]; resolve({ ok: false, reason: 'OFFLINE' }); }
     }).then(function (r) {
       r = r || { ok: false, reason: 'EMPTY' };
+      if (gen !== session) return r.ok ? { ok: false, reason: 'OFFLINE' } : r;   // started under an older sign-in: never signs out the new one
       if ((r.pid && r.pid !== forPid) || r.reason === 'WRONGSTUDENT') { signOut(); return { ok: false, reason: 'WRONGSTUDENT' }; }
       if (r.reason === 'NOSIGNIN') signOut();
       return r;
