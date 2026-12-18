@@ -1970,7 +1970,7 @@ function act(k){
  }
  if(k==='KeyX'&&owner===q&&!q.shoot){dish(q,bud);return}
  if(k==='KeyC'&&owner?.sign===-1&&!q.cool&&!q.jump&&!q.stun){
- q.swipe=10;q.cool=gsCool(q)*(HBS.lock(q)?.6:1)
+ q.swipe=10;q.cool=Math.round(gsCool(q)*(HBS.lock(q)?.6:1))
  if(gap(q,owner)<gsReach(q)+HBS.lock(q)&&!owner.protected&&!owner.shoot&&!owner.cross){if(HBS.stealTry(q,owner))steal(q,'STEAL');else{HBS.whiff(q,owner);gsStealFail(q)}}
  else{notice('REACH MISSED',23);gsStealFail(q)}
  }
@@ -2351,7 +2351,7 @@ function back(){
  g.restore()}
  if(q===control){box(q.x-5,q.y+9,10,2,c);box(q.x-2,q.y+11,4,2,c)}
  if(q.recover&&q===control&&owner===q){box(q.x-13,q.y+14,26,2,ink);box(q.x-13,q.y+14,26*(1-q.recover/78),2,'#6edaf4')}
- if(q.cool&&q===control&&game.side)box(q.x-13,q.y+14,26*(1-q.cool/gsCool(q)),2,'#6edaf4')
+ if(q.cool&&q===control&&game.side)box(q.x-13,q.y+14,26*Math.max(0,Math.min(1,1-q.cool/gsCool(q))),2,'#6edaf4')
  }
  let vo=vball()
  ballShadow(vo.x,orb.y-vo.z,orb.y)
