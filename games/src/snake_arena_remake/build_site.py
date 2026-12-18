@@ -16,7 +16,17 @@ def patched():
         out = os.path.join(t, 'mp.html')
         subprocess.run([sys.executable, '-I', os.path.join(HERE, 'patch.py'), os.path.join(HERE, 'base_v6.html'), os.path.join(HERE, 'snake_mp.js'),
                         os.path.join(HERE, 'firebase_config.js'), out], check=True, stdout=subprocess.DEVNULL)
-        return rd(out)
+        return logo(rd(out))
+def logo(s):
+    """Title logo (12-18): Kody's approved painted logo (Sprite Drop asset 052ace82, sha256 283fcc1e...), cut out of its flat
+    background and shrunk to art/logo.webp, inlined as a data URI. The code wordmark below it stays as the fallback until it decodes."""
+    import base64
+    uri = 'data:image/webp;base64,' + base64.b64encode(open(os.path.join(HERE, 'art', 'logo.webp'), 'rb').read()).decode()
+    a = '  // wordmark: lime SNAKE + pink ARENA in Lilita, with the original snake icon\n'; assert s.count(a) == 1
+    s = s.replace(a, '  if (SN_LOGO.complete && SN_LOGO.naturalWidth) { // painted logo, bottom kept above the name box\n'
+                     '    let lw = 330, lh = Math.round(lw * SN_LOGO.naturalHeight / SN_LOGO.naturalWidth); c.drawImage(SN_LOGO, 480 - lw / 2, 252 - lh, lw, lh); return;\n  }\n' + a)
+    b = 'function menu(end) {\n'; assert s.count(b) == 1
+    return s.replace(b, "const SN_LOGO = new Image(); SN_LOGO.decoding = 'async'; SN_LOGO.src = '" + uri + "';\n" + b)
 TITLE = '<title>Spitz Arcade - Snake Arena</title>'
 def site(s):
     assert s.count(TITLE) == 1

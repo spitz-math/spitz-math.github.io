@@ -14,6 +14,8 @@ Play with friends sits beside START: 2-4 players in one arena with bots filling 
 
 Score ID 16 is kept (every 5-bit code id is taken). Classic codes always carried 5 in the code's len field (run minutes) and the rebuild's carry 0, so teacher.html (`SPLIT`) puts len-5 codes on a separate "Snake Arena (before)" board, launch day included. The posted board in data/leaderboard.json was renamed to match, so the end screen's "You'd be #N" compares rebuild runs only.
 
+Art (December 18): Kody approved a painted hub card and logo on spitz.dev (Sprite Drop task 049c9e12, assets 9ee0c14d hub and 052ace82 logo, both by ChatGPT). The card is shrunk to games/cards/snake_arena.webp plus hd/ 800 and 1200 (snake_arena joined SHOTS in catalog.js and CARD_HD in arcade/index.html). The logo is cut out of its flat background into games/src/snake_arena_remake/art/logo.webp (640 px); build_site.py inlines it and the title draws it, with the code wordmark kept as the fallback until it decodes.
+
 ## Test evidence
 
 Author checks (not independent; scripts in games/src/snake_arena_remake/checks/): staged head-on 100 vs 100 and 100.05 vs 100.95 both survive with 22 ticks of protection, 101 vs 100 still ends the shorter snake; tied crown host +84 / guest +70; title layout at 1366×620 and 1093×496; guest input 10-11 sends per 2 s held, 10-15 on auto-repeat; ties incl. 4-way and 108 results layouts on screen; seeded solo bots equal mp7; one full four-player Firebase match finished with no page errors; the site page's score code reads back as Snake Arena with the run's numbers, the answer log fills, friends matches make none; a saved solo run is untouched by a friends match; classic saves open to the title with no errors.

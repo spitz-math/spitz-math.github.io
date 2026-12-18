@@ -646,7 +646,10 @@ var MUNCH_R=28, MUNCH_HP=BBT.mhp;   // a light knock is enough to bonk a Muncher
 var engine=null, world=null, blocks=[], munchers=[], flying=[], statics=[], parts2=[], pops=[], trail=[], lastTrail=[], kill=[], punch=[], booms=[], rings=[], splits=[];
 var SPECS=['slider','hot','bomb'], SPEC={ slider:{name:'Sliders',tip:'split into 3',c:'#58C7FF'}, hot:{name:'Hot Sauce',tip:'zoom',c:'#FF6A3D'}, bomb:{name:'Onion Bomb',tip:'explode',c:'#C9A6FF'} };
 var shotStep=0, levelStart=0, clearAt=0, nextAt=0, banner=null, dirty=true, loadAnim=0, lastShotAt=0, stepN=0;
-var cv=$('bl-canvas'), cx=cv.getContext('2d'), bg=$('bl-bgc'); var bx=bg.getContext('2d');   // the sky, city and roof sit on their own canvas under the play canvas, so a frame only clears and redraws what moves
+var cv=$('bl-canvas'), cx=cv.getContext('2d'), bg=$('bl-bgc'); var bx=bg.getContext('2d');
+var BK=1, bbFitS=0;   /* perf: backing scale = screen pixels / world pixels (draws stay in the 1664x936 world) */
+function bbRes(){ if(!cv||!bbFitS) return; var k=Math.max(0.5,Math.min(1,Math.ceil(1920*bbFitS*(window.devicePixelRatio||1)/W*20)/20)); if(k===BK&&cv.width===Math.round(W*k)) return;
+  BK=k; cv.width=bg.width=Math.round(W*k); cv.height=bg.height=Math.round(H*k); drawBg(); dirty=true; }   // the sky, city and roof sit on their own canvas under the play canvas, so a frame only clears and redraws what moves
 
 /* seeded random so a level is rebuilt the same after a reload */
 function rng(seed){ var s=seed>>>0; return function(){ s=(s+0x6D2B79F5)>>>0; var t=s; t=Math.imul(t^(t>>>15),t|1); t^=t+Math.imul(t^(t>>>7),t|61); return ((t^(t>>>14))>>>0)/4294967296; }; }
@@ -992,7 +995,7 @@ function loop(t){ requestAnimationFrame(loop); var dt=Math.min(50,t-(lastT||t));
   if(dirty||anim||J.fly.length||t-lastDraw>120){ dirty=false; draw(t); lastDraw=t; } }
 
 /* ================= DRAWING ================= */
-function drawBg(){ var c=bx, r=rng(42), INK='#2B1B14'; if(BGok){ c.drawImage(BGI,0,0,W,H); } else {
+function drawBg(){ var c=bx, r=rng(42), INK='#2B1B14'; c.setTransform(BK,0,0,BK,0,0); if(BGok){ c.drawImage(BGI,0,0,W,H); } else {
   var g=c.createLinearGradient(0,0,0,GY); g.addColorStop(0,'#7ED9C4'); g.addColorStop(1,'#C4F2DE'); c.fillStyle=g; c.fillRect(0,0,W,H);
   c.fillStyle='rgba(255,255,255,.16)'; for(var hy=8;hy<GY;hy+=16) for(var hx=(hy/16%2)*8;hx<W;hx+=16){ var k=1.2+2.2*(1-hy/GY); c.beginPath(); c.arc(hx,hy,k,0,7); c.fill(); }
   function cloud(x,y,s){ c.save(); c.translate(x,y); c.scale(s,s); c.fillStyle='#FFF6DD'; c.strokeStyle='rgba(43,27,20,.18)'; c.lineWidth=3;
@@ -1209,7 +1212,7 @@ function bbClouds(c){ if(!CLDok||!BGok) return; var tn=now(), dt=Math.min(0.25,(
   CLDS.forEach(function(o){ if(!RM) o.x+=o.v*wd*dt; var w=o.r[2]; if(o.x>W+20) o.x=-w-20; else if(o.x<-w-20) o.x=W+20;
     var ov=0; zs.forEach(function(z){ var ix=Math.max(0,Math.min(o.x+w,z[2])-Math.max(o.x,z[0])), iy=Math.max(0,Math.min(o.y+o.r[3],z[3])-Math.max(o.y,z[1])); ov=Math.max(ov,ix*iy/(w*o.r[3])); });
     var ta=1-0.55*Math.min(1,ov*2.2); o.a=o.a==null?ta:o.a+(ta-o.a)*Math.min(1,dt*5); if(Math.abs(ta-o.a)>0.01) dirty=true; c.globalAlpha=o.a; c.drawImage(CLD,o.r[0],o.r[1],w,o.r[3],Math.round(o.x*2)/2,o.y,w,o.r[3]); c.globalAlpha=1; }); }
-function draw(t){ var c=cx; c.setTransform(1,0,0,1,0,0); c.clearRect(0,0,W,H); bbClouds(c); if(shake>0.5&&!RM){ var st=now()/1000, sdt=Math.min(0.05,Math.max(0.004,st-(J.shT||st))); J.shT=st; c.setTransform(1,0,0,1,shake*0.55*Math.sin(st*51)*Math.cos(st*17),shake*0.45*Math.sin(st*69+1.3)); shake*=Math.pow(0.86,sdt*60); } else { shake=0; J.shT=0; }
+function draw(t){ var c=cx; c.setTransform(BK,0,0,BK,0,0); c.clearRect(0,0,W,H); bbClouds(c); if(shake>0.5&&!RM){ var st=now()/1000, sdt=Math.min(0.05,Math.max(0.004,st-(J.shT||st))); J.shT=st; c.setTransform(BK,0,0,BK,BK*shake*0.55*Math.sin(st*51)*Math.cos(st*17),BK*shake*0.45*Math.sin(st*69+1.3)); shake*=Math.pow(0.86,sdt*60); } else { shake=0; J.shT=0; }
   /* last shot's crumbs */
   bbCrumbs(lastTrail,0.3); bbCrumbs(trail,1);
   /* aim: the dragged pull, or the arrow-key aim */
@@ -1270,7 +1273,7 @@ function draw(t){ var c=cx; c.setTransform(1,0,0,1,0,0); c.clearRect(0,0,W,H); b
   parts2=parts2.filter(function(p){ p.life++; p.vy+=0.35; p.x+=p.vx; p.y+=p.vy; p.r+=0.2; if(p.y>GY-2){ p.y=GY-2; p.vy*=-0.3; p.vx*=0.7; }
     c.save(); c.globalAlpha=Math.max(0,1-p.life/p.max); c.translate(p.x,p.y); c.rotate(p.r); c.fillStyle=p.c; c.fillRect(-p.s/2,-p.s/3,p.s,p.s*0.66); c.restore(); return p.life<p.max; });
   pops=pops.filter(function(p){ p.life++; var pk=p.life<8?0.7+p.life*0.0375:1; c.globalAlpha=p.life<38?1:Math.max(0,1-(p.life-38)/22); c.save(); c.translate(p.x,p.y-(1-Math.pow(1-Math.min(1,p.life/60),2))*56); c.scale(pk,pk); canvasText(p.t,0,0,p.big?44:34,p.c); c.restore(); c.globalAlpha=1; return p.life<60; });
-  c.setTransform(1,0,0,1,0,0);
+  c.setTransform(BK,0,0,BK,0,0);
   /* flying +1 burgers (real time) */
   var bbFdt=Math.min(0.05,Math.max(0,(now()-(J.flyLast||now()))/1000)); J.flyLast=now(); J.fly=J.fly.filter(function(f){ f.t+=bbFdt; if(f.t<0) return true; var k=Math.min(1,f.t/0.6), e=1-Math.pow(1-k,3), x0=W/2, y0=330, x1=SL.x+178, y1=GY-70; drawBurger(x0+(x1-x0)*e,y0+(y1-y0)*e-Math.sin(k*Math.PI)*140,30,k*6); if(k>=1){ J.pilePop=now(); SND.tick&&SND.tick(); } return k<1; }); if(J.fly.length) dirty=true;
   /* top-left: level and Munchers left */
@@ -1397,7 +1400,7 @@ document.addEventListener('keydown',function(e){ if(e.metaKey||e.ctrlKey||e.altK
   if(e.key===' '){ e.preventDefault(); if(e.repeat) return; if(S.tray){ trayNext(); return; } if(bbEarlyTray()) return; if(skipClear()) return; if(S.started&&!S.over&&!activate()){ if(!S.aimed&&canFire()){ aimNag=now(); dirty=true; SND.tick&&SND.tick(); return; } if(!flying.some(function(b){ return b.main&&!b.hitFort&&stepN-b.born<150; })) fire(S.aim[0],S.aim[1]); } return; }
   var arr={ArrowUp:[2,0],ArrowDown:[-2,0],ArrowRight:[0,0.03],ArrowLeft:[0,-0.03],w:[2,0],s:[-2,0],d:[0,0.03],a:[0,-0.03]}[e.key.length===1?k:e.key];
   if(arr){ e.preventDefault(); if(S.started&&!S.over){ S.aimed=true; S.aim=[Math.max(-20,Math.min(85,S.aim[0]+arr[0])),Math.round(Math.max(0.15,Math.min(1,S.aim[1]+arr[1]))*1000)/1000]; dirty=true; if(!flying.length&&worldQuiet()) save(); } } });
-function fit(){ var s=Math.min(innerWidth/1920,innerHeight/1080), y=$('stage').style; y.transform='scale('+s+')'; y.left=((innerWidth-1920*s)/2)+'px'; y.top=((innerHeight-1080*s)/2)+'px'; }
+function fit(){ var s=Math.min(innerWidth/1920,innerHeight/1080), y=$('stage').style; bbFitS=s; bbRes(); y.transform='scale('+s+')'; y.left=((innerWidth-1920*s)/2)+'px'; y.top=((innerHeight-1080*s)/2)+'px'; }
 addEventListener('resize',fit); ['fullscreenchange','webkitfullscreenchange'].forEach(function(ev){ document.addEventListener(ev,function(){ fit(); setTimeout(fit,250); }); });
 var askAt=0; function askNew(o){ if(o&&$('sz-ask').hidden) askAt=now(); $('sz-ask').hidden=!o; }
 function newRun(){ var n=S.name; S=fresh(); S.name=n; try{ localStorage.setItem(KEY,JSON.stringify(S)); }catch(e){} location.reload(); }   // S is replaced first, so a save that fires before the reload writes the fresh run

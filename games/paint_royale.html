@@ -808,7 +808,7 @@ document.addEventListener('keydown',function(e){ if(e.metaKey||e.ctrlKey||e.altK
   if(k==='n'){ e.preventDefault(); musicToggle(); return; }
   if(k==='m'){ e.preventDefault(); muted=!muted; save(); toast(muted?'Sound off':'Sound on'); if(!muted) SND.tick(); return; }
   if(e.key==='Escape'){ openShop(false); return; }
-  if(k==='b'){ e.preventDefault(); openShop($('pr-shop').hidden); return; }
+  if(k==='b'){ e.preventDefault(); if(!e.repeat) openShop($('pr-shop').hidden); return; }   /* 12-18: a held B toggles once */
   if(/^[1-4]$/.test(e.key)){ answer(+e.key-1); return; }
   if(e.key==='Enter'){ if(S.qDone&&!$('pr-next').disabled&&!FAST){ e.preventDefault(); newQ(); } return; } });
 document.addEventListener('keyup',function(e){ var k=k0(e); if(MOVE[k]) HELD[MOVE[k]]=false; if(k===' ') HELD.fire=false; });

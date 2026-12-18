@@ -883,7 +883,7 @@ var COLORS=['#ff66cd','#3bf6d4','#ffcf4d','#66ceff','#c397ff','#ff975f','#69bdff
 /* Card pictures (12-17): games with a picture card (games/cards/<id>.webp, 400x220) get a real <img>, and the remakes with sharper
    exports in games/cards/hd/ (<id>-800.webp, <id>-1200.webp, from each game's original art) list them in srcset, so the browser downloads
    only the one size the screen needs. Games drawn in code keep their svg drawing. catalog.js is unchanged (live hub and leaderboard too). */
-var CARD_HD={ rook_and_ruin:[800,1200], football_buds:[800,1200], shift_racer:[800,1200], hill_climb:[800,1200], brick_breaker:[800,1200], burger_blaster:[800,1200], jump_man_multiplication:[800,1200], star_swarm:[800,1200], splat_range:[800,1200] };
+var CARD_HD={ rook_and_ruin:[800,1200], snake_arena:[800,1200], football_buds:[800,1200], shift_racer:[800,1200], hill_climb:[800,1200], brick_breaker:[800,1200], burger_blaster:[800,1200], jump_man_multiplication:[800,1200], star_swarm:[800,1200], splat_range:[800,1200] };
 var CARD_SIZES4='(max-width:650px) 47vw, (max-width:950px) 31vw, (max-width:1150px) 20vw, min(21vw, 46vh)', CARD_SIZES5='(max-width:650px) 47vw, (max-width:950px) 31vw, (max-width:1150px) 20vw, min(17vw, 37vh)', CARD_SIZES=CARD_SIZES4;
 function art(g,cls,small){ var m=/href="([^"]*cards\/([\w]+)\.webp)"/.exec(g.art||'');
   if(m){ var hd=CARD_HD[g.id]||[], base=m[1].replace(/[^\/]*$/,'');
@@ -1235,7 +1235,9 @@ addEventListener('hashchange',function(){ var w=viewFor(location.hash);
   else{ if(w.maybe){ boardWanted=w.maybe; if(!BOARD&&!boardLoading) loadBoards(); } if(w.v!==view) go(w.v); } });
 
 var BOOT=viewFor(location.hash), view=BOOT.v;
-if(view==='scores'){ selectedBoard=BOOT.id; boardWanted=BOOT.id; } else if(BOOT.maybe) boardWanted=BOOT.maybe;
+/* 12-18: sent here by leaderboard.html#id: open the Leaderboard even when the id is not a board (#bogus shows the first board, and the hash is corrected) */
+(function(){ var fwd=false; try{ fwd=sessionStorage.getItem('spitz_lb_fwd')==='1'; sessionStorage.removeItem('spitz_lb_fwd'); }catch(e){} if(fwd&&view==='games'){ view='scores'; BOOT={v:'scores',id:'',maybe:BOOT.maybe}; } })();
+if(view==='scores'){ selectedBoard=BOOT.id; boardWanted=BOOT.id||BOOT.maybe||''; } else if(BOOT.maybe) boardWanted=BOOT.maybe;
 var pin=ls('spitz_fusion_pin')||'';
 if(pin&&!G(pin)) pin='';
 var logo='<div class="logo"><img alt="" src="../launchpad_burst.webp"><img alt="" src="../launchpad_patty.webp"></div>';
@@ -1418,6 +1420,6 @@ if(PREVIEW){ var pv=document.createElement('script'); pv.src='fusion/preview.js'
 loadNews();
 </script>
 
-<script>/* offline copy for slow Wi-Fi: /sw.js */if('serviceWorker' in navigator && location.protocol==='https:') addEventListener('load',function(){ try{ navigator.serviceWorker.register('/sw.js',{scope:'/'}).catch(function(){}); }catch(e){} });</script>
+<script>/* offline copy for slow Wi-Fi: /sw.js */if('serviceWorker' in navigator && location.protocol==='https:') addEventListener('load',function(){ try{ var own=new URL('/sw.js',location.href).href, ctl=navigator.serviceWorker.controller, first=!(ctl&&ctl.scriptURL===own); navigator.serviceWorker.register('/sw.js',{scope:'/'}).then(function(reg){ if(!first) return; var send=function(w){ w.postMessage({warm:[location.href].concat(performance.getEntriesByType('resource').map(function(x){ return x.name; }))}); }; if(reg.active) return send(reg.active); var w=reg.installing||reg.waiting; if(w) w.addEventListener('statechange',function(){ if(w.state==='activated') send(w); }); }).catch(function(){}); /* 12-18: first visit warms the offline copy */ }catch(e){} });</script>
 </body>
 </html>
