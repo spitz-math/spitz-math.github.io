@@ -22,3 +22,9 @@ A profile id (keyed hash of the email), a display hint for the student's own scr
 - The page saves nothing about the student on the device (only a random Chromebook label for test reports).
 - Guests get the 4 starters and nothing is saved or queued for them.
 - One finished match counts once: server-signed match tickets, a minimum match length, a match id list and spacing between counted matches.
+
+## Recovery
+Add a row to the `recover` tab (school email, game id, matches to add) and run `recoverFromSheet()` from the editor. Each row applies once. **Always add new rows at the bottom; never reuse, sort or move recover rows** (a row's number is part of its recovery id). Later: a per-row UUID.
+
+## Names
+`names` tab: column A = Checkpoint Student Code (needs Checkpoint's STUDENT_KEY copied into this script's property `CHECKPOINT_STUDENT_KEY`), student ID or school email; column B = full name or First L. It always wins over a name the student typed.

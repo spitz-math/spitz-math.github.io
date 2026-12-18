@@ -1,47 +1,132 @@
-const fs=require('fs'),crypto=require('crypto'),vm=require('vm');
-const src=fs.readFileSync(process.argv[2],'utf8');
-let email='jane.doe@school.org', now=Date.now();
-const props={}, cache={}, rows={profiles:[['h']],people:[['h']],grants:[['h']]};
-const b64ws=b=>Buffer.from(b).toString('base64').replace(/\+/g,'-').replace(/\//g,'_');
-const sheet=n=>({appendRow:r=>rows[n].push(r),getRange:(a,b,c,d)=>{ if(a==='A:A') return {createTextFinder:t=>({matchEntireCell:()=>({findNext:()=>{const i=rows[n].findIndex(r=>r[0]===t);return i<0?null:{getRow:()=>i+1}}})})};
-  return {getValue:()=>rows[n][a-1][b-1],setValues:v=>{v[0].forEach((x,k)=>rows[n][a-1][b-1+k]=x)}}}});
-const ctx={JSON,Date:class extends Date{static now(){return now}},Math,String,Number,
- Session:{getActiveUser:()=>({getEmail:()=>email}),getEffectiveUser:()=>({getEmail:()=>'kody@school.org'})},
- PropertiesService:{getScriptProperties:()=>({getProperty:k=>props[k]||null,setProperty:(k,v)=>props[k]=v})},
- CacheService:{getScriptCache:()=>({get:k=>cache[k]||null,put:(k,v)=>cache[k]=v,remove:k=>delete cache[k]})},
- LockService:{getScriptLock:()=>({waitLock(){},releaseLock(){}})},
- SpreadsheetApp:{openById:()=>({getSheetByName:sheet})},
- Utilities:{Charset:{UTF_8:1},getUuid:()=>crypto.randomUUID(),computeHmacSha256Signature:(v,k)=>crypto.createHmac('sha256',k).update(v).digest(),
-  base64EncodeWebSafe:(v)=>b64ws(typeof v==='string'?Buffer.from(v,'utf8'):v),base64DecodeWebSafe:s=>Buffer.from(s.replace(/-/g,'+').replace(/_/g,'/'),'base64'),
-  newBlob:b=>({getDataAsString:()=>Buffer.from(b).toString('utf8')})},
- HtmlService:{XFrameOptionsMode:{ALLOWALL:1},createHtmlOutput:h=>({h,setTitle(){return this},setXFrameOptionsMode(){return this}})},
- ContentService:{MimeType:{JSON:1},createTextOutput:t=>({t,setMimeType(){return this}})},Logger:{log:console.log}};
-vm.createContext(ctx); vm.runInContext(src,ctx); props.SHEET_ID='x';
-const hello=()=>{const h=ctx.doGet({parameter:{origin:'https://spitzmath.com',nonce:'n1'}}).h;return JSON.parse(h.match(/var m=(\{.*?\}),o=/)[1])};
-const post=b=>{const e=email;email=b.as;const r=ctx.api(b);email=e;return JSON.parse(JSON.stringify(r))};const AE='jane.doe@school.org',BE='sam.lee@school.org';
-let ok=0,bad=0;const t=(n,c)=>{c?ok++:bad++;console.log((c?'PASS ':'FAIL ')+n)};
-email='kid123@students.school.org'; {const K=hello(); t('student domain accepted by default (gate does the school check)',K.ok&&K.hint==='your school account');}
-props.DOMAINS='school.org'; email='jane.doe@school.org';
-let A=hello(); t('A signs in, hint Jane D.',A.ok&&A.hint==='Jane D.'&&!JSON.stringify(A).includes('@'));
-const H=ctx.doGet({parameter:{origin:'https://spitzmath.com',nonce:'n1'}}).h; t('bridge html escapes and calls api',H.includes('google.script.run')&&H.includes('.api(r.req)'));
-let A2=hello(); t('same student -> same pid',A2.pid===A.pid);
-email='sam.lee@school.org'; let B=hello(); t('B different pid',B.pid!==A.pid);
-email='x@gmail.com'; t('gmail -> NOTSCHOOL',hello().reason==='NOTSCHOOL');
-email=''; t('no sign-in -> NOSIGNIN',hello().reason==='NOSIGNIN');
-t('gmail call refused',post({op:'read',as:'x@gmail.com'}).reason==='NOSIGNIN');
-let s=post({op:'startMatch',game:'poc',as:AE}); t('ticket',s.ok);
-t('too short',post({op:'finishMatch',ticket:s.ticket,as:AE}).reason==='TOOSHORT');
-t('B cannot use A ticket',(now+=21000,post({op:'finishMatch',ticket:s.ticket,as:BE}).reason==='BADTICKET'));
-let f=post({op:'finishMatch',ticket:s.ticket,as:AE}); t('A counted',f.counted&&f.profile.games.poc.matches===1);
-let f2=post({op:'finishMatch',ticket:s.ticket,as:AE}); t('resend ALREADY',!f2.counted&&f2.reason==='ALREADY'&&f2.profile.games.poc.matches===1);
-let x1=post({op:'startMatch',game:'poc',as:AE}).ticket,x2=post({op:'startMatch',game:'poc',as:AE}).ticket; now+=21000;
-let r1=post({op:'finishMatch',ticket:x1,as:AE}),r2=post({op:'finishMatch',ticket:x2,as:AE}); t('two tabs at once: one counts',r1.counted&&!r2.counted&&r2.reason==='TOOSOON');
-t('B profile empty',!post({op:'read',as:BE}).profile.games.poc);
-t('A persisted 2',post({op:'read',as:AE}).profile.games.poc.matches===2);
-t('bad game',post({op:'startMatch',game:'zzz',as:AE}).reason==='BADGAME');
-t('signed-out call refused',post({op:'read',as:''}).reason==='NOSIGNIN');
-let old=post({op:'startMatch',game:'poc',as:AE}).ticket; now+=4*3600e3; t('old ticket refused',post({op:'finishMatch',ticket:old,as:AE}).reason==='OLDTICKET');
-t('forged ticket refused',post({op:'finishMatch',ticket:old.replace(/.$/,'A')==old?old.replace(/.$/,'B'):old.replace(/.$/,'A'),as:AE}).reason==='BADTICKET');
-t('people tab has emails only there',rows.people.length===4 && !JSON.stringify(rows.profiles).includes('@'));
-console.log(ok+' pass, '+bad+' fail');
-{const H2=ctx.doGet({parameter:{origin:'https://spitzmath.com',nonce:'n1'}}).h;const js=H2.match(/<script>([\s\S]*)<\/script>/)[1];try{new Function(js);console.log('PASS bridge script parses')}catch(e){console.log('FAIL bridge script',e.message)}}
+// Runs Code.gs in Node with fake Apps Script services.
+// node tools/profiles/test/gas_test.js tools/profiles/apps_script/Code.gs
+const fs = require('fs'), crypto = require('crypto'), vm = require('vm');
+const src = fs.readFileSync(process.argv[2], 'utf8');
+let email = '', now = Date.now(), lockFree = true;
+const OWNER = 'kody@school.org';
+const props = {}, cache = {};
+const rows = { profiles: [['h']], people: [['h']], grants: [['h']], names: [['h'], ['77001', 'maria lopez']], recover: [['h']] };
+const b64ws = b => Buffer.from(b).toString('base64').replace(/\+/g, '-').replace(/\//g, '_');
+const sheet = n => ({
+  getLastRow: () => rows[n].length,
+  appendRow: r => rows[n].push(r.slice()),
+  getRange: (a, b, c, d) => {
+    if (a === 'A:A') return { createTextFinder: t => ({ matchEntireCell: () => ({ findNext: () => { const i = rows[n].findIndex(r => String(r[0]) === t); return i < 0 ? null : { getRow: () => i + 1 }; } }) }) };
+    if (typeof a === 'string') return { setNumberFormat() {} };
+    const R = a - 1, C = b - 1, H = c || 1, W = d || 1;
+    const block = () => Array.from({ length: H }, (_, i) => Array.from({ length: W }, (_, j) => (rows[n][R + i] || [])[C + j] ?? ''));
+    return {
+      getValue: () => block()[0][0], getValues: block, getDisplayValues: () => block().map(r => r.map(String)),
+      setValue: v => { (rows[n][R] = rows[n][R] || [])[C] = v; },
+      setValues: v => v.forEach((r, i) => r.forEach((x, j) => { (rows[n][R + i] = rows[n][R + i] || [])[C + j] = x; }))
+    };
+  }
+});
+const ctx = {
+  JSON, Math, String, Number, Array, Object, Error, console: { error() {} },
+  Date: class extends Date { constructor(...a) { super(...(a.length ? a : [now])); } static now() { return now; } },
+  Session: { getActiveUser: () => ({ getEmail: () => email }), getEffectiveUser: () => ({ getEmail: () => OWNER }) },
+  PropertiesService: { getScriptProperties: () => ({ getProperty: k => props[k] || null, setProperty: (k, v) => props[k] = v }) },
+  CacheService: { getScriptCache: () => ({ get: k => cache[k] || null, put: (k, v) => cache[k] = v, remove: k => delete cache[k] }) },
+  LockService: { getScriptLock: () => ({ tryLock: () => lockFree, waitLock() {}, releaseLock() {} }) },
+  SpreadsheetApp: { openById: () => ({ getSheetByName: n => rows[n] ? sheet(n) : null, insertSheet: n => { rows[n] = [[]]; return sheet(n); } }), flush() {}, create: () => { throw new Error('no'); } },
+  Utilities: {
+    Charset: { UTF_8: 1 }, getUuid: () => crypto.randomUUID(),
+    computeHmacSha256Signature: (v, k) => Array.from(crypto.createHmac('sha256', k).update(v).digest()).map(x => x > 127 ? x - 256 : x),
+    base64EncodeWebSafe: v => b64ws(typeof v === 'string' ? Buffer.from(v, 'utf8') : Buffer.from(v.map(x => (x + 256) % 256))),
+    base64DecodeWebSafe: s => Buffer.from(s.replace(/-/g, '+').replace(/_/g, '/'), 'base64'),
+    newBlob: b => ({ getDataAsString: () => Buffer.from(b).toString('utf8') })
+  },
+  HtmlService: { XFrameOptionsMode: { ALLOWALL: 1 }, createHtmlOutput: h => ({ h, setTitle() { return this; }, setXFrameOptionsMode() { return this; } }) },
+  Logger: { log() {} }
+};
+vm.createContext(ctx); vm.runInContext(src, ctx); props.SHEET_ID = 'x';
+
+const hello = as => { email = as; const h = ctx.doGet({ parameter: { origin: 'https://spitzmath.com', nonce: 'n1' } }).h; return { m: JSON.parse(h.match(/var m=(\{.*?\}),o=/)[1]), h }; };
+const pidFor = as => { email = as; const m = JSON.parse(ctx.doGet({ parameter: { nonce: 'x' } }).h.match(/var m=(\{.*?\}),o=/)[1]); return m.pid; };
+const api = (as, req, expect) => { const e = expect !== undefined ? expect : (as ? pidFor(as) : 'none'); email = as; return JSON.parse(JSON.stringify(ctx.api(Object.assign({ expect: e }, req)))); };
+let ok = 0, bad = 0; const t = (n, c) => { c ? ok++ : bad++; console.log((c ? 'PASS ' : 'FAIL ') + n); };
+const A = 'jane.doe@school.org', B = 'sam.lee@school.org';
+
+// identity
+let a = hello(A).m; t('A signs in, no email or name in hello', a.ok && a.pid && !JSON.stringify(a).includes('@'));
+t('same student -> same pid', hello(A).m.pid === a.pid);
+let b = hello(B).m; t('B different pid', b.pid !== a.pid);
+t('student domain accepted by default', hello('kid123@students.school.org').m.ok);
+props.DOMAINS = 'school.org'; t('DOMAINS narrows: other domain -> NOTSCHOOL', hello('x@gmail.com').m.reason === 'NOTSCHOOL'); props.DOMAINS = '';
+t('no sign-in -> NOSIGNIN', hello('').m.reason === 'NOSIGNIN');
+t('signed-out api refused', api('', { op: 'read' }).reason === 'NOSIGNIN');
+{ const js = hello(A).h.match(/<script>([\s\S]*)<\/script>/)[1]; let p = true; try { new Function(js); } catch (e) { p = false; } t('bridge script parses and calls api', p && js.includes('.api(r.req)')); }
+let r = api(A, { op: 'read' }); t('read answers with its pid', r.ok && r.pid === a.pid && r.name === 'Jane D.');
+
+// public surface: editor tools refuse students; reset is gone
+for (const f of ['setup', 'recoverFromSheet', 'lookupStudent']) { let threw = false; email = B; try { ctx[f](); } catch (e) { threw = /owner/.test(e.message); } t(f + ' refuses a student caller', threw); }
+t('resetMe removed', api(A, { op: 'resetMe' }).reason === 'BADOP');
+t('bad game', api(A, { op: 'startMatch', game: 'zzz' }).reason === 'BADGAME');
+
+// match credit
+const start = as => api(as, { op: 'startMatch', game: 'poc' }).ticket;
+const finish = (as, tk) => api(as, { op: 'finishMatch', ticket: tk });
+let s1 = start(A);
+t('too short', finish(A, s1).reason === 'TOOSHORT');
+now += 21000;
+t('B cannot use A ticket', finish(B, s1).reason === 'BADTICKET');
+let f1 = finish(A, s1); t('A counted', f1.counted && f1.profile.games.poc.matches === 1);
+t('resend -> ALREADY', finish(A, s1).reason === 'ALREADY');
+t('forged ticket refused', finish(A, s1.slice(0, -2) + (s1.endsWith('AA') ? 'BB' : 'AA')).reason === 'BADTICKET');
+let x1 = start(A), x2 = start(A); now += 21000;
+let r1 = finish(A, x1), r2 = finish(A, x2); t('two tabs at once: one counts, other OVERLAP', r1.counted && !r2.counted && r2.reason === 'OVERLAP');
+// back-to-back real matches, first finish delivered late
+let y1 = start(A); now += 21000; let y2 = start(A); now += 21000;
+let late2 = finish(A, y2), late1 = finish(A, y1); t('late finish of match 1 after match 2 still counts', late2.counted && late1.counted);
+t('A has 4', api(A, { op: 'read' }).profile.games.poc.matches === 4);
+t('B still empty', !api(B, { op: 'read' }).profile.games.poc);
+let old = start(A); now += 4 * 3600e3; t('old ticket refused', finish(A, old).reason === 'OLDTICKET');
+
+// sorted / edited rows never cross students (ChatGPT's repro)
+api(B, { op: 'setName', name: 'Sam L' }); api(A, { op: 'read' }); api(B, { op: 'read' });
+{ const ia = rows.profiles.findIndex(x => x[0] === a.pid), ib = rows.profiles.findIndex(x => x[0] === b.pid); const tmp = rows.profiles[ia]; rows.profiles[ia] = rows.profiles[ib]; rows.profiles[ib] = tmp; }
+t('after a row swap A still reads A', api(A, { op: 'read' }).profile.games.poc.matches === 4 && api(B, { op: 'read' }).name === 'Sam L.');
+let s2 = start(B); now += 21000; finish(B, s2);
+t('after a row swap writes land on the right student', api(B, { op: 'read' }).profile.games.poc.matches === 1 && api(A, { op: 'read' }).profile.games.poc.matches === 4);
+rows.profiles.splice(1, 0, ['pZZZ', '{}', '']); t('after an inserted row reads still match', api(A, { op: 'read' }).profile.games.poc.matches === 4);
+{ const ia = rows.profiles.findIndex(x => x[0] === a.pid); const keep = rows.profiles[ia][1]; rows.profiles[ia][1] = '{broken';
+  const rr = api(A, { op: 'read' }); t('unreadable record fails closed (no blank profile, no detail)', !rr.ok && rr.reason === 'SERVER');
+  rows.profiles[ia][1] = keep; }
+lockFree = false; let s3 = start(A); now += 21000; t('lock busy -> BUSY (retryable)', finish(A, s3).reason === 'BUSY'); lockFree = true;
+t('the busy ticket counts on retry', finish(A, s3).counted);
+
+// another student takes over the browser: nothing runs for either of them (ChatGPT repro)
+{ const U1 = 'unnamed1@misd.org', U2 = 'unnamed2@misd.org'; api(U1, { op: 'read' }); api(U2, { op: 'read' });
+  const w = api(U2, { op: 'setName', name: 'Jane D' }, pidFor(U1));
+  t('mismatched student -> WRONGSTUDENT, no profile', !w.ok && w.reason === 'WRONGSTUDENT' && !w.profile);
+  t('...neither student changed', api(U2, { op: 'read' }).needName && api(U1, { op: 'read' }).needName);
+  t('...U2 can still choose a name', api(U2, { op: 'setName', name: 'Lee K' }).name === 'Lee K.');
+  t('missing expect refused', api(U1, { op: 'read' }, '').reason === 'WRONGSTUDENT'); }
+
+// names
+const C = '88002@misd.org';
+t('roster tab name by student ID', api('77001@misd.org', { op: 'read' }).name === 'Maria L.');
+let rc = api(C, { op: 'read' }); t('not on roster -> needName', rc.needName && rc.name === 'your school account');
+t('first name only refused', api(C, { op: 'setName', name: 'Bobby' }).reason === 'NAMEFORMAT');
+t('digits refused', api(C, { op: 'setName', name: 'Bob 2' }).reason === 'NAMEFORMAT');
+t('long junk refused, not trimmed', api(C, { op: 'setName', name: 'Bobby Tables; drop' }).reason === 'NAMEFORMAT');
+let sn = api(C, { op: 'setName', name: '  josé   r ' }); t('José R. keeps its accent', sn.ok && sn.name === 'José R.');
+t('second set refused', api(C, { op: 'setName', name: 'Evil X' }).reason === 'NAMESET');
+t('typed name comes back', api(C, { op: 'read' }).name === 'José R.');
+rows.names.push([C, 'María González']); delete cache['names_v2'];
+t('roster overrides typed name, Unicode kept', api(C, { op: 'read' }).name === 'María G.');
+t('ID with leading zero stays a string key', (rows.names.push(['00123', 'Ann Lee']), delete cache['names_v2'], api('00123@misd.org', { op: 'read' }).name === 'Ann L.'));
+{ const key = 'ckkey123'; props.CHECKPOINT_STUDENT_KEY = key; const em = '99003@misd.org';
+  const code = [...crypto.createHmac('sha256', key).update(em).digest().slice(0, 6)].map(x => x.toString(16).padStart(2, '0')).join('').toUpperCase();
+  rows.names.push([code, 'Alexis Rivera', '3rd']); delete cache['names_v2']; t('Checkpoint code + full name -> Alexis R.', api(em, { op: 'read' }).name === 'Alexis R.'); }
+
+// owner tools
+email = OWNER; rows.recover.push([C, 'poc', 2, '']); ctx.recoverFromSheet();
+t('recover adds once and marks done', api(C, { op: 'read' }).profile.games.poc.matches === 2 && String(rows.recover[1][3]).startsWith('added'));
+email = OWNER; ctx.recoverFromSheet(); t('recover row not applied twice', api(C, { op: 'read' }).profile.games.poc.matches === 2);
+rows.recover[1][3] = ''; email = OWNER; ctx.recoverFromSheet(); t('recover cut off before marking done still adds once', api(C, { op: 'read' }).profile.games.poc.matches === 2);
+
+t('emails only in the people tab', !JSON.stringify(rows.profiles).includes('@') && !JSON.stringify(rows.grants).includes('@') && JSON.stringify(rows.people).includes('@'));
+console.log(ok + ' pass, ' + bad + ' fail');
+process.exit(bad ? 1 : 0);
