@@ -133,3 +133,20 @@ Deno.test('typed task fields and reference tools reach the database unchanged', 
   assert(gone.includes('not found'), 'review_asset is no longer offered')
   assert(!f.calls.some((x) => x.fn === 'studio_review_asset' || x.fn === 'studio_approve'), 'no approval call reaches the database from a tool')
 })
+
+Deno.test('claim_thread_handoff passes the router identity and shapes empty and full replies', async () => {
+  const f = fakeDb('claude_thread')
+  const h = handlerFor(f.db as never, 'u')
+  const rpc = f.db.rpc
+  let answer: unknown = { task_id: 'task-9', seq: 3, task_version: 7, current_version: 7 }
+  ;(f.db as Record<string, unknown>).rpc = (fn: string, args?: Record<string, unknown>) =>
+    fn === 'studio_claim_thread_route' ? (f.calls.push({ fn, args }), Promise.resolve({ data: answer, error: null })) : rpc(fn, args)
+  const one = await call(h, 'claim_thread_handoff', { as: 'claude_thread' })
+  assertEquals(one.json.handoff.task_id, 'task-9')
+  assertEquals(f.calls.at(-1)!.args!.p_as, 'claude_thread')
+  answer = null
+  const none = await call(h, 'claim_thread_handoff', { as: 'claude_thread' })
+  assertEquals(none.json.handoff, null)
+  const bad = await call(h, 'claim_thread_handoff', { as: 'claude' })
+  assert(bad.err, 'the automatic worker identity is refused before the database')
+})
