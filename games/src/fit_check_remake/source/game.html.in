@@ -1121,6 +1121,7 @@ function alignPaper(i){
  const c=cv.getContext('2d');c.drawImage(images[i],0,0)
  const im=c.getImageData(0,0,1024,1536),d=im.data
  for(let i=0;i<d.length;i+=4){
+ if(d[i]<=234||d[i+2]<=165)continue   // a would be 0 (startup: skip the ~all pixels the paper fix leaves alone)
  const a=clamp((d[i+2]-165)/42)*clamp((d[i]-234)/13)
  d[i+1]+=a*5;d[i+2]+=a*7
  }
@@ -4486,22 +4487,35 @@ const lookStars=(points,correct)=>styleStars(points)+stars38(correct)+Number(poi
 // (the third prize, so every early unlock comes exactly as before), a restyled look's math stars count twice.
 // Mashing or holding the starter look still earns 0; wrong answers add nothing. Bots: about 3 fewer shows to 1,080.
 const MATH2X42=360
-function fitNote38(){
+function fitNote38(two){   // two: both fitting questions right -> the tip may change two pieces at once
  const base=tally(fit,0,0).points
+ // every single clothing or dye change the student can make right now
+ const moves=[]
+ for(const i of [0,1,2,15,16,17])for(let j=0;j<(i<3?9+tier():dye32.length);j++){
+  if(j===fit[i]||!(need32(i,j)<=account.stars))continue
+  moves.push([i,j])
+ }
+ const ok=v=>[0,1,2].every(r=>need32(15+r,v[15+r],v)<=account.stars)
+ const say=(i,j,v,lower)=>{const row=i%3,slot=['top','bottoms','shoes'][row]
+  if(i<3)return (lower?'':'Try ')+nameFor(v[11]>=6,row,j)+' for your '+slot
+  const t=!j?'Restore the original '+slot+' color':'Dye your '+slot+' '+paletteNames[j].toLowerCase()
+  return lower?t[0].toLowerCase()+t.slice(1):t}
  let best=base,edit=null
- for(const i of [0,1,2,15,16,17]){
-  const row=i%3
-  for(let j=0;j<(i<3?9+tier():dye32.length);j++){
-   if(j===fit[i]||!(need32(i,j)<=account.stars))continue
-   const v=fit.slice();v[i]=j
-   if(i<3&&!(need32(15+i,v[15+i],v)<=account.stars))continue
-   const pts=tally(v,0,0).points
-   if(pts>best){
-    best=pts
-    const slot=['top','bottoms','shoes'][row]
-    edit={v,pts,text:i<3?'Try '+nameFor(v[11]>=6,row,j)+' for your '+slot:!j?'Restore the original '+slot+' color':'Dye your '+slot+' '+paletteNames[j].toLowerCase()}
-   }
-  }
+ for(const [i,j] of moves){
+  const v=fit.slice();v[i]=j
+  if(i<3&&!ok(v))continue
+  const pts=tally(v,0,0).points
+  if(pts>best){best=pts;edit={v,pts,text:say(i,j,v)}}
+ }
+ // 12-19 (QA Lab review): two right answers earn a two-piece tip (the best pair, if it beats the best single change);
+ // with one right answer a pair is offered only when no single change helps (a new top can need matching shoes).
+ if(two||!edit)for(let x=0;x<moves.length;x++)for(let y=x+1;y<moves.length;y++){
+  const [i,j]=moves[x],[k,l]=moves[y]
+  if(i===k)continue
+  const v=fit.slice();v[i]=j;v[k]=l
+  if(!ok(v))continue
+  const pts=tally(v,0,0).points
+  if(pts>best){best=pts;edit={v,pts,text:say(i,j,v)+' and '+say(k,l,v,true)}}
  }
  return edit
 }
@@ -4510,12 +4524,12 @@ function fitting38(){
  const score=tally(fit,0,0).points
  panel.innerHTML='<small>FINAL FITTING　 /　 '+correct+' OF 2 CORRECT</small><h2>'+score+' / 85 style points</h2>'+'<p class="stars38">'+starsLine()+'</p>'
  if(first38){
-  const edit=fitNote38()
+  const edit=fitNote38(first38===2)
   if(edit){
    element('p','note38',panel,edit.text+' for +'+(edit.pts-score)+' points.')
    const tryIt=element('button','apply38',panel,'Try it on　 T')
    tryIt.onclick=()=>{if(mode==='fitting'){replaceLook(edit.v.slice());page(0)}}
-  }else element('p','note38',panel,'Strong choices. No single clothing or dye swap I checked scores higher.')
+  }else element('p','note38',panel,'Strong choices. No clothing or dye change I checked scores higher.')
  }else element('p','note38',panel,'Check your three goals. You can still change anything before the shoot.')
  if(first38===2){
   const r=opponents.slice().sort((a,b)=>b.points-a.points)[0]
