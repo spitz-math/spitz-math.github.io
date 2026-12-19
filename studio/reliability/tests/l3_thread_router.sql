@@ -45,7 +45,7 @@ begin
   perform t.check((select max_per_hour from public.studio_thread_router) = 6 and not (select enabled from public.studio_thread_router), 'defaults: disabled, 6 per hour');
   -- superseded while off: a newer hand-off on the same task retires the older one
   perform t.handback(e);
-  perform t.check(t.st(e) = 'superseded:off@1,queued:off@3', 'newer hand-off supersedes the older queued one', t.st(e));
+  perform t.check(t.st(e) = 'stale:off@1,queued:off@3', 'leaving ends the older queued hand-off; the newer one waits', t.st(e));
 
   -- 2. on, no token yet
   update public.studio_thread_router set enabled = true, routine_id = 'trig_RouterTest0001';
@@ -54,7 +54,7 @@ begin
 
   -- 3. token arrives: the minute job delivers the pending hand-off with no new board event (only the newest one)
   perform vault.create_secret(E'router-token\n', 'claude_router_token');
-  perform t.check(public.studio_thread_router_tick() = 1 and t.fires() = 1 and t.st(e) = 'superseded:off@1,fired@3', 'tick sends the waiting hand-off once', t.st(e));
+  perform t.check(public.studio_thread_router_tick() = 1 and t.fires() = 1 and t.st(e) = 'stale:off@1,fired@3', 'tick sends the waiting hand-off once', t.st(e));
   perform t.check((select headers->>'Authorization' from net.http_request_queue order by id desc limit 1) = 'Bearer router-token'
               and (select body::text from net.http_request_queue order by id desc limit 1) in ('{}', ''), 'trimmed token, empty body');
   j := t.claim();
@@ -121,12 +121,10 @@ begin
   update public.studio_thread_router set enabled = true;
   perform t.check(public.studio_thread_router_tick() = 1 and t.deliver() = f and t.deliver() is null, 'back on: F sent and delivered once');
 
-  -- 10. RETRY: fired but never claimed (router run failed) -> router woken again after 10 min, at most 3 attempts, no extra cap use
+  -- 10. RETRY: fired but never claimed (router run failed) -> router woken again after 10 min, 3 sends in total, no extra cap use
   g := t.rtask('chatgpt_chat'); perform t.say(g, 'chatgpt_chat', 'claude_thread'); before := t.fires();
   perform public.studio_thread_router_tick();
   perform t.check(t.fires() = before, 'no retry inside 10 minutes');
-  update public.studio_thread_routes set last_attempt_at = last_attempt_at - interval '11 minutes' where task_id = g;
-  perform public.studio_thread_router_tick();
   update public.studio_thread_routes set last_attempt_at = last_attempt_at - interval '11 minutes' where task_id = g;
   perform public.studio_thread_router_tick();
   update public.studio_thread_routes set last_attempt_at = last_attempt_at - interval '11 minutes' where task_id = g;

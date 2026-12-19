@@ -1,4 +1,4 @@
--- spitz.dev: instant wake for Claude PROJECT THREADS (turn 'claude_thread'), Sprite Drop task 0607b7f7. Revision 3.
+-- spitz.dev: instant wake for Claude PROJECT THREADS (turn 'claude_thread'), Sprite Drop task 0607b7f7. Revision 4.
 -- NOT APPLIED. Ships SWITCHED OFF: nothing is sent, claimed or confirmed until the owner sets
 -- studio_thread_router.enabled = true and routine_id (studio/router/README.md). Go-live needs ChatGPT's review and
 -- Kody's "push it". Rollback: supabase/rollback/20261219230000_claude_thread_router_rollback.sql
@@ -9,14 +9,19 @@
 --   fired   -> the Claude board router was woken for it (uses one of the 6 slots)
 --   claimed -> a router run took it (studio_claim_thread_route) and posts it for the coordinator
 --   relayed -> the coordinator confirmed it (studio_confirm_thread_route) right before messaging the owner thread
---   superseded / stale / expired -> never delivered (newer hand-off on the task; task closed or off claude_thread;
---   queued more than 24 h)
+--   superseded / stale / expired -> never delivered (newer hand-off on the task; task closed or off claude_thread, or
+--   it left claude_thread after this hand-off; queued more than 24 h or used its 3 sends)
 -- Router and coordinator only ever see rows the database fired, and every step re-checks: switched on, task open on
 -- claude_thread, row is still the task's newest hand-off. Notes never change any of that.
 -- A minute job (studio-thread-router-tick) sends queued rows when a slot opens, and wakes the router again (no new
--- slot) for a row fired or claimed but not relayed within 10 minutes, at most 3 wakes per row.
--- Sending can never undo the board post: any error while queueing or sending is caught, the row stays queued with
--- a sanitized reason (SQLSTATE only), and the tick retries it. Audit rows hold ids, numbers, states and times only.
+-- slot) for a row fired or claimed but not relayed within 10 min. Every row has ONE budget of 3 sends in total
+-- (first send, re-wakes, and sends after being handed back while switched off); then it is expired.
+-- Leaving claude_thread (turn away, or status not open) ends every pending hand-off of the task twice over: the
+-- trigger marks them stale, and studio_thread_route_dead also sees the later board message that moved the task, so
+-- an old claim can never be confirmed even if recording the exit or the return failed.
+-- Sending can never undo the board post: the whole dispatch (row read, switch, cap, Vault lookup, queueing) runs
+-- inside an exception block; any error leaves the row as it was with a sanitized reason (SQLSTATE only), and the
+-- tick retries it. Audit rows hold ids, numbers, states and times only.
 
 create table if not exists public.studio_thread_router (
   id integer primary key default 1 check (id = 1),
@@ -64,37 +69,47 @@ returns text language sql stable security definer set search_path = '' as $$
   select case
     when exists (select 1 from public.studio_thread_routes n where n.task_id = r.task_id and n.id > r.id) then 'superseded'
     when not exists (select 1 from public.studio_tasks t where t.id = r.task_id and t.status = 'open' and t.turn = 'claude_thread') then 'stale'
+    -- independent evidence: a later board message moved the task off claude_thread or out of open (left and came
+    -- back), even if no route row recorded the exit or the return
+    when exists (select 1 from public.studio_messages m
+                  where m.task_id = r.task_id and m.seq > r.incoming_seq
+                    and ((m.set_turn is not null and m.set_turn <> 'claude_thread')
+                      or (m.set_status is not null and m.set_status <> 'open'))) then 'stale'
   end;
 $$;
 revoke all on function public.studio_thread_route_dead(public.studio_thread_routes) from public, anon, authenticated;
 
--- One send attempt for one row. Returns the pg_net request id or null. Never raises: errors leave the row queued
--- (or as it was, for a re-wake) with last_skip 'error' + SQLSTATE, for the tick to retry.
+-- One send attempt for one row. Returns the pg_net request id or null. Never raises: the complete dispatch path
+-- (row read, switch, cap, Vault lookup, pg_net queueing, audit) is one exception block. On any error everything it
+-- did is undone, the row keeps its state, and gets last_skip 'error' + SQLSTATE for the next tick to retry.
 create or replace function public.studio_thread_route_fire(p_id bigint)
 returns bigint language plpgsql volatile security definer set search_path = '' as $$
 declare
-  r public.studio_thread_routes; cfg public.studio_thread_router; tok text; rid bigint; used integer; dead text;
+  r public.studio_thread_routes; cfg public.studio_thread_router; tok text; rid bigint; used integer; dead text; err text;
 begin
-  select * into r from public.studio_thread_routes where id = p_id;
-  if r.id is null or r.state not in ('queued', 'fired', 'claimed') then return null; end if;
-  dead := public.studio_thread_route_dead(r);
-  if dead is not null then update public.studio_thread_routes set state = dead where id = p_id; return null; end if;
-  select * into cfg from public.studio_thread_router where id = 1;
-  if not public.studio_thread_router_on() then
-    update public.studio_thread_routes set last_skip = 'off' where id = p_id; return null;
-  end if;
-  if r.state = 'queued' then
-    select count(*) into used from public.studio_thread_routes
-     where task_id = r.task_id and fired_at > now() - interval '60 minutes';
-    if used >= cfg.max_per_hour then
-      update public.studio_thread_routes set last_skip = 'capped' where id = p_id; return null;
-    end if;
-  end if;
-  select btrim(decrypted_secret, E' \t\r\n') into tok from vault.decrypted_secrets where name = 'claude_router_token';
-  if tok is null or tok = '' then
-    update public.studio_thread_routes set last_skip = 'no_token' where id = p_id; return null;
-  end if;
   begin
+    select * into r from public.studio_thread_routes where id = p_id;
+    if r.id is null or r.state not in ('queued', 'fired', 'claimed') then return null; end if;
+    dead := public.studio_thread_route_dead(r);
+    if dead is not null then update public.studio_thread_routes set state = dead where id = p_id; return null; end if;
+    if r.attempts >= 3 then
+      update public.studio_thread_routes set state = 'expired', claimed_at = null where id = p_id; return null;
+    end if;
+    select * into cfg from public.studio_thread_router where id = 1;
+    if not public.studio_thread_router_on() then
+      update public.studio_thread_routes set last_skip = 'off' where id = p_id; return null;
+    end if;
+    if r.state = 'queued' then
+      select count(*) into used from public.studio_thread_routes
+       where task_id = r.task_id and fired_at > now() - interval '60 minutes';
+      if used >= cfg.max_per_hour then
+        update public.studio_thread_routes set last_skip = 'capped' where id = p_id; return null;
+      end if;
+    end if;
+    select btrim(decrypted_secret, E' \t\r\n') into tok from vault.decrypted_secrets where name = 'claude_router_token';
+    if tok is null or tok = '' then
+      update public.studio_thread_routes set last_skip = 'no_token' where id = p_id; return null;
+    end if;
     rid := net.http_post(
       url := 'https://api.anthropic.com/v1/claude_code/routines/' || cfg.routine_id || '/fire',
       headers := jsonb_build_object('Content-Type', 'application/json', 'Authorization', 'Bearer ' || tok, 'anthropic-version', '2023-06-01'),
@@ -106,11 +121,16 @@ begin
            fired_at = case when r.state = 'queued' then now() else fired_at end, claimed_at = null
      where id = p_id;
     perform public.studio_log_event(r.task_id, null, 'claude_thread', 'wake', 'Wake request sent to the Claude board router', rid);
+    return rid;
   exception when others then
-    update public.studio_thread_routes set last_skip = 'error', last_error = sqlstate where id = p_id;
-    return null;
+    err := sqlstate;
   end;
-  return rid;
+  begin
+    update public.studio_thread_routes set last_skip = 'error', last_error = err where id = p_id;
+  exception when others then
+    raise warning 'studio thread router: send error not recorded (%)', sqlstate;
+  end;
+  return null;
 end $$;
 revoke all on function public.studio_thread_route_fire(bigint) from public, anon, authenticated;
 
@@ -119,6 +139,16 @@ create or replace function public.studio_tasks_route_claude_thread()
 returns trigger language plpgsql security definer set search_path = '' as $$
 declare in_seq integer; rid bigint;
 begin
+  -- leaving claude_thread (turn away, or no longer open): end its pending hand-offs, in their own block
+  if tg_op = 'UPDATE' and old.turn = 'claude_thread' and old.status = 'open'
+     and (new.turn is distinct from 'claude_thread' or new.status is distinct from 'open') then
+    begin
+      update public.studio_thread_routes set state = 'stale', claimed_at = null
+       where task_id = new.id and state in ('queued', 'fired', 'claimed');
+    exception when others then
+      raise warning 'studio thread router: exit not recorded (%)', sqlstate;
+    end;
+  end if;
   if new.turn = 'claude_thread' and new.status = 'open'
      and (tg_op = 'INSERT' or old.turn is distinct from new.turn or old.status is distinct from new.status) then
     begin
@@ -131,7 +161,11 @@ begin
       raise warning 'studio thread router: hand-off not recorded (%)', sqlstate;
       return new;
     end;
-    perform public.studio_thread_route_fire(rid);
+    begin
+      perform public.studio_thread_route_fire(rid);
+    exception when others then
+      raise warning 'studio thread router: send not attempted (%)', sqlstate;
+    end;
   end if;
   return new;
 end $$;
@@ -141,7 +175,8 @@ create trigger studio_tasks_route_claude_thread after insert or update of turn, 
   for each row execute function public.studio_tasks_route_claude_thread();
 
 -- Every minute (idle while switched off): expire queued rows older than 24 h, send queued rows whose slot opened
--- (oldest first), and re-wake the router for rows fired or claimed but not relayed within 10 min (max 3 wakes per row).
+-- (oldest first), and re-wake the router for rows fired or claimed but not relayed within 10 min. A row that has
+-- used its 3 sends is expired (fire does that), whatever state it is in.
 create or replace function public.studio_thread_router_tick()
 returns integer language plpgsql volatile security definer set search_path = '' as $$
 declare r record; n integer := 0;
@@ -150,10 +185,14 @@ begin
   update public.studio_thread_routes set state = 'expired' where state = 'queued' and created_at < now() - interval '24 hours';
   for r in select id from public.studio_thread_routes
             where state = 'queued'
-               or (state in ('fired', 'claimed') and attempts < 3 and coalesce(claimed_at, last_attempt_at) < now() - interval '10 minutes')
+               or (state in ('fired', 'claimed') and coalesce(claimed_at, last_attempt_at) < now() - interval '10 minutes')
             order by created_at, id
             for update skip locked loop
-    if public.studio_thread_route_fire(r.id) is not null then n := n + 1; end if;
+    begin
+      if public.studio_thread_route_fire(r.id) is not null then n := n + 1; end if;
+    exception when others then
+      raise warning 'studio thread router: tick skipped a row (%)', sqlstate;
+    end;
   end loop;
   return n;
 end $$;

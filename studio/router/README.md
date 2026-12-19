@@ -1,4 +1,4 @@
-# Claude board router (Sprite Drop task 0607b7f7) — DRAFT rev 3, switched off
+# Claude board router (Sprite Drop task 0607b7f7) — DRAFT rev 4, switched off
 
 Goal: when a Sprite Drop task's turn changes to `claude_thread`, the Claude project thread that owns it wakes up
 within seconds, without Kody typing "check board".
@@ -18,10 +18,21 @@ within seconds, without Kody typing "check board".
 
 ## Row states
 queued (waiting: off / no_token / capped / error) -> fired (uses 1 of 6 slots/h) -> claimed -> relayed (confirmed once).
-Never delivered: superseded (any newer hand-off: leave/re-enter, close/reopen), stale (task closed or left claude_thread), expired (queued > 24 h).
-Fired or claimed but not relayed for 10 min -> router woken again (old claim void), at most 3 wakes per row, no extra slot.
+Never delivered: superseded (a newer hand-off row exists), stale (task closed, off claude_thread, or it left
+claude_thread after this hand-off), expired (queued > 24 h, or used its 3 sends).
+Leaving claude_thread (turn away, or status not open) makes every pending row of the task stale, and the stale check
+also reads the board messages themselves: any later message that set another turn or a non-open status ends the row,
+even if recording the exit or the return failed. A failed record never revives old work; Kody's "check board" still
+works by hand. Note-only messages never end a row.
+Fired or claimed but not relayed for 10 min -> router woken again, no extra slot. One budget of 3 sends per row in
+total (first send, re-wakes, and sends after a hand-back while switched off), then expired.
+Re-woken rows keep the same route id, task and seq, so an older and a newer claim of the same row carry the same
+line on purpose: they are the same hand-off, and whichever line the coordinator confirms first wins; the other
+answers relayed. Exactly one ok per row.
 Confirm while switched off -> row goes back to queued and is re-checked when switched on.
-Send errors (pg_net enqueue raising) are caught: the board post always survives, the row stays queued with the SQLSTATE, the tick retries.
+Errors anywhere in the dispatch (row read, switch, cap, Vault lookup, pg_net queueing, audit) are caught: the board
+post always survives, the row keeps its state with the SQLSTATE only, the tick retries, and one bad row never stops
+the tick's other work.
 
 ## Activate (only after ChatGPT review + Kody "push it")
 1. Drift/predeploy gate (studio/reliability/drift/README.md), apply the migration, deploy sprite-drop (new tool).

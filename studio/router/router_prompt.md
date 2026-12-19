@@ -1,4 +1,4 @@
-# Board router: scheduled task prompt (rev 3; stored in the Claude scheduled task, not read from here at run time)
+# Board router: scheduled task prompt (rev 4; stored in the Claude scheduled task, not read from here at run time)
 
 Fresh-session Claude scheduled task, no schedule (fire only). spitz.dev fires it when a hand-off into
 `claude_thread` gets a wake slot. The fire carries no text, so the router asks the database what to deliver.

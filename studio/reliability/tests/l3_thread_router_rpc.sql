@@ -35,10 +35,10 @@ begin
   perform t.check(j6->>'task_id' = a::text and t.fires() = 6, '#6 fired and claimed, not yet relayed', j6::text);
   -- meanwhile A goes away and comes back (#7): over the cap, so it waits
   perform t.away_back(a);
-  perform t.check(t.fires() = 6 and t.st(a) like '%superseded@%,queued:capped@%', '#7 capped and queued; #6 superseded', t.st(a));
+  perform t.check(t.fires() = 6 and t.st(a) like '%stale@%,queued:capped@%', '#7 capped and queued; #6 ended when A left', t.st(a));
   -- the delayed #6 line finally reaches the coordinator: refused, so the owner is not woken for capped work
   k := t.confirm(j6);
-  perform t.check(not (k->>'ok')::boolean and k->>'reason' = 'superseded', 'delayed #6 relay is refused (superseded by #7)', k::text);
+  perform t.check(not (k->>'ok')::boolean and k->>'reason' = 'stale', 'delayed #6 relay is refused (A left after it)', k::text);
 
   -- unrelated B: fires and is delivered; A is not
   b := t.new_task('chatgpt_chat'); perform t.post(b, 'chatgpt', 'claude_thread');
@@ -74,7 +74,7 @@ begin
   d := t.new_task('claude_thread'); j := t.claim();
   perform t.post(d, 'chatgpt', null, 'done'); perform t.post(d, 'chatgpt', null, 'open');
   k := t.confirm(j);
-  perform t.check(not (k->>'ok')::boolean and k->>'reason' = 'superseded', 'close + reopen supersedes the old claim', k::text);
+  perform t.check(not (k->>'ok')::boolean and k->>'reason' = 'stale', 'close + reopen ends the old claim', k::text);
   perform t.check(t.deliver() = d, 'the reopened hand-off is delivered instead');
   perform t.away_back(d); j := t.claim(); perform t.away_back(d);
   perform t.check(not (t.confirm(j)->>'ok')::boolean and t.deliver() = d, 'leave + re-enter: old claim refused, new one delivered');
