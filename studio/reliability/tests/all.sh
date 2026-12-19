@@ -33,5 +33,7 @@ echo "== rollback of Playtest Loop P6"; ../drift/zero_test.sh playtest_p6_rollba
 echo "== Playtest evidence bucket: private, own folder only, never replaced (20261215120000, NOT applied)"; ../drift/zero_test.sh playtest_evidence.sql | tail -1 || ok=1
 echo "== rollback of the playtest evidence bucket (empty)"; ../drift/zero_test.sh playtest_evidence_rollback.sql $RB/20261215120000_playtest_evidence_bucket_rollback.sql | tail -1 || ok=1
 echo "== rollback of the playtest evidence bucket (holding evidence: kept, still readable)"; ../drift/zero_test.sh playtest_evidence_rollback_kept.sql playtest_evidence_seed_file.sql $RB/20261215120000_playtest_evidence_bucket_rollback.sql | tail -1 || ok=1
+echo "== Claude thread router: transition-only, dedupe, 3/hour cap, ships off (20261219230000, NOT applied)"; ../drift/zero_test.sh l3_thread_router.sql | tail -1 || ok=1
+echo "== rollback of the Claude thread router"; ../drift/zero_test.sh l3_thread_router_rollback.sql $RB/20261219230000_claude_thread_router_rollback.sql | tail -1 || ok=1
 echo "== replay every migration from zero (drift)"; ../drift/replay_zero.sh > /tmp/replay_zero.log 2>&1 || ok=1; tail -3 /tmp/replay_zero.log
 exit $ok
