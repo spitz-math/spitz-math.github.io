@@ -2749,13 +2749,31 @@ $('checks').innerHTML=[0,1,2].map(i=>briefText(schedule[round],i,street)).map((v
 $('score').textContent=rules.filter(Boolean).length+' / 3 GOALS'
 refreshClothes();document.querySelectorAll('#salon .rack button,#beauty .rack button').forEach((b,i)=>{const active=i%3===fit[3+Math.floor(i/3)];b.className=active?'sel':'';b.setAttribute('aria-pressed',active)})}
 function pop(){stage.classList.remove('flash');void stage.offsetHeight;stage.classList.add('flash')}
-function init(){for(const i of [14,15,16,17])alignPaper(i);['Varsity','Star hoodie','Jersey','Denim','Olive cargo','Pleats','Rose','Checkers','Cherry'].forEach((v,i)=>{
+// Startup (12-19 QA Lab: Play took 6-7 s at 4x CPU). The menu and its Play button show first; the closet racks, the
+// paper fix on drawings 14-17 and the rival lineup are built right after that first paint. Any click or key before
+// then builds them at once, first, so nothing the student can reach is ever missing.
+let warm42=false
+const warmSteps42=[
+ ...[14,15,16,17].map(i=>()=>alignPaper(i)),
+ ()=>['Varsity','Star hoodie','Jersey','Denim','Olive cargo','Pleats','Rose','Checkers','Cherry'].forEach((v,i)=>{
 let row=Math.floor(i/3),b=document.createElement('button'),cv=document.createElement('canvas');cv.width=440;cv.height=row?244:328
 let c=cv.getContext('2d')
 if(row===1)c.drawImage(images[pants[i%3]],155,733,534,495,87,0,266,244);else if(row===2)c.drawImage(images[i%3],95,1292,270,231,78,0,285,244)
 else c.drawImage(images[i],163,233,658,490,0,0,440,328)
 b.append(cv,(i+1)+' · '+v);b.onclick=()=>{pickItem(row,i%3)};$(['tops','bottoms','shoes'][row]).append(b)
-});rackHead();cosmetics();palette();initFaces();dyeUI();$('cut').onclick=()=>page(1);launch()}
+}),
+ rackHead,cosmetics,()=>{palette();initFaces();dyeUI();$('cut').onclick=()=>page(1)},
+ ()=>{if(mode==='invite'&&spread.querySelector('.lineup'))castView()}
+]
+function warmStep42(){if(warm42)return;warmSteps42.shift()();if(!warmSteps42.length)warmDone42();else setTimeout(warmStep42,0)}
+function warmDone42(){warm42=true;for(const t of ['pointerdown','mousedown','click','keydown'])removeEventListener(t,warmGate42,true)}
+// a click or key before the build is done finishes it first, in order, before the game sees the input
+function warmGate42(){if(warm42)return;while(warmSteps42.length)warmSteps42.shift()();warmDone42()}
+function init(){
+ for(const t of ['pointerdown','mousedown','click','keydown'])addEventListener(t,warmGate42,true)
+ launch()
+ requestAnimationFrame(()=>setTimeout(warmStep42,30))
+}
 let round=0,looks=[],past=[],future=[]
 let questions=fcQuestions()
 function pickItem(i,value){
@@ -3924,7 +3942,7 @@ function launch(){
  action(box,'Start styling →',()=>{leave();prep();page(3)})
  element('div','',box).id='careerRow';welcome()
  const line=element('div','lineup',spread)
- castView()
+ if(warm42)castView()
  btn(box,'home35','← Menu',openCover35)
  openCover35()
 }
@@ -4624,5 +4642,6 @@ if(mode==='style'&&['ArrowLeft','ArrowRight','z','Z'].includes(k)){e.preventDefa
 if(!['Enter',' ','1','2','3','4','5','6','7','8','9'].includes(k))return;e.preventDefault();if(e.repeat)return
 if(mode==='style'){if(k==='Enter')$('go').click();else $(pages[tab]).querySelectorAll('.rack button,.feature button')[+k-1]?.click()}
 else if(mode==='run'&&k===' ')pose();else if(['perk','card','end'].includes(mode)){if(k==='Enter')panel.querySelector('.go')?.click();else panel.querySelectorAll('button')[+k-1]?.click()}}
-Promise.all([...images,couture,prizeSheet,faculty,impressed].map(i=>i.decode())).then(startCareer).then(()=>{if(!closed)init()})
+// The account loads while the art decodes (it used to wait for the art first).
+Promise.all([Promise.all([...images,couture,prizeSheet,faculty,impressed].map(i=>i.decode())),startCareer()]).then(()=>{if(!closed)init()})
 </script></html>
