@@ -1,10 +1,10 @@
 # Fit Check
 
-Classic live · Rebuild on an unlisted test page · Score ID 20 · Updated December 18, 2026
+Classic live · Rebuild on an unlisted test page · Score ID 20 · Updated December 19, 2026
 
 - **Owner** — Claude owns the rebuild's code from December 18, 2026 (Kody: "Accept ownership and begin the private integration build"); ChatGPT built the prototype and reviews. The classic page stays as it is until launch.
 - **Catalog build (classic, unchanged)** — [games/fit_check.html](https://github.com/spitz-math/spitz-math.github.io/blob/60328bb83a45b9e0d69cb4f8052011abd24be787/games/fit_check.html), Git blob `e98d4d78795217a66858324e043bea074a79c8eb`
-- **Rebuild test page** — `games/fit_check_test.html` (unlisted, noindex, not in the catalog), Git blob `04c9a9925c4dbf6646ce70fcb36bc20c03b65b45`, built by `python3 games/src/fit_check_remake/tools/build.py --test .` from [games/src/fit_check_remake/](../../games/src/fit_check_remake/README.md). Gameplay check: [fit_check_test adapter](../../tools/qa/adapters/fit_check_test.js).
+- **Rebuild test page** — `games/fit_check_test.html` (unlisted, noindex, not in the catalog), Git blob `2ba4f2b8650069cfb5caa3499ac7075a66671f3b`, built by `python3 games/src/fit_check_remake/tools/build.py --test .` from [games/src/fit_check_remake/](../../games/src/fit_check_remake/README.md). Gameplay check: [fit_check_test adapter](../../tools/qa/adapters/fit_check_test.js).
 
 ## Current behavior and decisions
 
@@ -15,10 +15,15 @@ Rebuild (Kody, December 18, 2026):
 - Careers live on the student's school account only (Apps Script `loadProgress`/`saveProgress`, game key `fit_check`). No device saves, no transferable codes. Guests play a session that a reload clears. On the test page sign-in turns on only at spitzmath.com.
 - Stars come only from a look the student restyled for its theme (its style score must beat the outfit the look started in): then up to 9 for the score, +1 per pair of right answers, +1 for 80+. Mashing through a look earns 0. No spam detector (decision card).
 - A look never starts at a perfect 85 style score: it takes another theme and says so.
+- TRIAL on the test page (Kody, December 19, 2026, "Yes, both (trial)"): from 360 career stars, a restyled look's math stars count twice ("N for math (x2)"); earlier unlocks are unchanged. Tips: one right fitting answer = the best single change (a pair, then one unlocked extra, only when nothing simpler helps); two right = the best change of up to two pieces.
+- Startup: the menu and Play show first and the closet is built right after; a menu press before it is done shows "Getting the closet ready…" and then goes through.
 - The test page makes no score codes and writes no answer log. At launch the Fit Check leaderboard (score ID 20) is reset and older scores show as "Fit Check (before)". Nothing changes before launch.
 - Classic saves (`fit_check_v1` keys) are not migrated.
 
 ## Test evidence
+
+December 19, 2026 (QA Lab follow-up, Sprite Drop d4a7ab92): Play shows ~2 s sooner at 4x CPU (closet built after the menu, screens hash-identical); tip coverage 0 empty tips in 600 random outfits (`tools/tip_cover.js`); browser account suite, Code.gs host simulation, question-set parity, max_start seeds 1/15/17 and the Gameplay check pass. ChatGPT's career runs (24 seeds, 70% right, tips only): about 43 shows to 1,080 stars before, about 40 with the trial.
+
 
 Rebuild, December 18, 2026 (author results): Code.gs suite 68/68, account host simulation 26/26, browser account suite 27/27 on synthetic accounts, question-set parity in both builds, no look starts at 85 (12 themes), Gameplay check and Safety check pass locally on the test page. ChatGPT's independent retests passed v4 (accounts, profiles change) and v5 (gameplay). Not yet tested: real school sign-in, the live Sheet, physical Chromebooks, classroom pacing.
 
