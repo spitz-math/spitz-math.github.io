@@ -900,6 +900,8 @@ main:has(#stage.dress) aside strong:before{height:12px;bottom:-2px;transform:rot
 #journal .line26 small{letter-spacing:0}
 #show .cover35{position:absolute;inset:0;z-index:10;background:#ffefd9 url(data:image/webp;base64,@@FIT:guide.webp@@) center/100% 100% no-repeat;color:#231922}
 .cover35 .nav35{position:absolute;left:97px;top:236px;width:431px}
+.cover35:has(.wait42) .imprint35{visibility:hidden}
+.cover35 .wait42{position:absolute;left:236px;top:12px;z-index:6;font:bold 16px Arial,sans-serif;color:#86133c;background:#fff6e8;border:1px dashed #86133c;padding:5px 12px;border-radius:8px}
 .cover35 .imprint35{position:absolute;left:236px;top:17px;font:bold 12px monospace;letter-spacing:2.7px;color:#8b1c3d}
 .cover35 button{color:inherit}
 .cover35 .play35{background:var(--brush) center/100% 100% no-repeat;display:flex;align-items:center;justify-content:space-between;width:100%;color:#fff6e8;padding:0 30px;height:74px;font:41px PF;transform:rotate(-1deg);transition:transform .16s}
@@ -2766,10 +2768,31 @@ b.append(cv,(i+1)+' · '+v);b.onclick=()=>{pickItem(row,i%3)};$(['tops','bottoms
  rackHead,cosmetics,()=>{palette();initFaces();dyeUI();$('cut').onclick=()=>page(1)},
  ()=>{if(mode==='invite'&&spread.querySelector('.lineup'))castView()}
 ]
-function warmStep42(){if(warm42)return;warmSteps42.shift()();if(!warmSteps42.length)warmDone42();else setTimeout(warmStep42,0)}
-function warmDone42(){warm42=true;for(const t of ['pointerdown','mousedown','click','keydown'])removeEventListener(t,warmGate42,true)}
-// a click or key before the build is done finishes it first, in order, before the game sees the input
-function warmGate42(){if(warm42)return;while(warmSteps42.length)warmSteps42.shift()();warmDone42()}
+let wait42=null   // {b: the menu button pressed early, note}
+function warmStep42(){if(warm42)return;warmSteps42.shift()();if(!warmSteps42.length)warmDone42();else if(wait42)requestAnimationFrame(()=>setTimeout(warmStep42,0));else setTimeout(warmStep42,0)}
+function warmDone42(){
+ warm42=true;for(const t of ['pointerdown','mousedown','click','keydown'])removeEventListener(t,warmGate42,true)
+ if(wait42){const {b,note}=wait42;wait42=null;note.remove();if(b.isConnected)b.click()}
+}
+// Input before the build is done (12-19, ChatGPT review seq 5: on a slow machine an early Enter froze with no sign).
+// A menu button (Play, My career, ...) or Enter/Space on the menu: hold the press, say so at once, finish the build in
+// steps, then press that button. Back to Arcade goes straight away. Anything else finishes the build first, as before.
+function warmGate42(e){
+ if(warm42)return
+ if(e.target?.closest?.('a[href]'))return
+ const cover=spread.querySelector('.cover35')
+ let b=null
+ if(cover){
+  if(e.type==='keydown'){const k=e.key.toLowerCase();if(k==='enter'||k===' '){const bs=[...cover.querySelectorAll('button')];b=bs.includes(document.activeElement)?document.activeElement:cover.querySelector('.play35')}}
+  else b=e.target?.closest?.('.cover35 button')||null
+ }
+ if(b||wait42){
+  e.preventDefault();e.stopImmediatePropagation()
+  if(!wait42&&b)wait42={b,note:element('div','wait42',cover,'Getting the closet ready…')}
+  return
+ }
+ while(warmSteps42.length)warmSteps42.shift()();warmDone42()
+}
 function init(){
  for(const t of ['pointerdown','mousedown','click','keydown'])addEventListener(t,warmGate42,true)
  launch()
@@ -4516,6 +4539,20 @@ function fitNote38(two){   // two: both fitting questions right -> the tip may c
   if(!ok(v))continue
   const pts=tally(v,0,0).points
   if(pts>best){best=pts;edit={v,pts,text:say(i,j,v)+' and '+say(k,l,v,true)}}
+ }
+ // 12-19 (ChatGPT review seq 5): still nothing? Try one unlocked extra (glasses, clips or studs, makeup or boys'
+ // headphones / chain / patch, hair accessory). Same names as the closet buttons.
+ if(!edit){
+  const boy=fit[11]>=6
+  const names={4:[,'Gold rims','Shades'],5:boy?[,'Silver studs','Gold studs']:[,'Star clips','Ribbon clips'],
+   6:boy?[,'Blue headphones','Flame headphones']:[,'Plum eye color','Cobalt eye color'],7:boy?[,'Steel belt chain','Double gold belt chain']:[,'Pink blush','Freckles'],
+   8:boy?[,'Bolt leg patch','Star leg patch']:[,'Berry lips','Coral lips'],24:boy?[,'Bolt headband','Wrap headband','Terry headband']:[,'Butterfly clips','Snap clips','Band','Bow','Claw clip']}
+  for(const i of [4,5,6,7,8,24])for(let j=1;j<names[i].length;j++){
+   if(j===fit[i]||!(need32(i,j)<=account.stars))continue
+   const v=trim32(fit.slice());v[i]=j
+   const pts=tally(v,0,0).points
+   if(pts>best){best=pts;edit={v,pts,text:'Add '+names[i][j]}}
+  }
  }
  return edit
 }
