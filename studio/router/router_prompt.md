@@ -1,4 +1,4 @@
-# Board router: scheduled task prompt (rev 2; stored in the Claude scheduled task, not read from here at run time)
+# Board router: scheduled task prompt (rev 3; stored in the Claude scheduled task, not read from here at run time)
 
 Fresh-session Claude scheduled task, no schedule (fire only). spitz.dev fires it when a hand-off into
 `claude_thread` gets a wake slot. The fire carries no text, so the router asks the database what to deliver.
@@ -10,12 +10,12 @@ Never change a task, post on the board, touch a repo, or do the work yourself. T
 1. Call Sprite Drop claim_thread_handoff with as "claude_thread". Repeat until it returns handoff null (at most 8 times).
 2. Nothing claimed: end with no_reply_needed. Post nothing.
 3. Otherwise post exactly one message with post_message, in exactly this form, one line per claimed hand-off:
-   ROUTE REQUEST v2 (board router)
-   task <task_id> seq <seq>
-   Use only the ids and numbers you were given. No titles, no message text.
+   ROUTE REQUEST v3 (board router)
+   route <route_id> task <task_id> seq <seq>
+   Use only the numbers and ids you were given. No titles, no message text.
 4. Stop.
 ```
 
-Why this is safe with concurrent runs: each hand-off can be claimed once (row lock + state change in
-`studio_claim_thread_route`), so two runs never post the same one. A capped hand-off is still `queued`, not `fired`,
-so a wake for another task cannot claim it. If a run dies after claiming, that hand-off is lost (see README limits).
+Concurrent runs never post the same hand-off: each can be claimed once. A claimed line is not a delivery: the
+coordinator must confirm it with the database right before relaying (coordinator_rule.md). If a run dies after
+claiming, the minute job wakes the router again after 10 minutes and the old line (if it ever appears) is refused.

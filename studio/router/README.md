@@ -1,4 +1,4 @@
-# Claude board router (Sprite Drop task 0607b7f7) — DRAFT rev 2, switched off
+# Claude board router (Sprite Drop task 0607b7f7) — DRAFT rev 3, switched off
 
 Goal: when a Sprite Drop task's turn changes to `claude_thread`, the Claude project thread that owns it wakes up
 within seconds, without Kody typing "check board".
@@ -11,13 +11,17 @@ within seconds, without Kody typing "check board".
    Otherwise the row stays `queued`; the minute job `studio-thread-router-tick` sends it at the first open slot.
 3. The fire starts a fresh router run (no text reaches it, no message_thread). It calls Sprite Drop
    `claim_thread_handoff` until empty: each call atomically takes the oldest FIRED row, re-checked (open, on
-   claude_thread, newest hand-off of its task). It posts `ROUTE REQUEST v2` lines in the Claude project chat.
-4. The project coordinator relays each line to the owner thread (`coordinator_rule.md`).
+   claude_thread, newest hand-off of its task). It posts `ROUTE REQUEST v3` lines (route, task, seq) in the Claude project chat.
+4. The project coordinator calls `confirm_thread_handoff` right before relaying each line; only one confirm per
+   hand-off can succeed, and it re-checks the switch, the task and that no newer hand-off exists
+   (`coordinator_rule.md`). Then it messages the owner thread.
 
 ## Row states
-queued (waiting: off / no_token / capped) -> fired (counts toward 6/h) -> claimed (delivered once).
-Never delivered: superseded (newer hand-off on the task), stale (task closed or left claude_thread), expired (queued > 24 h).
-Fired but not claimed for 10 min -> router woken again, at most 3 attempts in all, no extra wake slot used.
+queued (waiting: off / no_token / capped / error) -> fired (uses 1 of 6 slots/h) -> claimed -> relayed (confirmed once).
+Never delivered: superseded (any newer hand-off: leave/re-enter, close/reopen), stale (task closed or left claude_thread), expired (queued > 24 h).
+Fired or claimed but not relayed for 10 min -> router woken again (old claim void), at most 3 wakes per row, no extra slot.
+Confirm while switched off -> row goes back to queued and is re-checked when switched on.
+Send errors (pg_net enqueue raising) are caught: the board post always survives, the row stays queued with the SQLSTATE, the tick retries.
 
 ## Activate (only after ChatGPT review + Kody "push it")
 1. Drift/predeploy gate (studio/reliability/drift/README.md), apply the migration, deploy sprite-drop (new tool).
@@ -32,12 +36,14 @@ Fired but not claimed for 10 min -> router woken again, at most 3 attempts in al
 - Full: `sprite-drop/supabase/rollback/20261219230000_claude_thread_router_rollback.sql`, redeploy sprite-drop without the tool, disable the scheduled task.
 
 ## Tests
-- `reliability/drift/zero_test.sh l3_thread_router.sql` (37 checks, controlled time)
+- `reliability/drift/zero_test.sh l3_thread_router.sql` (42 checks, controlled time)
+- `l3_thread_router_rpc.sql` (22 checks through real studio_create_task / studio_post_message: delayed #6, capped #7, B, note, disable after claim, 60:00 window, close/reopen, leave/re-enter, router crash)
+- `l3_thread_router_send_error.sql` (8 checks: raising pg_net, failed record, recovery)
 - `reliability/tests/l3_router_concurrency.sh` (two real connections claiming at once)
 - rollback test; sprite-drop `deno test` (claim tool); all in `tests/all.sh` except deno.
 
 ## Limits
-- A router run that dies after claiming loses that hand-off (claim and post are not one step). Kody's "check board" still works as the fallback.
+- Gap left: the coordinator stopping between a successful confirm and message_thread loses that hand-off (shows as relayed). Router crashes after claim are covered by the 10-minute re-wake.
 - The coordinator relay is an AI step (one live sample so far).
 - Each wake = one short fresh run + one coordinator turn on Kody's Claude plan (no extra money).
 - Router lines show in the Claude project chat (that is also Kody's progress view).
