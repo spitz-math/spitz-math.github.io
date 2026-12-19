@@ -17,10 +17,13 @@ Build `--site .` first, then from `games/src/fit_check_remake/tools/`:
 - `node acct_test.js ../../../..`: browser account suite on synthetic school accounts (guest, save + reload, dropped save, lost reply, background retry, second device, B takes over, two devices, invalid STALE then B, bad record fails closed).
 - `node sets_parity.js <site url> <standalone url> <standalone file>`: question-set rules match the site in both builds.
 - `node max_start.js`: no look ever starts at a perfect 85 style score (all 12 themes).
-- `node balance.js <right|wrong|random|one|mash|spam|idle> <skilled|random|none|mash> <runs>` (env `TIP=1`, `STYLE=n`): star economy trials.
+- `node balance.js <right|p70|wrong|random|one|mash|spam|idle> <skilled|random|none|mash> <runs>` (env `TIP=1`, `STYLE=n`, `START=n` career stars): star economy trials.
+- `node tip_cover.js [n]`: the fitting tip is never empty while one unlocked change would raise the score, and every tip is a legal outfit.
+- `SEED=n node max_start.js`: repeat one theme order (15 and 17 needed a two-piece tip).
 - Gameplay check: `node tools/qa/run.js fit_check_test`.
 
 ## Rules settled with Kody (2026-12-18)
 
 - Stars only for a look the student restyled for its theme (its style score must beat the outfit the look started in); then up to 9 for the score, +1 per pair of right answers, +1 for 80+. Mashing through earns 0. No spam detector (card, 2026-12-18).
+- TRIAL (Kody, 2026-12-19): from 360 career stars a restyled look's math stars count twice (`MATH2X42`). Tips: one right answer = best single change (pair, then one extra, only if nothing simpler helps); two right = best change of up to two pieces.
 - At launch the Fit Check leaderboard (score ID 20) is reset and older scores show as "Fit Check (before)". Nothing changes before launch.

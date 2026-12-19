@@ -1,9 +1,10 @@
 // Regression (ChatGPT review seq 9): a look must never start at a perfect 85 style score, so a restyle can always earn stars.
 // For every theme: climb the outfit to 85 for that theme, make it the next look's theme, start the look; the look must
-// start below 85 and an improving swap must exist. node max_start.js  (serve the site repo on :8765)
+// start below 85 and an improving swap must exist. [SEED=n] node max_start.js  (serve the site repo on :8765)
 const { chromium } = require('playwright');
 (async () => {
   const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1366, height: 620 } }); const errs = [];
+  if (process.env.SEED) await p.addInitScript(seed => { let s = seed; Math.random = () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; }; }, +process.env.SEED);   // SEED=15 or 17: the rare First Bell -> Front Row start (pre-existing, see README)
   p.on('pageerror', e => errs.push(e.message));
   await p.goto('http://localhost:8765/games/fit_check_private.html?set=mult'); await p.waitForTimeout(2500);
   for (let i = 0; i < 40 && await p.evaluate(() => mode !== 'style'); i++) { await p.keyboard.press('Enter'); await p.waitForTimeout(250); }
