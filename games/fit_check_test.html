@@ -3580,14 +3580,14 @@ function credit(r){
  const uid=showID+'-'+round
  if(credited.has(uid)||account.issues.some(x=>x.uid===uid))return
  credited.add(uid)
- const was=account.stars,before=count32(),prev=tier(),bonus=Number(r.points>=80),earned=r.styled>0?lookStars(r.points,r.correct):0
+ const was=account.stars,before=count32(),prev=tier(),bonus=Number(r.points>=80),double=r.styled>0&&was>=MATH2X42?stars38(r.correct):0,earned=r.styled>0?lookStars(r.points,r.correct)+double:0
  r.earned=earned
  account.stars+=earned
  account.issues.unshift({uid,num:++account.count,t:themes.indexOf(schedule[round]),i:round,points:r.points,v:r.outfit.slice(),fav:false,s:earned})
  // Keep the saved career small: past COVER_CAP covers the oldest non-favourite goes (count keeps the total).
  while(account.issues.length>COVER_CAP){const k=account.issues.findLastIndex((x,j)=>j>0&&!x.fav);if(k<1)break;account.issues.splice(k,1)}
  if(round===2){account.shows++;account.best=Math.max(account.best,totalsShow[0])}
- lastReward={was,before,earned,bonus:earned?bonus:0,styled:r.styled>0,style:styleStars(r.points),math:stars38(r.correct),unlock:tier()>prev?houses[tier()-1].name+' + '+prizes[tier()-1]:''}
+ lastReward={was,before,earned,bonus:earned?bonus:0,styled:r.styled>0,style:styleStars(r.points),math:stars38(r.correct)+double,double,unlock:tier()>prev?houses[tier()-1].name+' + '+prizes[tier()-1]:''}
  saveCareer()
 }
 function prizeArt(c,n,x,y,w,h){
@@ -4044,7 +4044,7 @@ const tips35=[
  ['Style three looks','Pick a model, then use the tabs or arrow keys to explore the closet.','Match the <span class="key35">three goals</span> on the left. Open the score guide with <span class="key35">L</span> for tips. Select <span class="key35">To the studio</span> when you’re ready.'],
  ['Get a photo perk','Use 1–4 or click. The first two questions earn a fitting tip and a rival preview.','Then answer two before shooting. One right earns a wider target or a saved shot. Two earn both.'],
  ['Catch the shot','Press <span class="key35">Space</span> or tap the shutter when the marker enters the pink zone. Take four photos per look.','Compare scores with keys <span class="key35">1–4</span>. Tap a judge to see exactly where you earned points.'],
- ['Build your wardrobe','Restyle each look for its theme to earn up to <span class="key35">9 stars</span>, plus one per pair correct and one for 80+. No restyle, no stars.','Stars unlock pieces and dyes. Your next reward is in <span class="key35">My career</span>.']
+ ['Build your wardrobe','Restyle each look for its theme to earn up to <span class="key35">9 stars</span>, plus one per pair correct and one for 80+. No restyle, no stars.','From 360 stars, pairs correct count twice. Your next reward is in <span class="key35">My career</span>.']
 ]
 function openCover35(){
  if(spread.querySelector('.cover35'))return
@@ -4628,7 +4628,7 @@ function reel(){
  const gain=lastReward
  if(gain.before<count32())jukebox.sound('counter',.52)
  if(gain.unlock)jukebox.sound('drop',.8,.38)
- award.textContent=gain.styled?'+'+gain.earned+' ★   ·   '+gain.style+' for styling   +   '+gain.math+' for math'+(gain.bonus?'   +   1 for 80+':''):'No stars this look   ·   Restyle the outfit for the theme to earn stars'
+ award.textContent=gain.styled?'+'+gain.earned+' ★   ·   '+gain.style+' for styling   +   '+gain.math+' for math'+(gain.double?' (x2)':'')+(gain.bonus?'   +   1 for 80+':''):'No stars this look   ·   Restyle the outfit for the theme to earn stars'
  element('p','',award,(gain.unlock?'Unlocked '+gain.unlock+'!  ':'')+ranks[tier()]+'  ·  '+nextRank())
  element('p','saveNotice',award,statusText())
  gain32(desk,gain)
@@ -4668,6 +4668,10 @@ function styledGain(){return lookStart?tally(fit,0,0).points-startPoints():0}
 // What the student sees about stars before the photoshoot: the target and whether the look qualifies.
 function starsLine(){const g=styledGain();return g>0?'Restyled +'+g+'　 ★ stars on':'Beat '+startPoints()+' style points (your starting look) to earn stars'}
 const lookStars=(points,correct)=>styleStars(points)+stars38(correct)+Number(points>=80)
+// TRIAL (12-19, Kody OK'd a private test, QA Lab: late careers ran 41-50 shows). MATH x2: once a career has 360 stars
+// (the third prize, so every early unlock comes exactly as before), a restyled look's math stars count twice.
+// Mashing or holding the starter look still earns 0; wrong answers add nothing. Bots: about 3 fewer shows to 1,080.
+const MATH2X42=360
 function fitNote38(){
  const base=tally(fit,0,0).points
  let best=base,edit=null
