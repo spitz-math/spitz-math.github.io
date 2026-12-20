@@ -979,6 +979,41 @@ export function registerTaskTools(server: any, db: TaskDb) {
     } catch (e) { return tdFail(e) }
   })
 
+  // Board router hand-offs (migration 20261219230000). The router claims; the coordinator confirms right before it
+  // messages the owner thread. The database re-checks both steps, and only one confirm per hand-off can succeed.
+  server.registerTool('claim_thread_handoff', {
+    title: 'Claim one Claude-thread hand-off (board router only)',
+    description: 'For the Claude board router run only. Takes the oldest hand-off to a Claude project thread that spitz.dev has ' +
+      'already woken the router for, and marks it taken. Returns {route_id, task_id, seq} or null. Call it again until it returns null, ' +
+      'then post all claimed lines once. Other Claude threads: never call this.',
+    inputSchema: z.object({ as: z.literal('claude_thread').describe('Must be "claude_thread".') }),
+  }, async (a: any) => {
+    try {
+      const { data, error } = await db.rpc('studio_claim_thread_route', { p_as: a.as })
+      if (error) throw tdErr(error)
+      return tdText(data ? { handoff: data, next: 'Call claim_thread_handoff again until it returns null, then post every claimed line in one message.' }
+                         : { handoff: null, next: 'Nothing left to claim.' })
+    } catch (e) { return tdFail(e) }
+  })
+
+  server.registerTool('confirm_thread_handoff', {
+    title: 'Confirm one Claude-thread hand-off right before relaying it (project coordinator only)',
+    description: 'For the Claude project coordinator only, immediately before it messages the owner thread about a ROUTE REQUEST line. ' +
+      'ok true = relay it now (nobody else will). ok false = do not relay (reason: superseded, stale, off, relayed, fired, unknown).',
+    inputSchema: z.object({
+      route_id: z.number().int().positive(),
+      task_id: z.string().describe('Full task id from the ROUTE REQUEST line'),
+      seq: z.number().int().min(0),
+      as: z.literal('claude_thread').describe('Must be "claude_thread".'),
+    }),
+  }, async (a: any) => {
+    try {
+      const { data, error } = await db.rpc('studio_confirm_thread_route', { p_route_id: a.route_id, p_task_id: a.task_id, p_seq: a.seq, p_as: a.as })
+      if (error) throw tdErr(error)
+      return tdText({ ...data, next: data?.ok ? 'Relay it to the owner thread now.' : 'Do not relay this line.' })
+    } catch (e) { return tdFail(e) }
+  })
+
   server.registerTool('get_task', {
     title: 'Read a Task Drop task',
     annotations: { readOnlyHint: true },
