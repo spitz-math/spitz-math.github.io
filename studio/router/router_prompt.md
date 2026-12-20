@@ -18,4 +18,6 @@ Never change a task, post on the board, touch a repo, or do the work yourself. T
 
 Concurrent runs never post the same hand-off: each can be claimed once. A claimed line is not a delivery: the
 coordinator must confirm it with the database right before relaying (coordinator_rule.md). If a run dies after
-claiming, the minute job wakes the router again after 10 minutes and the old line (if it ever appears) is refused.
+claiming, the minute job wakes the router again after 10 minutes (3 sends per hand-off in total). The re-claimed
+line is identical to the old one on purpose: they are the same hand-off, whichever the coordinator confirms first
+wins, and the other answers relayed.
