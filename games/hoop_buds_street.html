@@ -2781,9 +2781,10 @@ addEventListener('keyup',function(e){ heldDirs.delete(e.code); },true);
 addEventListener('blur',function(){ heldDirs.clear(); });
 document.addEventListener('visibilitychange',function(){ if(document.hidden) heldDirs.clear(); });
 /* SHIFTNUM (12-22, found in Rocket Buds): Shift is the run key, and with it held the 2 key types "@" (Shift + number pad 2 is an arrow), which the
-   kit's cards do not take. While a question card or the play picker is up, 1-4 with Shift down is passed on as the plain number. */
+   kit's cards do not take. While a question card or the play picker is up, 1-4 with Shift down is passed on as the plain number.
+   A press that a language keyboard (IME) is still using to build a letter is left alone. */
 addEventListener('keydown',function(e){ var m=e.shiftKey&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&/^(?:Digit|Numpad)([1-4])$/.exec(e.code||'');
-  if(!m||e.key===m[1]||!(S.card||S.pick)||!RK.busy()) return; e.preventDefault(); e.stopImmediatePropagation();
+  if(!m||e.key===m[1]||e.isComposing||e.key==='Process'||e.key==='Dead'||e.keyCode===229||!(S.card||S.pick)||!RK.busy()) return; e.preventDefault(); e.stopImmediatePropagation();
   (e.target||document.body).dispatchEvent(new KeyboardEvent('keydown',{ key:m[1], code:e.code, repeat:e.repeat, bubbles:true, cancelable:true })); },true);
 function qtick(a){
   if(!a.qn){ a.qn=1; a.sid=S.seed; a.qt=QLEN; a.cold=0; huddle(); return true; }
