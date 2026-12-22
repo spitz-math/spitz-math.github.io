@@ -35,7 +35,12 @@ def site(s):
 (function(){ var i=document.getElementById('name'); if(!i) return; try{ var n=localStorage.getItem('spitz_name'); if(n&&!i.value.trim()) i.value=n; }catch(e){}
   function put(){ var v=i.value.trim().slice(0,24); if(v) try{ localStorage.setItem('spitz_name',v); }catch(e){} } i.addEventListener('change',put); i.addEventListener('blur',put); })();</script>'''
     assert s.rstrip().endswith('</html>')
-    return s.rstrip()[:-len('</html>')] + shim + '\n</html>\n'
+    # offline: this page loads no kit.js, which registers games/sw.js for the other games. Same registration as there: https only,
+    # and the first visit saves this game too (?sw=1 turns it on for a test on another address)
+    sw = r'''<script>/* offline cache (games/sw.js), as in kit.js */
+if('serviceWorker' in navigator && (location.protocol==='https:' || /[?&]sw=1\b/.test(location.search))) addEventListener('load',function(){ try{ var own=new URL('sw.js',location.href).href, ctl=navigator.serviceWorker.controller, first=!(ctl&&ctl.scriptURL===own); navigator.serviceWorker.register('sw.js',{scope:'./'}).then(function(reg){ if(!first) return; var send=function(w){ w.postMessage({warm:[location.href].concat(performance.getEntriesByType('resource').map(function(x){ return x.name; }))}); }; if(reg.active) return send(reg.active); var w=reg.installing||reg.waiting; if(w) w.addEventListener('statechange',function(){ if(w.state==='activated') send(w); }); }).catch(function(){}); }catch(e){} });
+</script>'''
+    return s.rstrip()[:-len('</html>')] + shim + '\n' + sw + '\n</html>\n'
 def mult(s, label):
     s = s.replace(TITLE, '<title>Spitz Arcade - Snake Arena (' + label + ')</title>')
     q = rd(os.path.join(GAMES, 'questions.js'))

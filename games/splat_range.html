@@ -1444,7 +1444,7 @@ DEF.alley={ name:'Answer Alley', alley:true, rule:function(){ return 'SHOOT THE 
     G.aqT=(G.aqT||0)+dt; G.T.forEach(function(t){ t.x+=t.vx*dt; if(t.lx!=null?Math.abs(t.x-t.lx)>50&&(t.x-t.lx)*t.vx>0:(t.x<260||t.x>W-260)) t.vx=-t.vx;   /* v19: each balloon keeps its own lane */ t.y=t.y0+Math.sin(G.time*1.4+t.ph)*30; });
     var ar=Math.ceil(aaSecs()-G.aqT); if(ar<=3&&ar>=1&&ar!==G.atk){ G.atk=ar; RK.snd('tock'); }
     if(G.aqT>aaSecs()){ aaAnswer(-1); } },
-  hit:function(t){ if(G.aqWait>0) return {n:0,base:0}; return aaAnswer(t.ci); } };
+  hit:function(t){ if(G.aqWait>0||G.aq>=4) return {neutral:true}; return aaAnswer(t.ci); } };   /* a balloon that is already answered is only paint: no hit, no combo, no points, and no fifth answer from a shot still in the air at the end */
 function aaKey(q){ return q?String(q.prompt)+'|'+String(q.visual||''):''; }
 function aaNext(){ G.T=[]; G.aqSeen=G.aqSeen||[]; var q=nextQuestion();
   for(var tries=0;tries<5&&G.aqSeen.indexOf(aaKey(q))>=0;tries++){ var back=q; q=nextQuestion(); if(window.SpitzQ&&SpitzQ.missed) SpitzQ.missed(back); }   /* v13: a question already asked in this Alley waits for later */
@@ -1613,10 +1613,10 @@ function goldCv(){ return [1,1.15,1.3,1.5][upL('gold')]; }   /* balance 12-05: G
 function cvPts(pct){ return Math.round(pct*TT.canvasPts*goldCv()); }
 function fireRate(){ return TT.rate*[1,1.35,1.7,2][upL('pump')]; }
 function canShoot(){ return S&&S.started&&!S.over&&G&&G.phase==='play'&&!RK.busy(); }
-function shoot(x,y){ if(!canShoot()) return false; if(G.time-lastShotAt<1/fireRate()-1e-6) return false;
+function shoot(x,y){ if(!canShoot()||aaShut()) return false; if(G.time-lastShotAt<1/fireRate()-1e-6) return false;
   var d=DEF[G.id]; lastShotAt=G.time; S.shots++;
   if(d.early&&d.early()){ foul(); return true; }
-  var wx=d.windX?d.windX():0, col=isGold()&&S.shots%2?GOLD:PAINT[S.shots%4]; G.shots.push({x:x+wx,y:y,ax:x,ay:y,t:0,gold:isGold(),col:col});
+  var wx=d.windX?d.windX():0, col=isGold()&&S.shots%2?GOLD:PAINT[S.shots%4]; G.shots.push({x:x+wx,y:y,ax:x,ay:y,t:0,gold:isGold(),col:col,aq:G.aq});
   if(!d.alley&&upL('triple')){ var offs=upL('triple')>1?[-170,-85,85,170]:[-95,95]; offs.forEach(function(o){ G.shots.push({x:x+wx+o,y:y,ax:x+o,ay:y,t:0,gold:isGold(),col:col,side:true}); }); }
   kick=1; J.ch=1; RK.snd('shot'); return true; }
 function foul(){ G.wait=Math.max(G.wait,1.2); if(G.foul){ RK.fx.pop(aim.x,aim.y-60,'Wait for DRAW!','bad'); return; } G.foul=1; S.combo=0; S.score=Math.max(0,S.score-CFG.budCost); RK.fx.pop(aim.x,aim.y-60,'Too early! −'+CFG.budCost,'bad'); }   /* 12-12: one foul per draw */
@@ -1627,7 +1627,10 @@ function bomb(){ if(!canShoot()||S.bombs<=0) return; if(DEF[G.id].alley){ RK.fx.
   if(d.id==='wash'||G.id==='wash'){ G.cells.forEach(function(cl){ if(Math.hypot(cl.x-aim.x,cl.y-aim.y)<CFG.bombR) cl.on=1; }); G.got=Math.floor(100*G.cells.filter(function(c){ return c.on; }).length/G.cellN); }
   if(G.id==='canvas'){ cvPaint(aim.x,aim.y,CFG.bombR,GOLD); }
   RK.fx.banner('PAINT BOMB!',n?n+' hit':'',{ms:900}); }
-function land(s){ if(G.id==='canvas'){ cvLand(s); return; } var d=DEF[G.id], pr=CFG.paint*TT.hitPad*(1+0.3*upL('big')); s.pr=pr; var best=null, bd=1e9;
+/* Answer Alley: no shot while the answer is showing, and a shot only counts for the question it was fired at (a click in the last 0.12 s
+   of the pause used to land on the next question and answer it; same for a shot in the air when the time runs out) */
+function aaShut(){ return G.id==='alley'&&(G.aqWait>0||G.aq>=4||S.qDone); }
+function land(s){ if(G.id==='canvas'){ cvLand(s); return; } if(G.id==='alley'&&(aaShut()||s.aq!==G.aq)) return; var d=DEF[G.id], pr=CFG.paint*TT.hitPad*(1+0.3*upL('big')); s.pr=pr; var best=null, bd=1e9;
   if(!d.alley) homeIn(s,d);   /* 12-14 deep pass: everyone gets a small aim magnet; Homing Paint reaches further */
   G.T.forEach(function(t){ if(!t.alive||(d.live&&!d.live(t))) return; if(t.k==='wheel'||t.k==='pic'){ if(Math.hypot(s.x-t.x,s.y-t.y)<t.r&&!best){ best=t; bd=0; } return; }
     var ty=d.hitY?d.hitY(t):t.y, dd=Math.hypot(s.x-t.x,s.y-ty); if(G.id==='goldonly'&&!t.gold) dd+=1000; if(dd<t.r+pr*0.5+(G.id==='goldonly'&&!t.gold?1000:0)&&dd<bd){ best=t; bd=dd; } });

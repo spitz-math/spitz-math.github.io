@@ -541,6 +541,8 @@ HOOKS = r"""<script>
   Object.keys(window).forEach(function(k){ if(/^__G\d+$/.test(k)){ try{ delete window[k]; }catch(e){ window[k]=undefined; } } }); })();
 </script>
 </body>"""
+# Play again on the same page: the protection after a lost heart is counted on the run's own clock, which starts again at 0
+t = swap(t, "$('jm-choices').innerHTML=''; $('jm-prompt').innerHTML=''; $('jm-visual').innerHTML=''; });", "$('jm-choices').innerHTML=''; $('jm-prompt').innerHTML=''; $('jm-visual').innerHTML=''; hurtAt=lastHit=-1e9; });")
 t = swap(t, '</body>', HOOKS)
 for gone in ['S.energy+=', "U('energy')"]:
     assert gone not in t, gone

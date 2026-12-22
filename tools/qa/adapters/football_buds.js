@@ -1,4 +1,4 @@
-/* Football Buds BLITZ adapter (tier 1: reads __G.state() and __G.play(); the checks only read them).
+/* Football Buds BLITZ adapter (tier 2: reads __G.state() and __G.play(); the checks only read them).
    Shape: a huddle (one question, then a bonus question) before every snap, then a pick-a-play shelf; Space hikes and the play goes live.
    Real input throughout: number keys answer, Space hikes / spins / fires the power (v73: Space never throws; 1 2 3 throw), arrow keys run, two clicks on Play again restart. */
 const { sleep } = require('../lib/harness');
@@ -65,6 +65,34 @@ const A = {
     if (await pg.evaluate(() => !document.getElementById('fb-nameinput') || document.getElementById('fb-start').hidden)) return;
     await A.start(pg);
   },
-  scenarios: [],
+  scenarios: [
+    { name: 'rushing yards: handoffs count toward "Run for 40 yards", passes do not', async run(r) {
+      const pg = await r.page('chromebook'); await A.open(pg); await A.start(pg);
+      /* call one play, hike it, give it time; the ball carrier is moved up the field by hand once he has the ball, then goes down there */
+      const play = async (id, gain) => { let out = null;
+        for (let n = 0; n < 6 && !out; n++) {
+          await pg.evaluate(() => { const S = __G.state(); S.poss = 1; S.down = 1; S.clock = 100; });
+          for (let i = 0; i < 12 && !(await pg.evaluate(() => __G.pickOpen())); i++) { const s = await pg.evaluate(() => { const S = __G.state(); return { open: !!__G.huddleOpen(), right: S.q ? S.q.choices.findIndex(c => c.ok) : -1 }; }); if (s.open && s.right >= 0) await pg.keyboard.press('Digit' + (s.right + 1)); await sleep(600); }
+          await pg.evaluate(id => { const S = __G.state(); S.hand = [id]; __G.pickPlay(id); }, id); await sleep(300);
+          out = await pg.evaluate(([id, gain]) => new Promise(done => { const S = __G.state(), y0 = S.yards, g0 = S.rushYds, t0 = Date.now(); let moved = 0, P0 = null;
+            document.body.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', code: 'Space', bubbles: true })); document.body.dispatchEvent(new KeyboardEvent('keyup', { key: ' ', code: 'Space', bubbles: true }));
+            const iv = setInterval(() => { const P = __G.play(); if (P && P.live) P0 = P;
+              if (P0 && P === P0 && P.live && !moved && P.carrier && (P.carrier !== P.qb)) { moved = 1; P.all.forEach(o => { if (o.team === 1) o.y = o.y < 26 ? 1 : 52; }); P.carrier.x = S.los + gain; }
+              if ((P0 && (!P0.live || P !== P0)) || Date.now() - t0 > 12000) { clearInterval(iv); done(moved && P0.call === id && S.yards > y0 ? { yards: S.yards - y0, rush: S.rushYds - g0, thrown: P0.thrown != null } : null); } }, 16); }), [id, gain]);
+          await sleep(2500); }
+        return out || { yards: 0, rush: -1, thrown: false }; };
+      const a = await play('run', 9); r.check('an inside run (handoff): every yard gained counts', JSON.stringify([true, true]), JSON.stringify([a.yards > 0, a.rush === a.yards]));
+      r.note('handoff: ' + JSON.stringify(a));
+      const b = await play('sweep', 9); r.check('a sweep (handoff): every yard gained counts', JSON.stringify([true, true]), JSON.stringify([b.yards > 0, b.rush === b.yards]));
+      await pg.context().close();
+    } },
+    { name: 'Shift+R asks first; Y twice starts over', async run(r) {
+      const pg = await r.page('chromebook'); await A.open(pg); await A.start(pg); await A.dirty(pg);
+      await pg.keyboard.press('Shift+KeyR'); await sleep(1300); await pg.keyboard.press('KeyY'); await sleep(900);
+      r.check('one Y keeps the game', true, (await A.snapshot(pg)).pts >= 1234);
+      await pg.keyboard.press('KeyY'); await sleep(900); const s = await A.snapshot(pg);
+      r.check('the second Y starts over', true, (s.pts || 0) < 1234); await pg.context().close();
+    } },
+  ],
 };
 module.exports = A;

@@ -1,10 +1,10 @@
 # Snake Arena
 
-Rebuild (solo + Play with friends) · Score ID 16 · Reviewed December 18, 2026
+Rebuild (solo + Play with friends) · Score ID 16 · Reviewed December 22, 2026
 
 - **Owner** — Claude for the rebuild.
 - **Catalog build** — `games/snake_arena.html`, built by [games/src/snake_arena_remake/build_site.py](../../games/src/snake_arena_remake/build_site.py)
-- **Git blob** — `3306cba3e7d01a86cba955afa0e973de54ead959` (this PR)
+- **Git blob** — `794ea7a833c63507ecce024b481547fec77898a8` (December 22 fix PR)
 
 ## Current behavior and decisions
 
@@ -16,7 +16,11 @@ Score ID 16 is kept (every 5-bit code id is taken). Classic codes always carried
 
 Art (December 18): Kody approved a painted hub card and logo on spitz.dev (Sprite Drop task 049c9e12, assets 9ee0c14d hub and 052ace82 logo, both by ChatGPT). The card is shrunk to games/cards/snake_arena.webp plus hd/ 800 and 1200 (snake_arena joined SHOTS in catalog.js and CARD_HD in arcade/index.html). The logo is cut out of its flat background into games/src/snake_arena_remake/art/logo.webp (640 px); build_site.py inlines it and the title draws it, with the code wordmark kept as the fallback until it decodes.
 
+December 22 fix: the page registers games/sw.js itself, as kit.js does for the other games, so it opens with no Wi-Fi after one visit. Before, it was never saved.
+
 ## Test evidence
+
+The adapter now also opens the game and starts a match with the network off after one visit.
 
 Author checks (not independent; scripts in games/src/snake_arena_remake/checks/): staged head-on 100 vs 100 and 100.05 vs 100.95 both survive with 22 ticks of protection, 101 vs 100 still ends the shorter snake; tied crown host +84 / guest +70; title layout at 1366×620 and 1093×496; guest input 10-11 sends per 2 s held, 10-15 on auto-repeat; ties incl. 4-way and 108 results layouts on screen; seeded solo bots equal mp7; one full four-player Firebase match finished with no page errors; the site page's score code reads back as Snake Arena with the run's numbers, the answer log fills, friends matches make none; a saved solo run is untouched by a friends match; classic saves open to the title with no errors.
 

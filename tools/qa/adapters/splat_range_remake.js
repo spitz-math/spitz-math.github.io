@@ -104,6 +104,32 @@ const A = {
       r.check('3 of 4 right opens an upgrade pick', true, e.pickOpen);
       await pg.context().close();
     } },
+    { name: 'Answer Alley: clicking on answered balloons gives no hit, combo or points, and a click as it closes is no fifth answer', async run(r) {
+      const pg = await r.page('chromebook'); await A.open(pg); await A.start(pg); await waitFor(pg, x => x.phase === 'play'); await jump(pg, 'alley', 5); await waitFor(pg, x => x.phase === 'play' && x.id === 'alley'); const a = await snap(pg);
+      const key = () => pg.evaluate(() => { const S = __G.state(), G = __G.stage(); return 1 + G.T.findIndex(t => S.q.choices[t.ci].ok); });
+      for (let i = 0; i < 4; i++) { await pg.waitForFunction(i => __G.stage().aq === i && !(__G.stage().aqWait > 0) && !__G.state().qDone, i, { timeout: 8000 }).catch(() => {}); await sleep(300); await pg.keyboard.press('Digit' + await key());
+        if (i === 0) { await sleep(60); const b = await snap(pg); for (let k = 0; k < 3; k++) { const t = await pg.evaluate(k => { const t = __G.stage().T[k]; return { x: t.x, y: t.y }; }, k); await clickAt(pg, t.x, t.y); await sleep(230); } const c = await snap(pg);
+          r.check('3 clicks in the pause: no shot, nothing gained', JSON.stringify([b.shots, b.hits, b.score, b.answered]), JSON.stringify([c.shots, c.hits, c.score, c.answered])); } }
+      const at = await pg.evaluate(() => { const t = __G.stage().T[0], r = document.getElementById('sr-canvas').getBoundingClientRect(); return { x: r.left + t.x / 1920 * r.width, y: r.top + t.y / 1080 * r.height }; });
+      const e = await pg.evaluate(at => new Promise(done => { const G = __G.stage(), S = __G.state(), cv = document.getElementById('sr-canvas'); let n = 0; const iv = setInterval(() => {
+        if (G.phase === 'play' && G.aqWait < 0.09 && !n) { n = S.shots; cv.dispatchEvent(new PointerEvent('pointerdown', { button: 0, pointerId: 1, bubbles: true, clientX: at.x, clientY: at.y })); window.dispatchEvent(new PointerEvent('pointerup', { bubbles: true })); n = S.shots - n; }
+        if (G.phase !== 'play') { clearInterval(iv); setTimeout(() => done({ fired: n, answered: S.answered, got: G.got }), 300); } }, 4); }), at);
+      r.check('a click as the Alley closes: nothing fired, still 4 questions', JSON.stringify([0, a.answered + 4, 4]), JSON.stringify([e.fired, e.answered, e.got]));
+      await pg.context().close();
+    } },
+    { name: 'Answer Alley: a click in the last moment of the pause, or a shot in the air when time runs out, does not answer the next question', async run(r) {
+      const pg = await r.page('chromebook'); await A.open(pg); await A.start(pg); await waitFor(pg, x => x.phase === 'play'); await jump(pg, 'alley', 5); await waitFor(pg, x => x.phase === 'play' && x.id === 'alley');
+      for (let i = 0; i < 4; i++) {
+        const timeout = i === 2;   // question 3: the clock runs out with a shot on its way to the right balloon
+        const e = await pg.evaluate(async timeout => { const S = __G.state(), G = __G.stage(), cv = document.getElementById('sr-canvas'), nap = ms => new Promise(f => setTimeout(f, ms)), until = async f => { for (let i = 0; i < 2500 && !f(); i++) await nap(4); };
+          const click = t => { const b = cv.getBoundingClientRect(); cv.dispatchEvent(new PointerEvent('pointerdown', { button: 0, pointerId: 1, bubbles: true, clientX: b.left + t.x / 1920 * b.width, clientY: b.top + t.y / 1080 * b.height })); window.dispatchEvent(new PointerEvent('pointerup', { bubbles: true })); };
+          await until(() => !(G.aqWait > 0) && !S.qDone && G.aqT > 0.25); const n = G.aq, a = S.answered, c = S.correct, right = G.T.findIndex(t => S.q.choices[t.ci].ok);
+          if (timeout) { G.aqT = 9.95; click(G.T[right]); } else document.body.dispatchEvent(new KeyboardEvent('keydown', { key: String(right + 1), code: 'Digit' + (right + 1), bubbles: true, cancelable: true }));
+          await until(() => S.qDone); await until(() => G.aqWait <= 0.06); if (!timeout) click(G.T[0]); await until(() => n === 3 ? G.phase !== 'play' : !(G.aqWait > 0)); await nap(300);
+          return [G.aq - n, S.answered - a, S.correct - c, n === 3 || !S.qDone]; }, timeout);
+        r.check('question ' + (i + 1) + (timeout ? ', time runs out' : ', late click') + ': one answer, the next question stays open', JSON.stringify([1, 1, timeout ? 0 : 1, true]), JSON.stringify(e)); }
+      await pg.context().close();
+    } },
     { name: 'stage 1 is practice; after that a missed quota costs a ticket, and the last ticket brings a pointless bonus canvas, then the end screen', async run(r) {
       const pg = await r.page('chromebook'); await A.open(pg, 'mult', { stageSecs: 15 }); await A.start(pg); await waitFor(pg, x => x.phase === 'play');
       const miss = async () => { await waitFor(pg, x => x.phase === 'play', 8000); await pg.evaluate(() => { __G.stage().got = 0; __G.stage().t = __G.tune.stageSecs - 1; }); };
