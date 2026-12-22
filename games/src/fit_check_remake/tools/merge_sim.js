@@ -72,6 +72,25 @@ const srv = () => gas.progress(A).data;
     const l2 = JSON.parse(JSON.stringify(n2)); look(l2, 'new2'); const o2 = m(over, n2, l2);
     t('next cover after a full record: saved, 120 covers', o2.issues.length === 120 && o2.issues[0].uid === 'new2' && o2.issues.filter(x => x.fav).length <= 60, { cov: o2.issues.length });
   }
+  // ---- 12-22: past 120 covers the three best, the newest nine and favourites stay ----
+  { const A = window.fitCheckAccounts, copy = o => JSON.parse(JSON.stringify(o));
+    const add = (c, points, fav) => { c.count++; c.stars += 9; c.issues.unshift({ uid: 'k' + c.count, num: c.count, t: 0, i: 0, points, v: [], fav: !!fav, s: 9 }); };
+    const top = c => c.issues.map(x => x.points).sort((a, b) => b - a).slice(0, 3).join();
+    { const c = fresh(); add(c, 100); for (let i = 0; i < 119; i++) add(c, 73); add(c, 81); A.shelve(c);   // ChatGPT seq 10
+      t('best cover is the oldest, cover 121: kept', c.issues.length === 120 && top(c) === '100,81,73' && c.topKept === true, { top: top(c) }); }
+    let wrong = 0;
+    for (let run = 0; run < 200; run++) {
+      let c = fresh(); const all = [], rnd = () => 40 + Math.floor(Math.random() * (run % 2 ? 6 : 61));   // odd runs: many ties
+      for (let i = 0; i < 260; i++) { const n = rnd(); add(c, n, Math.random() < .3 && c.issues.filter(x => x.fav).length < 60); all.push(n); const newest = c.issues.slice(0, 9).map(x => x.uid).join(), favs = c.issues.filter(x => x.fav).length;
+        A.shelve(c); if (i % 40 === 0) c = A.normalize(copy(c));   // saved and loaded again
+        if (c.issues.length > 120 || c.issues.slice(0, 9).map(x => x.uid).join() !== newest || c.issues.filter(x => x.fav).length !== favs || top(c) !== all.slice().sort((a, b) => b - a).slice(0, 3).join() || !c.topKept) wrong++; } }
+    t('200 random careers of 260 covers: top three, newest nine and favourites always kept', wrong === 0, { wrong });
+    { const base = fresh(); add(base, 99); for (let i = 0; i < 119; i++) add(base, 60); const sv = copy(base), lo = copy(base);
+      for (let i = 0; i < 5; i++) { sv.count++; sv.issues.unshift({ uid: 's' + i, num: sv.count, t: 0, i: 0, points: 70 + i, v: [], fav: false, s: 9 }); lo.count++; lo.issues.unshift({ uid: 'l' + i, num: lo.count, t: 0, i: 0, points: 80 + i, v: [], fav: false, s: 9 }); }
+      const out = A.merge(A.normalize(sv), base, A.shelve(lo)); t('two devices past 120: best of both kept', out.issues.length === 120 && out.count === 130 && top(out) === '99,84,83' && out.topKept === true, { top: top(out), count: out.count }); }
+    { const c = fresh(); for (let i = 0; i < 130; i++) add(c, 60); c.issues.length = 120; const n = A.normalize(copy(c)); add(n, 90); A.shelve(n);
+      t('career that lost covers under the old rule: marked, and stays marked', n.topKept === false && A.normalize(copy(n)).topKept === false); }
+  }
   // ---- v4: identity loss always reaches the game, even after writing stopped ----
   for (const kind of ['invalidStale', 'dup', 'plain']) {
     const who = 'id.' + kind + '@school.org'; const st = gas.device(() => who); const ls = []; let mode = null;

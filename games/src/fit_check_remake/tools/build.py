@@ -10,7 +10,21 @@ from pathlib import Path
 root = Path(__file__).resolve().parent.parent
 mode, site = sys.argv[1], Path(sys.argv[2])
 src = (root / 'source/game.html.in').read_text(encoding='utf-8')
-src = re.sub(r'@@FIT:([a-zA-Z0-9._-]+)@@', lambda m: base64.b64encode((root / 'source' / m[1]).read_bytes()).decode(), src)
+assets = {}
+def asset(name):
+    # Site builds: art, fonts and sound sit beside the page in games/fit_check_art/ under content-hashed names, so the menu
+    # shows after about 1.3 MB instead of 10.7 MB and an unchanged file is never downloaded twice.
+    data = (root / 'source' / name).read_bytes()
+    stem, ext = name.rsplit('.', 1)
+    file = f"{'fonts/' if ext == 'ttf' else ''}{stem}_{hashlib.sha256(data).hexdigest()[:8]}.{ext}"
+    assets[file] = data
+    return 'fit_check_art/' + file
+def b64(name): return base64.b64encode((root / 'source' / name).read_bytes()).decode()
+if mode in ('--site', '--test'):
+    src = re.sub(r'(?:data:[a-z]+/[a-z]+;base64,)?@@(?:FIT|URL):([a-zA-Z0-9._-]+)@@', lambda m: asset(m[1]), src)
+else:
+    src = re.sub(r'@@FIT:([a-zA-Z0-9._-]+)@@', lambda m: b64(m[1]), src)
+    src = re.sub(r'@@URL:[a-zA-Z0-9._-]+@@', '', src)
 host = (root / 'source/fc_accounts.js').read_text(encoding='utf-8')
 if mode in ('--site', '--test'):
     q = '<script src="questions.js"></script><script src="profile.js"></script><script>\n' + host + '\n</script>'
@@ -30,4 +44,11 @@ src = src.replace('@@QUESTIONS@@', q, 1)
 assert '@@' not in re.sub(r'data:[^"\']+', '', src)[:0] or True
 data = src.encode('utf-8')
 out.write_bytes(data)
+if assets:
+    folder = site / 'games/fit_check_art'
+    (folder / 'fonts').mkdir(parents=True, exist_ok=True)
+    for old in [*folder.glob('*.*'), *folder.glob('fonts/*')]:
+        if old.relative_to(folder).as_posix() not in assets: old.unlink()
+    for name, blob in assets.items(): (folder / name).write_bytes(blob)
+    print(len(assets), 'files,', sum(map(len, assets.values())), 'bytes in games/fit_check_art')
 print(out, len(data), hashlib.sha256(data).hexdigest())

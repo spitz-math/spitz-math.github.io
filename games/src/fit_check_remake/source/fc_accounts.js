@@ -25,18 +25,28 @@
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
   // Shelf rules, applied after every merge and to every loaded career (two devices can each fill
   // their own shelf): at most 60 favourites (the OLDEST favourites lose their heart; no cover is
-  // lost for it), then at most 120 covers (the oldest non-favourite goes; the newest is never removed).
+  // lost for it), then at most 120 covers (shelve).
+  // Past 120 covers the oldest one goes, but never a favourite, one of the newest nine (rivals follow
+  // them) or one of the three best (the career finale shows them; ties keep the newer cover).
+  // topKept says the three best on the shelf are the best of the whole career. It is false for a career
+  // that lost covers under the older rule, so the finale can word itself honestly.
+  function shelve(d) {
+    d.topKept = d.topKept === true || d.issues.length === d.count;
+    while (d.issues.length > COVERS) {
+      var top = d.issues.slice().sort(function (a, b) { return b.points - a.points; }).slice(0, 3), k = -1;
+      for (var i = d.issues.length - 1; i >= 9; i--) if (!d.issues[i].fav && top.indexOf(d.issues[i]) < 0) { k = i; break; }
+      if (k < 0) break; d.issues.splice(k, 1);
+    }
+    return d;
+  }
   function normalize(d) {
     var favs = 0;
     d.issues.forEach(function (x) { if (x.fav && ++favs > FAVS) x.fav = false; });
-    while (d.issues.length > COVERS) {
-      var k = -1; for (var i = d.issues.length - 1; i > 0; i--) if (!d.issues[i].fav) { k = i; break; }
-      if (k < 1) break; d.issues.splice(k, 1);
-    }
+    shelve(d);
     if (d.credited && d.credited.length > CREDITS) d.credited = d.credited.slice(-CREDITS);
     return d;
   }
-  // career = { careerVersion, stars, shows, count, best, issues:[{uid,num,t,i,points,v,fav,s}], pieces:[...], credited:[uid...] }
+  // career = { careerVersion, stars, shows, count, best, issues:[{uid,num,t,i,points,v,fav,s}], pieces:[...], credited:[uid...], topKept }
   // A look is counted once, by its cover uid: every look adds one cover carrying the stars it earned (s)
   // and, on the third look (i === 2), one show. If the server already holds a look this device added
   // (its reply was lost and the save id has left the server's history), that look's stars and show are
@@ -74,6 +84,7 @@
   window.fitCheckAccounts = {
     merge: merge,
     normalize: normalize,
+    shelve: shelve,
     // onIdentityChange(): the signed-in student changed or signed out; the game must clear and reload.
     // onStatus(state): 'saved' | 'retrying' | 'failed' for the newest snapshot, including background retries.
     open: function (onIdentityChange, onStatus) {
