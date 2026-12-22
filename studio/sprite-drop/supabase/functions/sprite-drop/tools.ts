@@ -5,6 +5,7 @@ import { decode as decodePngLib } from 'npm:fast-png@6.3.0'
 import { registerTaskTools } from './tasks.ts'
 import { registerAnimationTools } from './animations.ts'
 import { registerPlaytestTools } from './playtest.ts'
+import { registerMemoryTools } from './memory.ts'
 import { decodePng, type Frames, prove, type Proof } from './proof.ts'
 import { assetPath, BUCKET, cleanTaskId, describeFile, dimensions, fromBase64, INLINE_LIMIT, MAX_BYTES, sniff, toBase64 } from './image.ts'
 
@@ -264,6 +265,8 @@ export function handlerFor(supabase: Db, userId: string, who?: Who, opts: { reco
     registerAnimationTools(server, supabase)
     // Playtest Loop: start/heartbeat/finish/get run, decisions, fix rounds, review budget, evidence upload links + files (playtest.ts).
     registerPlaytestTools(server, supabase, userId)
+    // Spitz Memory: recall_memory, a read-only search over reviewed summaries (memory.ts).
+    registerMemoryTools(server, supabase)
 
     return server
   })
