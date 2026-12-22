@@ -89,6 +89,7 @@
     // onStatus(state): 'saved' | 'retrying' | 'failed' for the newest snapshot, including background retries.
     open: function (onIdentityChange, onStatus) {
       if (!useAccounts || !window.SpitzProfile) return Promise.resolve(null);
+      if (navigator.onLine === false) return Promise.resolve(null);   // no Wi-Fi at all: play as a guest now instead of waiting for sign-in to time out
       var P = window.SpitzProfile, status = typeof onStatus === 'function' ? onStatus : function () {};
       return P.init({ game: GAME }).then(function (st) {
         if (st !== 'signed') {

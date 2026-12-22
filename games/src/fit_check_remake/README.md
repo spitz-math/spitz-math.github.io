@@ -23,6 +23,7 @@ Build `--site .` first, then from `games/src/fit_check_remake/tools/`:
 - `node load_test.js`: a picture that fails and recovers, one that never loads (message + Enter to retry), the one-file copy, photo-zone fairness, sound files.
 - `node menu_test.js`: the main menu when its painted title is normal, missing, 404, corrupt, hanging or late (plain labels until the picture decodes; pointer and keyboard).
 - `node finale_test.js`: the career finale at cover 121 (oldest best kept, ties, favourites, careers that lost covers under the old rule).
+- `node offline_test.js ../../../..`: one visit saves the page for offline (direct and via the Arcade page), it opens and plays with the site gone or no Wi-Fi, and the menu shows while school sign-in is still checking (held press, right career, guest, failed sign-in). Brings its own https server.
 - `node load_time.js <page> ...`: menu and first-screen time on a 20 Mbps line at 4x CPU.
 - `node career_sim.js`: whole careers on the game's own scoring (shows, points and win rate by third).
 - `clean_art.py`: the December 21, 2026 art cleanup (sneaker logos removed, paper color matched); already applied to `source/`.

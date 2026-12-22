@@ -5,7 +5,7 @@ python3 tools/build.py --test <site repo>   -> <site repo>/games/fit_check_test.
     Same as --site, but student accounts are ON when the page is served from spitzmath.com (school sign-in), and stay OFF
     everywhere else (CI, localhost without ?accounts=1). Not in the catalog, no score codes, no answer log.
 """
-import base64, hashlib, re, sys
+import base64, hashlib, json, re, sys
 from pathlib import Path
 root = Path(__file__).resolve().parent.parent
 mode, site = sys.argv[1], Path(sys.argv[2])
@@ -41,6 +41,11 @@ else:
     q = ('<script>\n' + qjs + '\n</script><script>\n' + pjs + '\n</script><script>\n' + host + '\n</script>')
     out = Path(sys.argv[3])
 src = src.replace('@@QUESTIONS@@', q, 1)
+if assets:
+    # everything the page needs without Wi-Fi, for games/sw.js (see saveOffline44)
+    files = ['questions.js', 'profile.js'] + ['fit_check_art/' + f for f in assets]
+    assert '/*@@FILES@@*/[]' in src
+    src = src.replace('/*@@FILES@@*/[]', json.dumps(files, separators=(',', ':')), 1)
 assert '@@' not in re.sub(r'data:[^"\']+', '', src)[:0] or True
 data = src.encode('utf-8')
 out.write_bytes(data)
