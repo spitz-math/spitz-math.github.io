@@ -76,6 +76,17 @@ const A = {
   unsupported: { ask: 'Shift+R has no Yes box here: a first press arms a toast, a second press within 3 s restarts (checked in its own scenario below)' },
 
   scenarios: [
+    { name: 'offline: after one visit the game opens and starts with no network', async run(r) {
+      /* r.page blocks service workers, so this test opens its own browser context. It answers no question, so no Class Stats row can come out of it. */
+      const ctx = await r.browser.newContext({ viewport: { width: 1366, height: 620 } }); await ctx.route(/^https:\/\/script\.google(usercontent)?\.com\//, x => x.abort()); const pg = await ctx.newPage();
+      pg.on('pageerror', e => r.cur.log.push('script error: ' + String(e.message || e).slice(0, 200))); await pg.goto(r.base + '/games/snake_arena.html?set=mult&sw=1', { waitUntil: 'load' });
+      let saved = false; for (let i = 0; i < 50 && !saved; i++) { await sleep(300);   // evaluate waits for the answer; waitForFunction takes any promise for a yes
+        saved = await pg.evaluate(async () => { const has = f => caches.match(new URL(f, location.href).href); return !!navigator.serviceWorker.controller && !!(await has('snake_arena.html')) && !!(await has('questions.js')) && !!(await has('scorecode.js')); }); }
+      r.check('one visit saves the page and its scripts', true, saved);
+      await pg.context().setOffline(true); await pg.reload({ waitUntil: 'load' }).catch(() => {}); await sleep(500);
+      await pg.fill('#name', 'Test S').catch(() => {}); await pg.press('#name', 'Enter').catch(() => {}); await sleep(600);
+      r.check('it opens and a match starts offline', 'play', await pg.evaluate(() => window.__G ? __G.phase() : 'no game')); await pg.context().close();
+    } },
     { name: 'title: START and Play with friends sit side by side; Enter in the name box starts solo, the friends button opens the lobby', async run(r) {
       for (const vp of [[1366, 620], [1093, 496]]) {
         const pg = await r.page('chromebook'); await pg.setViewportSize({ width: vp[0], height: vp[1] }); await A.open(pg);

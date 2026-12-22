@@ -1,4 +1,4 @@
-/* Super Jump Man adapter (tier 1). Source copy: games/src/jump_man_remaster/qa_adapter_jump_man.js
+/* Super Jump Man adapter (tier 2). Source copy: games/src/jump_man_remaster/qa_adapter_jump_man.js
    Shape: run and jump up an endless tower; a Waystone card (2 questions + a spare third) freezes the tower at ledge 10, then every 30;
    2 right opens a "New move!" card. Real input throughout: arrow keys run, Space jumps, number keys answer and pick.
    Hooks only set the scene: stand the climber on the Waystone ledge, end the run. */
@@ -69,6 +69,18 @@ const A = {
     if (await pg.evaluate(() => !document.getElementById('jm-start').hidden)) return A.start(pg);
     await sleep(500);
   },
-  scenarios: [],
+  scenarios: [
+    { name: 'Play again on the same page: the protection after a lost heart does not carry into the next climb', async run(r) {
+      const pg = await r.page('chromebook'); await A.open(pg); await A.start(pg);
+      const fog = () => pg.evaluate(() => { const S = __G.state(), P = __G.man(); S.fog = P.h + 120; });
+      await pg.evaluate(() => { __G.state().climbT = 200; }); await fog(); await sleep(900);
+      r.check('the fog takes a heart 200 s into the first climb', 2, (await A.snapshot(pg)).hearts);
+      await A.forceEnd(pg); await A.endShown(pg); await A.restart(pg); const a = await A.snapshot(pg);
+      r.check('the next climb starts with 3 hearts', 3, a.hearts);
+      await pg.evaluate(() => { __G.state().climbT = 30; }); await fog(); await sleep(900);
+      r.check('the fog takes a heart 30 s into the next climb', 2, (await A.snapshot(pg)).hearts);
+      await pg.context().close();
+    } },
+  ],
 };
 module.exports = A;

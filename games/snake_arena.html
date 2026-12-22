@@ -3777,4 +3777,7 @@ if (document.fonts) { document.fonts.load('96px "Lilita One"').then(() => (dirty
 <script>/* Arcade-wide name (scorecode.js keeps it under spitz_name for inputs named *-nameinput; this game's box is #name) */
 (function(){ var i=document.getElementById('name'); if(!i) return; try{ var n=localStorage.getItem('spitz_name'); if(n&&!i.value.trim()) i.value=n; }catch(e){}
   function put(){ var v=i.value.trim().slice(0,24); if(v) try{ localStorage.setItem('spitz_name',v); }catch(e){} } i.addEventListener('change',put); i.addEventListener('blur',put); })();</script>
+<script>/* offline cache (games/sw.js), as in kit.js */
+if('serviceWorker' in navigator && (location.protocol==='https:' || /[?&]sw=1\b/.test(location.search))) addEventListener('load',function(){ try{ var own=new URL('sw.js',location.href).href, ctl=navigator.serviceWorker.controller, first=!(ctl&&ctl.scriptURL===own); navigator.serviceWorker.register('sw.js',{scope:'./'}).then(function(reg){ if(!first) return; var send=function(w){ w.postMessage({warm:[location.href].concat(performance.getEntriesByType('resource').map(function(x){ return x.name; }))}); }; if(reg.active) return send(reg.active); var w=reg.installing||reg.waiting; if(w) w.addEventListener('statechange',function(){ if(w.state==='activated') send(w); }); }).catch(function(){}); }catch(e){} });
+</script>
 </html>
