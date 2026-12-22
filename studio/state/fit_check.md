@@ -4,7 +4,7 @@ Classic live · Rebuild on an unlisted test page · Score ID 20 · Updated Decem
 
 - **Owner** — Claude owns the rebuild's code from December 18, 2026 (Kody: "Accept ownership and begin the private integration build"); ChatGPT built the prototype and reviews. The classic page stays as it is until launch.
 - **Catalog build (classic, unchanged)** — [games/fit_check.html](https://github.com/spitz-math/spitz-math.github.io/blob/60328bb83a45b9e0d69cb4f8052011abd24be787/games/fit_check.html), Git blob `e98d4d78795217a66858324e043bea074a79c8eb`
-- **Rebuild test page** — `games/fit_check_test.html` (unlisted, noindex, not in the catalog), Git blob `88b2e7d0743a858334c99907d39acbaddb251365`, built by `python3 games/src/fit_check_remake/tools/build.py --test .` from [games/src/fit_check_remake/](../../games/src/fit_check_remake/README.md). Gameplay check: [fit_check_test adapter](../../tools/qa/adapters/fit_check_test.js).
+- **Rebuild test page** — `games/fit_check_test.html` (unlisted, noindex, not in the catalog), Git blob `4559c58ff3b17459c12f2c5cfd6a2e94a2185de1`, built by `python3 games/src/fit_check_remake/tools/build.py --test .` from [games/src/fit_check_remake/](../../games/src/fit_check_remake/README.md). Gameplay check: [fit_check_test adapter](../../tools/qa/adapters/fit_check_test.js).
 
 ## Current behavior and decisions
 

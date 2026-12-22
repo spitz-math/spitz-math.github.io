@@ -2868,12 +2868,21 @@ function relaunch44(){
 }
 // Offline: games/sw.js keeps a copy of every game file. Other games register it through kit.js, which this page does not
 // load. On a first visit the files came down before the worker ran, so it is sent the whole list (it saves them from the
-// browser's cache); the music comes with that list, or by fetchAhead when the worker already runs or can't.
+// browser's cache); the music comes with that list, or by fetchAhead when there is no
+// worker. When the worker already runs (another game opened first, or a visit cut short), files this page has not asked
+// for yet, like the How to play picture, are fetched through it.
 const siteFiles44=/*@@FILES@@*/[]
+async function fetchMissing44(){
+ for(const f of siteFiles44){
+  if(closed)return
+  const url=new URL(f,location.href).href
+  try{if(!await caches.match(url))await (await fetch(url)).arrayBuffer()}catch{}
+ }
+}
 function saveOffline44(){
  if(!siteFiles44.length||location.protocol!=='https:'||!('serviceWorker' in navigator))return jukebox.fetchAhead()
  const own=new URL('sw.js',location.href).href
- if(navigator.serviceWorker.controller?.scriptURL===own){navigator.serviceWorker.register('sw.js',{scope:'./'}).catch(()=>{});return jukebox.fetchAhead()}
+ if(navigator.serviceWorker.controller?.scriptURL===own){navigator.serviceWorker.register('sw.js',{scope:'./'}).catch(()=>{});return fetchMissing44()}
  const send=w=>w.postMessage({warm:[location.href,...siteFiles44.map(f=>new URL(f,location.href).href)]})
  navigator.serviceWorker.register('sw.js',{scope:'./'}).then(reg=>{
   if(reg.active)return send(reg.active)

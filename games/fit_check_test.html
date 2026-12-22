@@ -3066,12 +3066,21 @@ function relaunch44(){
 }
 // Offline: games/sw.js keeps a copy of every game file. Other games register it through kit.js, which this page does not
 // load. On a first visit the files came down before the worker ran, so it is sent the whole list (it saves them from the
-// browser's cache); the music comes with that list, or by fetchAhead when the worker already runs or can't.
+// browser's cache); the music comes with that list, or by fetchAhead when there is no
+// worker. When the worker already runs (another game opened first, or a visit cut short), files this page has not asked
+// for yet, like the How to play picture, are fetched through it.
 const siteFiles44=["questions.js","profile.js","fit_check_art/fonts/PF_db573705.ttf","fit_check_art/fonts/Pen_b42cc772.ttf","fit_check_art/guide_e763816c.webp","fit_check_art/title_974c0eef.webp","fit_check_art/drawing-00_9daa14ef.webp","fit_check_art/drawing-01_294792ae.webp","fit_check_art/drawing-02_ce399be6.webp","fit_check_art/drawing-03_b03ba52c.webp","fit_check_art/drawing-04_4f728824.webp","fit_check_art/drawing-05_69a1ab08.webp","fit_check_art/drawing-06_bf265ec2.webp","fit_check_art/drawing-07_7d101a62.webp","fit_check_art/drawing-08_8b7fa2b4.webp","fit_check_art/drawing-09_d36e06d9.webp","fit_check_art/drawing-10_919b3fa1.webp","fit_check_art/drawing-11_ee67e72e.webp","fit_check_art/drawing-12_1d14c43d.webp","fit_check_art/drawing-13_c9f67bad.webp","fit_check_art/drawing-14_4cce5b71.webp","fit_check_art/drawing-15_11796c97.webp","fit_check_art/drawing-16_b14e90e5.webp","fit_check_art/drawing-17_f74a6a70.webp","fit_check_art/drawing-18_b9c2186e.webp","fit_check_art/drawing-19_c2eca316.webp","fit_check_art/drawing-20_bfd8b9a2.webp","fit_check_art/drawing-21_cde859b0.webp","fit_check_art/drawing-22_d889f7f0.webp","fit_check_art/drawing-23_1378c82d.webp","fit_check_art/couture_6b623d9c.webp","fit_check_art/impressed_f68df594.webp","fit_check_art/faculty_75d703c4.webp","fit_check_art/rewards_e8e5a68d.webp","fit_check_art/flash_c5ace369.ogg","fit_check_art/gold_65f5c428.ogg","fit_check_art/studio_3b4b605f.ogg","fit_check_art/panel_a42019e9.ogg","fit_check_art/title_d360a22f.ogg","fit_check_art/effects_8f2addb3.ogg"]
+async function fetchMissing44(){
+ for(const f of siteFiles44){
+  if(closed)return
+  const url=new URL(f,location.href).href
+  try{if(!await caches.match(url))await (await fetch(url)).arrayBuffer()}catch{}
+ }
+}
 function saveOffline44(){
  if(!siteFiles44.length||location.protocol!=='https:'||!('serviceWorker' in navigator))return jukebox.fetchAhead()
  const own=new URL('sw.js',location.href).href
- if(navigator.serviceWorker.controller?.scriptURL===own){navigator.serviceWorker.register('sw.js',{scope:'./'}).catch(()=>{});return jukebox.fetchAhead()}
+ if(navigator.serviceWorker.controller?.scriptURL===own){navigator.serviceWorker.register('sw.js',{scope:'./'}).catch(()=>{});return fetchMissing44()}
  const send=w=>w.postMessage({warm:[location.href,...siteFiles44.map(f=>new URL(f,location.href).href)]})
  navigator.serviceWorker.register('sw.js',{scope:'./'}).then(reg=>{
   if(reg.active)return send(reg.active)

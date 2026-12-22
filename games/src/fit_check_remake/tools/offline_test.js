@@ -1,5 +1,6 @@
 // node offline_test.js <site repo> [folder for pictures]   (needs the --test build; brings its own https server, openssl on the path)
-// 1 one visit saves the page: it opens and plays with the site gone, straight to the game or via the Arcade page
+// 1 one visit saves the page: it opens and plays with the site gone, straight to the game, via the Arcade page, after another
+//   arcade game already started the offline worker, or on the visit after one that was cut short
 // 2 the menu shows while school sign-in is still checking; a held Play opens the right career; a guest gets in after the wait
 const {chromium}=require('playwright'),https=require('https'),fs=require('fs'),path=require('path'),os=require('os'),{execFileSync}=require('child_process')
 const site=path.resolve(process.argv[2]),shots=process.argv[3],PORT=8771,HOST='https://localhost:'+PORT+'/',GAME=HOST+'games/fit_check_test.html?set=mult'
@@ -16,10 +17,13 @@ fs.rmSync(d,{recursive:true})
 const drop=on=>{down=on;if(on)srv.closeAllConnections()}
 const saved=p=>p.evaluate(async()=>{const c=await caches.open((await caches.keys()).find(k=>/^spitz-v/.test(k))||'none');const have=(await c.keys()).map(q=>new URL(q.url).pathname);return siteFiles44.concat('fit_check_test.html').filter(f=>!have.includes('/games/'+f))})
 const args=['--no-proxy-server','--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost','--ignore-certificate-errors']
-async function offline(hub){
- const name=hub?'via the Arcade page':'straight to the game',b=await chromium.launch({args}),c=await b.newContext({viewport:{width:1366,height:620},ignoreHTTPSErrors:true});let p=await c.newPage();const errs=[];c.on('page',x=>x.on('pageerror',e=>errs.push(e.message)));p.on('pageerror',e=>errs.push(e.message))
+async function offline(from){
+ const hub=from==='hub',name={hub:'via the Arcade page',direct:'straight to the game',game:'after another arcade game',cut:'after a visit cut short'}[from],b=await chromium.launch({args}),c=await b.newContext({viewport:{width:1366,height:620},ignoreHTTPSErrors:true});let p=await c.newPage();const errs=[];c.on('page',x=>x.on('pageerror',e=>errs.push(e.message)));p.on('pageerror',e=>errs.push(e.message))
  if(hub){await p.goto(HOST+'arcade/',{waitUntil:'load'});await p.waitForTimeout(1500)}
+ if(from==='game'){await p.goto(HOST+'games/fit_check.html?set=mult');await p.waitForFunction(()=>navigator.serviceWorker.controller,null,{timeout:15000});await p.waitForTimeout(500)}
+ if(from==='cut'){await p.goto(GAME);await p.waitForFunction(()=>artState44==='ok');await p.waitForFunction(()=>navigator.serviceWorker.controller,null,{timeout:15000});await p.evaluate(async()=>{const c=await caches.open((await caches.keys())[0]);for(const f of siteFiles44)if(/guide|panel|drawing-1/.test(f))await c.delete(new URL(f,location.href).href)})}   // as if the tab closed before these were saved
  await p.goto(GAME);await p.waitForFunction(()=>warm42,null,{timeout:30000})
+ if(from==='game'||from==='cut')t(name+': the worker already runs',await p.evaluate(()=>!!navigator.serviceWorker.controller))
  let left=['?'];for(let i=0;i<40&&left.length;i++){await p.waitForTimeout(250);left=await saved(p)}
  t(name+': one visit saves the page and all its files',!left.length,left)
  await p.close();return {b,c,errs,name}
@@ -55,6 +59,6 @@ async function signin(){
  await b.close()
 }
 srv.listen(PORT,async()=>{
- await signin();const runs=await Promise.all([offline(false),offline(true)]);drop(true);await Promise.all(runs.map(reopen))
+ await signin();const runs=await Promise.all(['direct','hub','game','cut'].map(offline));drop(true);await Promise.all(runs.map(reopen))
  srv.close();srv.closeAllConnections();console.log(bad?bad+' failed':'all passed');process.exit(bad?1:0)
 })
