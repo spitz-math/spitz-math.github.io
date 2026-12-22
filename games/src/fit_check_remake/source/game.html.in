@@ -949,11 +949,19 @@ main:has(#stage.dress) aside strong:before{height:12px;bottom:-2px;transform:rot
 #show .text44 .next{width:340px;background:#fff4e3;color:#241a20}#show .text44 .next i{color:#9e1847}
 @media(prefers-reduced-motion:reduce){.confetti44 i{display:none}}
 .cover35 .tips35 .key35{font:bold 18px Arial;color:#84173c}
-#show .cover35:not([data-page]){background:#310b28 url(data:image/webp;base64,@@FIT:title.webp@@) center/100% 100% no-repeat}
+/* The menu works without its picture: plain labels in the same places, then .painted44 (set once the picture has
+   decoded) swaps in the painted title, whose labels are part of the art. */
+#show .cover35:not([data-page]){background:#310b28}
+.plain44{position:absolute;left:98px;top:96px;font:112px/1 PF;color:#fff6e8;white-space:nowrap}
+.painted44 .plain44,.cover35[data-page] .plain44{display:none}
+.painted44 #show .cover35:not([data-page]){background:#310b28 var(--title44,url(data:image/webp;base64,@@FIT:title.webp@@)) center/100% 100% no-repeat}
 #show .cover35:not([data-page]) .nav35{position:absolute;inset:0;width:100%;height:100%}
 .cover35:not([data-page]) :is(.imprint35,.saveNotice){display:none}
-#show .cover35:not([data-page]) button{position:absolute;display:block;background:transparent;border:0;margin:0;color:transparent;font-size:0;transform:none;left:110px;width:314px;height:55px;padding:0}
-#show .cover35:not([data-page]) button *{visibility:hidden}
+#show .cover35:not([data-page]) button{position:absolute;display:block;background:transparent;border:0;margin:0;color:#fff6e8;font:32px/55px PF;text-align:left;transform:none;left:110px;width:314px;height:55px;padding:0 0 0 14px}
+#show .cover35:not([data-page]) button *{display:none}
+#show .cover35:not([data-page]) .play35{background:#ffe81a;color:#1c1016;font-size:56px;line-height:107px;padding-left:30px;border-radius:10px}
+#show .cover35:not([data-page]) .sound35{font:17px/60px Arial}
+.painted44 #show .cover35:not([data-page]) button{color:transparent;font-size:0;background:transparent;padding:0}
 #show .cover35:not([data-page]) button:hover,#show .cover35:not([data-page]) button:focus-visible{outline:2px dashed #fff7eb;outline-offset:1px;border-radius:10px;box-shadow:inset 0 0 25px #fff4bf35}
 #show .cover35:not([data-page]) .play35{left:98px;top:295px;height:107px;width:338px}
 #show .cover35 .index35:nth-child(2){top:405px}
@@ -1023,13 +1031,19 @@ let played=false,mode='loading',fit=[0,0,2,0,0,0,0,0,0,2,0,0,0,0,0,0,0,0,0,0,0,0
 // loadArt44 fetches the queue once the menu picture is in, a few at a time, with retries for school Wi-Fi.
 const artQueue44=[],art44=(img,src)=>{artQueue44.push([img,src]);return img}
 let artDone44=0,artState44=''   // '' loading, 'ok', 'failed'
+// One picture, one try: true once it has decoded, false if it failed or hung past the limit.
+function decoded44(img,src,limit){
+ img.src=src
+ let timer
+ return Promise.race([img.decode().then(()=>true,()=>false),new Promise(f=>timer=setTimeout(f,limit,false))]).finally(()=>clearTimeout(timer))
+}
 async function loadArt44(){
  const jobs=artQueue44.slice()
  const one=async([img,src])=>{
   for(let n=0;;n++){
-   img.src=src.startsWith('data:')||!n?src:src+'?r='+n
-   try{await img.decode();artDone44++;note44();return}
-   catch(e){if(n===3||closed)throw e;await new Promise(f=>setTimeout(f,[400,1500,4000][n]))}
+   if(await decoded44(img,src.startsWith('data:')||!n?src:src+'?r='+n,[30000,45000,60000,60000][n])){artDone44++;note44();return}
+   if(n===3||closed)throw Error('art')
+   await new Promise(f=>setTimeout(f,[400,1500,4000][n]))
   }
  }
  try{await Promise.all([1,2,3,4,5,6].map(async()=>{while(jobs.length)await one(jobs.shift())}));artState44='ok'}
@@ -3471,8 +3485,8 @@ function credit(r){
  r.earned=earned
  account.stars+=earned
  account.issues.unshift({uid,num:++account.count,t:themes.indexOf(schedule[round]),i:round,points:r.points,v:r.outfit.slice(),fav:false,s:earned})
- // Keep the saved career small: past COVER_CAP covers the oldest non-favourite goes (count keeps the total).
- while(account.issues.length>COVER_CAP){const k=account.issues.findLastIndex((x,j)=>j>0&&!x.fav);if(k<1)break;account.issues.splice(k,1)}
+ // Keep the saved career small: past COVER_CAP covers old ones go (count keeps the total). Same rule as after a merge.
+ window.fitCheckAccounts.shelve(account)
  if(round===2){account.shows++;account.best=Math.max(account.best,totalsShow[0])}
  lastReward={was,before,earned,bonus:earned?bonus:0,styled:r.styled>0,style:styleStars(r.points),math:stars38(r.correct)+double,double,unlock:tier()>prev?houses[tier()-1].name+' + '+prizes[tier()-1]:''}
  saveCareer()
@@ -3946,6 +3960,7 @@ function openCover35(){
  cover.setAttribute('aria-label','Fit Check main menu')
  element('div','imprint35',cover,'SPITZ ARCADE　 /　 FASHION WEEK')
  const home=element('a','arcade35',cover,'← Back to Arcade');home.href='../arcade/'
+ element('div','plain44',cover,'Fit Check').setAttribute('aria-hidden','true')
  const nav=element('div','nav35',cover)
  function play(){
  jukebox.sound('page');played=true
@@ -4562,10 +4577,10 @@ function milestone44(){
  const text=element('div','text44',spread)
  element('small','',text,done?'CAREER COMPLETE':'NEW RANK　 /　 '+(n+1)+' OF 5')
  element('h2','',text,ranks[n]+(done?'!':''))
- element('p','',text,done?'You did it. Every piece, color and designer bag is yours, and these are your best covers.':house.name+' is open: two designer looks and the '+prizes[n-1]+' bag. Find them under Designer.')
+ element('p','',text,done?'You did it. Every piece, color and designer bag is yours, and these are '+(account.topKept?'your best covers.':'the best covers on your shelf.'):house.name+' is open: two designer looks and the '+prizes[n-1]+' bag. Find them under Designer.')
  const bags=element('div','bags44',text)
  for(let i=done?0:n-1;i<n;i++)bags.append(rewardTile(i))
- if(done)element('div','stats44',text,'<b>'+account.shows+'</b> shows　 <b>'+account.count+'</b> covers　 <b>'+Math.max(...account.issues.map(x=>x.points))+'</b> best look')
+ if(done)element('div','stats44',text,'<b>'+account.shows+'</b> shows　 <b>'+account.count+'</b> covers　 <b>'+Math.max(...account.issues.map(x=>x.points))+'</b> '+(account.topKept?'best look':'best on your shelf'))
  action(text,done?'Take a bow →':'Keep going →',showScores)
 }
 
@@ -4790,9 +4805,18 @@ if(!['Enter',' ','1','2','3','4','5','6','7','8','9'].includes(k))return;e.preve
 if(mode==='style'){if(k==='Enter')$('go').click();else $(pages[tab]).querySelectorAll('.rack button,.feature button')[+k-1]?.click()}
 else if(mode==='run'&&k===' ')pose();else if(['perk','card','end'].includes(mode)){if(k==='Enter')panel.querySelector('.go')?.click();else panel.querySelectorAll('button')[+k-1]?.click()}}
 // The menu needs its picture, the fonts and the account; the rest of the art follows behind it.
-const menuPic44=new Image(),menuUrl44='@@URL:title.webp@@'
-if(menuUrl44)menuPic44.src=menuUrl44
-const menuIn44=menuUrl44?menuPic44.decode().catch(()=>{}):Promise.resolve()
+const menuUrl44='@@URL:title.webp@@'   // '' in the one-file copy, where the picture is in the page
+// The painted title: three tries. It can fail or hang without holding anything up (2.5 s cap below); until it is in,
+// the menu shows plain labels, and it switches over whenever the picture arrives.
+async function paintMenu44(){
+ for(let n=0;n<3&&!closed;n++){
+  const src=menuUrl44+(n?'?r='+n:'')
+  if(menuUrl44&&!await decoded44(new Image(),src,[8000,15000,30000][n]))continue
+  if(menuUrl44)main.style.setProperty('--title44','url('+src+')')
+  main.classList.add('painted44');return
+ }
+}
+const menuIn44=Promise.race([paintMenu44(),new Promise(f=>setTimeout(f,2500))])
 const fonts44=Promise.race([Promise.all(['Pen','PF'].map(f=>document.fonts.load('20px '+f).catch(()=>{}))),new Promise(f=>setTimeout(f,4000))])
 const artIn44=menuIn44.then(loadArt44)
 Promise.all([menuIn44,fonts44,startCareer()]).then(()=>{if(!closed)init()})

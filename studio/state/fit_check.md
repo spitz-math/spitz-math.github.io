@@ -4,7 +4,7 @@ Classic live · Rebuild on an unlisted test page · Score ID 20 · Updated Decem
 
 - **Owner** — Claude owns the rebuild's code from December 18, 2026 (Kody: "Accept ownership and begin the private integration build"); ChatGPT built the prototype and reviews. The classic page stays as it is until launch.
 - **Catalog build (classic, unchanged)** — [games/fit_check.html](https://github.com/spitz-math/spitz-math.github.io/blob/60328bb83a45b9e0d69cb4f8052011abd24be787/games/fit_check.html), Git blob `e98d4d78795217a66858324e043bea074a79c8eb`
-- **Rebuild test page** — `games/fit_check_test.html` (unlisted, noindex, not in the catalog), Git blob `acdac58a42189242ad69bf521dbdb345d7747f76`, built by `python3 games/src/fit_check_remake/tools/build.py --test .` from [games/src/fit_check_remake/](../../games/src/fit_check_remake/README.md). Gameplay check: [fit_check_test adapter](../../tools/qa/adapters/fit_check_test.js).
+- **Rebuild test page** — `games/fit_check_test.html` (unlisted, noindex, not in the catalog), Git blob `a9af4365acc28c782239b380b7a5adcf6c1977b6`, built by `python3 games/src/fit_check_remake/tools/build.py --test .` from [games/src/fit_check_remake/](../../games/src/fit_check_remake/README.md). Gameplay check: [fit_check_test adapter](../../tools/qa/adapters/fit_check_test.js).
 
 ## Current behavior and decisions
 
@@ -17,6 +17,7 @@ Rebuild (Kody, December 18, 2026):
 - A look never starts at a perfect 85 style score: it takes another theme and says so.
 - TRIAL on the test page (Kody, December 19, 2026, "Yes, both (trial)"): from 360 career stars, a restyled look's math stars count twice ("N for math (x2)"); earlier unlocks are unchanged. Tips: one right fitting answer = the best single change (a pair, then one unlocked extra, only when nothing simpler helps); two right = the best change of up to two pieces.
 - December 21, 2026 (Kody, "All seven"): four sneakers repainted without a brand-style logo and "Dunk" renamed "Strap"; ankles, paper boxes and a hidden label fixed; rivals follow the student's own recent scores; photo zones and sweep direction vary after the first show; a page for every new rank and a career finale at 1,080 stars; art, fonts and sound load from `games/fit_check_art/` behind the menu.
+- After ChatGPT's review of PR 491: the menu has plain labeled buttons until its painted title has loaded, and a hanging picture holds nothing up for more than 2.5 s; the three best covers are never dropped from a full shelf.
 - Startup: the menu and Play show first and the closet is built right after; a menu press before it is done shows "Getting the closet ready…" and then goes through.
 - The test page makes no score codes and writes no answer log. At launch the Fit Check leaderboard (score ID 20) is reset and older scores show as "Fit Check (before)". Nothing changes before launch.
 - Classic saves (`fit_check_v1` keys) are not migrated.
