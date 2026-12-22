@@ -1031,6 +1031,7 @@ let played=false,mode='loading',fit=[0,0,2,0,0,0,0,0,0,2,0,0,0,0,0,0,0,0,0,0,0,0
 // loadArt44 fetches the queue once the menu picture is in, a few at a time, with retries for school Wi-Fi.
 const artQueue44=[],art44=(img,src)=>{artQueue44.push([img,src]);return img}
 let artDone44=0,artState44=''   // '' loading, 'ok', 'failed'
+let career44=false   // true once school sign-in has answered (or timed out: up to 9 s for a guest)
 // One picture, one try: true once it has decoded, false if it failed or hung past the limit.
 function decoded44(img,src,limit){
  img.src=src
@@ -1052,7 +1053,7 @@ async function loadArt44(){
 }
 function note44(){
  if(!wait42)return
- wait42.note.textContent=artState44==='failed'?'The closet didn’t load. Check the Wi-Fi, then press Enter to try again.':'Getting the closet ready…'+(artState44?'':' '+Math.round(100*artDone44/artQueue44.length)+'%')
+ wait42.note.textContent=artState44==='failed'?'The closet didn’t load. Check the Wi-Fi, then press Enter to try again.':!artState44?'Getting the closet ready… '+Math.round(100*artDone44/artQueue44.length)+'%':career44?'Getting the closet ready…':'Checking your school account…'
 }
 const hint=t=>$('hint').textContent=t,images=["data:image/webp;base64,@@FIT:drawing-00.webp@@", "data:image/webp;base64,@@FIT:drawing-01.webp@@", "data:image/webp;base64,@@FIT:drawing-02.webp@@", "data:image/webp;base64,@@FIT:drawing-03.webp@@", "data:image/webp;base64,@@FIT:drawing-04.webp@@","data:image/webp;base64,@@FIT:drawing-05.webp@@","data:image/webp;base64,@@FIT:drawing-06.webp@@","data:image/webp;base64,@@FIT:drawing-07.webp@@","data:image/webp;base64,@@FIT:drawing-08.webp@@","data:image/webp;base64,@@FIT:drawing-09.webp@@","data:image/webp;base64,@@FIT:drawing-10.webp@@","data:image/webp;base64,@@FIT:drawing-11.webp@@","data:image/webp;base64,@@FIT:drawing-12.webp@@","data:image/webp;base64,@@FIT:drawing-13.webp@@","data:image/webp;base64,@@FIT:drawing-14.webp@@","data:image/webp;base64,@@FIT:drawing-15.webp@@","data:image/webp;base64,@@FIT:drawing-16.webp@@","data:image/webp;base64,@@FIT:drawing-17.webp@@","data:image/webp;base64,@@FIT:drawing-18.webp@@","data:image/webp;base64,@@FIT:drawing-19.webp@@","data:image/webp;base64,@@FIT:drawing-20.webp@@","data:image/webp;base64,@@FIT:drawing-21.webp@@","data:image/webp;base64,@@FIT:drawing-22.webp@@","data:image/webp;base64,@@FIT:drawing-23.webp@@"].map(src=>art44(new Image(),src))
 // All layers share the same 1024 x 1536 registration. Belt and pocket hand belong to the bottoms.
@@ -2842,7 +2843,7 @@ function warmGate42(e){
   if(!wait42&&b){wait42={b,note:element('div','wait42',cover,'')};note44()}
   return
  }
- if(artState44!=='ok'){   // the pictures are still coming: moving around the menu is fine, anything deeper waits
+ if(artState44!=='ok'||!career44){   // the pictures or the school account are still coming: moving around the menu is fine, anything deeper waits
   if(e.type==='keydown'&&!/^(Tab|Arrow|F\d)/.test(e.key)&&!e.ctrlKey&&!e.metaKey){e.preventDefault();e.stopImmediatePropagation()}
   return
  }
@@ -2851,7 +2852,43 @@ function warmGate42(e){
 function init(){
  for(const t of ['pointerdown','mousedown','click','keydown'])addEventListener(t,warmGate42,true)
  launch()
- artIn44.then(()=>{if(artState44==='ok'){requestAnimationFrame(()=>setTimeout(warmStep42,30));jukebox.fetchAhead()}})
+ // The menu shows while school sign-in is still checking (12-22: a guest used to see a blank page for 9 s). Nothing past
+ // the menu opens before the answer, so no look is ever played on the wrong career.
+ const careerIn=careerDone44.then(()=>{if(closed)return;career44=true;if(session)relaunch44();note44()})
+ artIn44.then(()=>{if(artState44==='ok')saveOffline44()})
+ Promise.all([artIn44,careerIn]).then(()=>{if(artState44==='ok'&&!closed)requestAnimationFrame(()=>setTimeout(warmStep42,30))})
+}
+// A student's career arrived behind the menu: draw the menu and lobby again with it, keeping a held press and the focus.
+function relaunch44(){
+ const buttons=()=>[...spread.querySelectorAll('.cover35 .nav35 button')],old=buttons(),held=wait42?old.indexOf(wait42.b):-1,at=old.indexOf(document.activeElement)
+ bag=[];launch()
+ const now=buttons()
+ if(at>=0)now[at].focus({preventScroll:true})
+ if(wait42)wait42={b:now[held],note:element('div','wait42',spread.querySelector('.cover35'),'')}
+}
+// Offline: games/sw.js keeps a copy of every game file. Other games register it through kit.js, which this page does not
+// load. On a first visit the files came down before the worker ran, so it is sent the whole list (it saves them from the
+// browser's cache); the music comes with that list, or by fetchAhead when there is no
+// worker. When the worker already runs (another game opened first, or a visit cut short), files this page has not asked
+// for yet, like the How to play picture, are fetched through it.
+const siteFiles44=/*@@FILES@@*/[]
+async function fetchMissing44(){
+ for(const f of siteFiles44){
+  if(closed)return
+  const url=new URL(f,location.href).href
+  try{if(!await caches.match(url))await (await fetch(url)).arrayBuffer()}catch{}
+ }
+}
+function saveOffline44(){
+ if(!siteFiles44.length||location.protocol!=='https:'||!('serviceWorker' in navigator))return jukebox.fetchAhead()
+ const own=new URL('sw.js',location.href).href
+ if(navigator.serviceWorker.controller?.scriptURL===own){navigator.serviceWorker.register('sw.js',{scope:'./'}).catch(()=>{});return fetchMissing44()}
+ const send=w=>w.postMessage({warm:[location.href,...siteFiles44.map(f=>new URL(f,location.href).href)]})
+ navigator.serviceWorker.register('sw.js',{scope:'./'}).then(reg=>{
+  if(reg.active)return send(reg.active)
+  const w=reg.installing||reg.waiting
+  w?.addEventListener('statechange',()=>{if(w.state==='activated')send(w)})
+ }).catch(()=>jukebox.fetchAhead())
 }
 let round=0,looks=[],past=[],future=[]
 let questions=fcQuestions()
@@ -4819,5 +4856,6 @@ async function paintMenu44(){
 const menuIn44=Promise.race([paintMenu44(),new Promise(f=>setTimeout(f,2500))])
 const fonts44=Promise.race([Promise.all(['Pen','PF'].map(f=>document.fonts.load('20px '+f).catch(()=>{}))),new Promise(f=>setTimeout(f,4000))])
 const artIn44=menuIn44.then(loadArt44)
-Promise.all([menuIn44,fonts44,startCareer()]).then(()=>{if(!closed)init()})
+const careerDone44=startCareer()
+Promise.all([menuIn44,fonts44]).then(()=>{if(!closed)init()})
 </script></html>
