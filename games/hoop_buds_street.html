@@ -2672,9 +2672,18 @@ function showEnd(){
   if(won) KIT.confetti(960,300,90,2.6);
 }
 
+/* ENDFIT (12-22, Chromebook test): with a score code and the "You'd be #2" line the end screen was taller than the 1080 px stage and cut off the
+   bottom of Play again. Too tall = the logo gives up just the height that is missing (300 px down to 120); only if that is not enough does the whole box shrink. scorecode.js
+   adds its line late, so this looks again whenever the text changes. */
+var endBox=end.el.querySelector('.rk-box'), endKey='';
+function fitEnd(){ if(!end.open()){ endKey=''; return; }
+  var logo=endBox.querySelector('.rk-endlogo img'), k=endBox.innerText.length+'|'+endBox.childElementCount+'|'+!!(logo&&logo.complete&&logo.naturalWidth); if(k===endKey) return; endKey=k;
+  endBox.style.zoom=''; if(logo) logo.style.removeProperty('height'); var h=endBox.offsetHeight; if(h<=1030) return;
+  if(logo){ logo.style.setProperty('height',Math.max(120,logo.offsetHeight-(h-1030))+'px','important'); h=endBox.offsetHeight; }
+  if(h>1030) endBox.style.zoom=(1030/h).toFixed(3); }
 /* the kit layer is a full-window composited layer: hide it while nothing of the kit is showing (it cost ~15% fps at 6x CPU) */
 var stageEl=document.getElementById('stage'), toastEl=document.getElementById('hb-toast');
-setInterval(function(){ if(!document.body) return; var menu=title.open()||end.open()||RK.busy();
+setInterval(function(){ if(!document.body) return; fitEnd(); var menu=title.open()||end.open()||RK.busy();
   document.body.classList.toggle('hb-menu',menu); document.body.classList.toggle('hb-cover',title.open()||end.open()); stageEl.style.visibility=(menu||!toastEl.hidden||!inMatch())?'':'hidden'; },100);
 
 
