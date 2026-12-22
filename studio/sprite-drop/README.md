@@ -132,6 +132,17 @@ Delete the hidden page folder `studio/sprite-drop/consent/` from the site, remov
 - `node --experimental-strip-types --test supabase/functions/sprite-drop/image.test.ts`: file types, dimensions (PNG, JPEG, WebP lossy and lossless, GIF), safe paths, and links never logged.
 - `npx deno test --allow-net --allow-env --allow-read supabase/functions/sprite-drop/tools.int.test.ts`: all three tools over real MCP calls, using an in-memory stand-in for Supabase and fake ChatGPT file links. It covers: a file drop stored with the right size and dimensions, duplicates refused, `get_asset` returning byte-identical data with `checksum_matches`, and each failure stage (no image, expired link, HTML instead of image, bad base64) logged with its stage and nothing stored.
 
+## Spitz Memory lookup (`recall_memory`)
+
+One read-only tool (code in `memory.ts`) that lets ChatGPT and Claude search the same reviewed summaries in `studio_memory_v1`. It runs on the caller's own signed-in connection, so row-level security decides what is visible. It never uses the server key, never writes, and never reads a message body.
+
+- Search by key words, project, type (decision, build, test, document, context), build, or source task and post. Parts of words and other endings match.
+- A replaced decision comes back as the current one, with the older one listed under it. Naming an exact old post shows it marked "REPLACED, do not follow".
+- When no note has every word, partial matches come back with the missing words named. A failed read is an error, never "nothing found".
+- After a deploy, reconnect or refresh the Sprite Drop connector in ChatGPT and Claude so the new tool appears.
+
+Tests: `memory.int.test.ts` (over real MCP calls, with a stand-in database) and `studio/reliability/tests/recall_memory.pg.ts` (the real supabase-js client and the real row-level security on a throwaway Postgres; its header says how).
+
 ## Task Drop (spitz.dev experiment 2)
 
 Four more tools on the same function: `create_task`, `list_tasks`, `get_task`, `post_message` (code in `tasks.ts`,

@@ -188,7 +188,11 @@ export function registerTaskTools(server: any, db: TaskDb) {
     description:
       'Add a message to a task (it can never be edited later). To hand the task over or finish it in the same step, ' +
       'add set_turn and/or set_status with expected_version = the version you last read. If the task changed since, ' +
-      'nothing is written and you get conflict with the latest task: read it again before deciding.',
+      'nothing is written and you get conflict with the latest task: read it again before deciding. ' +
+      'When you hand a question to spitz, end the body with lines they can answer with one tap in the Office: "ASK SPITZ: <the question>", ' +
+      'then 2 to 4 lines "OPTION: <short label> | <what happens>", with "OPTION (recommended): ..." for the one you would pick. ' +
+      'Give that question its own short post and leave words about merges, releases, deletions and costs out of it, because any of them sends the whole post to chat. ' +
+      'Never ask for a merge, release, deletion or cost this way: those need words typed by Kody in chat.',
     inputSchema: z.object({
       task_id: z.string(),
       request_key: RequestKey,
