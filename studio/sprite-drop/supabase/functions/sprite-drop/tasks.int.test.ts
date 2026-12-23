@@ -158,3 +158,26 @@ Deno.test('claim and confirm hand-off tools pass the router identity and shape r
   assertEquals(no.json.next, 'Do not relay this line.')
   assert((await call(h, 'confirm_thread_handoff', { route_id: 41, task_id: 'task-9', seq: -1, as: 'claude_thread' })).err)
 })
+
+Deno.test('board_health is read-only, takes no input and passes the report through', async () => {
+  const f = fakeDb('claude_thread')
+  const h = handlerFor(f.db as never, 'u')
+  const rpc = f.db.rpc
+  const stuck = { reason: 'not_delivered', task_id: 'task-9', title: 'A task', seq: 4, hours: 5, state: 'expired', sends: 12 }
+  let answer: { data: unknown; error: unknown } = { data: { router_on: true, open_tasks: 2, problems: [stuck] }, error: null }
+  ;(f.db as Record<string, unknown>).rpc = (fn: string, args?: Record<string, unknown>) =>
+    fn === 'studio_board_health' ? (f.calls.push({ fn, args }), Promise.resolve(answer)) : rpc(fn, args)
+  const before = f.calls.length
+  const a = await call(h, 'board_health', {})
+  assertEquals(a.json.problems, [stuck])
+  assert(a.json.next.startsWith('These are signs'))
+  assertEquals(f.calls.slice(before).map((c) => c.fn), ['studio_board_health'], 'one call, nothing written')
+  answer = { data: { router_on: true, open_tasks: 0, problems: [] }, error: null }
+  assertEquals((await call(h, 'board_health', {})).json.next, 'Nothing is stuck.')
+  for (const data of [null, {}, [], { problems: null }, { router_on: true }, { router_on: true, problems: {} }, { problems: [] }]) {
+    answer = { data, error: null }
+    assert((await call(h, 'board_health', {})).err, 'an incomplete report is an error: ' + JSON.stringify(data))
+  }
+  answer = { data: null, error: { message: 'function studio_board_health() does not exist' } }
+  assert((await call(h, 'board_health', {})).err, 'an error is an error, never "nothing is stuck"')
+})

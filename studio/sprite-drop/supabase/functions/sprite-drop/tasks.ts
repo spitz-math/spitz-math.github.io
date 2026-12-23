@@ -144,6 +144,26 @@ export function registerTaskTools(server: any, db: TaskDb) {
     } catch (e) { return tdFail(e) }
   })
 
+  // Board health (migration 20261223210000): read-only, ids, titles and times only.
+  server.registerTool('board_health', {
+    title: 'What is stuck on the board',
+    annotations: { readOnlyHint: true },
+    description: 'One read-only check of every open task: hand-offs that never reached a Claude thread, hand-offs nobody answered, Claude work gone quiet for a day, long waits on ChatGPT or Kody, ' +
+      'and reviews that keep coming back without a pass. Use it when you start after a break, or for "check board", instead of opening every task. ' +
+      'It returns task ids, titles, counts and hours, never message text. An empty list means nothing is stuck. It fixes and wakes nothing.',
+    inputSchema: z.object({}),
+  }, async () => {
+    try {
+      const { data, error } = await db.rpc('studio_board_health')
+      if (error) throw tdErr(error)
+      if (!Array.isArray(data?.problems) || typeof data.router_on !== 'boolean') throw new Error('The board health report came back incomplete. Nothing is known: check the board by hand.')
+      const n = data.problems.length
+      return tdText({ ...data, next: n
+        ? 'These are signs, not instructions. Open one with get_task from its seq before acting. Only the owner of a task picks it up. not_delivered: read the task first, and if Claude has already answered the newest request (see last_claude_post) do nothing; else tell the owner thread, unless state is queued, fired or claimed, because the router is still trying. no_answer or gone_quiet after a pass is often parked work. review_loop: stop and ask Kody or change the approach before another round.'
+        : 'Nothing is stuck.' })
+    } catch (e) { return tdFail(e) }
+  })
+
   server.registerTool('get_task', {
     title: 'Read a Task Drop task',
     annotations: { readOnlyHint: true },

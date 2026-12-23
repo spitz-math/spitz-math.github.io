@@ -96,14 +96,14 @@ begin
   perform t.check((r->>'ok')::boolean, 'notes never invalidate a claim', r::text);
   perform set_config('request.jwt.claims', '', false);
 end $$;
--- 3. one retry budget per row: off/on cycles after a claim never exceed 3 sends
+-- 3. one retry budget per row: off/on cycles after a claim never exceed 12 sends (3 before 20261223210000)
 do $$
 declare j jsonb; c jsonb; r jsonb; tk uuid; q0 bigint := (select count(*) from net.http_request_queue); i int;
 begin
   perform t.as_app('chatgpt');
   j := public.studio_create_task('v4-task-0009', 'router-test', 'Budget', 'brief', 'claude_thread', '[]', null, 'text', null, '[]');
   tk := (j->'task'->>'id')::uuid;
-  for i in 1..4 loop
+  for i in 1..14 loop
     perform t.as_app('claude'); c := public.studio_claim_thread_route('claude_thread');
     perform set_config('request.jwt.claims', '', false);
     update public.studio_thread_router set enabled = false;
@@ -113,8 +113,8 @@ begin
     update public.studio_thread_router set enabled = true;
     perform public.studio_thread_router_tick();
   end loop;
-  perform t.check((select attempts from public.studio_thread_routes where task_id = tk) = 3, 'attempts stop at 3',
+  perform t.check((select attempts from public.studio_thread_routes where task_id = tk) = 12, 'attempts stop at 12',
                   (select attempts::text || ' ' || state from public.studio_thread_routes where task_id = tk));
-  perform t.check((select count(*) from net.http_request_queue) - q0 = 3, 'exactly 3 sends for the row');
+  perform t.check((select count(*) from net.http_request_queue) - q0 = 12, 'exactly 12 sends for the row');
   perform t.check((select state from public.studio_thread_routes where task_id = tk) = 'expired', 'then it is expired, not resent');
 end $$;
