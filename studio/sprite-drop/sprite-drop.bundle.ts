@@ -875,7 +875,7 @@ export const taskTitle = (r: ArtRequest) => r.what === 'gear' ? `Draw ${r.gear!.
 // the task's current version. These tools only shape the calls and the replies.
 
 // deno-lint-ignore no-explicit-any
-export type TaskDb = { from: (t: string) => any; rpc: (fn: string, args?: Record<string, unknown>) => any }
+export type TaskDb = { from: (t: string) => any; rpc: (fn: string, args?: Record<string, unknown>) => any; storage?: { from: (b: string) => any } }
 
 const tdText = (v: unknown) => ({ content: [{ type: 'text' as const, text: typeof v === 'string' ? v : JSON.stringify(v, null, 2) }] })
 const tdFail = (e: unknown) => ({ isError: true, content: [{ type: 'text' as const, text: e instanceof Error ? e.message : String(e) }] })
@@ -921,6 +921,9 @@ function nextStep(task: Record<string, unknown>) {
 export const CREW_NO = String.raw`@|://|www[.]|localhost|[a-z0-9-][.][a-z]{2,}|[0-9]+[.][0-9]+[.][0-9]+[.][0-9]+|[\u0001-\u001f\u007f-\u009f\u00ad\u200b-\u200f\u2028-\u202e\u2060-\u2069\ufeff]|pass[ _-]*(word|code|phrase)|(?<![a-z0-9])(pwd|bearer|secrets?)(?![a-z0-9])|(api|access|private|secret)[ _/|:-]*(key|token)|student[s\u0027\u2019]*[ _/|:#.-]*(id|number)s?(?![a-z0-9])|(?<![a-z0-9])student .{0,50} ?score[ds]?( of| was)?[: ]+[0-9]|(?<![a-z0-9])(sk-|gh[a-z]_|eyj|xox[a-z]-)[a-z0-9_-]{10}|github_pat_|akia[a-z0-9]{16}|[a-z0-9_]{32}|(?<![a-z0-9])(?=[0-9]*[a-f])(?=[a-f]*[0-9])[0-9a-f]{7,}(?![a-z0-9])|[0-9]{9}|(?<![0-9])[0-9]{3}[)]?[ .-]*[0-9]{3}[ .-]*[0-9]{4}(?![0-9])|(?<![0-9])[0-9]{3}[.-][0-9]{4}(?![0-9])|(?<![0-9])[0-9]{3}-[0-9]{2}-[0-9]{4}(?![0-9])`
 export const CREW_OWN = String.raw`(?<![a-z0-9_.@/-])spitz[.]dev(?![/:.-]*[a-z0-9_])`
 // Read as written, and as a screen shows it, where several spaces are one.
+// Where a Play button may lead. The table studio_builds and the Office (spitz-dev office/desk.js) carry the same pattern.
+export const PLAY = String.raw`^https://(claude[.]ai/(code/)?artifact/[A-Za-z0-9-]{8,80}|spitzmath[.]com/([a-z0-9_-]+/)*[a-z0-9_-]+[.]html)$`
+export const PLAY_LINK = new RegExp(PLAY)
 export const crewPlain = (...x: string[]) => {
   const n = x.join(' | ').normalize('NFKC')
   return [n, n.replace(/[ \u1680]+/g, ' ')].every((s) => !new RegExp(CREW_NO, 'i').test(s.replace(new RegExp(CREW_OWN, 'gi'), 'spitz')))
@@ -1071,6 +1074,50 @@ export function registerTaskTools(server: any, db: TaskDb) {
       if (!Array.isArray(data?.crew)) throw new Error('Could not confirm the check-in. Try once more.')
       // The table refuses these too. A row that got in some other way still never reaches a reader.
       return tdText({ crew: data.crew.filter((c: any) => crewPlain(String(c?.key), String(c?.thing), String(c?.doing))) })
+    } catch (e) { return tdFail(e) }
+  })
+
+  // The newest playable build of each game (migration 20261224230000): the Play button and the picture on its Office tile.
+  server.registerTool('post_build', {
+    title: 'Put a new playable build in the Office',
+    description: 'Puts a Play button, and a picture if you have one, on a game\'s tile on Kody\'s Office screen. Use it each time a new private build is ready to play. ' +
+      'It replaces the last build of that key. It publishes nothing, wakes nobody and approves nothing: the page must already exist and stays as private as it was. ' +
+      'play is a claude.ai artifact link or a page on spitzmath.com. With picture: true you get one upload command (valid 2 hours) for one JPEG screenshot of the game, wide (16:9), at most 400 KB; ' +
+      'without it the last picture stays. No student names, faces or private data in a picture. Never paste the upload link anywhere. Returns the whole list.',
+    inputSchema: z.object({
+      build: z.union([
+        z.object({
+          key: z.string().regex(/^[a-z0-9][a-z0-9-]{0,39}$/).describe('The game\'s fixed name, the same as in crew_check_in, e.g. "mini-golf"'),
+          thing: z.string().trim().min(1).max(60).describe('The game as Kody calls it, e.g. "Mini Golf"'),
+          note: z.string().trim().min(1).max(140).describe('What is new in it, in plain words, e.g. "The last three holes are in"'),
+          play: z.string().max(200).regex(PLAY_LINK, 'Use a claude.ai artifact link or a page on spitzmath.com').describe('Where it opens'),
+          picture: z.boolean().optional().describe('true = I am sending a new screenshot now'),
+        }).strict(),
+        z.object({ key: z.string().regex(/^[a-z0-9][a-z0-9-]{0,39}$/), gone: z.literal(true).describe('Takes the build down') }).strict(),
+      ]),
+      as: As,
+    }),
+  }, async (a: any) => {
+    try {
+      const b = a.build
+      if (!b.gone && !crewPlain(b.key, b.thing, b.note)) throw new Error('Not saved. Use plain words only: no links, web or file names, passwords, keys, phone numbers or student details.')
+      const { data, error } = await db.rpc('studio_build_post', { p_build: b, p_as: a.as ?? null })
+      if (error) throw tdErr(error)
+      if (!Array.isArray(data?.builds)) throw new Error('Could not confirm the build. Try once more.')
+      const out: Record<string, unknown> = { builds: data.builds.filter((c: any) => crewPlain(String(c?.key), String(c?.thing), String(c?.note)) && PLAY_LINK.test(String(c?.play))) }
+      // The build is saved by now. Trouble with a picture is told, and never undoes it.
+      const pics = db.storage?.from('studio-builds')
+      if (data.old_pic) {
+        const r = await Promise.resolve(pics?.remove([data.old_pic])).catch((e: unknown) => ({ error: e }))
+        if (r?.error) out.note = 'The last picture could not be removed from the private store. Nobody else can see it, and nothing more is needed.'
+      }
+      if (b.picture) {
+        const up = await Promise.resolve(pics?.createSignedUploadUrl(data.pic)).catch(() => null)
+        if (up?.data?.signedUrl) Object.assign(out, { upload: `curl -sS --fail -X PUT -H 'Content-Type: image/jpeg' --data-binary @picture.jpg '${up.data.signedUrl.replace(/'/g, '%27')}'`,
+          next: 'Saved. Run the upload command once from the folder that holds picture.jpg. The tile shows no picture until it arrives.' })
+        else out.next = 'The build is saved, but there is no upload link for the picture. Call again with picture: true.'
+      }
+      return tdText(out)
     } catch (e) { return tdFail(e) }
   })
 
