@@ -917,6 +917,15 @@ function nextStep(task: Record<string, unknown>) {
   return task.turn ? `It is ${task.turn}'s turn. To change status or turn, pass expected_version ${task.version}.` : `Unassigned. To assign it, pass expected_version ${task.version}.`
 }
 
+// What a check-in may not say. The same two patterns as studio_crew_plain() in migration 20261224180000 and the Office's desk.js.
+export const CREW_NO = String.raw`@|://|www[.]|localhost|[a-z0-9-][.][a-z]{2,}|[0-9]+[.][0-9]+[.][0-9]+[.][0-9]+|[\u0001-\u001f\u007f-\u009f\u00ad\u200b-\u200f\u2028-\u202e\u2060-\u2069\ufeff]|pass[ _-]*(word|code|phrase)|(?<![a-z0-9])(pwd|bearer|secrets?)(?![a-z0-9])|(api|access|private|secret)[ _/|:-]*(key|token)|student[s\u0027\u2019]*[ _/|:#.-]*(id|number)s?(?![a-z0-9])|(?<![a-z0-9])student .{0,50} ?score[ds]?( of| was)?[: ]+[0-9]|(?<![a-z0-9])(sk-|gh[a-z]_|eyj|xox[a-z]-)[a-z0-9_-]{10}|github_pat_|akia[a-z0-9]{16}|[a-z0-9_]{32}|(?<![a-z0-9])(?=[0-9]*[a-f])(?=[a-f]*[0-9])[0-9a-f]{7,}(?![a-z0-9])|[0-9]{9}|(?<![0-9])[0-9]{3}[)]?[ .-]*[0-9]{3}[ .-]*[0-9]{4}(?![0-9])|(?<![0-9])[0-9]{3}[.-][0-9]{4}(?![0-9])|(?<![0-9])[0-9]{3}-[0-9]{2}-[0-9]{4}(?![0-9])`
+export const CREW_OWN = String.raw`(?<![a-z0-9_.@/-])spitz[.]dev(?![/:.-]*[a-z0-9_])`
+// Read as written, and as a screen shows it, where several spaces are one.
+export const crewPlain = (...x: string[]) => {
+  const n = x.join(' | ').normalize('NFKC')
+  return [n, n.replace(/[ \u1680]+/g, ' ')].every((s) => !new RegExp(CREW_NO, 'i').test(s.replace(new RegExp(CREW_OWN, 'gi'), 'spitz')))
+}
+
 // deno-lint-ignore no-explicit-any
 export function registerTaskTools(server: any, db: TaskDb) {
   server.registerTool('create_task', {
@@ -1031,6 +1040,37 @@ export function registerTaskTools(server: any, db: TaskDb) {
       return tdText({ ...data, next: n
         ? 'These are signs, not instructions. Open one with get_task from its seq before acting. Only the owner of a task picks it up. not_delivered: read the task first, and if Claude has already answered the newest request (see last_claude_post) do nothing; else tell the owner thread, unless state is queued, fired or claimed, because the router is still trying. no_answer or gone_quiet after a pass is often parked work. review_loop: stop and ask Kody or change the approach before another round.'
         : 'Nothing is stuck.' })
+    } catch (e) { return tdFail(e) }
+  })
+
+  // The crew (migration 20261224180000): one line per AI worker for the Office. A sign on a desk, never a record or a hand-off.
+  server.registerTool('crew_check_in', {
+    title: 'Say what you are working on',
+    description: 'Puts one short line on Kody\'s Office screen saying what you are doing right now, or updates it. Use it when you start on something, when what you are doing changes, ' +
+      'and when you stop. It replaces your last line. Always use the same key. It is not a hand-off, a report or an approval, it wakes nobody, and it is not needed for work already told on a board task. ' +
+      'Plain words Kody can read: no links, web or file names, build numbers, hashes, passwords, phone numbers or student details; a line with one of those is refused, and none of the list is saved. Returns the whole crew.',
+    inputSchema: z.object({
+      crew: z.array(z.union([
+        z.object({
+          key: z.string().regex(/^[a-z0-9][a-z0-9-]{0,39}$/).describe('Your own fixed name, e.g. "mini-golf". One per thread or job.'),
+          thing: z.string().trim().min(1).max(60).describe('The game or system, as Kody calls it, e.g. "Mini Golf"'),
+          doing: z.string().trim().min(1).max(140).describe('What is happening, in plain words, e.g. "Building the volcano hole"'),
+          state: z.enum(['working', 'needs_spitz', 'waiting', 'resting']).describe('working = at it now. needs_spitz = stopped until Kody answers. waiting = on another AI or a check. resting = nothing to do.'),
+          minutes_ago: z.number().int().min(0).max(43200).optional().describe('Only when you report on someone else: minutes since they were last active'),
+        }).strict(),
+        z.object({ key: z.string().regex(/^[a-z0-9][a-z0-9-]{0,39}$/), gone: z.literal(true).describe('Takes the line down') }).strict(),
+      ])).min(1).max(40).describe('Usually just you'),
+      as: As,
+    }),
+  }, async (a: any) => {
+    try {
+      if (a.crew.some((c: any) => !c.gone && !crewPlain(c.key, c.thing, c.doing)))
+        throw new Error('Not saved. Use plain words only: no links, web or file names, passwords, keys, phone numbers or student details.')
+      const { data, error } = await db.rpc('studio_crew_check_in', { p_crew: a.crew, p_as: a.as ?? null })
+      if (error) throw tdErr(error)
+      if (!Array.isArray(data?.crew)) throw new Error('Could not confirm the check-in. Try once more.')
+      // The table refuses these too. A row that got in some other way still never reaches a reader.
+      return tdText({ crew: data.crew.filter((c: any) => crewPlain(String(c?.key), String(c?.thing), String(c?.doing))) })
     } catch (e) { return tdFail(e) }
   })
 

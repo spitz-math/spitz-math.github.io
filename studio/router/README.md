@@ -34,13 +34,13 @@ Errors anywhere in the dispatch (row read, switch, cap, Vault lookup, pg_net que
 post always survives, the row keeps its state with the SQLSTATE only, the tick retries, and one bad row never stops
 the tick's other work.
 
-## Longer retries and board health (migration 20261223210000, NOT applied yet)
+## Longer retries and board health (migration 20261223210000, live since December 23, 2026)
 A Claude usage limit can last 5 hours, and rev 4 gives up after 3 sends in about 20 minutes. This migration retries the
 same hand-off after 10, 10, 30, then every 60 minutes, 12 sends in total (about 9.5 hours). Rows due together
-share a re-wake, 8 at a time, because one router run claims 8. Where the text above says 3 sends, read 12 once it is applied.
+share a re-wake, 8 at a time, because one router run claims 8. Where the text above says 3 sends, read 12.
 `studio_board_health()` / the `board_health` tool lists what is stuck: not_delivered, no_answer, gone_quiet,
 waiting_chatgpt, waiting_spitz, review_loop. It reads ids, titles, counts and times, never message text, and it wakes nobody.
-Apply the migration first, then deploy sprite-drop. Tests: `l4_router_limit.sql`, `l4_router_limit_rollback.sql`.
+Tests: `l4_router_limit.sql`, `l4_router_limit_rollback.sql`.
 
 ## Activate (only after ChatGPT review + Kody "push it")
 1. Drift/predeploy gate (studio/reliability/drift/README.md), apply the migration, deploy sprite-drop (new tool).
