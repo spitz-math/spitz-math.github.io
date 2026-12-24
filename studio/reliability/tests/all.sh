@@ -40,6 +40,7 @@ echo "== Claude thread router rev 4: Vault lookup error, failed exit/return reco
 echo "== Claude thread router: two concurrent claims never share a hand-off"; ./l3_router_concurrency.sh | tail -1 || ok=1
 echo "== hand-offs outlast a usage limit + board health (20261223210000, NOT applied)"; ../drift/zero_test.sh l4_router_limit.sql | tail -1 || ok=1
 echo "== board health agrees with a second opinion on random histories"; ../drift/zero_test.sh l4_health_random.sql | tail -1 || ok=1
+echo "== the crew: one line per AI worker (20261224180000, NOT applied)"; ../drift/zero_test.sh l5_crew.sql | tail -1 || ok=1
 echo "== applying it while hand-offs are under way"; ../drift/zero_test.sh l4_inflight_apply.sql $RB/20261223210000_router_outlasts_usage_limit_rollback.sql l4_inflight_seed.sql $M/20261223210000_router_outlasts_usage_limit.sql | tail -1 || ok=1
 echo "== rolling it back while hand-offs are under way"; ../drift/zero_test.sh l4_inflight_rollback.sql l4_inflight_seed.sql $RB/20261223210000_router_outlasts_usage_limit_rollback.sql | tail -1 || ok=1
 echo "== minute job, coordinator and router at the same moment"; ./l4_router_tick_concurrency.sh | tail -1 || ok=1

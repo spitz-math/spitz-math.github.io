@@ -4,7 +4,7 @@
 // npx deno test --allow-net --allow-env --allow-read tasks.int.test.ts
 import { assert, assertEquals } from 'jsr:@std/assert@1'
 import { handlerFor } from './tools.ts'
-import { TRUST_NOTE } from './tasks.ts'
+import { CREW_NO, CREW_OWN, TRUST_NOTE } from './tasks.ts'
 
 type Row = Record<string, unknown>
 function fakeDb(agent: string) {
@@ -180,4 +180,42 @@ Deno.test('board_health is read-only, takes no input and passes the report throu
   }
   answer = { data: null, error: { message: 'function studio_board_health() does not exist' } }
   assert((await call(h, 'board_health', {})).err, 'an error is an error, never "nothing is stuck"')
+})
+
+Deno.test('crew_check_in passes check-ins through and refuses anything else', async () => {
+  const f = fakeDb('claude_thread')
+  const h = handlerFor(f.db as never, 'u')
+  let answer: { data: unknown; error: unknown } = { data: { crew: [] }, error: null }
+  ;(f.db as Record<string, unknown>).rpc = (fn: string, args?: Record<string, unknown>) => (f.calls.push({ fn, args }), Promise.resolve(answer))
+  const one = { key: 'mini-golf', thing: 'Mini Golf', doing: 'Building a hole', state: 'working' }
+  const before = f.calls.length
+  assert(!(await call(h, 'crew_check_in', { crew: [one, { key: 'old', gone: true }], as: 'claude_thread' })).err)
+  assertEquals(f.calls.slice(before), [{ fn: 'studio_crew_check_in', args: { p_crew: [one, { key: 'old', gone: true }], p_as: 'claude_thread' } }])
+  const sent = f.calls.length
+  for (const bad of [[], [{ ...one, key: 'Mini Golf' }], [{ ...one, state: 'done' }], [{ ...one, doing: ' ' }], [{ ...one, doing: 'x'.repeat(141) }], [{ ...one, link: 'x' }], [{ key: 'a', gone: false }], Array(41).fill(one)])
+    assert((await call(h, 'crew_check_in', { crew: bad })).err, JSON.stringify(bad).slice(0, 80))
+  assertEquals(f.calls.length, sent, 'nothing refused reaches the database')
+  // The same lines as the database's tests and the Office's.
+  const lines = JSON.parse(Deno.readTextFileSync(new URL('../../../../reliability/tests/crew-lines.json', import.meta.url)))
+  // The same words with other spacing, which a screen shows as one space.
+  const wide = (x: string) => ['  ', '\u00a0', ' \u2003 ', '\u3000\u3000', '\u1680'].map((s) => x.replaceAll(' ', s))
+  const all = (l: string[]) => l.flatMap((x) => [x, ...wide(x)])
+  for (const x of all(lines.private)) for (const bad of [{ ...one, doing: x }, { ...one, thing: x.slice(0, 60) }]) {
+    const r = await call(h, 'crew_check_in', { crew: [one, bad] })
+    assert(r.err && !JSON.stringify(r).includes(JSON.stringify(x).slice(1, -1)), 'refused, and not repeated: ' + x)
+  }
+  assert((await call(h, 'crew_check_in', { crew: [{ ...one, key: '202-555-0142' }] })).err)
+  assertEquals(f.calls.length, sent, 'private words never reach the database')
+  for (const x of all(lines.plain)) assert(!(await call(h, 'crew_check_in', { crew: [{ ...one, doing: x }] })).err, x)
+  // Rows that got in some other way are not handed on.
+  for (const x of all(lines.private)) {
+    answer = { data: { crew: [one, { ...one, key: 'bad', doing: x }] }, error: null }
+    const r = JSON.stringify(await call(h, 'crew_check_in', { crew: [one] }))
+    assert(r.includes('Building a hole') && !r.includes('bad'), x)
+  }
+  const sql = Deno.readTextFileSync(new URL('../../migrations/20261224180000_studio_crew.sql', import.meta.url))
+  assert(sql.includes(`'${CREW_NO}'`) && sql.includes(`'${CREW_OWN}'`), 'the tool and the table carry the same patterns')
+  for (const data of [null, {}, { crew: null }]) { answer = { data, error: null }; assert((await call(h, 'crew_check_in', { crew: [one] })).err) }
+  answer = { data: null, error: { message: 'no such function' } }
+  assert((await call(h, 'crew_check_in', { crew: [one] })).err)
 })
