@@ -4,7 +4,7 @@
 // npx deno test --allow-net --allow-env --allow-read tasks.int.test.ts
 import { assert, assertEquals } from 'jsr:@std/assert@1'
 import { handlerFor } from './tools.ts'
-import { CREW_NO, CREW_OWN, TRUST_NOTE } from './tasks.ts'
+import { CREW_NO, CREW_OWN, PLAY, TRUST_NOTE } from './tasks.ts'
 
 type Row = Record<string, unknown>
 function fakeDb(agent: string) {
@@ -218,4 +218,35 @@ Deno.test('crew_check_in passes check-ins through and refuses anything else', as
   for (const data of [null, {}, { crew: null }]) { answer = { data, error: null }; assert((await call(h, 'crew_check_in', { crew: [one] })).err) }
   answer = { data: null, error: { message: 'no such function' } }
   assert((await call(h, 'crew_check_in', { crew: [one] })).err)
+})
+
+Deno.test('post_build saves a build, hands out one picture link and refuses other links and words', async () => {
+  const f = fakeDb('claude_thread')
+  const store: unknown[] = []
+  let link: unknown = { data: { signedUrl: "https://x.test/up?token='a" } }
+  const db = f.db as Record<string, unknown>
+  db.storage = { from: (b: string) => ({ remove: (p: string[]) => (store.push([b, 'remove', p]), Promise.reject(new Error('down'))), createSignedUploadUrl: (p: string) => (store.push([b, 'link', p]), Promise.resolve(link)) }) }
+  const row = { key: 'mini-golf', thing: 'Mini Golf', note: 'New holes', play: 'https://claude.ai/artifact/AbCdEfGh1234' }
+  let answer: { data: unknown; error: unknown } = { data: { pic: 'u/mini-golf/2.jpg', old_pic: 'u/mini-golf/1.jpg', builds: [row, { ...row, key: 'bad', play: 'https://evil.test/a' }, { ...row, key: 'bad', note: 'mail a@b.test' }] }, error: null }
+  db.rpc = (fn: string, args?: Record<string, unknown>) => (f.calls.push({ fn, args }), Promise.resolve(answer))
+  const h = handlerFor(f.db as never, 'u'), at = f.calls.length
+  const r = await call(h, 'post_build', { build: { ...row, picture: true }, as: 'claude_thread' }), text = JSON.stringify(r)
+  assert(!r.err && text.includes('curl') && !text.includes("token='a") && !text.includes('bad') && text.includes('could not be removed'), text)
+  assertEquals(f.calls.slice(at), [{ fn: 'studio_build_post', args: { p_build: { ...row, picture: true }, p_as: 'claude_thread' } }])
+  assertEquals(store, [['studio-builds', 'remove', ['u/mini-golf/1.jpg']], ['studio-builds', 'link', 'u/mini-golf/2.jpg']])
+  link = { data: null, error: { message: 'no' } }
+  assert(JSON.stringify(await call(h, 'post_build', { build: { ...row, picture: true } })).includes('build is saved'), 'a failed link does not undo the build')
+  store.length = 0
+  answer = { data: { pic: 'u/mini-golf/2.jpg', old_pic: null, builds: [row] }, error: null }
+  assert(!JSON.stringify(await call(h, 'post_build', { build: row })).includes('curl')); assertEquals(store, [])
+  assert(!(await call(h, 'post_build', { build: { key: 'mini-golf', gone: true } })).err)
+  const sent = f.calls.length, lines = JSON.parse(Deno.readTextFileSync(new URL('../../../../reliability/tests/crew-lines.json', import.meta.url)))
+  for (const play of lines.badLinks) assert((await call(h, 'post_build', { build: { ...row, play } })).err, play)
+  for (const note of [...lines.private, ' ', 'x'.repeat(141)]) assert((await call(h, 'post_build', { build: { ...row, note } })).err, note)
+  for (const b of [{ ...row, key: 'Mini Golf' }, { ...row, extra: 1 }, { key: 'a', gone: false }, { ...row, key: '202-555-0142' }]) assert((await call(h, 'post_build', { build: b })).err)
+  assertEquals(f.calls.length, sent, 'nothing refused reaches the database')
+  for (const play of lines.goodLinks) assert(!(await call(h, 'post_build', { build: { ...row, play } })).err, play)
+  assert(Deno.readTextFileSync(new URL('../../migrations/20261224230000_studio_builds.sql', import.meta.url)).includes(`'${PLAY}'`), 'the tool and the table carry the same pattern')
+  answer = { data: null, error: { message: 'no such function' } }; assert((await call(h, 'post_build', { build: row })).err)
+  answer = { data: {}, error: null }; assert((await call(h, 'post_build', { build: row })).err)
 })
