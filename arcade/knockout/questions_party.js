@@ -119,8 +119,8 @@ function makeLinear(PFX){
   function graphSVG(g){ var S=380, u=S/12, X=function(x){ return ((x+6)*u).toFixed(1); }, Y=function(y){ return ((6-y)*u).toFixed(1); }, h='';
     for(var i=-6;i<=6;i++){ h+='<line x1="'+X(i)+'" y1="0" x2="'+X(i)+'" y2="'+S+'" stroke="#2A3142" stroke-width="2"/><line x1="0" y1="'+Y(i)+'" x2="'+S+'" y2="'+Y(i)+'" stroke="#2A3142" stroke-width="2"/>'; }
     h+='<line x1="0" y1="'+Y(0)+'" x2="'+S+'" y2="'+Y(0)+'" stroke="#C9D1E0" stroke-width="3"/><line x1="'+X(0)+'" y1="0" x2="'+X(0)+'" y2="'+S+'" stroke="#C9D1E0" stroke-width="3"/>';
-    [-4,-2,2,4].forEach(function(n){ h+='<text x="'+X(n)+'" y="'+(+Y(0)+24)+'" text-anchor="middle" font-size="20" font-weight="800" fill="#9BA5B8" font-family="Inter,sans-serif">'+num(n)+'</text>'+
-      '<text x="'+(+X(0)-8)+'" y="'+(+Y(n)+7)+'" text-anchor="end" font-size="20" font-weight="800" fill="#9BA5B8" font-family="Inter,sans-serif">'+num(n)+'</text>'; });
+    [-4,-2,2,4].forEach(function(n){ h+='<text x="'+X(n)+'" y="'+(+Y(0)+24)+'" text-anchor="middle" font-size="21" font-weight="800" fill="#9BA5B8" font-family="Inter,sans-serif">'+num(n)+'</text>'+
+      '<text x="'+(+X(0)-8)+'" y="'+(+Y(n)+7)+'" text-anchor="end" font-size="21" font-weight="800" fill="#9BA5B8" font-family="Inter,sans-serif">'+num(n)+'</text>'; });
     h+='<text x="'+(S-8)+'" y="'+(+Y(0)-10)+'" text-anchor="end" font-size="22" font-weight="800" fill="#C9D1E0" font-family="Inter,sans-serif">x</text><text x="'+(+X(0)+10)+'" y="22" font-size="22" font-weight="800" fill="#C9D1E0" font-family="Inter,sans-serif">y</text>';
     var x1,y1,x2,y2;
     if(g.h!==undefined){ x1=-7; x2=7; y1=y2=g.h; } else if(g.v!==undefined){ y1=-7; y2=7; x1=x2=g.v; }
@@ -200,6 +200,7 @@ function makeLinear(PFX){
         C(psStr(m,-h,k),linePS(m,-h,k),'The x sign is off. x₁ = '+num(h)+', so it is (x'+sgn(-h)+').') ],
       explain:'y − y₁ = m(x − x₁) with x₁ = '+num(h)+' and y₁ = '+num(k)+': '+eq(psStr(m,h,k))+'.' }; },
   psPoint:function(){ var m=pick(SLOPES), h=nz(-9,9), k=nz(-9,9); if(Math.abs(h)===Math.abs(k)) return null; var L=linePS(m,h,k);
+    if(onLine(L,-h,-k)) return null;   /* that point would be on the line too */
     return { topic:'Point-slope form', prompt:'What <span class="c-pt">point</span> does '+eq(psStr(m,h,k))+' use?', data:{m:m,h:h,k:k},
       check:function(v){ return v.x===h && v.y===k && onLine(L,v.x,v.y); },
       choices:[ C(pt(h,k),{x:h,y:k}), C(pt(-h,-k),{x:-h,y:-k},'Those are the numbers with the signs as written. The form subtracts, so switch both signs.'),
@@ -284,8 +285,8 @@ function makeShift(PFX){
   function graphSVG(f,g,dots,dotCol){ var S=380, u=S/12, X=function(x){ return ((x+6)*u).toFixed(1); }, Y=function(y){ return ((6-y)*u).toFixed(1); }, h='';
     for(var i=-6;i<=6;i++){ h+='<line x1="'+X(i)+'" y1="0" x2="'+X(i)+'" y2="'+S+'" stroke="#2A3142" stroke-width="2"/><line x1="0" y1="'+Y(i)+'" x2="'+S+'" y2="'+Y(i)+'" stroke="#2A3142" stroke-width="2"/>'; }
     h+='<line x1="0" y1="'+Y(0)+'" x2="'+S+'" y2="'+Y(0)+'" stroke="#C9D1E0" stroke-width="3"/><line x1="'+X(0)+'" y1="0" x2="'+X(0)+'" y2="'+S+'" stroke="#C9D1E0" stroke-width="3"/>';
-    [-4,-2,2,4].forEach(function(n){ h+='<text x="'+X(n)+'" y="'+(+Y(0)+24)+'" text-anchor="middle" font-size="20" font-weight="800" fill="#9BA5B8" font-family="Inter,sans-serif">'+num(n)+'</text>'+
-      '<text x="'+(+X(0)-8)+'" y="'+(+Y(n)+7)+'" text-anchor="end" font-size="20" font-weight="800" fill="#9BA5B8" font-family="Inter,sans-serif">'+num(n)+'</text>'; });
+    [-4,-2,2,4].forEach(function(n){ h+='<text x="'+X(n)+'" y="'+(+Y(0)+24)+'" text-anchor="middle" font-size="21" font-weight="800" fill="#9BA5B8" font-family="Inter,sans-serif">'+num(n)+'</text>'+
+      '<text x="'+(+X(0)-8)+'" y="'+(+Y(n)+7)+'" text-anchor="end" font-size="21" font-weight="800" fill="#9BA5B8" font-family="Inter,sans-serif">'+num(n)+'</text>'; });
     function seg(L,attr){ var y1=L.py+L.m.n*(-7-L.px)/L.m.d, y2=L.py+L.m.n*(7-L.px)/L.m.d; return '<line x1="'+X(-7)+'" y1="'+Y(y1)+'" x2="'+X(7)+'" y2="'+Y(y2)+'" '+attr+'/>'; }
     h+=seg(f,'stroke="#C9D1E0" stroke-width="5" stroke-dasharray="14 10"')+seg(g,'stroke="#FF4B4B" stroke-width="6" stroke-linecap="round"');
     (dots||[]).forEach(function(p){ h+='<circle cx="'+X(p[0])+'" cy="'+Y(p[1])+'" r="9" fill="'+dotCol+'" stroke="#0E1016" stroke-width="3"/>'; });
@@ -325,8 +326,8 @@ function makeShift(PFX){
     if(!spot) return null;
     for(var i=-6;i<=6;i++){ h+='<line x1="'+X(i).toFixed(1)+'" y1="0" x2="'+X(i).toFixed(1)+'" y2="'+S+'" stroke="#2A3142" stroke-width="2"/><line x1="0" y1="'+Y(i).toFixed(1)+'" x2="'+S+'" y2="'+Y(i).toFixed(1)+'" stroke="#2A3142" stroke-width="2"/>'; }
     h+='<line x1="0" y1="'+Y(0)+'" x2="'+S+'" y2="'+Y(0)+'" stroke="#C9D1E0" stroke-width="3"/><line x1="'+X(0)+'" y1="0" x2="'+X(0)+'" y2="'+S+'" stroke="#C9D1E0" stroke-width="3"/>';
-    [-4,-2,2,4].forEach(function(n){ h+='<text x="'+X(n)+'" y="'+(Y(0)+24)+'" text-anchor="middle" font-size="20" font-weight="800" fill="#9BA5B8" font-family="Inter,sans-serif">'+num(n)+'</text>'+
-      '<text x="'+(X(0)-8)+'" y="'+(Y(n)+7)+'" text-anchor="end" font-size="20" font-weight="800" fill="#9BA5B8" font-family="Inter,sans-serif">'+num(n)+'</text>'; });
+    [-4,-2,2,4].forEach(function(n){ h+='<text x="'+X(n)+'" y="'+(Y(0)+24)+'" text-anchor="middle" font-size="21" font-weight="800" fill="#9BA5B8" font-family="Inter,sans-serif">'+num(n)+'</text>'+
+      '<text x="'+(X(0)-8)+'" y="'+(Y(n)+7)+'" text-anchor="end" font-size="21" font-weight="800" fill="#9BA5B8" font-family="Inter,sans-serif">'+num(n)+'</text>'; });
     h+='<line x1="'+X(-7)+'" y1="'+Y(-7)+'" x2="'+X(7)+'" y2="'+Y(7)+'" stroke="#C9D1E0" stroke-width="5" stroke-dasharray="14 10"/>';
     h+='<line x1="'+X(-7)+'" y1="'+Y(-7*m+d)+'" x2="'+X(7)+'" y2="'+Y(7*m+d)+'" stroke="#FF4B4B" stroke-width="6" stroke-linecap="round"/>';
     pts.forEach(function(p,i){ h+='<circle cx="'+X(p[0])+'" cy="'+Y(p[1])+'" r="9" fill="'+(i?'#FFE14D':'#FF3DB4')+'" stroke="#0E1016" stroke-width="3"/>'; });
@@ -454,7 +455,7 @@ function makeShift(PFX){
       check:truthFn(a,0),
       choices:[ CGb(a,Z), CGb(neg(a),Z,'The red line goes down from left to right, so a is negative.'),
         CGb(inv(a),Z,'Rise over run: count down first, then right. That one is flipped.'),
-        C('f(x) '+MINUS+' '+k,{a:ONE,d:R(-k,1)},'g still crosses at (0, 0). It was reflected, not shifted down.') ],
+        Math.random()<0.65? CGb(neg(inv(a)),Z,'Flipped, and the red line goes down, so a is negative.') : C('f(x) '+MINUS+' '+k,{a:ONE,d:R(-k,1)},'g still crosses at (0, 0). It was reflected, not shifted down.') ],
       explain:'From (0, 0): down '+(-a.n)+', right '+a.d+'. The slope is '+M(a)+', so g(x) = '+eq(coef(a,'f(x)'))+'.' }; },
   flStmt:function(){ var p=pick(A_BIG.concat(A_SMALL)), a=Math.random()<0.6?neg(p):p, flip=a.n<0, s=steepOf(a), o=s==='steeper'?'less':'steeper';
     function T(f,st,why){ return C((f?'is':'is not')+' / '+(st==='steeper'?'steeper than':'less steep than'),{flip:f,steep:st},why); }
@@ -489,11 +490,10 @@ function makeShift(PFX){
         C('g(x) = '+coef(D,'f(x)')+aTxt,{a:D,d:a},'a and d are swapped: slope out front, y-intercept at the end.') ],
       explain:'Slope out front, y-intercept at the end: '+eq(gfx(a,D))+'.' }; },
   adGraph:function(){ var a=pick([R(2,1),R(3,1),R(-2,1),R(-3,1),R(1,2),R(-1,2),R(2,3),R(-2,3)]), d=nz(-4,4), D=R(d,1), vis=tfSVG(a,d); if(!vis) return null;
+    var wD='Look where g crosses the y-axis: at '+num(d)+'.', s=Math.random()<0.5? [neg(a),'g goes '+(a.n>0?'up':'down')+' from left to right, so a is '+(a.n>0?'positive':'negative')+'.'] : [inv(a),'Rise over run: count '+(a.n>0?'up':'down')+' first, then right.'];
     return { topic:'All together: a·f(x) + d', prompt:'f(x) = x is dashed. Which is g(x) (red)?', data:{a:a,d:d}, visual:vis,
       check:truthFn(a,d),
-      choices:[ CGb(a,D), CGb(a,R(-d,1),'Look where g crosses the y-axis: at '+num(d)+'.'),
-        CGb(neg(a),D,'g goes '+(a.n>0?'up':'down')+' from left to right, so a is '+(a.n>0?'positive':'negative')+'.'),
-        CGb(inv(a),D,'Rise over run: count '+(a.n>0?'up':'down')+' first, then right.') ],
+      choices:[ CGb(a,D), CGb(a,R(-d,1),wD), CGb(s[0],D,s[1]), CGb(s[0],R(-d,1),s[1]+' '+wD) ],   /* two slopes × two intercepts */
       explain:'Begin at '+B(num(d))+', then move '+(a.n>0?'up ':'down ')+Math.abs(a.n)+', right '+a.d+': g(x) = '+eq(coef(a,'f(x)')+sgnR(D))+'.' }; }
 
   };
@@ -593,8 +593,8 @@ function makeFunc(PFX){
   function gSVG(sh){ var S=380, u=S/12, X=function(x){ return ((x+6)*u).toFixed(1); }, Y=function(y){ return ((6-y)*u).toFixed(1); }, h='';
     for(var i=-6;i<=6;i++){ h+='<line x1="'+X(i)+'" y1="0" x2="'+X(i)+'" y2="'+S+'" stroke="#2A3142" stroke-width="2"/><line x1="0" y1="'+Y(i)+'" x2="'+S+'" y2="'+Y(i)+'" stroke="#2A3142" stroke-width="2"/>'; }
     h+='<line x1="0" y1="'+Y(0)+'" x2="'+S+'" y2="'+Y(0)+'" stroke="#C9D1E0" stroke-width="3"/><line x1="'+X(0)+'" y1="0" x2="'+X(0)+'" y2="'+S+'" stroke="#C9D1E0" stroke-width="3"/>';
-    [-4,-2,2,4].forEach(function(n){ h+='<text x="'+X(n)+'" y="'+(+Y(0)+24)+'" text-anchor="middle" font-size="20" fill="#9BA5B8"'+FONT+'>'+num(n)+'</text>'+
-      '<text x="'+(+X(0)-8)+'" y="'+(+Y(n)+7)+'" text-anchor="end" font-size="20" fill="#9BA5B8"'+FONT+'>'+num(n)+'</text>'; });
+    [-4,-2,2,4].forEach(function(n){ h+='<text x="'+X(n)+'" y="'+(+Y(0)+24)+'" text-anchor="middle" font-size="21" fill="#9BA5B8"'+FONT+'>'+num(n)+'</text>'+
+      '<text x="'+(+X(0)-8)+'" y="'+(+Y(n)+7)+'" text-anchor="end" font-size="21" fill="#9BA5B8"'+FONT+'>'+num(n)+'</text>'; });
     h+='<text x="'+(S-8)+'" y="'+(+Y(0)-10)+'" text-anchor="end" font-size="22" fill="#C9D1E0"'+FONT+'>x</text><text x="'+(+X(0)+10)+'" y="22" font-size="22" fill="#C9D1E0"'+FONT+'>y</text>';
     if(sh.path) h+='<path d="M'+sh.path.map(function(p){ return X(p[0])+' '+Y(p[1]); }).join('L')+'" fill="none" stroke="#FF4B4B" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>';
     (sh.dots||[]).forEach(function(p){ h+='<circle cx="'+X(p[0])+'" cy="'+Y(p[1])+'" r="10" fill="#FFF04D" stroke="#0E1016" stroke-width="3"/>'; });
@@ -785,8 +785,8 @@ function makePlot(PFX,withB){
   function gSVG(lines,dots){ var S=380, u=S/12, X=function(x){ return ((x+6)*u).toFixed(1); }, Y=function(y){ return ((6-y)*u).toFixed(1); }, h='';
     for(var i=-6;i<=6;i++){ h+='<line x1="'+X(i)+'" y1="0" x2="'+X(i)+'" y2="'+S+'" stroke="#2A3142" stroke-width="2"/><line x1="0" y1="'+Y(i)+'" x2="'+S+'" y2="'+Y(i)+'" stroke="#2A3142" stroke-width="2"/>'; }
     h+='<line x1="0" y1="'+Y(0)+'" x2="'+S+'" y2="'+Y(0)+'" stroke="#C9D1E0" stroke-width="3"/><line x1="'+X(0)+'" y1="0" x2="'+X(0)+'" y2="'+S+'" stroke="#C9D1E0" stroke-width="3"/>';
-    [-4,-2,2,4].forEach(function(n){ h+='<text x="'+X(n)+'" y="'+(+Y(0)+24)+'" text-anchor="middle" font-size="20" fill="#9BA5B8"'+FONT+'>'+num(n)+'</text>'+
-      '<text x="'+(+X(0)-8)+'" y="'+(+Y(n)+7)+'" text-anchor="end" font-size="20" fill="#9BA5B8"'+FONT+'>'+num(n)+'</text>'; });
+    [-4,-2,2,4].forEach(function(n){ h+='<text x="'+X(n)+'" y="'+(+Y(0)+24)+'" text-anchor="middle" font-size="21" fill="#9BA5B8"'+FONT+'>'+num(n)+'</text>'+
+      '<text x="'+(+X(0)-8)+'" y="'+(+Y(n)+7)+'" text-anchor="end" font-size="21" fill="#9BA5B8"'+FONT+'>'+num(n)+'</text>'; });
     lines.forEach(function(L){ var k=L.m.n/L.m.d;
       h+='<line x1="'+X(-7)+'" y1="'+Y(-7*k+L.b)+'" x2="'+X(7)+'" y2="'+Y(7*k+L.b)+'" stroke="'+L.col+'" stroke-width="5" stroke-linecap="round"/>'; });
     lines.forEach(function(L){ if(!L.label) return; var p=L.at;
@@ -813,9 +813,14 @@ function makePlot(PFX,withB){
   plotEq:function(){ var m=pick(SLOPES), b=newB(); if(Math.abs(b+m.n)>5) return null;
     var c4= withB? (m.d===1&&Math.abs(m.n)!==Math.abs(b)? C(yeq(R(b,1),m),{m:R(b,1),b:m},'Swapped: the slope goes with x.') : C(yeq(m,R(-b,1)),{m:m,b:R(-b,1)},'Check where it crosses the y-axis.'))
                  : C('y = x + '+(m.d===1?Math.abs(m.n):frac(Math.abs(m.n),m.d)),{m:R(1,1),b:R(Math.abs(m.n),m.d)},'It goes through (0, 0), so b = 0.');
+    var N1=R(-m.n,m.d), F1=R(m.d,m.n), F2=R(-m.d,m.n), wN=m.n>0?'Uphill means a positive slope.':'Downhill means a negative slope.', wF='That is run over rise.', wB='Check where it crosses the y-axis.', one=Math.abs(m.n)===m.d;
+    function Q(mm,bb,why){ return C(yeq(mm,R(bb,1)),{m:mm,b:R(bb,1)},why); }
+    var S= one||Math.random()<0.5? [N1,wN] : [F1,wF];
+    /* two slopes × two intercepts (or, through (0, 0), the slope flipped and negated), so the choices themselves don't point at the answer */
+    var set= withB&&b!==0? [Q(m,b),Q(S[0],b,S[1]),Q(m,-b,wB),Q(S[0],-b,S[1]+' '+wB)] : !one? [Q(m,b),Q(N1,b,wN),Q(F1,b,wF),Q(F2,b,wF+' '+wN)] : null;
     return { topic:'Write the equation', prompt:'Which equation matches the line?', visual:gSVG([{m:m,b:b,col:COLS[0]}],[[0,b],[m.d,b+m.n]]), data:{m:m,b:b},
       check:function(v){ return rEq(v.m,R((b+m.n)-b,m.d)) && rEq(v.b,R(b,1)); },                     /* slope between the dots, and where it crosses x = 0 */
-      choices:[ C(yeq(m,R(b,1)),{m:m,b:R(b,1)}), C(yeq(R(-m.n,m.d),R(b,1)),{m:R(-m.n,m.d),b:R(b,1)},m.n>0?'Uphill means a positive slope.':'Downhill means a negative slope.'),
+      choices:set||[ C(yeq(m,R(b,1)),{m:m,b:R(b,1)}), C(yeq(R(-m.n,m.d),R(b,1)),{m:R(-m.n,m.d),b:R(b,1)},m.n>0?'Uphill means a positive slope.':'Downhill means a negative slope.'),
         C(yeq(R(m.d,m.n),R(b,1)),{m:R(m.d,m.n),b:R(b,1)},'That is run over rise.'), c4 ],
       explain:(withB?'b = '+B(num(b))+', ':'')+'slope = '+M(m)+' ('+lc(move(m))+').' }; },
   plotSteps:function(){ var m=pick(SLOPES), b=newB(); if(Math.abs(m.n)===m.d) return null;
@@ -902,6 +907,7 @@ function makeFam(PFX){
 
   var WHY={ lin:'Linear: x has power 1, a straight line.', quad:'Quadratic: it has x'+sup(2)+', a parabola.',
     exp:'Exponential: x is the exponent.', none:'It’s one of the three. Look at where x is.' };
+  var WHYG={ lin:'Linear: a straight line.', quad:'Quadratic: a U shape (a parabola), up or down.', exp:'Exponential: flat on one side, then it bends and gets steep.', none:'It’s one of the three. Check the shape.' };
   var EXPL={ line:'x has power 1: <b>linear</b>.', para:'The highest power of x is 2: <b>quadratic</b>.',
     grow:'x is the exponent: <b>exponential</b> growth.', decay:'x is the exponent: <b>exponential</b> decay.',
     abs:'Absolute value: <b>none of these</b>.', root:'Square root: <b>none of these</b>.', cube:'x has power 3: <b>none of these</b>.', inv:'x is in the denominator: <b>none of these</b>.' };
@@ -912,8 +918,8 @@ function makeFam(PFX){
   function gSVG(f){ var S=380, u=S/12, X=function(x){ return ((x+6)*u).toFixed(1); }, Y=function(y){ return ((6-y)*u).toFixed(1); }, h='', segs=[], cur=[];
     for(var i=-6;i<=6;i++){ h+='<line x1="'+X(i)+'" y1="0" x2="'+X(i)+'" y2="'+S+'" stroke="#2A3142" stroke-width="2"/><line x1="0" y1="'+Y(i)+'" x2="'+S+'" y2="'+Y(i)+'" stroke="#2A3142" stroke-width="2"/>'; }
     h+='<line x1="0" y1="'+Y(0)+'" x2="'+S+'" y2="'+Y(0)+'" stroke="#C9D1E0" stroke-width="3"/><line x1="'+X(0)+'" y1="0" x2="'+X(0)+'" y2="'+S+'" stroke="#C9D1E0" stroke-width="3"/>';
-    [-4,-2,2,4].forEach(function(n){ h+='<text x="'+X(n)+'" y="'+(+Y(0)+24)+'" text-anchor="middle" font-size="20" fill="#9BA5B8"'+FONT+'>'+num(n)+'</text>'+
-      '<text x="'+(+X(0)-8)+'" y="'+(+Y(n)+7)+'" text-anchor="end" font-size="20" fill="#9BA5B8"'+FONT+'>'+num(n)+'</text>'; });
+    [-4,-2,2,4].forEach(function(n){ h+='<text x="'+X(n)+'" y="'+(+Y(0)+24)+'" text-anchor="middle" font-size="21" fill="#9BA5B8"'+FONT+'>'+num(n)+'</text>'+
+      '<text x="'+(+X(0)-8)+'" y="'+(+Y(n)+7)+'" text-anchor="end" font-size="21" fill="#9BA5B8"'+FONT+'>'+num(n)+'</text>'; });
     for(var t=-700;t<=700;t+=4){ var x=t/100, y=f(x); if(isFinite(y)&&Math.abs(y)<9) cur.push(X(x)+' '+Y(y)); else if(cur.length){ segs.push(cur); cur=[]; } }
     if(cur.length) segs.push(cur);
     segs.forEach(function(s){ if(s.length>1) h+='<path d="M'+s.join('L')+'" fill="none" stroke="#FF4B4B" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>'; });
@@ -930,7 +936,7 @@ function makeFam(PFX){
     return { topic:graph?'From the graph':'From the equation', prompt: graph? 'Which family is this function?' : 'Which family is '+eq(g.html)+'?',
       visual: graph? gSVG(g.f) : '', data:{fam:fam}, keepOrder:true,
       check:function(v){ return v.k===classify(g.f); },
-      choices: order.map(function(k,i){ return C(LABEL[k],{k:k,i:FAM.indexOf(k)},i?(fam==='none'?'It isn’t '+LABEL[k].toLowerCase()+'. Check the shape.':k==='none'?WHY.none:WHY[fam]):''); }),
+      choices: order.map(function(k,i){ return C(LABEL[k],{k:k,i:FAM.indexOf(k)},i?(fam==='none'?'It isn’t '+LABEL[k].toLowerCase()+'. '+(graph?'Check the shape.':'Look at where x is.'):(graph?WHYG:WHY)[k==='none'?'none':fam]):''); }),
       explain:(graph?EXPLG:EXPL)[g.kind] }; }
 
   var GEN={ famEq:function(){ return famQ(false); }, famGraph:function(){ return famQ(true); } };
@@ -971,14 +977,14 @@ function makeFindSlope(PFX){
   /* the usual slips, with the slope itself first */
   function slips(m,extra){ var c=[[m,''],[R(-m.n,m.d),'Check the sign: '+(m.n>0?'y goes up as x goes right, so the slope is positive.':'y goes down as x goes right, so the slope is negative.')]];
     if(Math.abs(m.n)!==m.d) c.push([R(m.d,m.n),'That is run over rise. Slope = change in y ÷ change in x.']);
-    c=c.concat(extra||[]); if(Math.abs(m.n)!==m.d) c.push([R(-m.d,m.n),'Flipped and the wrong sign. Slope = change in y ÷ change in x.']); var out=[], seen={};
+    if(Math.abs(m.n)!==m.d){ var both=[R(-m.d,m.n),'Flipped and the wrong sign. Slope = change in y ÷ change in x.']; c= Math.random()<0.65? c.concat([both],extra||[]) : c.concat(extra||[],[both]); } else c=c.concat(extra||[]); var out=[], seen={};
     c.forEach(function(x){ var k=x[0].n+'/'+x[0].d; if(out.length<4&&!seen[k]&&x[0].d!==0){ seen[k]=1; out.push(C(fmtR(x[0]),x[0],x[1])); } }); return out; }
 
   function gridSVG(m,b,dots){ var S=380, u=S/12, X=function(x){ return ((x+6)*u).toFixed(1); }, Y=function(y){ return ((6-y)*u).toFixed(1); }, h='', k=m.n/m.d;
     for(var i=-6;i<=6;i++){ h+='<line x1="'+X(i)+'" y1="0" x2="'+X(i)+'" y2="'+S+'" stroke="#2A3142" stroke-width="2"/><line x1="0" y1="'+Y(i)+'" x2="'+S+'" y2="'+Y(i)+'" stroke="#2A3142" stroke-width="2"/>'; }
     h+='<line x1="0" y1="'+Y(0)+'" x2="'+S+'" y2="'+Y(0)+'" stroke="#C9D1E0" stroke-width="3"/><line x1="'+X(0)+'" y1="0" x2="'+X(0)+'" y2="'+S+'" stroke="#C9D1E0" stroke-width="3"/>';
-    [-4,-2,2,4].forEach(function(n){ h+='<text x="'+X(n)+'" y="'+(+Y(0)+24)+'" text-anchor="middle" font-size="20" fill="#9BA5B8"'+FONT+'>'+num(n)+'</text>'+
-      '<text x="'+(+X(0)-8)+'" y="'+(+Y(n)+7)+'" text-anchor="end" font-size="20" fill="#9BA5B8"'+FONT+'>'+num(n)+'</text>'; });
+    [-4,-2,2,4].forEach(function(n){ h+='<text x="'+X(n)+'" y="'+(+Y(0)+24)+'" text-anchor="middle" font-size="21" fill="#9BA5B8"'+FONT+'>'+num(n)+'</text>'+
+      '<text x="'+(+X(0)-8)+'" y="'+(+Y(n)+7)+'" text-anchor="end" font-size="21" fill="#9BA5B8"'+FONT+'>'+num(n)+'</text>'; });
     h+='<line x1="'+X(-7)+'" y1="'+Y(-7*k+b)+'" x2="'+X(7)+'" y2="'+Y(7*k+b)+'" stroke="#FF4B4B" stroke-width="6" stroke-linecap="round"/>';
     dots.forEach(function(p){ h+='<circle cx="'+X(p[0])+'" cy="'+Y(p[1])+'" r="9" fill="#FFF04D" stroke="#0E1016" stroke-width="3"/>'; });
     return '<svg class="'+PFX+'-graph" width="'+S+'" height="'+S+'" viewBox="0 0 '+S+' '+S+'" role="img" aria-label="Graph of a line">'+h+'</svg>'; }
@@ -1122,19 +1128,22 @@ function makeSlideSlice(PFX){
     var By=term(B,'y'), wrong=[YC(m,c,'Slice everything: divide '+num(c)+' by '+num(B)+' too.'), YC(R(-A,1),b,'Slice everything: divide '+term(-A,'x')+' by '+num(B)+' too.')];
     if(B<0) wrong.push(YC(R(-A,-B),-b,'Divide by '+num(B)+', sign and all.')); else wrong.push(YC(R(A,B),b,'Check the sign of the x term.'));
     wrong.push(YC(R(B,-A),b,'Divide by '+num(B)+'. It goes on the bottom.'));
+    if(Math.random()<0.65){ var s=wrong[1+Math.floor(Math.random()*3)], bb=B<0&&Math.random()<0.5? [-b,'Divide by '+num(B)+', sign and all.'] : [c,wrong[0].why]; wrong=[s,YC(m,bb[0],bb[1]),YC(s.val.m,bb[0],s.why===bb[1]?s.why:s.val.m.d===1&&s.val.m.n===-A&&bb[0]===c? 'Slice everything: divide '+term(-A,'x')+' and '+num(c)+' by '+num(B)+'.' : s.why+' '+bb[1])]; }   /* one slope slip, one b slip, and both */
     return { topic:'Slice', prompt:'Slice: divide by '+num(B)+'. '+eq(By+' = '+expr(-A,c))+' becomes', data:L,
       check:function(v){ return fits(L,v); },
       choices:[YC(m,b)].concat(shuffle(wrong)),
       explain:'Divide every term by '+num(B)+': <span class="c-ans">'+yeq(m,b)+'</span>.' }; },
   ssBoth:function(){ var L=line(1); if(!L) return null; var A=L.A, B=L.B, c=L.C, m=L.m, b=L.b;
-    var wrong=[YC(R(A,B),b,'Sliding '+term(A,'x')+' across makes it '+term(-A,'x')+'.'), YC(R(B,-A),b,'Divide by '+num(B)+', the number with y.')];
+    var wrong=[YC(R(A,B),b,'Sliding '+term(A,'x')+' across makes it '+term(-A,'x')+'.'), YC(R(B,-A),b,B===1?'The number in front of x stays on top. Nothing to divide by here.':'Divide by '+num(B)+', the number with y.')];
     if(Math.abs(B)!==1) wrong.push(YC(m,c,'Slice everything: divide '+num(c)+' by '+num(B)+' too.'));
     wrong.push(YC(m,-b,'Check the sign of b.'));
+    if(Math.random()<0.65){ var s=Math.random()<0.5?0:1, t=wrong[wrong.length-1-(wrong.length>3&&Math.random()<0.5?1:0)]; wrong=[wrong[s],t,YC(wrong[s].val.m,t.val.b,wrong[s].why+' '+t.why)]; }   /* one slope slip, one b slip, and both */
+    else wrong=shuffle(wrong).slice(0,3);
     var steps= Math.abs(B)===1&&B===1? 'Slide: <span class="c-ans">'+yeq(m,b)+'</span>.' :
       'Slide: '+term(B,'y')+' = '+expr(-A,c)+'. Slice by '+num(B)+': <span class="c-ans">'+yeq(m,b)+'</span>.';
     return { topic:'Both steps', prompt:'Write '+eq(std(L))+' in slope-intercept form.', data:L,
       check:function(v){ return fits(L,v); },
-      choices:[YC(m,b)].concat(shuffle(wrong)),
+      choices:[YC(m,b)].concat(wrong),
       explain:steps }; },
   ssSlope:function(){ var L=line(1); if(!L) return null; var A=L.A, B=L.B, c=L.C, m=L.m, b=L.b; if(m.d===1&&Math.abs(m.n)===Math.abs(b)) return null;
     function M(r,why){ return C(fmtR(r),r,why); }
@@ -1303,17 +1312,17 @@ function makeEvalF(PFX){
   function C(v,why){ return {html:num(v),val:v,why:why||'',key:'v'+v}; }
   var W_PLUG='Put the input in for x and work it out again.';
   /* answer first, then the slips that are whole and new, then near misses to fill four */
-  function choices(y,slips){ var out=[C(y)], seen={}; seen[y]=1;
+  function choices(y,slips,plug){ var out=[C(y)], seen={}; seen[y]=1;
     if(Math.random()<0.5) seen[-y]=1;                    /* the sign slip only half the time, so the answer isn't always half of a ± pair */
     shuffle(slips).forEach(function(s){ if(out.length<4&&s[0]!==null&&Math.round(s[0])===s[0]&&Math.abs(s[0])<=99&&!seen[s[0]]){ seen[s[0]]=1; out.push(C(s[0],s[1])); } });
-    shuffle([1,-1,2,-2,3,-3]).forEach(function(k){ if(out.length<4&&!seen[y+k]){ seen[y+k]=1; out.push(C(y+k,W_PLUG)); } });
+    shuffle([1,-1,2,-2,3,-3]).forEach(function(k){ if(out.length<4&&!seen[y+k]){ seen[y+k]=1; out.push(C(y+k,plug||W_PLUG)); } });
     return out; }
   var FONT=' font-family="Inter,sans-serif" font-weight="800"';
   function gridSVG(m,b){ var S=380, u=S/12, X=function(x){ return ((x+6)*u).toFixed(1); }, Y=function(y){ return ((6-y)*u).toFixed(1); }, h='';
     for(var i=-6;i<=6;i++){ h+='<line x1="'+X(i)+'" y1="0" x2="'+X(i)+'" y2="'+S+'" stroke="#2A3142" stroke-width="2"/><line x1="0" y1="'+Y(i)+'" x2="'+S+'" y2="'+Y(i)+'" stroke="#2A3142" stroke-width="2"/>'; }
     h+='<line x1="0" y1="'+Y(0)+'" x2="'+S+'" y2="'+Y(0)+'" stroke="#C9D1E0" stroke-width="3"/><line x1="'+X(0)+'" y1="0" x2="'+X(0)+'" y2="'+S+'" stroke="#C9D1E0" stroke-width="3"/>';
-    [-4,-2,2,4].forEach(function(n){ h+='<text x="'+X(n)+'" y="'+(+Y(0)+24)+'" text-anchor="middle" font-size="20" fill="#9BA5B8"'+FONT+'>'+num(n)+'</text>'+
-      '<text x="'+(+X(0)-8)+'" y="'+(+Y(n)+7)+'" text-anchor="end" font-size="20" fill="#9BA5B8"'+FONT+'>'+num(n)+'</text>'; });
+    [-4,-2,2,4].forEach(function(n){ h+='<text x="'+X(n)+'" y="'+(+Y(0)+24)+'" text-anchor="middle" font-size="21" fill="#9BA5B8"'+FONT+'>'+num(n)+'</text>'+
+      '<text x="'+(+X(0)-8)+'" y="'+(+Y(n)+7)+'" text-anchor="end" font-size="21" fill="#9BA5B8"'+FONT+'>'+num(n)+'</text>'; });
     h+='<line x1="'+X(-7)+'" y1="'+Y(-7*m+b)+'" x2="'+X(7)+'" y2="'+Y(7*m+b)+'" stroke="#FF4B4B" stroke-width="6" stroke-linecap="round"/>';
     h+='<text x="'+(S-10)+'" y="30" text-anchor="end" font-size="26" fill="#FF4B4B"'+FONT+'>f</text>';
     return '<svg class="'+PFX+'-graph" width="'+S+'" height="'+S+'" viewBox="0 0 '+S+' '+S+'" role="img" aria-label="Graph of the line f">'+h+'</svg>'; }
@@ -1343,7 +1352,7 @@ function makeEvalF(PFX){
     var back=(k-b)/m; if(Math.abs(back)>6) back=null;                          /* the x where f(x) = k: reading the graph backwards */
     return { topic:'From a graph', prompt:'What is '+F(k)+'?', visual:gridSVG(m,b), data:{y:y},
       check:function(v){ return v===m*k+b; },
-      choices:choices(y,[[back,'That’s the x where f(x) = '+num(k)+'. '+F(k)+' means go to x = '+num(k)+' and read the y.'],[-y,'Check the sign: the line is '+(y>0?'above':'below')+' the x-axis at x = '+num(k)+'.'],[b,'That’s f(0). Go to x = '+num(k)+'.'],[k,'That’s the input. The output is the y-value there.']]),
+      choices:choices(y,[[back,'That’s the x where f(x) = '+num(k)+'. '+F(k)+' means go to x = '+num(k)+' and read the y.'],[-y,'Check the sign: the line is '+(y>0?'above':'below')+' the x-axis at x = '+num(k)+'.'],[b,'That’s f(0). Go to x = '+num(k)+'.'],[k,'That’s the input. The output is the y-value there.']],'Go to x = '+num(k)+', then read how high the line is there.'),
       explain:'Go to x = '+num(k)+' and read the line’s y-value: '+F(k)+' = '+ans(y)+'.' }; },
   efTable:function(){ var m=nz(-4,4), b=nz(-9,9), x0=ri(-6,0), dx=pick([1,2]), rows=[];
     for(var i=0;i<4;i++){ var x=x0+i*dx; rows.push([x,m*x+b]); } if(rows.some(function(r){ return Math.abs(r[1])>30; })) return null;
@@ -1351,7 +1360,7 @@ function makeEvalF(PFX){
     var near=rows[(rows.indexOf(r)+1)%4][1];
     return { topic:'From a table', prompt:'What is '+F(k)+'?', visual:tableSVG(rows), data:{y:y},
       check:function(v){ return v===y; },
-      choices:choices(y,[[other?other[0]:null,'That’s the x where f(x) = '+num(k)+'. Find '+num(k)+' in the x column.'],[near,'That’s the output for a different row. Use the row where x = '+num(k)+'.'],[k,'That’s the input. Read across to the f(x) column.'],[-y,'Check the sign in the table.']]),
+      choices:choices(y,[[other?other[0]:null,'That’s the x where f(x) = '+num(k)+'. Find '+num(k)+' in the x column.'],[near,'That’s the output for a different row. Use the row where x = '+num(k)+'.'],[k,'That’s the input. Read across to the f(x) column.'],[-y,'Check the sign in the table.']],'Find the row where x = '+num(k)+' and read across.'),
       explain:'Find x = '+num(k)+' in the table and read across: '+F(k)+' = '+ans(y)+'.' }; }
   };
   function build(type){ for(var tries=0;tries<400;tries++){ var q=GEN[type](); if(!q||q.choices.length!==4) continue;
@@ -1388,8 +1397,8 @@ function makeDomRng(PFX){
   function gridSVG(draw){ var S=380, u=S/12, X=function(x){ return ((x+6)*u).toFixed(1); }, Y=function(y){ return ((6-y)*u).toFixed(1); }, h='';
     for(var i=-6;i<=6;i++){ h+='<line x1="'+X(i)+'" y1="0" x2="'+X(i)+'" y2="'+S+'" stroke="#2A3142" stroke-width="2"/><line x1="0" y1="'+Y(i)+'" x2="'+S+'" y2="'+Y(i)+'" stroke="#2A3142" stroke-width="2"/>'; }
     h+='<line x1="0" y1="'+Y(0)+'" x2="'+S+'" y2="'+Y(0)+'" stroke="#C9D1E0" stroke-width="3"/><line x1="'+X(0)+'" y1="0" x2="'+X(0)+'" y2="'+S+'" stroke="#C9D1E0" stroke-width="3"/>';
-    [-4,-2,2,4].forEach(function(n){ h+='<text x="'+X(n)+'" y="'+(+Y(0)+24)+'" text-anchor="middle" font-size="20" fill="#9BA5B8"'+FONT+'>'+num(n)+'</text>'+
-      '<text x="'+(+X(0)-8)+'" y="'+(+Y(n)+7)+'" text-anchor="end" font-size="20" fill="#9BA5B8"'+FONT+'>'+num(n)+'</text>'; });
+    [-4,-2,2,4].forEach(function(n){ h+='<text x="'+X(n)+'" y="'+(+Y(0)+24)+'" text-anchor="middle" font-size="21" fill="#9BA5B8"'+FONT+'>'+num(n)+'</text>'+
+      '<text x="'+(+X(0)-8)+'" y="'+(+Y(n)+7)+'" text-anchor="end" font-size="21" fill="#9BA5B8"'+FONT+'>'+num(n)+'</text>'; });
     h+=draw(X,Y);
     return '<svg class="'+PFX+'-graph" width="'+S+'" height="'+S+'" viewBox="0 0 '+S+' '+S+'" role="img" aria-label="Graph on a grid">'+h+'</svg>'; }
   function dot(X,Y,p){ return '<circle cx="'+X(p[0])+'" cy="'+Y(p[1])+'" r="10" fill="#FFF04D" stroke="#0E1016" stroke-width="3"/>'; }
@@ -1559,24 +1568,26 @@ function makeDomRng(PFX){
         'It opens '+(upP?'up':'down')+', so the vertex ('+num(h)+', '+num(k)+') is the '+(upP?'lowest':'highest')+' point: <span class="c-ans">'+right3.html+'</span>.' }; };
 
   /* story graphs: the line stops where the story ends, but the grid keeps going (the gas-station item: a third said "All real numbers", a quarter stopped at the grid edge) */
+  function aAn(n){ return (/^(8|11$|18$)/.test(''+n)?'An ':'A ')+n; }
   var STOP=[
-    {say:function(p){ return 'A '+p.y0+'-gallon tank drains '+p.r+' gallons a minute until it’s empty.'; }, xl:'Minutes', yl:'Gallons', down:true, make:function(){ var r=pick([20,25,40,50]), t=pick([6,8,10,12]); return {r:r,y0:r*t,end:t}; }},
-    {say:function(p){ return 'A '+p.y0+'-inch candle burns '+p.r+' inch'+(p.r>1?'es':'')+' an hour until it’s gone.'; }, xl:'Hours', yl:'Inches', down:true, make:function(){ var r=pick([1,2]), t=pick([5,6,8,9]); return {r:r,y0:r*t,end:t}; }},
+    {say:function(p){ return aAn(p.y0)+'-gallon tank drains '+p.r+' gallons a minute until it’s empty.'; }, xl:'Minutes', yl:'Gallons', down:true, make:function(){ var r=pick([20,25,40,50]), t=pick([6,8,10,12]); return {r:r,y0:r*t,end:t}; }},
+    {say:function(p){ return aAn(p.y0)+'-inch candle burns '+p.r+' inch'+(p.r>1?'es':'')+' an hour until it’s gone.'; }, xl:'Hours', yl:'Inches', down:true, make:function(){ var r=pick([1,2]), t=pick([5,6,8,9]); return {r:r,y0:r*t,end:t}; }},
     {say:function(p){ return 'A gift card has $'+p.y0+'. You spend $'+p.r+' a day until it runs out.'; }, xl:'Days', yl:'Dollars', down:true, make:function(){ var r=pick([5,10]), t=pick([4,5,6,8,10]); return {r:r,y0:r*t,end:t}; }},
     {say:function(p){ return 'A '+p.y0+' cm plant grows '+p.r+' cm a week for '+p.end+' weeks.'; }, xl:'Weeks', yl:'Height (cm)', down:false, make:function(){ var r=pick([2,3]), t=pick([5,6,7,8]), s=pick([2,4,5,6]); return {r:r,y0:s,end:t}; }},
     {say:function(p){ return 'A hiker starts at '+p.y0+' ft and climbs '+p.r+' ft an hour for '+p.end+' hours.'; }, xl:'Hours', yl:'Feet', down:false, make:function(){ var r=pick([100,200]), t=pick([3,4,5,6]), s=pick([100,200,300]); return {r:r,y0:s,end:t}; }}];
-  function stopSVG(S,p,G,ymax){ var W0=380, H0=380, L=62, B=318, R=366, Tt=18, X=function(x){ return (L+(R-L)*x/G).toFixed(1); }, Y=function(y){ return (B-(B-Tt)*y/ymax).toFixed(1); }, h='', xs=G>10?2:1, ys=ymax/5;
-    for(var i=0;i<=G;i++) h+='<line x1="'+X(i)+'" y1="'+Tt+'" x2="'+X(i)+'" y2="'+B+'" stroke="#2A3142" stroke-width="2"/>'+(i%xs?'':'<text x="'+X(i)+'" y="'+(B+24)+'" text-anchor="middle" font-size="18" fill="#9BA5B8"'+FONT+'>'+i+'</text>');
-    for(var j=0;j<=ymax+0.001;j+=ys) h+='<line x1="'+L+'" y1="'+Y(j)+'" x2="'+R+'" y2="'+Y(j)+'" stroke="#2A3142" stroke-width="2"/><text x="'+(L-8)+'" y="'+(+Y(j)+6)+'" text-anchor="end" font-size="18" fill="#9BA5B8"'+FONT+'>'+Math.round(j)+'</text>';
+  function stopSVG(S,p,G,ymax){ var W0=380, H0=380, L=ymax>=1000?88:ymax>=100?74:62, B=318, R=362, Tt=18, X=function(x){ return (L+(R-L)*x/G).toFixed(1); }, Y=function(y){ return (B-(B-Tt)*y/ymax).toFixed(1); }, h='', xs=G>10?2:1, ys=ymax/5;
+    for(var i=0;i<=G;i++) h+='<line x1="'+X(i)+'" y1="'+Tt+'" x2="'+X(i)+'" y2="'+B+'" stroke="#2A3142" stroke-width="2"/>'+(i%xs?'':'<text x="'+X(i)+'" y="'+(B+24)+'" text-anchor="middle" font-size="21" fill="#9BA5B8"'+FONT+'>'+i+'</text>');
+    for(var j=0;j<=ymax+0.001;j+=ys) h+='<line x1="'+L+'" y1="'+Y(j)+'" x2="'+R+'" y2="'+Y(j)+'" stroke="#2A3142" stroke-width="2"/><text x="'+(L-8)+'" y="'+(+Y(j)+6)+'" text-anchor="end" font-size="21" fill="#9BA5B8"'+FONT+'>'+Math.round(j)+'</text>';
     h+='<line x1="'+L+'" y1="'+B+'" x2="'+R+'" y2="'+B+'" stroke="#C9D1E0" stroke-width="3"/><line x1="'+L+'" y1="'+Tt+'" x2="'+L+'" y2="'+B+'" stroke="#C9D1E0" stroke-width="3"/>';
-    h+='<text x="'+((L+R)/2)+'" y="'+(H0-6)+'" text-anchor="middle" font-size="18" fill="#C9D1E0"'+FONT+'>'+S.xl+'</text>';
-    h+='<text x="16" y="'+((Tt+B)/2)+'" text-anchor="middle" font-size="18" fill="#C9D1E0" transform="rotate(-90 16 '+((Tt+B)/2)+')"'+FONT+'>'+S.yl+'</text>';
+    h+='<text x="'+((L+R)/2)+'" y="'+(H0-6)+'" text-anchor="middle" font-size="21" fill="#C9D1E0"'+FONT+'>'+S.xl+'</text>';
+    h+='<text x="18" y="'+((Tt+B)/2)+'" text-anchor="middle" font-size="21" fill="#C9D1E0" transform="rotate(-90 18 '+((Tt+B)/2)+')"'+FONT+'>'+S.yl+'</text>';
     var y1=S.down?0:p.y0+p.r*p.end;
     h+='<line x1="'+X(0)+'" y1="'+Y(p.y0)+'" x2="'+X(p.end)+'" y2="'+Y(y1)+'" stroke="#FF4B4B" stroke-width="6" stroke-linecap="round"/>';
     h+='<circle cx="'+X(0)+'" cy="'+Y(p.y0)+'" r="9" fill="#FFF04D" stroke="#0E1016" stroke-width="3"/><circle cx="'+X(p.end)+'" cy="'+Y(y1)+'" r="9" fill="#FFF04D" stroke="#0E1016" stroke-width="3"/>';
     return '<svg class="'+PFX+'-graph" width="'+W0+'" height="'+H0+'" viewBox="0 0 '+W0+' '+H0+'" role="img" aria-label="Graph of the story">'+h+'</svg>'; }
   GEN.drStop=function(){ var S=pick(STOP), p=S.make(), ask=Math.random()<0.7?'domain':'range';
     var top=S.down?p.y0:p.y0+p.r*p.end, bot=S.down?0:p.y0;
+    var ys=S.yl==='Height (cm)'?'heights':S.yl.toLowerCase();
     var G=p.end+pick([2,4,6]); if(G%2) G++;
     var ymax=top*pick([1.25,1.5,2]); ymax=Math.ceil(ymax/5/ (top>=100?50:top>=20?5:1))*(top>=100?50:top>=20?5:1)*5; if(ymax<=top) return null;
     var vis=stopSVG(S,p,G,ymax);
@@ -1584,15 +1595,15 @@ function makeDomRng(PFX){
     var right=IQ(T.v,T.lo,false,T.hi,false), cand;
     if(ask==='domain') cand=[IQ('x',null,false,null,false,'Time can’t be negative, and the story ends. Only the x-values in the story count.'),
       IQ('x',0,false,G,false,'The grid keeps going, but the story stops at '+p.end+'. Use where the line ends, not the edge of the grid.'),
-      IQ('x',bot,false,top,false,'Those are the '+S.yl.toLowerCase()+', the y-values. The domain is the x-values: '+S.xl.toLowerCase()+'.'),
+      IQ('x',bot,false,top,false,'Those are the '+ys+', the y-values. The domain is the x-values: '+S.xl.toLowerCase()+'.'),
       IQ('x',0,false,null,false,'The story stops at '+p.end+', so x doesn’t keep going.')];
-    else cand=[IQ('y',null,false,null,false,'Only the y-values in the story count: the '+S.yl.toLowerCase()+' it really has.'),
+    else cand=[IQ('y',null,false,null,false,'Only the y-values in the story count: the '+ys+' it really has.'),
       IQ('y',0,false,ymax,false,'The grid goes higher, but the line tops out at '+top+'. Use the line, not the grid.'),
       IQ('y',0,false,p.end,false,'Those are the '+S.xl.toLowerCase()+', the x-values. The range is the y-values.'),
       S.down? IQ('y',0,false,null,false,'It can’t go above where it started: '+top+'.') : IQ('y',0,false,top,false,'It starts at '+p.y0+', not 0. Read where the line starts.')];
     return { topic:'Graphs that stop', prompt:S.say(p)+' What is the '+W(ask)+'?', visual:vis, data:T,
       check:function(c){ return iqSame(c,T); }, choices:pickIQ(right,cand),
-      explain:(ask==='domain'? 'The story runs from 0 to '+p.end+' '+S.xl.toLowerCase()+', then stops' : 'The '+S.yl.toLowerCase()+' go from '+bot+' to '+top)+': <span class="c-ans">'+right.html+'</span>.' }; };
+      explain:(ask==='domain'? 'The story runs from 0 to '+p.end+' '+S.xl.toLowerCase()+', then stops' : 'The '+ys+' go from '+bot+' to '+top)+': <span class="c-ans">'+right.html+'</span>.' }; };
 
   function build(type){ for(var tries=0;tries<400;tries++){ var q=GEN[type](); if(!q||q.choices.length!==4) continue;
       if(new Set(q.choices.map(function(c){ return c.key; })).size!==4) continue;
@@ -1629,8 +1640,8 @@ function makeRoc(PFX){
   function gridSVG(m,b,dots){ var S=380, u=S/12, X=function(x){ return ((x+6)*u).toFixed(1); }, Y=function(y){ return ((6-y)*u).toFixed(1); }, h='';
     for(var i=-6;i<=6;i++){ h+='<line x1="'+X(i)+'" y1="0" x2="'+X(i)+'" y2="'+S+'" stroke="#2A3142" stroke-width="2"/><line x1="0" y1="'+Y(i)+'" x2="'+S+'" y2="'+Y(i)+'" stroke="#2A3142" stroke-width="2"/>'; }
     h+='<line x1="0" y1="'+Y(0)+'" x2="'+S+'" y2="'+Y(0)+'" stroke="#C9D1E0" stroke-width="3"/><line x1="'+X(0)+'" y1="0" x2="'+X(0)+'" y2="'+S+'" stroke="#C9D1E0" stroke-width="3"/>';
-    [-4,-2,2,4].forEach(function(n){ h+='<text x="'+X(n)+'" y="'+(+Y(0)+24)+'" text-anchor="middle" font-size="20" fill="#9BA5B8"'+FONT+'>'+num(n)+'</text>'+
-      '<text x="'+(+X(0)-8)+'" y="'+(+Y(n)+7)+'" text-anchor="end" font-size="20" fill="#9BA5B8"'+FONT+'>'+num(n)+'</text>'; });
+    [-4,-2,2,4].forEach(function(n){ h+='<text x="'+X(n)+'" y="'+(+Y(0)+24)+'" text-anchor="middle" font-size="21" fill="#9BA5B8"'+FONT+'>'+num(n)+'</text>'+
+      '<text x="'+(+X(0)-8)+'" y="'+(+Y(n)+7)+'" text-anchor="end" font-size="21" fill="#9BA5B8"'+FONT+'>'+num(n)+'</text>'; });
     h+='<line x1="'+X(-7)+'" y1="'+Y(-7*m+b)+'" x2="'+X(7)+'" y2="'+Y(7*m+b)+'" stroke="#FF4B4B" stroke-width="6" stroke-linecap="round"/>';
     dots.forEach(function(p){ h+='<circle cx="'+X(p[0])+'" cy="'+Y(p[1])+'" r="9" fill="#FFF04D" stroke="#0E1016" stroke-width="3"/>'; });
     return '<svg class="'+PFX+'-graph" width="'+S+'" height="'+S+'" viewBox="0 0 '+S+' '+S+'" role="img" aria-label="Graph of a line">'+h+'</svg>'; }
@@ -1665,17 +1676,17 @@ function makeRoc(PFX){
     var cand=[Math.random()<0.5&&N(-m,1,'Check the sign: '+SIGN_WHY(m)), N(rows[0][1],1,'That’s a y-value in the table. Find how much y changes for each 1 that x goes up.')];
     if(dx!==1) cand.push(N(dy,1,'That’s the change in y. Divide by the change in x, '+dx+'.'));
     if(Math.abs(m)!==1||dx!==1) cand.push(N(dx,dy,'That’s change in x ÷ change in y. Flip it: change in y ÷ change in x.'));
-    cand.push(N(m+1,1,'Change in y ÷ change in x: '+num(dy)+' ÷ '+dx+'.'),N(m-1,1,'Change in y ÷ change in x: '+num(dy)+' ÷ '+dx+'.'));
+    [m+1,m-1,m>0?m+2:m-2].forEach(function(w){ if(w) cand.push(N(w,1,'Change in y ÷ change in x: '+num(dy)+' ÷ '+dx+'.')); });   /* never 0: y is changing */
     return { topic:'From a table', prompt:'What is the '+W('rate of change')+'?', visual:tableSVG(rows,'x','y'), data:{m:m},
       check:function(v){ return v===(rows[3][1]-rows[0][1])/(rows[3][0]-rows[0][0]); },
       choices:fill([N(m,1)],cand),
       explain:'Each row, y changes by '+num(dy)+' when x changes by '+dx+': '+num(dy)+' ÷ '+dx+' = <span class="c-ans">'+num(m)+'</span>.' }; },
   rcGraph:function(){ var m=pick([1,-1,2,-2,3,-3,4,-4]), run=Math.abs(m)>=3?1:pick([1,2]), x1=ri(-4,2), b=ri(-4,4), y1=m*x1+b, x2=x1+run, y2=m*x2+b;
     if(Math.abs(y1)>5||Math.abs(y2)>5||Math.abs(x2)>5) return null;
-    var cand=[Math.random()<0.5&&N(-m,1,'Check the sign: '+SIGN_WHY(m)), N(b,1,'That’s where the line crosses the y-axis, not how fast it climbs.')];
+    var cand=[Math.random()<0.5&&N(-m,1,'Check the sign: '+SIGN_WHY(m)), b!==0&&N(b,1,'That’s where the line crosses the y-axis, not the rate of change.')];
     if(run!==1) cand.push(N(y2-y1,1,'That’s the rise. Divide by the run, '+run+'.'));
     if(Math.abs(m)!==1) cand.push(N(run,y2-y1,'That’s run ÷ rise. Flip it: rise ÷ run.'));
-    cand.push(N(m+1,1,'Count the rise and run between the two dots.'),N(m-1,1,'Count the rise and run between the two dots.'));
+    [m+1,m-1,m>0?m+2:m-2].forEach(function(w){ if(w) cand.push(N(w,1,'Count the rise and run between the two dots.')); });   /* never 0: the line is slanted */
     return { topic:'From a graph', prompt:'What is the '+W('rate of change')+'?', visual:gridSVG(m,b,[[x1,y1],[x2,y2]]), data:{m:m},
       check:function(v){ return v===(y2-y1)/(x2-x1); },
       choices:fill([N(m,1)],cand),
@@ -1687,7 +1698,7 @@ function makeRoc(PFX){
     var cand=[U(dy,'That’s the whole change. Divide by the '+dx+' '+S.x+'s in between.'), Math.random()<0.5&&U(-r,'Check the sign: it '+(r>0?'goes up':'goes down')+', so the rate is '+(r>0?'positive':'negative')+'.')];
     if(y2%x2===0&&y2/x2!==r) cand.push(U(y2/x2,'That uses one moment only. Use the change between the two moments.'));
     if(y1%x1===0&&y1/x1!==r&&x1>1) cand.push(U(y1/x1,'That uses one moment only. Use the change between the two moments.'));
-    var st=Math.abs(r)>=5?5:1; cand.push(U(r+st,'Find the change in '+S.y+' ÷ the change in '+S.x+'s.'),r-st!==0&&U(r-st,'Find the change in '+S.y+' ÷ the change in '+S.x+'s.'));
+    var st=Math.abs(r)>=5?5:1; cand.push(r+st!==0&&U(r+st,'Find the change in '+S.y+' ÷ the change in '+S.x+'s.'),r-st!==0&&U(r-st,'Find the change in '+S.y+' ÷ the change in '+S.x+'s.'));
     return { topic:'Word problems', prompt:S.say(x1,y1,x2,y2)+' What is the '+W('rate of change')+'?', data:{r:r},
       check:function(v){ return v===(y2-y1)/(x2-x1); },
       choices:fill([U(r)],cand),
@@ -1739,8 +1750,8 @@ function makeIcpt(PFX){
   function gridSVG(m,b){ var S=380, u=S/12, X=function(x){ return ((x+6)*u).toFixed(1); }, Y=function(y){ return ((6-y)*u).toFixed(1); }, h='';
     for(var i=-6;i<=6;i++){ h+='<line x1="'+X(i)+'" y1="0" x2="'+X(i)+'" y2="'+S+'" stroke="#2A3142" stroke-width="2"/><line x1="0" y1="'+Y(i)+'" x2="'+S+'" y2="'+Y(i)+'" stroke="#2A3142" stroke-width="2"/>'; }
     h+='<line x1="0" y1="'+Y(0)+'" x2="'+S+'" y2="'+Y(0)+'" stroke="#C9D1E0" stroke-width="3"/><line x1="'+X(0)+'" y1="0" x2="'+X(0)+'" y2="'+S+'" stroke="#C9D1E0" stroke-width="3"/>';
-    [-4,-2,2,4].forEach(function(n){ h+='<text x="'+X(n)+'" y="'+(+Y(0)+24)+'" text-anchor="middle" font-size="20" fill="#9BA5B8"'+FONT+'>'+num(n)+'</text>'+
-      '<text x="'+(+X(0)-8)+'" y="'+(+Y(n)+7)+'" text-anchor="end" font-size="20" fill="#9BA5B8"'+FONT+'>'+num(n)+'</text>'; });
+    [-4,-2,2,4].forEach(function(n){ h+='<text x="'+X(n)+'" y="'+(+Y(0)+24)+'" text-anchor="middle" font-size="21" fill="#9BA5B8"'+FONT+'>'+num(n)+'</text>'+
+      '<text x="'+(+X(0)-8)+'" y="'+(+Y(n)+7)+'" text-anchor="end" font-size="21" fill="#9BA5B8"'+FONT+'>'+num(n)+'</text>'; });
     h+='<line x1="'+X(-7)+'" y1="'+Y(-7*m+b)+'" x2="'+X(7)+'" y2="'+Y(7*m+b)+'" stroke="#FF4B4B" stroke-width="6" stroke-linecap="round"/>';
     return '<svg class="'+PFX+'-graph" width="'+S+'" height="'+S+'" viewBox="0 0 '+S+' '+S+'" role="img" aria-label="Graph of a line">'+h+'</svg>'; }
   function tableSVG(rows){ var n=rows.length, h=380/(n+1), s='<rect x="0" y="0" width="380" height="'+h+'" fill="#232838"/>';
@@ -1847,8 +1858,8 @@ function makeSys(PFX){
   function graphSVG(L1,L2,same){ var S=380, u=S/12, X=function(x){ return ((x+6)*u).toFixed(1); }, Y=function(y){ return ((6-y)*u).toFixed(1); }, h='<rect x="0" y="0" width="'+S+'" height="'+S+'" rx="14" fill="#FFFFFF"/>';
     for(var i=-6;i<=6;i++){ h+='<line x1="'+X(i)+'" y1="0" x2="'+X(i)+'" y2="'+S+'" stroke="#A9B3C3" stroke-width="2"/><line x1="0" y1="'+Y(i)+'" x2="'+S+'" y2="'+Y(i)+'" stroke="#A9B3C3" stroke-width="2"/>'; }
     h+='<line x1="0" y1="'+Y(0)+'" x2="'+S+'" y2="'+Y(0)+'" stroke="#3B4252" stroke-width="3"/><line x1="'+X(0)+'" y1="0" x2="'+X(0)+'" y2="'+S+'" stroke="#3B4252" stroke-width="3"/>';
-    [-4,-2,2,4].forEach(function(n){ h+='<text x="'+X(n)+'" y="'+(+Y(0)+24)+'" text-anchor="middle" font-size="20" fill="#3B4252" stroke="#FFFFFF" stroke-width="5" paint-order="stroke"'+FONT+'>'+num(n)+'</text>'+
-      '<text x="'+(+X(0)-8)+'" y="'+(+Y(n)+7)+'" text-anchor="end" font-size="20" fill="#3B4252" stroke="#FFFFFF" stroke-width="5" paint-order="stroke"'+FONT+'>'+num(n)+'</text>'; });
+    [-4,-2,2,4].forEach(function(n){ h+='<text x="'+X(n)+'" y="'+(+Y(0)+24)+'" text-anchor="middle" font-size="21" fill="#3B4252" stroke="#FFFFFF" stroke-width="5" paint-order="stroke"'+FONT+'>'+num(n)+'</text>'+
+      '<text x="'+(+X(0)-8)+'" y="'+(+Y(n)+7)+'" text-anchor="end" font-size="21" fill="#3B4252" stroke="#FFFFFF" stroke-width="5" paint-order="stroke"'+FONT+'>'+num(n)+'</text>'; });
     function ln(L,col,w,dash){ return '<line x1="'+X(-7)+'" y1="'+Y(yAt(L,-7))+'" x2="'+X(7)+'" y2="'+Y(yAt(L,7))+'" stroke="'+col+'" stroke-width="'+w+'" stroke-linecap="round"'+(dash?' stroke-dasharray="14 12"':'')+'/>'; }
     h+=same? ln(L1,RED,10)+ln(L2,BLUE,5,true) : ln(L1,RED,6)+ln(L2,BLUE,6);
     return '<svg class="'+PFX+'-graph" width="'+S+'" height="'+S+'" viewBox="0 0 '+S+' '+S+'" data-light="1" role="img" aria-label="'+(same?'Graph of one red line with a blue dashed line on top of it':'Graph of two lines, one red and one blue')+'">'+h+'</svg>'; }
@@ -1917,7 +1928,7 @@ function makeSys(PFX){
      A line in standard form is {A, B, C} for Ax + By = C, all whole numbers. Wrong choices: the x-coefficient used as the slope without
      moving it, a sign slip on b, forgetting to divide by B; parallel vs same line when the x-coefficients look alike. */
   function stdStr(A,B,C){ var h=(A===1?'':A===-1?MINUS:num(A))+'x'; h+=B>0? ' + '+(B===1?'':B)+'y' : ' '+MINUS+' '+(B===-1?'':-B)+'y'; return h+' = '+num(C); }
-  function siW(m,b){ return 'y = '+(m===1?'':m===-1?MINUS:num(m))+'x'+sgn(b); }
+  function siW(m,b){ return m===0? 'y = '+num(b) : 'y = '+(m===1?'':m===-1?MINUS:num(m))+'x'+sgn(b); }   /* 2026-12-16: a swapped wrong choice read "y = 0x + 20" */
   function stdLine(m,b,Bk){ var A=-m*Bk, C=b*Bk; if(A<0){ A=-A; Bk=-Bk; C=-C; } return {A:A,B:Bk,C:C}; }   /* x-term written first and positive */
   function kindStd(p,q){ var det=p.A*q.B-q.A*p.B; if(det!==0) return 'one'; return (p.A*q.C===q.A*p.C&&p.B*q.C===q.B*p.C)? 'inf' : 'none'; }
   function sysPair(e1,e2){ return eq(e1)+'<br>'+eq(e2); }
@@ -1934,7 +1945,7 @@ function makeSys(PFX){
       return { topic:'Standard form first', prompt:'Rewrite in y = mx + b. Which system do you get? '+eq(stdStr(L.A,L.B,L.C))+' and '+eq(e2), data:{m:m1,b:b1},
         check:function(v){ return !!v&&v.m!==undefined&&v.m*L.B===-L.A&&v.b*L.B===L.C; },
         choices:fill([T(sysPair(right,e2),{m:m1,b:b1})],cand),
-        explain:L.B===1?'Slide: <span class="c-ans">'+right+'</span>. It is already solved for y, so there is nothing to slice.':'Slide: '+eq(num(L.B)+'y = '+num(-L.A)+'x'+sgn(L.C))+'. Slice by '+num(L.B)+': <span class="c-ans">'+right+'</span>.' }; }   /* 2026-12-13: no "slice by 1" step (ChatGPT playtest) */
+        explain:L.B===1?'Slide: <span class="c-ans">'+right+'</span>. It is already solved for y, so there is nothing to slice.':'Slide: '+eq((L.B===-1?MINUS:num(L.B))+'y = '+(L.A===-1?'':L.A===1?MINUS:num(-L.A))+'x'+sgn(L.C))+'. Slice by '+num(L.B)+': <span class="c-ans">'+right+'</span>.' }; }   /* 2026-12-13: no "slice by 1" step (ChatGPT playtest) */
     /* how many solutions, with standard form in the mix */
     var kind=pick(['one','one','none','inf']), Q, e2b, mQ=m1, bQ=b1;
     if(kind==='one'){ mQ= Math.random()<0.5&&L.A/L.B!==m1&&L.A%L.B===0? L.A/L.B : nz(-3,3); if(mQ===m1) return null; bQ=ri(-6,6); e2b=siW(mQ,bQ); Q=stdLine(mQ,bQ,1); }
@@ -2065,8 +2076,8 @@ function makeXform(PFX){
   function picSVG(A,B){ var S=380, u=S/12, X=function(x){ return ((x+6)*u).toFixed(1); }, Y=function(y){ return ((6-y)*u).toFixed(1); }, h='<rect x="0" y="0" width="'+S+'" height="'+S+'" rx="14" fill="#FFFFFF"/>';
     for(var i=-6;i<=6;i++){ h+='<line x1="'+X(i)+'" y1="0" x2="'+X(i)+'" y2="'+S+'" stroke="#D3D9E3" stroke-width="2"/><line x1="0" y1="'+Y(i)+'" x2="'+S+'" y2="'+Y(i)+'" stroke="#D3D9E3" stroke-width="2"/>'; }
     h+='<line x1="0" y1="'+Y(0)+'" x2="'+S+'" y2="'+Y(0)+'" stroke="#3B4252" stroke-width="3"/><line x1="'+X(0)+'" y1="0" x2="'+X(0)+'" y2="'+S+'" stroke="#3B4252" stroke-width="3"/>';
-    [-4,-2,2,4].forEach(function(n){ h+='<text x="'+X(n)+'" y="'+(+Y(0)+24)+'" text-anchor="middle" font-size="20" fill="#3B4252" stroke="#FFFFFF" stroke-width="5" paint-order="stroke"'+FONT+'>'+num(n)+'</text>'+
-      '<text x="'+(+X(0)-8)+'" y="'+(+Y(n)+7)+'" text-anchor="end" font-size="20" fill="#3B4252" stroke="#FFFFFF" stroke-width="5" paint-order="stroke"'+FONT+'>'+num(n)+'</text>'; });
+    [-4,-2,2,4].forEach(function(n){ h+='<text x="'+X(n)+'" y="'+(+Y(0)+24)+'" text-anchor="middle" font-size="21" fill="#3B4252" stroke="#FFFFFF" stroke-width="5" paint-order="stroke"'+FONT+'>'+num(n)+'</text>'+
+      '<text x="'+(+X(0)-8)+'" y="'+(+Y(n)+7)+'" text-anchor="end" font-size="21" fill="#3B4252" stroke="#FFFFFF" stroke-width="5" paint-order="stroke"'+FONT+'>'+num(n)+'</text>'; });
     function tri(T,fill,col){ return '<polygon points="'+T.map(function(p){ return X(p[0])+','+Y(p[1]); }).join(' ')+'" fill="'+fill+'" stroke="'+col+'" stroke-width="5" stroke-linejoin="round"/>'+
       T.map(function(p){ return '<circle cx="'+X(p[0])+'" cy="'+Y(p[1])+'" r="6" fill="'+col+'"/>'; }).join(''); }
     h+=tri(A,'rgba(28,100,217,0.22)','#1C64D9')+tri(B,'rgba(224,38,43,0.22)','#E0262B');
@@ -2233,8 +2244,8 @@ function makeProp(PFX){
   function gSVG(lines){ var S=380, u=S/12, X=function(x){ return ((x+6)*u).toFixed(1); }, Y=function(y){ return ((6-y)*u).toFixed(1); }, h='<rect x="0" y="0" width="'+S+'" height="'+S+'" rx="14" fill="#FFFFFF"/>';
     for(var i=-6;i<=6;i++){ h+='<line x1="'+X(i)+'" y1="0" x2="'+X(i)+'" y2="'+S+'" stroke="#D3D9E3" stroke-width="2"/><line x1="0" y1="'+Y(i)+'" x2="'+S+'" y2="'+Y(i)+'" stroke="#D3D9E3" stroke-width="2"/>'; }
     h+='<line x1="0" y1="'+Y(0)+'" x2="'+S+'" y2="'+Y(0)+'" stroke="#3B4252" stroke-width="3"/><line x1="'+X(0)+'" y1="0" x2="'+X(0)+'" y2="'+S+'" stroke="#3B4252" stroke-width="3"/>';
-    [-4,-2,2,4].forEach(function(n){ h+='<text x="'+X(n)+'" y="'+(+Y(0)+24)+'" text-anchor="middle" font-size="20" fill="#3B4252" stroke="#FFFFFF" stroke-width="5" paint-order="stroke"'+FONT+'>'+num(n)+'</text>'+
-      '<text x="'+(+X(0)-8)+'" y="'+(+Y(n)+7)+'" text-anchor="end" font-size="20" fill="#3B4252" stroke="#FFFFFF" stroke-width="5" paint-order="stroke"'+FONT+'>'+num(n)+'</text>'; });
+    [-4,-2,2,4].forEach(function(n){ h+='<text x="'+X(n)+'" y="'+(+Y(0)+24)+'" text-anchor="middle" font-size="21" fill="#3B4252" stroke="#FFFFFF" stroke-width="5" paint-order="stroke"'+FONT+'>'+num(n)+'</text>'+
+      '<text x="'+(+X(0)-8)+'" y="'+(+Y(n)+7)+'" text-anchor="end" font-size="21" fill="#3B4252" stroke="#FFFFFF" stroke-width="5" paint-order="stroke"'+FONT+'>'+num(n)+'</text>'; });
     lines.forEach(function(L){ var k=L.m.n/L.m.d;
       h+='<line x1="'+X(-7)+'" y1="'+Y(-7*k+L.b)+'" x2="'+X(7)+'" y2="'+Y(7*k+L.b)+'" stroke="'+L.col+'" stroke-width="6" stroke-linecap="round"/>'; });
     lines.forEach(function(L){ if(!L.label) return; var p=L.at;
@@ -2426,10 +2437,10 @@ function makeFindB(PFX){
       choices:out(right,slips(m,x,y)), explain:'Plug in: '+num(y)+' = '+fmt(m)+'('+num(x)+') + b, so b = '+fmt(b)+'. <span class="c-ans">'+line(m,b)+'</span>' }; },
   fbTable:function(){ var m=pick([R(2),R(-2),R(3),R(-3),R(4),R(-4),R(5)]), b=R(nz(-6,9)), x0=ri(-3,2), st=pick([1,2,2,3]), xs=[x0,x0+st,x0+st*2+(Math.random()<0.4?st:0)];
     var ys=xs.map(function(x){ return add(mul(m,R(x)),b).n; }); if(ys.some(function(v){ return Math.abs(v)>30; })) return null;
-    var tbl='<svg class="'+PFX+'-graph" width="380" height="200" viewBox="0 0 380 200" role="img" aria-label="Table of x and y values"><rect x="0" y="0" width="380" height="200" rx="14" fill="#FFFFFF"/>';
-    tbl+='<rect x="0" y="0" width="90" height="200" fill="#E9EDF3"/><text x="45" y="64" text-anchor="middle" font-size="32" fill="#1C2130" font-family="Inter,sans-serif" font-weight="800">x</text><text x="45" y="160" text-anchor="middle" font-size="32" fill="#1C2130" font-family="Inter,sans-serif" font-weight="800">y</text>';
-    xs.forEach(function(x,i){ var cx=90+(i+0.5)*(290/3); tbl+='<text x="'+cx+'" y="64" text-anchor="middle" font-size="32" fill="#1C2130" font-family="Inter,sans-serif" font-weight="800">'+num(x)+'</text><text x="'+cx+'" y="160" text-anchor="middle" font-size="32" fill="#1C2130" font-family="Inter,sans-serif" font-weight="800">'+num(ys[i])+'</text>'; });
-    tbl+='<line x1="0" y1="100" x2="380" y2="100" stroke="#B9C1CE" stroke-width="3"/><line x1="90" y1="0" x2="90" y2="200" stroke="#B9C1CE" stroke-width="3"/></svg>';
+    var tbl='<svg class="'+PFX+'-graph" width="380" height="380" viewBox="0 0 380 380" role="img" aria-label="Table of x and y values"><rect x="0" y="0" width="380" height="380" rx="14" fill="#FFFFFF"/>';
+    tbl+='<rect x="0" y="0" width="90" height="380" fill="#E9EDF3"/><text x="45" y="107" text-anchor="middle" font-size="36" fill="#1C2130" font-family="Inter,sans-serif" font-weight="800">x</text><text x="45" y="297" text-anchor="middle" font-size="36" fill="#1C2130" font-family="Inter,sans-serif" font-weight="800">y</text>';
+    xs.forEach(function(x,i){ var cx=90+(i+0.5)*(290/3); tbl+='<text x="'+cx+'" y="107" text-anchor="middle" font-size="36" fill="#1C2130" font-family="Inter,sans-serif" font-weight="800">'+num(x)+'</text><text x="'+cx+'" y="297" text-anchor="middle" font-size="36" fill="#1C2130" font-family="Inter,sans-serif" font-weight="800">'+num(ys[i])+'</text>'; });
+    tbl+='<line x1="0" y1="190" x2="380" y2="190" stroke="#B9C1CE" stroke-width="3"/><line x1="90" y1="0" x2="90" y2="380" stroke="#B9C1CE" stroke-width="3"/></svg>';
     tbl=tbl.replace('<svg ','<svg data-light="1" ');
     var right=C(m,b), x=xs[0], y=ys[0], dx=xs[1]-xs[0], dy=ys[1]-ys[0];
     var cand=slips(m,x,y).concat([ C(R(dx,dy),bFor(R(dx,dy),x,y),'Slope is change in y over change in x: '+num(dy)+' ÷ '+num(dx)+'.'), dx!==1? C(R(dy),bFor(R(dy),x,y),'Divide by the change in x ('+dx+'). The x-values jump by '+dx+'.') : null ]);
@@ -2707,8 +2718,8 @@ function makeQuad(PFX){
   function gridSVG(draw){ var Sz=380, u=Sz/12, X=function(x){ return ((x+6)*u).toFixed(1); }, Y=function(y){ return ((6-y)*u).toFixed(1); }, h='';
     for(var i=-6;i<=6;i++){ h+='<line x1="'+X(i)+'" y1="0" x2="'+X(i)+'" y2="'+Sz+'" stroke="#2A3142" stroke-width="2"/><line x1="0" y1="'+Y(i)+'" x2="'+Sz+'" y2="'+Y(i)+'" stroke="#2A3142" stroke-width="2"/>'; }
     h+='<line x1="0" y1="'+Y(0)+'" x2="'+Sz+'" y2="'+Y(0)+'" stroke="#C9D1E0" stroke-width="3"/><line x1="'+X(0)+'" y1="0" x2="'+X(0)+'" y2="'+Sz+'" stroke="#C9D1E0" stroke-width="3"/>';
-    [-4,-2,2,4].forEach(function(n){ h+='<text x="'+X(n)+'" y="'+(+Y(0)+24)+'" text-anchor="middle" font-size="20" fill="#9BA5B8"'+FONT+'>'+num(n)+'</text>'+
-      '<text x="'+(+X(0)-8)+'" y="'+(+Y(n)+7)+'" text-anchor="end" font-size="20" fill="#9BA5B8"'+FONT+'>'+num(n)+'</text>'; });
+    [-4,-2,2,4].forEach(function(n){ h+='<text x="'+X(n)+'" y="'+(+Y(0)+24)+'" text-anchor="middle" font-size="21" fill="#9BA5B8"'+FONT+'>'+num(n)+'</text>'+
+      '<text x="'+(+X(0)-8)+'" y="'+(+Y(n)+7)+'" text-anchor="end" font-size="21" fill="#9BA5B8"'+FONT+'>'+num(n)+'</text>'; });
     h+=draw(X,Y);
     return '<svg class="'+PFX+'-graph" width="'+Sz+'" height="'+Sz+'" viewBox="0 0 '+Sz+' '+Sz+'" role="img" aria-label="Parabola on a grid">'+h+'</svg>'; }
   var GEN={
@@ -2753,7 +2764,7 @@ function makeQuad(PFX){
     var vis=gridSVG(function(X,Y){ return '<polyline points="'+pts.map(function(p){ return X(p[0])+','+Y(p[1]); }).join(' ')+'" fill="none" stroke="#FF4B4B" stroke-width="6" stroke-linejoin="round"/>'; });
     var right=S([r1,r2]), cand=[ (r1!==-r2)? S([-r1,-r2],'Read the crossings as they are on the x-axis. No sign flip from a graph.') : null,
       h===Math.round(h)? S([h],'That’s the x of the vertex, the turning point. Solutions are where the graph crosses the x-axis.') : null,
-      Math.round(y0)===y0&&y0!==0&&Math.abs(y0)<=12? S([y0],'That’s where it crosses the y-axis. Solutions are on the x-axis.') : null,
+      Math.round(y0)===y0&&y0!==0&&Math.abs(y0)<=6? S([y0],'That’s where it crosses the y-axis. Solutions are on the x-axis.') : null,
       S([r1],'It crosses the x-axis twice. Count both.'), S([r2],'It crosses the x-axis twice. Count both.') ];
     if(Math.round(k)===k) cand.push(S([Math.round(k)],'That’s the y of the vertex. Solutions are where the graph crosses the x-axis.'));
     return { topic:'From a graph', prompt:'Find the solutions (zeros) of the graph.', visual:vis, data:{}, check:checker(f,2), choices:out(right,cand),
@@ -2793,7 +2804,7 @@ function makeExpGD(PFX){
   var GROW=[['A town has {a} people. Its population grows {r}% each year.','the population'],['A savings account starts with ${a}. It earns {r}% interest each year.','the money'],
     ['A video has {a} views. Its views grow {r}% each day.','the views'],['A colony has {a} bacteria. It grows {r}% each hour.','the bacteria'],['A rare card is worth ${a}. Its value goes up {r}% each year.','the value']];
   var DECAY=[['A car is worth ${a}. It loses {r}% of its value each year.','the value'],['A pond has {a} fish. The number drops {r}% each year.','the fish'],
-    ['A phone battery is at {a} units of charge. It loses {r}% each hour.','the charge'],['A town has {a} people. Its population shrinks {r}% each year.','the population'],['A medicine dose is {a} mg. The amount drops {r}% each hour.','the medicine']];
+    ['A song gets {a} plays a day. The plays drop {r}% each week.','the plays'],['A town has {a} people. Its population shrinks {r}% each year.','the population'],['A medicine dose is {a} mg. The amount drops {r}% each hour.','the medicine']];
   function story(grow,a,r){ var s=pick(grow?GROW:DECAY); return s[0].replace('{a}',big(a)).replace('{r}',r); }
   var GD={ g:'Growth', d:'Decay' };
   function gd(kind,p){ return GD[kind]+', '+p+'%'; }
@@ -2838,10 +2849,10 @@ function makeExpGD(PFX){
     else if(kind==='d'){ k=pick([2,3,4]); a=Math.pow(k,3)*pick([1,2,3]); if(a>200) return null; for(i=0;i<4;i++) ys.push(a/Math.pow(k,i)); }
     else { a=ri(1,6); k=pick([2,3,4,5]); for(i=0;i<4;i++) ys.push(a+k*i); }
     if(ys.some(function(y){ return y>999||y!==Math.round(y); })) return null;
-    var FONT=' font-family="Inter,sans-serif" font-weight="800"', tbl='<svg class="'+PFX+'-graph" width="380" height="200" viewBox="0 0 380 200" role="img" aria-label="Table of x and y values">';
-    tbl+='<rect x="0" y="0" width="70" height="200" fill="#232838"/><text x="35" y="64" text-anchor="middle" font-size="30" fill="#F2F4F8"'+FONT+'>x</text><text x="35" y="160" text-anchor="middle" font-size="30" fill="#F2F4F8"'+FONT+'>y</text>';
-    ys.forEach(function(y,i){ var cx=70+(i+0.5)*(310/4); tbl+='<text x="'+cx+'" y="64" text-anchor="middle" font-size="30" fill="#F2F4F8"'+FONT+'>'+i+'</text><text x="'+cx+'" y="160" text-anchor="middle" font-size="30" fill="#F2F4F8"'+FONT+'>'+y+'</text>'; });
-    tbl+='<line x1="0" y1="100" x2="380" y2="100" stroke="#343B4D" stroke-width="3"/><line x1="70" y1="0" x2="70" y2="200" stroke="#343B4D" stroke-width="3"/></svg>';
+    var FONT=' font-family="Inter,sans-serif" font-weight="800"', tbl='<svg class="'+PFX+'-graph" width="380" height="380" viewBox="0 0 380 380" role="img" aria-label="Table of x and y values">';
+    tbl+='<rect x="0" y="0" width="70" height="380" fill="#232838"/><text x="35" y="107" text-anchor="middle" font-size="34" fill="#F2F4F8"'+FONT+'>x</text><text x="35" y="297" text-anchor="middle" font-size="34" fill="#F2F4F8"'+FONT+'>y</text>';
+    ys.forEach(function(y,i){ var cx=70+(i+0.5)*(310/4); tbl+='<text x="'+cx+'" y="107" text-anchor="middle" font-size="34" fill="#F2F4F8"'+FONT+'>'+i+'</text><text x="'+cx+'" y="297" text-anchor="middle" font-size="34" fill="#F2F4F8"'+FONT+'>'+y+'</text>'; });
+    tbl+='<line x1="0" y1="190" x2="380" y2="190" stroke="#343B4D" stroke-width="3"/><line x1="70" y1="0" x2="70" y2="380" stroke="#343B4D" stroke-width="3"/></svg>';
     var ratio=ys[1]/ys[0], diff=ys[1]-ys[0];
     function L(t,val,why){ return C(t,val,why); }
     var right= kind==='g'? L('Growth: ×'+k+' each time',{t:'mul',v:k}) : kind==='d'? L('Decay: ×'+'<span class="'+PFX+'-fr"><span>1</span><span>'+k+'</span></span> each time',{t:'mul',v:1/k}) : L('Linear: +'+k+' each time',{t:'add',v:k});
@@ -2893,8 +2904,8 @@ function makeExpFeat(PFX){
   function gSVG(F){ var S=380, u=S/12, X=function(x){ return ((x+6)*u).toFixed(1); }, Y=function(y){ return ((6-y)*u).toFixed(1); }, h='', pts=[];
     for(var i=-6;i<=6;i++){ h+='<line x1="'+X(i)+'" y1="0" x2="'+X(i)+'" y2="'+S+'" stroke="#2A3142" stroke-width="2"/><line x1="0" y1="'+Y(i)+'" x2="'+S+'" y2="'+Y(i)+'" stroke="#2A3142" stroke-width="2"/>'; }
     h+='<line x1="0" y1="'+Y(0)+'" x2="'+S+'" y2="'+Y(0)+'" stroke="#C9D1E0" stroke-width="3"/><line x1="'+X(0)+'" y1="0" x2="'+X(0)+'" y2="'+S+'" stroke="#C9D1E0" stroke-width="3"/>';
-    [-4,-2,2,4].forEach(function(n){ h+='<text x="'+X(n)+'" y="'+(+Y(0)+24)+'" text-anchor="middle" font-size="20" fill="#9BA5B8"'+FONT+'>'+num(n)+'</text>'+
-      '<text x="'+(+X(0)-8)+'" y="'+(+Y(n)+7)+'" text-anchor="end" font-size="20" fill="#9BA5B8"'+FONT+'>'+num(n)+'</text>'; });
+    [-4,-2,2,4].forEach(function(n){ h+='<text x="'+X(n)+'" y="'+(+Y(0)+24)+'" text-anchor="middle" font-size="21" fill="#9BA5B8"'+FONT+'>'+num(n)+'</text>'+
+      '<text x="'+(+X(0)-8)+'" y="'+(+Y(n)+7)+'" text-anchor="end" font-size="21" fill="#9BA5B8"'+FONT+'>'+num(n)+'</text>'; });
     for(var t=-600;t<=600;t+=5){ var x=t/100, y=F.f(x); if(y<=6.4) pts.push(X(x)+','+Y(y)); }
     h+='<polyline points="'+pts.join(' ')+'" fill="none" stroke="#FF4B4B" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>';
     h+='<circle cx="'+X(0)+'" cy="'+Y(F.a)+'" r="7" fill="#FF4B4B"/>';
@@ -2970,8 +2981,8 @@ function algKit(PFX){
     for(var i=-6;i<=6;i++){ h+='<line x1="'+X(i)+'" y1="0" x2="'+X(i)+'" y2="'+Sz+'" stroke="#2A3142" stroke-width="2"/><line x1="0" y1="'+Y(i)+'" x2="'+Sz+'" y2="'+Y(i)+'" stroke="#2A3142" stroke-width="2"/>'; }
     var under=draw.under? draw.under(X,Y) : '';
     h+=under+'<line x1="0" y1="'+Y(0)+'" x2="'+Sz+'" y2="'+Y(0)+'" stroke="#C9D1E0" stroke-width="3"/><line x1="'+X(0)+'" y1="0" x2="'+X(0)+'" y2="'+Sz+'" stroke="#C9D1E0" stroke-width="3"/>';
-    [-4,-2,2,4].forEach(function(n){ h+='<text x="'+X(n)+'" y="'+(+Y(0)+24)+'" text-anchor="middle" font-size="20" fill="#9BA5B8"'+FONT+'>'+K.num(n)+'</text>'+
-      '<text x="'+(+X(0)-8)+'" y="'+(+Y(n)+7)+'" text-anchor="end" font-size="20" fill="#9BA5B8"'+FONT+'>'+K.num(n)+'</text>'; });
+    [-4,-2,2,4].forEach(function(n){ h+='<text x="'+X(n)+'" y="'+(+Y(0)+24)+'" text-anchor="middle" font-size="21" fill="#9BA5B8"'+FONT+'>'+K.num(n)+'</text>'+
+      '<text x="'+(+X(0)-8)+'" y="'+(+Y(n)+7)+'" text-anchor="end" font-size="21" fill="#9BA5B8"'+FONT+'>'+K.num(n)+'</text>'; });
     h+=(draw.top||draw)(X,Y);
     return '<svg class="'+PFX+'-graph" width="'+Sz+'" height="'+Sz+'" viewBox="0 0 '+Sz+' '+Sz+'" role="img" aria-label="'+(label||'Graph on a grid')+'">'+h+'</svg>'; };
   /* a curve y = f(x) clipped to the grid */
@@ -3013,7 +3024,7 @@ function makeParab(PFX){
       choices:K.out(right,[ h!==0? P(-h,k,'Check the sign of x. The vertex is at x = '+num(h)+'.') : null, h!==k? P(k,h,'x comes first in a point: (x, y).') : null,
         k!==0? P(h,-k,'Check the sign of y. At x = '+num(h)+', y = '+num(k)+'.') : null,
         !F.graph&&F.c!==k? P(h,F.c,num(F.c)+' is c, the y-intercept. Plug x = '+num(h)+' in to get the vertex’s y.') : null,
-        F.graph&&F.c!==k&&F.c===Math.round(F.c)? P(0,F.c,'That’s where it crosses the y-axis. The vertex is the turning point.') : null,
+        F.graph&&F.c!==k&&F.c===Math.round(F.c)&&Math.abs(F.c)<=6? P(0,F.c,'That’s where it crosses the y-axis. The vertex is the turning point.') : null,
         !F.graph&&F.b!==0&&F.b!==h? P(F.b,k,'x = '+K.MINUS+'b ÷ 2a, not b.') : null ]),
       explain:(F.graph? 'The vertex is the turning point of the parabola: ' : 'x = '+K.MINUS+'b ÷ 2a = '+num(h)+', and y at x = '+num(h)+' is '+num(k)+'. Vertex: ')+ans(pt(h,k))+'.' }; },
   pbAxis:function(){ var F=make('axis'); if(!F) return null; var h=F.h, k=F.k;
@@ -3032,7 +3043,7 @@ function makeParab(PFX){
       check:function(v){ var lo=F.f(h-3)>F.f(h); return v.m===lo&&Math.abs(v.v-F.f(h))<1e-9; },
       choices:K.out(right,[ M(!mn,k,F.graph? 'It opens '+(mn?'up':'down')+', so the vertex is the '+(mn?'lowest':'highest')+' point: a '+(mn?'minimum':'maximum')+'.' : 'a = '+num(F.a)+' is '+(mn?'positive':'negative')+', so it opens '+(mn?'up':'down')+': a '+(mn?'minimum':'maximum')+'.'),
         h!==k? M(mn,h,'The max or min is a y-value. '+num(h)+' is the x of the vertex.') : null, h!==k? M(!mn,h,'The max or min is the vertex’s y-value, and it opens '+(mn?'up':'down')+'.') : null,
-        F.c!==k&&F.c===Math.round(F.c)&&Math.abs(F.c)<=30? M(mn,F.c,num(F.c)+' is the y-intercept. The '+(mn?'minimum':'maximum')+' is at the vertex.') : null ]),
+        F.c!==k&&F.c===Math.round(F.c)&&Math.abs(F.c)<=(F.graph?6:30)? M(mn,F.c,num(F.c)+' is the y-intercept. The '+(mn?'minimum':'maximum')+' is at the vertex.') : null ]),
       explain:'It opens '+(mn?'up':'down')+', so the vertex '+pt(h,k)+' is the '+(mn?'lowest':'highest')+' point: '+ans((mn?'minimum ':'maximum ')+num(k))+'.' }; },
   pbYint:function(){ var F=make('yint'); if(!F) return null; var c=F.c;
     var right=P(0,c);
@@ -3131,18 +3142,19 @@ function makeIneq(PFX){
   function lin(m,d,b){ return 'y '+'{op}'+' '+K.coef(m,d)+'x'+K.sgn(b); }
   var GEN={
   inSolve:function(){ var a=ri(2,9), s=ri(-9,9), b=nz(-15,15), c=a*s+b, op=pick(OPS);
-    var right=X(op,s), alt=(c+b)/a;
+    var right=X(op,s), alt=(c+b)/a, flip=Math.random()<0.5, op2=flip? FLIP[op] : STRICT[op];
+    var whyOp=flip? 'You divided by '+a+', a positive number, so the sign stays '+op+'.' : op+' and '+op2+' are different: keep the same sign the problem has.';
+    var w= alt===Math.round(alt)&&alt!==s? [alt,(b>0?'Subtract ':'Add ')+Math.abs(b)+' on both sides first: '+num(c)+(b>0?' − ':' + ')+Math.abs(b)+' = '+num(c-b)+'.'] :
+      s!==0&&Math.random()<0.6? [-s,'Check the sign: '+num(c-b)+' ÷ '+a+' = '+num(s)+'.'] : [s+pick([1,-1]),num(c-b)+' ÷ '+a+' = '+num(s)+'.'];
     return { topic:'Solve', prompt:'Solve. '+eq(K.coef(a)+'x'+K.sgn(b)+' '+op+' '+num(c)), data:{}, check:solveCheck(a,b,op,c),
-      choices:K.out(right,[ X(FLIP[op],s,'You divided by '+a+', a positive number, so the sign stays '+op+'.'), X(STRICT[op],s,op+' and '+STRICT[op]+' are different: keep the same sign the problem has.'),
-        alt===Math.round(alt)&&alt!==s? X(op,alt,(b>0?'Subtract ':'Add ')+Math.abs(b)+' on both sides first: '+num(c)+(b>0?' − ':' + ')+Math.abs(b)+' = '+num(c-b)+'.') : null,
-        s!==0? X(op,-s,'Check the sign: '+num(c-b)+' ÷ '+a+' = '+num(s)+'.') : null, X(op,s+1,num(c-b)+' ÷ '+a+' = '+num(s)+'.') ]),
+      choices:[ right, X(op2,s,whyOp), X(op,w[0],w[1]), X(op2,w[0],w[1]+' '+whyOp) ],   /* two signs × two numbers, so the choices themselves don't point at the answer */
       explain:(b>0?'Subtract ':'Add ')+Math.abs(b)+': '+a+'x '+op+' '+num(c-b)+'. Divide by '+a+' (positive, so the sign stays): '+ans('x '+op+' '+num(s))+'.' }; },
   inFlip:function(){ var a=-ri(1,9), s=ri(-9,9), b=nz(-15,15), c=a*s+b, op=pick(OPS); if(a===-1&&Math.random()<0.5) a=-ri(2,9), c=a*s+b;
     var right=X(FLIP[op],s), L=lhs(a,b);
     return { topic:'Flip the sign', prompt:'Solve. '+eq(L+' '+op+' '+num(c)), data:{}, check:solveCheck(a,b,op,c),
       choices:K.out(right,[ X(op,s,'You divided by '+num(a)+', a negative number, so flip the sign: '+op+' becomes '+FLIP[op]+'.'), s!==0? X(FLIP[op],-s,'Check the sign: '+num(c-b)+' ÷ '+num(a)+' = '+num(s)+'.') : null,
         s!==0? X(op,-s,'Dividing by a negative flips the sign: '+op+' becomes '+FLIP[op]+'. And '+num(c-b)+' ÷ '+num(a)+' = '+num(s)+'.') : null, X(STRICT[FLIP[op]],s,'Flip '+op+' to '+FLIP[op]+', not '+STRICT[FLIP[op]]+'.') ]),
-      explain:(b>0?'Subtract ':'Add ')+Math.abs(b)+': '+num(a)+'x '+op+' '+num(c-b)+'. Divide by '+num(a)+'. It’s negative, so flip the sign: '+ans('x '+FLIP[op]+' '+num(s))+'.' }; },
+      explain:(b>0?'Subtract ':'Add ')+Math.abs(b)+': '+(a===-1?MINUS:num(a))+'x '+op+' '+num(c-b)+'. Divide by '+num(a)+'. It’s negative, so flip the sign: '+ans('x '+FLIP[op]+' '+num(s))+'.' }; },
   inStory:function(){ var T=pick([
       ['Tickets cost ${A} each. You have ${C}. Which shows how many tickets, t, you can buy?','t','≤',0],
       ['A box can hold at most {C} pounds. Each book weighs {A} pounds. Which shows how many books, b, fit?','b','≤',0],
@@ -3150,12 +3162,13 @@ function makeIneq(PFX){
       ['You have ${B} saved and add ${A} each week. You want at least ${C}. Which shows the weeks, w?','w','≥',1],
       ['A phone plan costs ${B} plus ${A} per gig. You can spend at most ${C}. Which shows the gigs, g?','g','≤',1],
       ['You have {B} points and earn {A} more per round. You need more than {C}. Which shows the rounds, r?','r','>',1] ]);
-    var A=ri(3,9), B=T[3]? ri(2,6)*5 : 0, C0=B+A*ri(4,12)+ri(0,A-1), v=T[1], op=T[2];
+    var A=ri(3,9), B=T[3]? ri(2,6)*5 : 0, n0=ri(4,12), C0=B+A*n0, v=T[1], op=T[2];   /* the total comes out exactly, so ≥ and > (or ≤ and <) give different answers */
+    if(B&&(op==='≥'?Math.ceil((C0-A)/B):Math.floor((C0-A)/B))===n0) return null;   /* the swapped choice would work for the same whole numbers */
     function S(a,o,b,c,why){ var h=(b? b+' + '+a+v : a+v)+' '+o+' '+c; return C(eq(h),{a:a,o:o,b:b,c:c},why); }
     var words=op==='≤'?'at most':op==='≥'?'at least':'more than';
     return { topic:'Word problems', prompt:T[0].replace('{A}',A).replace('{B}',B).replace('{C}',C0), data:{},
       check:function(x){ return x.a===A&&x.o===op&&x.b===B&&x.c===C0; },
-      choices:K.out(S(A,op,B,C0),[ S(A,FLIP[op],B,C0,'“'+words.charAt(0).toUpperCase()+words.slice(1)+'” means '+op+'.'), S(A,STRICT[op],B,C0,'“'+words.charAt(0).toUpperCase()+words.slice(1)+'” means '+op+'.'),
+      choices:K.out(S(A,op,B,C0),[ S(A,FLIP[op],B,C0,'It has to be '+words+' '+C0+', and “'+words+'” is '+op+'.'), S(A,STRICT[op],B,C0,'It has to be '+words+' '+C0+', and “'+words+'” is '+op+'.'),
         B? S(B,op,A,C0,'The amount that repeats ('+A+' each time) goes with '+v+'. The '+B+' is added once.') : S(C0,op,0,A,'Each '+v+' is '+A+', so '+A+v+' is the total. It has to be '+words+' '+C0+'.'),
         B? S(A,op,0,C0,'Don’t forget the '+B+' you start with.') : null ]),
       explain:'Each one adds '+A+', so the total is '+(B?B+' + ':'')+A+v+'. “'+words+'” means '+op+': '+ans(eq((B?B+' + ':'')+A+v+' '+op+' '+C0)) }; },
@@ -3169,9 +3182,10 @@ function makeIneq(PFX){
       top:function(X,Y){ return K.curve(f,X,Y,'stroke="#FF4B4B" stroke-width="6"'+(strict?' stroke-dasharray="14 12"':'')); } },'Shaded inequality graph');
     return { topic:'From a graph', prompt:'Which inequality does the graph show?', visual:vis, data:{},
       check:function(v){ if(Math.abs(v.m-m)>1e-9||v.b!==b) return false; for(var x=-3;x<=3;x++) for(var d=-2;d<=2;d++){ var y=f(x)+d; if(test(v.op,y,v.m*x+v.b)!==test(op,y,f(x))) return false; } return true; },
-      choices:K.out(L(op,M),[ L(STRICT[op],M,strict?'The line is dashed, so points on it don’t count: '+op+', not '+STRICT[op]+'.':'The line is solid, so points on it count: '+op+', not '+STRICT[op]+'.'),
-        L(FLIP[op],M,'The shading is '+(above?'above':'below')+' the line, so y is '+(above?'greater':'less')+'.'), L(STRICT[FLIP[op]],M,'Shaded '+(above?'above':'below')+' with a '+(strict?'dashed':'solid')+' line: '+op+'.'),
-        L(op,[-M[0],M[1]],'Check the slope: the line goes '+(m>0?'up':'down')+' from left to right.') ]),
+      choices:Math.random()<0.5? [L(op,M), L(FLIP[op],M,'The shading is '+(above?'above':'below')+' the line, so y is '+(above?'greater':'less')+'.'), L(op,[-M[0],M[1]],'Check the slope: the line goes '+(m>0?'up':'down')+' from left to right.'),
+          L(FLIP[op],[-M[0],M[1]],'Check the slope: the line goes '+(m>0?'up':'down')+' from left to right. And it is shaded '+(above?'above':'below')+' the line.')] :
+        K.out(L(op,M),[ L(STRICT[op],M,strict?'The line is dashed, so points on it don’t count: '+op+', not '+STRICT[op]+'.':'The line is solid, so points on it count: '+op+', not '+STRICT[op]+'.'),
+        L(FLIP[op],M,'The shading is '+(above?'above':'below')+' the line, so y is '+(above?'greater':'less')+'.'), L(STRICT[FLIP[op]],M,'Shaded '+(above?'above':'below')+' with a '+(strict?'dashed':'solid')+' line: '+op+'.') ]),
       explain:(strict?'Dashed line: &lt; or >. ':'Solid line: ≤ or ≥. ')+'Shaded '+(above?'above':'below')+': y is '+(above?'greater':'less')+'. '+ans(L(op,M).html) }; },
   inPoint:function(){ var m=nz(-3,3), b=ri(-4,4), op=pick(OPS), f=function(x){ return m*x+b; }, strict=op===LT||op==='>';
     var ok=function(p){ return test(op,p[1],f(p[0])); }, good=null, bad=[], on=null, tries=0;
@@ -3217,17 +3231,18 @@ function makeSeq(PFX){
         S.geo? R(true,S.d===0.5?2:S.d===-2?2:S.d+1,'Divide a term by the one before it: '+num(t[1])+' ÷ '+num(t[0])+'.') : R(false,-S.d,'Check the direction: the terms '+(S.d>0?'go up':'go down')+'.'),
         S.geo? R(false,t[2]-t[1],'Check every step: it doesn’t add the same amount.') : R(false,S.d+(S.d>0?1:-1),'Subtract a term from the next one: '+num(t[1])+' − '+(t[0]<0?'('+num(t[0])+')':num(t[0]))+' = '+num(S.d)+'.'),
         !S.geo&&Math.abs(S.d)<=4? R(true,Math.abs(S.d),'Check: '+num(t[0])+' × '+Math.abs(S.d)+' isn’t '+num(t[1])+'. It adds.') : null ]),
-      explain:'From each term to the next it '+(S.geo? (S.d===0.5?'divides by 2':'multiplies by '+num(S.d)) : (S.d>0?'adds '+S.d:'subtracts '+(-S.d)))+'. '+ans(ruleTxt(S.geo,S.d)) }; },
+      explain:'The same step takes each term to the next: '+num(t[0])+' to '+num(t[1])+', then '+num(t[1])+' to '+num(t[2])+'. '+ans(ruleTxt(S.geo,S.d)) }; },
   sqTerm:function(){ var geo=Math.random()<0.35, a, d, n, f;
     if(geo){ a=ri(1,5); d=pick([2,3]); n=ri(3,5); f=function(k){ return a*Math.pow(d,k-1); }; }
-    else { a=ri(-10,20); d=nz(-9,9); n=ri(6,20); if(Math.abs(d)<2) return null; f=function(k){ return a+d*(k-1); }; }
+    else { a=nz(-10,20); d=nz(-9,9); n=ri(6,20); if(Math.abs(d)<2) return null; f=function(k){ return a+d*(k-1); }; }
     var right=f(n); function V(v,why){ return C(num(v),{v:v},why); }
     var cand= geo? [ V(a*Math.pow(d,n),'Use n − 1 = '+(n-1)+' as the exponent, not '+n+'.'), V(Math.pow(a*d,n-1),'Do the power first: '+d+sup(n-1)+', then multiply by '+a+'.'), V(a*d*(n-1),'(n − 1) is an exponent here, not something to multiply by.'), V(a*Math.pow(d,n-2),'One step short: the exponent is n − 1 = '+(n-1)+'.'), V(a+Math.pow(d,n-1),'Multiply '+a+' by '+d+sup(n-1)+'. Don’t add.') ]
       : [ V(a+d*n,'Use n − 1 = '+(n-1)+', not n.'), V(d+a*(n-1),'a = '+num(a)+' is the first term. d = '+num(d)+' multiplies (n − 1).'), V((a+d)*(n-1),'Multiply d by (n − 1) first, then add a.'), V(a-d*(n-1),'Check the sign of d.') ];
     return { topic:'Find a term', prompt:eq(fTxt(geo,a,d))+'. What is '+eq('f('+n+')')+'?', data:{}, check:function(v){ return v.v===right; },
       choices:K.out(V(right),cand),
       explain:geo? 'f('+n+') = '+a+'('+d+')'+sup(n-1)+' = '+a+' × '+Math.pow(d,n-1)+' = '+ans(num(right))+'.' : 'f('+n+') = '+num(a)+K.sgn(d)+'('+(n-1)+') = '+num(a)+K.sgn(d*(n-1))+' = '+ans(num(right))+'.' }; },
-  sqWrite:function(){ var S=seq(); if(S.geo&&S.d===0.5&&Math.random()<0.5) return null; var t=S.t, a=S.a, d=S.d;
+  sqWrite:function(){ var S=seq(); if(!S.a||S.geo&&S.d===0.5&&Math.random()<0.5) return null;   /* a first term of 0 makes 0 + 9(n − 1) and 9(n − 1) both right */
+    var t=S.t, a=S.a, d=S.d;
     function F(geo,A,D,lin2,why){ var h= lin2? 'f(n) = '+num(A)+K.sgn(D)+'n' : fTxt(geo,A,D); return C(eq(h),{g:geo,a:A,d:D,l:!!lin2},why); }
     function val(v,n){ return v.g? v.a*Math.pow(v.d,n-1) : v.l? v.a+v.d*n : v.a+v.d*(n-1); }
     return { topic:'Write the formula', prompt:'Which formula fits '+eq(S.list)+'?', data:{},
@@ -3235,7 +3250,7 @@ function makeSeq(PFX){
       choices:K.out(F(S.geo,a,d),[ S.geo? F(false,a,d===0.5?t[1]-t[0]:d,0,'It multiplies each time, so it’s geometric: a·r'+sup('n − 1')+'.') : F(true,a,Math.abs(d)<=3?Math.abs(d)+1:2,0,'It adds the same amount each time, so it’s arithmetic: a + d(n − 1).'),
         S.geo? (d===0.5? F(true,a,2,0,'Each term is half the one before: r = ½.') : a!==d&&a!==1? F(true,d,a,0,'The first term is '+num(a)+'. It multiplies by '+num(d)+'.') : F(true,a,d===3?2:3,0,'Divide a term by the one before it: '+num(t[1])+' ÷ '+num(t[0])+' = '+num(d)+'.')) : (a!==d? F(false,d,a,0,'The first term is '+num(a)+'. It '+(d>0?'adds '+d:'subtracts '+(-d))+' each time.') : null),
         S.geo? F(true,a*d,d,0,'At n = 1 this gives '+num(a*d)+'. The first term is '+num(a)+'.') : F(false,a,d,1,'At n = 1 this gives '+num(a+d)+'. Use (n − 1) so n = 1 gives '+num(a)+'.'),
-        !S.geo? F(false,a+d,d,0,'At n = 1 this gives '+num(a+d)+'. The first term is '+num(a)+'.') : null, !S.geo? F(false,a,-d,0,'Check the direction: it '+(d>0?'goes up':'goes down')+'.') : null ]),
+        !S.geo&&a+d!==0? F(false,a+d,d,0,'At n = 1 this gives '+num(a+d)+'. The first term is '+num(a)+'.') : null, !S.geo? F(false,a,-d,0,'Check the direction: it '+(d>0?'goes up':'goes down')+'.') : null ]),
       explain:(S.geo? 'It multiplies by '+(d===0.5?'½':num(d))+' each time, starting at '+num(a)+': ' : 'It '+(d>0?'adds ':'subtracts ')+Math.abs(d)+' each time, starting at '+num(a)+': ')+ans(eq(fTxt(S.geo,a,d))) }; }
   };
   return { build:K.builder(GEN) }; }
@@ -3269,8 +3284,9 @@ function makePoly(PFX){
   pyMono:function(){ var k=nz(-6,6), big=Math.random()<0.35, q= big? tri() : [nz(-9,9),nz(-9,9)], deg=q.length, r=q.map(function(c){ return k*c; }).concat([0]);
     if(Math.abs(k)===1) return null; var mono=K.poly([k,0]);
     var firstOnly=[k*q[0]].concat(q.slice(1)).concat([0]); firstOnly=q.length===2? [k*q[0],0,q[1]] : [k*q[0],0,q[1],q[2]];
+    var sg=r.map(function(c,i){ return i===deg-1? -c : c; }), ad=[k+q[0]].concat(r.slice(1)), wS='Check the signs: '+mono+' times each term.', wA='Multiply the numbers in front: '+K.num(k)+' × '+(q[0]<0?'('+K.num(q[0])+')':q[0])+' = '+K.num(k*q[0])+'.';
     return { topic:'Monomial × polynomial', prompt:'Multiply. '+eq(mono+par(q)), data:{}, check:checker(r),
-      choices:K.out(P(r),[ P(firstOnly,'Multiply '+mono+' by every term in the parentheses.'), P(q.map(function(c){ return k*c; }),'x times x is x². Every power goes up by one.'),
+      choices:k+q[0]!==0&&k+q[0]!==k*q[0]&&Math.random()<0.6? [ P(r), P(sg,wS), P(ad,wA), P([ad[0]].concat(sg.slice(1)),wA+' '+wS) ] : K.out(P(r),[ P(firstOnly,'Multiply '+mono+' by every term in the parentheses.'), P(q.map(function(c){ return k*c; }),'x times x is x². Every power goes up by one.'),
         P(r.map(function(c,i){ return i===deg-1? -c : c; }),'Check the signs: '+mono+' times each term.'), P([k+q[0]].concat(r.slice(1)),'Multiply the numbers in front: '+K.num(k)+' × '+(q[0]<0?'('+K.num(q[0])+')':q[0])+' = '+K.num(k*q[0])+'.') ]),
       explain:'Multiply '+mono+' by every term: '+ans(eq(K.poly(r))) }; },
   pyBinom:function(){ var sq=Math.random()<0.2, a=!sq&&Math.random()<0.3? pick([2,3]) : 1, p=nz(-9,9), q=sq? p : nz(-9,9);
@@ -3299,8 +3315,8 @@ function makeLit(PFX){
   var ONE=[
     { f:'d = rt', t:'t', vars:['d','r'], holds:function(s){ return Math.abs(s.d-s.r*s.t)<1e-6; }, right:[fr('d','r'),function(s){ return s.d/s.r; }],
       wrong:[['dr',function(s){ return s.d*s.r; },'r multiplies t, so divide by r.'],[fr('r','d'),function(s){ return s.r/s.d; },'The fraction is upside down: d goes on top.'],['d − r',function(s){ return s.d-s.r; },'r multiplies t, so undo it by dividing, not subtracting.']] },
-    { f:'A = lw', t:'w', vars:['A','l'], holds:function(s){ return Math.abs(s.A-s.l*s.w)<1e-6; }, right:[fr('A','l'),function(s){ return s.A/s.l; }],
-      wrong:[['Al',function(s){ return s.A*s.l; },'l multiplies w, so divide by l.'],[fr('l','A'),function(s){ return s.l/s.A; },'The fraction is upside down: A goes on top.'],['A − l',function(s){ return s.A-s.l; },'l multiplies w, so divide, don’t subtract.']] },
+    { f:'A = LW', t:'W', vars:['A','L'], holds:function(s){ return Math.abs(s.A-s.L*s.W)<1e-6; }, right:[fr('A','L'),function(s){ return s.A/s.L; }],
+      wrong:[['AL',function(s){ return s.A*s.L; },'L multiplies W, so divide by L.'],[fr('L','A'),function(s){ return s.L/s.A; },'The fraction is upside down: A goes on top.'],['A − L',function(s){ return s.A-s.L; },'L multiplies W, so divide, don’t subtract.']] },
     { f:'I = Prt', t:'P', vars:['I','r','t'], holds:function(s){ return Math.abs(s.I-s.P*s.r*s.t)<1e-6; }, right:[fr('I','rt'),function(s){ return s.I/(s.r*s.t); }],
       wrong:[['Irt',function(s){ return s.I*s.r*s.t; },'r and t multiply P, so divide by both.'],[fr('rt','I'),function(s){ return s.r*s.t/s.I; },'The fraction is upside down: I goes on top.'],['I − rt',function(s){ return s.I-s.r*s.t; },'rt multiplies P, so divide, don’t subtract.'],[fr('Ir','t'),function(s){ return s.I*s.r/s.t; },'Divide by both r and t.']] },
     { f:'P = 4s', t:'s', vars:['P'], holds:function(s){ return Math.abs(s.P-4*s.s)<1e-6; }, right:[fr('P','4'),function(s){ return s.P/4; }],
@@ -3312,8 +3328,8 @@ function makeLit(PFX){
     { f:'C = 2πr', t:'r', vars:['C'], holds:function(s){ return Math.abs(s.C-2*Math.PI*s.r)<1e-6; }, right:[fr('C','2π'),function(s){ return s.C/(2*Math.PI); }],
       wrong:[['2πC',function(s){ return 2*Math.PI*s.C; },'2π multiplies r, so divide by 2π.'],[fr('2π','C'),function(s){ return 2*Math.PI/s.C; },'The fraction is upside down: C goes on top.'],['C − 2π',function(s){ return s.C-2*Math.PI; },'2π multiplies r, so divide, don’t subtract.']] } ];
   var TWO=[
-    { f:'P = 2l + 2w', t:'l', vars:['P','w'], holds:function(s){ return Math.abs(s.P-2*s.l-2*s.w)<1e-6; }, right:[fr('P − 2w','2'),function(s){ return (s.P-2*s.w)/2; }],
-      wrong:[['P − 2w',function(s){ return s.P-2*s.w; },'That’s 2l. Divide by 2 too.'],[fr('P + 2w','2'),function(s){ return (s.P+2*s.w)/2; },'Subtract 2w to move it across.'],[fr('P','2')+' − 2w',function(s){ return s.P/2-2*s.w; },'Divide every term by 2: the 2w becomes w.'],[fr('P − w','2'),function(s){ return (s.P-s.w)/2; },'Subtract all of 2w, not just w.']] },
+    { f:'P = 2L + 2W', t:'L', vars:['P','W'], holds:function(s){ return Math.abs(s.P-2*s.L-2*s.W)<1e-6; }, right:[fr('P − 2W','2'),function(s){ return (s.P-2*s.W)/2; }],
+      wrong:[['P − 2W',function(s){ return s.P-2*s.W; },'That’s 2L. Divide by 2 too.'],[fr('P + 2W','2'),function(s){ return (s.P+2*s.W)/2; },'Subtract 2W to move it across.'],[fr('P','2')+' − 2W',function(s){ return s.P/2-2*s.W; },'Divide every term by 2: the 2W becomes W.'],[fr('P − W','2'),function(s){ return (s.P-s.W)/2; },'Subtract all of 2W, not just W.']] },
     { f:'y = mx + b', t:'x', vars:['y','m','b'], holds:function(s){ return Math.abs(s.y-s.m*s.x-s.b)<1e-6; }, right:[fr('y − b','m'),function(s){ return (s.y-s.b)/s.m; }],
       wrong:[[fr('y + b','m'),function(s){ return (s.y+s.b)/s.m; },'Subtract b to move it across.'],[fr('y','m')+' − b',function(s){ return s.y/s.m-s.b; },'Subtract b first, then divide all of y − b by m.'],['m(y − b)',function(s){ return s.m*(s.y-s.b); },'m multiplies x, so divide by m.'],[fr('m','y − b'),function(s){ return s.m/(s.y-s.b); },'The fraction is upside down.']] },
     { f:'y = mx + b', t:'m', vars:['y','x','b'], holds:function(s){ return Math.abs(s.y-s.m*s.x-s.b)<1e-6; }, right:[fr('y − b','x'),function(s){ return (s.y-s.b)/s.x; }],
@@ -3599,7 +3615,8 @@ agPar:function(){ var t=ri(9,16)*5, lean=Math.random()<0.5, g=ri(1,8), m; do{ m=
 agName:function(){ var keys=['corr','ai','ae','vert','ss'], k=pick(keys), pr=pick(PAIRS[k].l), t=ri(10,15)*5, lean=Math.random()<0.5, marks={}; for(var n=1;n<=8;n++) marks[n]=''+n;
   var HINT={ corr:'Corresponding angles sit in the same spot at each crossing.', ai:'Alternate interior angles are between the lines, on opposite sides of the transversal.',
     ae:'Alternate exterior angles are outside the lines, on opposite sides of the transversal.', vert:'Vertical angles are across from each other at the same crossing.', ss:'Same-side interior angles are between the lines, on the same side of the transversal.' };
-  function N(kk){ return C(PAIRS[kk].name,{k:kk},HINT[k]+' Angles '+pr[0]+' and '+pr[1]+' are '+PAIRS[k].name.toLowerCase()+'.'); }
+  var FULL={ corr:'corresponding', ai:'alternate interior', ae:'alternate exterior', vert:'vertical', ss:'same-side interior' };
+  function N(kk){ return C(PAIRS[kk].name,{k:kk},HINT[k]+' Angles '+pr[0]+' and '+pr[1]+' are '+FULL[k]+'.'); }
   return { topic:'Name the angle pair', prompt:'Angles '+pr[0]+' and '+pr[1]+' are…', visual:parPic(t,lean,marks), data:{}, check:function(v){ return v.k===k; },
     choices:K.out(N(k),keys.filter(function(kk){ return kk!==k; }).map(N)), explain:HINT[k]+' '+ans(PAIRS[k].name) }; }
 };
