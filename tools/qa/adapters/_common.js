@@ -5,12 +5,14 @@
      ask        Shift+R box: one Y, or a fast mash of clicks on Yes, never wipes the run; a deliberate second press still does
      reload     a reload right after a miss keeps the miss (answered and correct never go back down)
      tab        a second tab of the same game takes over: the first tab says so and its old copy can't overwrite the run
+     cover      while the first tab is covered it takes no answer keys, and nothing shows through (a student could miss a question there,
+                read the right answer and then get it right in the new tab; 20 of 21 games let that happen, 2026-12-24)
      settings   a setting saved next to the run (KEY_vol, KEY_mute ...) survives the 20-minute saved-run cleanup
      card       nothing (confetti, a banner, a pop, the HUD) sits on top of the answer buttons while a question is open
      loop       one game loop: Play again three times doesn't add loops, and the screen keeps being redrawn
      blits      big pictures are drawn at whole pixels (a fractional drawImage of a big picture is the #1 slow-Chromebook cost)
 
-   Use it in an adapter:   scenarios: [ ...require('./_common').scenarios(A) ]           (all seven)
+   Use it in an adapter:   scenarios: [ ...require('./_common').scenarios(A) ]           (all of them)
                        or  scenarios: [ ...require('./_common').scenarios(A, ['ask', 'reload', 'tab']) ]
    Or sweep every game without touching its adapter:  node tools/qa/repeat_check.js --all
    It needs only what every tier 1 adapter already has (open, start, snapshot, playable, openQuestion, dirty, restart).
@@ -84,6 +86,27 @@ const CHECKS = {
     const now = await pg2.evaluate(k => localStorage.getItem(k), key);
     r.check('a save from the old tab does not land on the run', true, now === live || !/"stale":1/.test(now || ''));
     await r.shot(pg, 'tab_old_tab');
+    await pg.context().close();
+  } },
+
+  cover: { name: 'repeat bugs: the covered old tab takes no answers and shows nothing', async run(r, A) {
+    const pg = await play(A, r), q = await A.openQuestion(pg);
+    if (!q.open) { r.check('a question opens', true, false); await pg.context().close(); return; }
+    await sleep(1600);   /* the run is saved about once a second */
+    if (!(await runKey(pg))) { r.note('this page keeps no run, so a second tab starts its own game'); await pg.context().close(); return; }
+    /* Burger Blaster keeps its question in tray.q */
+    const look = p => p.evaluate(() => { const S = __G.state(), h = S.q ? S : S.tray || {}, c = h.q ? h.q.choices : []; return { answered: S.answered || 0, correct: S.correct || 0, n: c.length, right: c.findIndex(x => x.ok) }; });
+    const url = pg.url(), pg2 = await pg.context().newPage(), a = await look(pg);
+    await pg2.goto(url, { waitUntil: 'load' }); await sleep(2500); await pg.bringToFront();
+    /* the old tab may have paused itself: P or Escape wakes it, then the wrong answer again */
+    for (const wake of ['', 'KeyP', 'Escape']) { if (wake) { await pg.keyboard.press(wake); await sleep(600); } await pg.keyboard.press('Digit' + ((a.right + 1) % a.n + 1)); await sleep(500); }
+    r.check('answer keys do nothing in the covered tab', a.answered, (await look(pg)).answered);
+    const bg = await pg.evaluate(() => { const n = document.getElementById('sz-tabnote'); return n && !n.hidden ? getComputedStyle(n).backgroundColor : 'no cover'; });
+    r.check('the cover is solid (no see-through color)', true, /^rgb\(/.test(bg) || bg);
+    await r.shot(pg, 'cover_old_tab');
+    await pg2.bringToFront(); const b = await look(pg2);
+    for (const wake of ['', 'Space', 'KeyP', 'Enter']) { if (wake) { await pg2.keyboard.press(wake); await sleep(600); } await pg2.keyboard.press('Digit' + (b.right + 1)); await sleep(600); if ((await look(pg2)).answered > b.answered) break; }
+    r.check('the new tab still takes answers', b.correct + 1, (await look(pg2)).correct);
     await pg.context().close();
   } },
 

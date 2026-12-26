@@ -90,13 +90,14 @@ Rule of thumb: **hooks set the scene, real input does the action.** Use `__G` to
 
 ## Repeat-bug checks (every game, 2026-11-30)
 
-`adapters/_common.js` holds seven checks for the bugs that kept coming back in the Nov 29 launch passes. Each plays the game the way the bug was found:
+`adapters/_common.js` holds eight checks for the bugs that kept coming back in the Nov 29 launch passes (`cover` was added on 2026-12-24). Each plays the game the way the bug was found:
 
 | Check | Fails when |
 | --- | --- |
 | `ask` | one Y, or ten clicks on Yes 0.3 s apart, in the Shift+R box wipes the run (or a deliberate Y, pause, Y does not) |
 | `reload` | a reload right after a wrong answer gives the miss back or loses the run |
 | `tab` | a second tab of the game doesn't take over, or the old tab's save lands on the run |
+| `cover` | the old tab under "This game is open in another tab" still takes answer keys, or something shows through the cover |
 | `settings` | a setting saved as KEY_vol or KEY_settings is wiped by the 20-minute cleanup |
 | `card` | an element (banner, pop, HUD, or a canvas layer with something drawn at that spot) sits on top of the answer buttons |
 | `loop` | the canvas is never redrawn in play (under 5% of frames; redrawing only on change is fine), or Play again adds frame callbacks (a second loop) |
