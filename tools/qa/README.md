@@ -105,6 +105,14 @@ Rule of thumb: **hooks set the scene, real input does the action.** Use `__G` to
 
 Turn them on for a game in CI by adding one line to its adapter: `scenarios: [ ...require('./_common').scenarios(A) ]` (or a list: `scenarios(A, ['ask', 'reload'])`), and set the game's tier to 2 in apps.json. To sweep every game without touching adapters: `node tools/qa/repeat_check.js --all` (about 40 minutes; `--only ask,tab` for some) writes `qa-out/repeat/summary.md`.
 
+## When the browser restarts its graphics (2026-12-24)
+
+The browser's graphics process can restart (a crash, a hang, too little memory). Every picture a game drew once and kept is empty after that, so the game stays half black until the page is reloaded. `games/scorecode.js` listens for it and reloads the page once; the saved run brings the student back to the same round. It waits while the tab is hidden or covered, while a closing screen is up and while friends mode is connected. It asks the site first and waits when there is no answer (no Wi-Fi), and it reloads at most twice in ten minutes.
+
+- The rules: `node tools/qa/graphics_guard_test.js` (pretend events on an empty page, about a minute and a half, exit code 1 when a rule is broken).
+- For real, in any game: open it in Chromium, play, send `Browser.crashGpuProcess` through `await browser.newBrowserCDPSession()`, wait 8 seconds. The page must have loaded exactly once more, with the same round and nothing missing in the picture.
+- A game whose closing screen has another id than `end`, `<something>-end` or `spitzRes` (the shared one) must say when it is up: `window.SZ_NO_GFX_RELOAD = () => closingScreenIsUp`. Without that the final score is gone after a restart.
+
 ## Tiers
 
 | Tier | The game provides | Tested |

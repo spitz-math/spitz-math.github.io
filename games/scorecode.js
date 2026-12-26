@@ -257,6 +257,42 @@ function button(link,code){ return prefilled()? '<a href="'+link+'" target="_bla
     Storage.prototype.removeItem=function(k){ if(this===ls&&run(k)&&!mine()){ other(); return; } return del.call(this,k); };
   }catch(e){}
 
+  /* The browser's graphics process can restart (a crash, a hang, out of memory). Every picture a game drew once and kept (floor, bricks, monsters)
+     is empty from then on, so the screen stays half black until the page is reloaded (2026-12-24: 20 of 22 builds). The run is saved, so this
+     reloads the page once and the student carries on. It waits while
+       - the tab is hidden, or covered by "open in another tab": it must not take the run back
+       - the closing screen is up (id end, an id ending in -end, the shared one #spitzRes, or the score code): the final score would be gone
+       - friends mode has connected: a reload would drop the student out of the match
+       - the site doesn't answer. It asks first, because neither "online" nor a service worker proves that the reload would bring the page back
+     and it reloads at most twice in ten minutes, so a machine that keeps failing can't go in circles.
+     A page can say "not now" itself: window.SZ_NO_GFX_RELOAD = function(){ return true; }. Tests: tools/qa/graphics_guard_test.js */
+  (function(){
+    if(window.SZ_GFX_GUARD) return; window.SZ_GFX_GUARD=1;
+    var RK='sz_gfx_reloads', MAX=2, SPAN=600000, wait=0, waiting='', asking=0;
+    function shows(sel){ return [].some.call(document.querySelectorAll(sel),function(e){
+      return e.checkVisibility?e.checkVisibility({checkOpacity:true,checkVisibilityCSS:true}):e.getClientRects().length>0; }); }
+    function busy(){ var fb=window.firebase; return shows('#end,[id$="-end"],#spitzRes,.spz-code,#sz-tabnote')||!!(fb&&fb.apps&&fb.apps.length)||!!(window.SZ_NO_GFX_RELOAD&&window.SZ_NO_GFX_RELOAD()); }
+    function when(name,target){ if(waiting) return; waiting=name;
+      target.addEventListener(name,function f(){ target.removeEventListener(name,f); waiting=''; go(); }); }
+    function soon(ms){ clearTimeout(wait); wait=setTimeout(go,ms); }
+    /* a HEAD request goes past the offline copies (games/sw.js only answers GET), so a yes comes from the site itself */
+    function ask(){
+      if(asking) return; asking=1; var stop=new AbortController(), late=setTimeout(function(){ stop.abort(); },8000);
+      fetch(location.href,{method:'HEAD',cache:'no-store',signal:stop.signal}).then(function(r){ return r.ok; },function(){ return false; }).then(function(yes){
+        clearTimeout(late); asking=0; if(yes) go(true); else if(navigator.onLine===false) when('online',window); else soon(10000); }); }
+    function go(answered){
+      if(document.hidden) return when('visibilitychange',document);
+      if(busy()) return soon(1500);
+      var now=Date.now(), a=[]; try{ a=JSON.parse(sessionStorage.getItem(RK)||'[]').filter(function(t){ return now-t<SPAN; }); }catch(e){}
+      if(a.length>=MAX) return;
+      if(answered!==true&&/^http/.test(location.protocol)) return ask();
+      a.push(now);
+      try{ sessionStorage.setItem(RK,JSON.stringify(a)); }catch(e){ return; }   /* nothing would stop a loop then, so leave the page alone */
+      location.reload(); }
+    addEventListener('contextlost',function(){ soon(4000); },true);       /* the graphics never came back by themselves */
+    addEventListener('contextrestored',function(){ soon(300); },true);    /* they are back, but every kept picture is empty */
+  })();
+
   /* Answer log for Kody's Class Stats page (2026-10-16). Every game saves its run right after an answer, so when a save shows
      answered going up we log that question (topic, right or wrong, the prompt) to Kody's private Google Sheet through LOG.
      Off while LOG is empty (the link is scrambled, see unhide() above). Nothing is shown to students and nothing here ever reaches a public page.
