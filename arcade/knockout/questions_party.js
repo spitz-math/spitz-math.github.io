@@ -3176,7 +3176,9 @@ function makeIneq(PFX){
     var f=function(x){ return m*x+b; }, strict=op===LT||op==='>', above=op==='>'||op==='≥';
     function L(o,mm,why){ return C(lin(mm[0],mm[1],b).replace('{op}',o),{op:o,m:mm[0]/mm[1],b:b},why); }
     var vis=K.grid({ under:function(X,Y){ var pts=[], x0=-6, x1=6, edge=above?6.5:-6.5;
-        pts.push(X(x0)+','+Y(Math.max(-6.5,Math.min(6.5,f(x0))))); pts.push(X(x1)+','+Y(Math.max(-6.5,Math.min(6.5,f(x1)))));
+        /* bend the edge where the line really leaves the grid (y = -6.5 or 6.5); clamping only the two ends tilted the shading off the line */
+        var xs=[x0,(-6.5-b)/m,(6.5-b)/m,x1].filter(function(x){ return x>=x0&&x<=x1; }).sort(function(p,q){ return p-q; });
+        xs.forEach(function(x){ pts.push(X(x)+','+Y(Math.max(-6.5,Math.min(6.5,f(x))))); });
         pts.push(X(x1)+','+Y(edge)); pts.push(X(x0)+','+Y(edge));
         return '<polygon points="'+pts.join(' ')+'" fill="#3DE0FF" fill-opacity="0.28"/>'; },
       top:function(X,Y){ return K.curve(f,X,Y,'stroke="#FF4B4B" stroke-width="6"'+(strict?' stroke-dasharray="14 12"':'')); } },'Shaded inequality graph');

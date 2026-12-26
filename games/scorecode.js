@@ -236,12 +236,18 @@ function button(link,code){ return prefilled()? '<a href="'+link+'" target="_bla
     function claim(){ try{ set.call(ls,OWN,TAB+'|'+Date.now()); }catch(e){} }
     function other(){ if(note){ note.hidden=false; return; } if(!document.body){ document.addEventListener('DOMContentLoaded',other); return; }
       note=document.createElement('div'); note.id='sz-tabnote'; note.setAttribute('role','alertdialog'); note.setAttribute('aria-modal','true'); note.setAttribute('aria-label','This game is open in another tab');
-      note.style.cssText='position:fixed;inset:0;z-index:2147483646;display:flex;align-items:center;justify-content:center;background:rgba(8,10,20,.94);font:700 22px/1.4 Inter,system-ui,sans-serif;color:#fff;text-align:center;padding:24px';
+      note.style.cssText='position:fixed;inset:0;z-index:2147483646;display:flex;align-items:center;justify-content:center;background:#080a14;font:700 22px/1.4 Inter,system-ui,sans-serif;color:#fff;text-align:center;padding:24px';
       note.innerHTML='<div style="max-width:620px"><div style="font-size:34px;font-weight:800;margin-bottom:12px">This game is open in another tab</div>'+
         '<div style="color:#D6DAE8;margin-bottom:22px">Your run keeps going there. Close this tab, or play here instead and this tab picks up from the newest save.</div>'+
         '<button type="button" style="font:800 24px/1 Inter,system-ui,sans-serif;padding:16px 30px;border-radius:14px;border:0;background:#FFB020;color:#111;cursor:pointer">Play here instead</button></div>';
       note.querySelector('button').addEventListener('click',function(){ location.reload(); });
       document.body.appendChild(note); try{ note.querySelector('button').focus({preventScroll:true}); }catch(e){} }
+    /* While the cover shows, no key reaches the game under it: 1-4 there used to answer the open question, and a see-through cover showed
+       which answer was right before the reload brought the question back (2026-12-23). Enter or Space = Play here instead. Key-ups still pass,
+       so nothing stays held down. Browser shortcuts still work: only Enter, Space and Tab are taken. */
+    addEventListener('keydown',function(e){ if(!note||note.hidden) return; e.stopImmediatePropagation(); if(e.ctrlKey||e.metaKey||e.altKey) return;
+      if(e.key==='Enter'||e.key===' '){ e.preventDefault(); if(!e.repeat) location.reload(); }
+      else if(e.key==='Tab'){ e.preventDefault(); try{ note.querySelector('button').focus({preventScroll:true}); }catch(x){} } },true);
     claim();
     addEventListener('storage',function(e){ if(e.key===OWN&&!mine()) other(); });
     addEventListener('pageshow',function(e){ if(e.persisted&&!mine()) other(); });
