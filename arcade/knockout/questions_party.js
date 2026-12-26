@@ -3176,7 +3176,9 @@ function makeIneq(PFX){
     var f=function(x){ return m*x+b; }, strict=op===LT||op==='>', above=op==='>'||op==='≥';
     function L(o,mm,why){ return C(lin(mm[0],mm[1],b).replace('{op}',o),{op:o,m:mm[0]/mm[1],b:b},why); }
     var vis=K.grid({ under:function(X,Y){ var pts=[], x0=-6, x1=6, edge=above?6.5:-6.5;
-        pts.push(X(x0)+','+Y(Math.max(-6.5,Math.min(6.5,f(x0))))); pts.push(X(x1)+','+Y(Math.max(-6.5,Math.min(6.5,f(x1)))));
+        /* bend the edge where the line really leaves the grid (y = -6.5 or 6.5); clamping only the two ends tilted the shading off the line */
+        var xs=[x0,(-6.5-b)/m,(6.5-b)/m,x1].filter(function(x){ return x>=x0&&x<=x1; }).sort(function(p,q){ return p-q; });
+        xs.forEach(function(x){ pts.push(X(x)+','+Y(Math.max(-6.5,Math.min(6.5,f(x))))); });
         pts.push(X(x1)+','+Y(edge)); pts.push(X(x0)+','+Y(edge));
         return '<polygon points="'+pts.join(' ')+'" fill="#3DE0FF" fill-opacity="0.28"/>'; },
       top:function(X,Y){ return K.curve(f,X,Y,'stroke="#FF4B4B" stroke-width="6"'+(strict?' stroke-dasharray="14 12"':'')); } },'Shaded inequality graph');
@@ -3744,18 +3746,24 @@ function forGame(PFX){
   /* sentence-length prompts: the facts games set their prompt at 104px on one line, so give it room to wrap (big sets keep the one-line prompt) */
   if(!set.big){ try{ var st=document.createElement('style'); st.textContent='.'+PFX+'-prompt{ font:700 36px/1.3 var(--body) !important; height:auto !important; min-height:96px; white-space:normal !important; overflow:visible !important; text-align:left !important; }'; document.head.appendChild(st); }catch(e){} }
   var Q=set.make(PFX), bag=[]; picked.forEach(function(t){ for(var i=0;i<(t[3]||1);i++) bag.push(t); });
-  var topicBag=[], lastType='', lastFact='';
+  var topicBag=[], lastType='';
   /* Missed questions come back (Kody, 2026-10-30): scorecode.js sees each answer in the game's save and calls SpitzQ.missed(q) on a miss.
      That question returns about 3 to 5 questions later (choices reshuffled unless the set sorts them), at most twice a run. */
-  var asked=[], again=[], count=0, wasAgain=false;
-  function keep(q,n){ try{ asked.push({ k:q.prompt+'|'+q.type, j:JSON.stringify(q), n:n }); if(asked.length>12) asked.shift(); }catch(e){} return q; }
+  var asked=[], again=[], count=0, wasAgain=false, shown=[];
+  /* what a student calls the same question: the same words, picture and right answer, whatever the wrong answers are. For facts the two
+     numbers count, so 7 × 8 and 8 × 7 are the same. At least three others come in between, whether it is new or a missed one that
+     returns (2026-12-25: a missed 7 × 8 could come back right after a new one) */
+  function look(q){ if(set.whole) return Math.min(q.data.a,q.data.b)+'x'+Math.max(q.data.a,q.data.b);
+    var ok=q.choices.filter(function(c){ return c.ok; })[0]; return q.prompt+'|'+(q.visual||'')+'|'+(ok.key||ok.html); }
+  function keep(q,n){ var l=look(q); shown.push(l); if(shown.length>3) shown.shift();
+    try{ asked.push({ k:q.prompt+'|'+q.type, j:JSON.stringify(q), n:n, l:l }); if(asked.length>12) asked.shift(); }catch(e){} return q; }
   function missed(q){ if(!q) return; var k=q.prompt+'|'+q.type, a=null;
     for(var i=asked.length-1;i>=0;i--) if(asked[i].k===k){ a=asked[i]; break; }
     if(!a||a.n>=2||again.some(function(r){ return r.k===k; })) return;
-    again.push({ k:k, j:a.j, n:a.n+1, at:count+4+Math.floor(Math.random()*3) }); }
+    again.push({ k:k, j:a.j, n:a.n+1, l:a.l, at:count+4+Math.floor(Math.random()*3) }); }
   function next(){ count++;
     if(wasAgain){ wasAgain=false; return keep(fresh(),0); }   /* never two repeats in a row, so a rough run still gets new questions */
-    for(var i=0;i<again.length;i++) if(again[i].at<=count){ wasAgain=true; var r=again.splice(i,1)[0], q=JSON.parse(r.j);
+    for(var i=0;i<again.length;i++) if(again[i].at<=count&&shown.indexOf(again[i].l)<0){ wasAgain=true; var r=again.splice(i,1)[0], q=JSON.parse(r.j);
       if(!set.big) for(var j=q.choices.length-1;j>0;j--){ var x=Math.floor(Math.random()*(j+1)), c=q.choices[j]; q.choices[j]=q.choices[x]; q.choices[x]=c; }
       return keep(q,r.n); }
     return keep(fresh(),0); }
@@ -3767,8 +3775,9 @@ function forGame(PFX){
       var t=topicBag.pop(), list=t[2], type; do{ type=list[Math.floor(Math.random()*list.length)]; }while(type===lastType&&list.length>1);
       if(type===lastType&&kinds>1&&!set.whole&&n<10){ topicBag.unshift(t); continue; }   /* put it back for later, so topic weights stay the same */
       q=dedupe(Q.build(type)); q.topic=t[1];
-      var s=sig(q); if(recent.indexOf(s)>=0&&n<19){ topicBag.unshift(t); continue; }
-      if(set.whole){ var k=Math.min(q.data.a,q.data.b)+'x'+Math.max(q.data.a,q.data.b); if(k===lastFact&&n<19) continue; lastFact=k; }
+      /* a link with only a few different questions (volume of a sphere has three) lets go of the last eight first, then of the last three;
+         the very last one always counts */
+      var s=sig(q); if(n<8&&recent.indexOf(s)>=0||n<19&&shown.slice(n<13?-3:-1).indexOf(look(q))>=0){ topicBag.unshift(t); continue; }
       lastType=type; recent.push(s); if(recent.length>8) recent.shift();   /* only a question that is handed out counts as asked */
       return q; }
     return q; }

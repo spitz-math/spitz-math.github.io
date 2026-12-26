@@ -90,19 +90,28 @@ Rule of thumb: **hooks set the scene, real input does the action.** Use `__G` to
 
 ## Repeat-bug checks (every game, 2026-11-30)
 
-`adapters/_common.js` holds seven checks for the bugs that kept coming back in the Nov 29 launch passes. Each plays the game the way the bug was found:
+`adapters/_common.js` holds eight checks for the bugs that kept coming back in the Nov 29 launch passes (`cover` was added on 2026-12-24). Each plays the game the way the bug was found:
 
 | Check | Fails when |
 | --- | --- |
 | `ask` | one Y, or ten clicks on Yes 0.3 s apart, in the Shift+R box wipes the run (or a deliberate Y, pause, Y does not) |
 | `reload` | a reload right after a wrong answer gives the miss back or loses the run |
 | `tab` | a second tab of the game doesn't take over, or the old tab's save lands on the run |
+| `cover` | the old tab under "This game is open in another tab" still takes answer keys, or something shows through the cover |
 | `settings` | a setting saved as KEY_vol or KEY_settings is wiped by the 20-minute cleanup |
 | `card` | an element (banner, pop, HUD, or a canvas layer with something drawn at that spot) sits on top of the answer buttons |
 | `loop` | the canvas is never redrawn in play (under 5% of frames; redrawing only on change is fine), or Play again adds frame callbacks (a second loop) |
 | `blits` | big pictures are drawn at fractional pixels every frame (the slow-Chromebook cost) |
 
 Turn them on for a game in CI by adding one line to its adapter: `scenarios: [ ...require('./_common').scenarios(A) ]` (or a list: `scenarios(A, ['ask', 'reload'])`), and set the game's tier to 2 in apps.json. To sweep every game without touching adapters: `node tools/qa/repeat_check.js --all` (about 40 minutes; `--only ask,tab` for some) writes `qa-out/repeat/summary.md`.
+
+## When the browser restarts its graphics (2026-12-24)
+
+The browser's graphics process can restart (a crash, a hang, too little memory). Every picture a game drew once and kept is empty after that, so the game stays half black until the page is reloaded. `games/scorecode.js` listens for it and reloads the page once; the saved run brings the student back to the same round. It waits while the tab is hidden or covered, while a closing screen is up and while friends mode is connected. It asks the site first and waits when there is no answer (no Wi-Fi), and it reloads at most twice in ten minutes.
+
+- The rules: `node tools/qa/graphics_guard_test.js` (pretend events on an empty page, about a minute and a half, exit code 1 when a rule is broken).
+- For real, in any game: open it in Chromium, play, send `Browser.crashGpuProcess` through `await browser.newBrowserCDPSession()`, wait 8 seconds. The page must have loaded exactly once more, with the same round and nothing missing in the picture.
+- A game whose closing screen has another id than `end`, `<something>-end` or `spitzRes` (the shared one) must say when it is up: `window.SZ_NO_GFX_RELOAD = () => closingScreenIsUp`. Without that the final score is gone after a restart.
 
 ## Tiers
 
@@ -116,6 +125,10 @@ Turn them on for a game in CI by adding one line to its adapter: `scenarios: [ .
 ## A game's own suite
 
 `apps.json` can name a game's existing suite (`suite.quick`, `suite.full`). Its `PASS`/`FAIL` lines become one test in the same report. Rook & Ruin's 18 tests run this way (`run_tests.sh`).
+
+## The same question again (2026-12-25)
+
+After a change to `games/questions.js` run `node tools/qa/question_repeats_test.js` (no browser, about 25 seconds). It draws from every set and every topic with a third of the answers wrong. It fails when the same words, picture and right answer come again before three other questions, or when a missed question no longer comes back.
 
 ## Readability (text size and contrast)
 

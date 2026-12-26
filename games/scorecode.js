@@ -236,12 +236,18 @@ function button(link,code){ return prefilled()? '<a href="'+link+'" target="_bla
     function claim(){ try{ set.call(ls,OWN,TAB+'|'+Date.now()); }catch(e){} }
     function other(){ if(note){ note.hidden=false; return; } if(!document.body){ document.addEventListener('DOMContentLoaded',other); return; }
       note=document.createElement('div'); note.id='sz-tabnote'; note.setAttribute('role','alertdialog'); note.setAttribute('aria-modal','true'); note.setAttribute('aria-label','This game is open in another tab');
-      note.style.cssText='position:fixed;inset:0;z-index:2147483646;display:flex;align-items:center;justify-content:center;background:rgba(8,10,20,.94);font:700 22px/1.4 Inter,system-ui,sans-serif;color:#fff;text-align:center;padding:24px';
+      note.style.cssText='position:fixed;inset:0;z-index:2147483646;display:flex;align-items:center;justify-content:center;background:#080a14;font:700 22px/1.4 Inter,system-ui,sans-serif;color:#fff;text-align:center;padding:24px';
       note.innerHTML='<div style="max-width:620px"><div style="font-size:34px;font-weight:800;margin-bottom:12px">This game is open in another tab</div>'+
         '<div style="color:#D6DAE8;margin-bottom:22px">Your run keeps going there. Close this tab, or play here instead and this tab picks up from the newest save.</div>'+
         '<button type="button" style="font:800 24px/1 Inter,system-ui,sans-serif;padding:16px 30px;border-radius:14px;border:0;background:#FFB020;color:#111;cursor:pointer">Play here instead</button></div>';
       note.querySelector('button').addEventListener('click',function(){ location.reload(); });
       document.body.appendChild(note); try{ note.querySelector('button').focus({preventScroll:true}); }catch(e){} }
+    /* While the cover shows, no key reaches the game under it: 1-4 there used to answer the open question, and a see-through cover showed
+       which answer was right before the reload brought the question back (2026-12-23). Enter or Space = Play here instead. Key-ups still pass,
+       so nothing stays held down. Browser shortcuts still work: only Enter, Space and Tab are taken. */
+    addEventListener('keydown',function(e){ if(!note||note.hidden) return; e.stopImmediatePropagation(); if(e.ctrlKey||e.metaKey||e.altKey) return;
+      if(e.key==='Enter'||e.key===' '){ e.preventDefault(); if(!e.repeat) location.reload(); }
+      else if(e.key==='Tab'){ e.preventDefault(); try{ note.querySelector('button').focus({preventScroll:true}); }catch(x){} } },true);
     claim();
     addEventListener('storage',function(e){ if(e.key===OWN&&!mine()) other(); });
     addEventListener('pageshow',function(e){ if(e.persisted&&!mine()) other(); });
@@ -250,6 +256,42 @@ function button(link,code){ return prefilled()? '<a href="'+link+'" target="_bla
     Storage.prototype.setItem.__spitz=1;
     Storage.prototype.removeItem=function(k){ if(this===ls&&run(k)&&!mine()){ other(); return; } return del.call(this,k); };
   }catch(e){}
+
+  /* The browser's graphics process can restart (a crash, a hang, out of memory). Every picture a game drew once and kept (floor, bricks, monsters)
+     is empty from then on, so the screen stays half black until the page is reloaded (2026-12-24: 20 of 22 builds). The run is saved, so this
+     reloads the page once and the student carries on. It waits while
+       - the tab is hidden, or covered by "open in another tab": it must not take the run back
+       - the closing screen is up (id end, an id ending in -end, the shared one #spitzRes, or the score code): the final score would be gone
+       - friends mode has connected: a reload would drop the student out of the match
+       - the site doesn't answer. It asks first, because neither "online" nor a service worker proves that the reload would bring the page back
+     and it reloads at most twice in ten minutes, so a machine that keeps failing can't go in circles.
+     A page can say "not now" itself: window.SZ_NO_GFX_RELOAD = function(){ return true; }. Tests: tools/qa/graphics_guard_test.js */
+  (function(){
+    if(window.SZ_GFX_GUARD) return; window.SZ_GFX_GUARD=1;
+    var RK='sz_gfx_reloads', MAX=2, SPAN=600000, wait=0, waiting='', asking=0;
+    function shows(sel){ return [].some.call(document.querySelectorAll(sel),function(e){
+      return e.checkVisibility?e.checkVisibility({checkOpacity:true,checkVisibilityCSS:true}):e.getClientRects().length>0; }); }
+    function busy(){ var fb=window.firebase; return shows('#end,[id$="-end"],#spitzRes,.spz-code,#sz-tabnote')||!!(fb&&fb.apps&&fb.apps.length)||!!(window.SZ_NO_GFX_RELOAD&&window.SZ_NO_GFX_RELOAD()); }
+    function when(name,target){ if(waiting) return; waiting=name;
+      target.addEventListener(name,function f(){ target.removeEventListener(name,f); waiting=''; go(); }); }
+    function soon(ms){ clearTimeout(wait); wait=setTimeout(go,ms); }
+    /* a HEAD request goes past the offline copies (games/sw.js only answers GET), so a yes comes from the site itself */
+    function ask(){
+      if(asking) return; asking=1; var stop=new AbortController(), late=setTimeout(function(){ stop.abort(); },8000);
+      fetch(location.href,{method:'HEAD',cache:'no-store',signal:stop.signal}).then(function(r){ return r.ok; },function(){ return false; }).then(function(yes){
+        clearTimeout(late); asking=0; if(yes) go(true); else if(navigator.onLine===false) when('online',window); else soon(10000); }); }
+    function go(answered){
+      if(document.hidden) return when('visibilitychange',document);
+      if(busy()) return soon(1500);
+      var now=Date.now(), a=[]; try{ a=JSON.parse(sessionStorage.getItem(RK)||'[]').filter(function(t){ return now-t<SPAN; }); }catch(e){}
+      if(a.length>=MAX) return;
+      if(answered!==true&&/^http/.test(location.protocol)) return ask();
+      a.push(now);
+      try{ sessionStorage.setItem(RK,JSON.stringify(a)); }catch(e){ return; }   /* nothing would stop a loop then, so leave the page alone */
+      location.reload(); }
+    addEventListener('contextlost',function(){ soon(4000); },true);       /* the graphics never came back by themselves */
+    addEventListener('contextrestored',function(){ soon(300); },true);    /* they are back, but every kept picture is empty */
+  })();
 
   /* Answer log for Kody's Class Stats page (2026-10-16). Every game saves its run right after an answer, so when a save shows
      answered going up we log that question (topic, right or wrong, the prompt) to Kody's private Google Sheet through LOG.
