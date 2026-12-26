@@ -126,6 +126,10 @@ The browser's graphics process can restart (a crash, a hang, too little memory).
 
 `apps.json` can name a game's existing suite (`suite.quick`, `suite.full`). Its `PASS`/`FAIL` lines become one test in the same report. Rook & Ruin's 18 tests run this way (`run_tests.sh`).
 
+## The same question again (2026-12-25)
+
+After a change to `games/questions.js` run `node tools/qa/question_repeats_test.js` (no browser, about 25 seconds). It draws from every set and every topic with a third of the answers wrong. It fails when the same words, picture and right answer come again before three other questions, or when a missed question no longer comes back.
+
 ## Readability (text size and contrast)
 
 `tools/qa/readability.js` runs inside the Safety check. It opens the site pages, the Checkpoint player and every game's start screen, hides all text, photographs the page, and compares each text colour with what was really behind it. It fails on text smaller than **11px** or below **4.5:1** contrast (**3:1** for large text, 24px+ or 18.7px+ bold). Text covered by something else (the HUD under a start screen) and text drawn on a game canvas are not checked.
