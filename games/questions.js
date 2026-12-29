@@ -3583,12 +3583,27 @@ function parPic(t,lean,marks){ var yT=135, yB=255, dx=(yB-yT)/Math.tan(t*Math.PI
 function isAcute(n,lean){ var i=(n-1)%4; return lean? (i===1||i===2) : (i===0||i===3); }
 var PAIRS={ corr:{name:'Corresponding',l:[[1,5],[2,6],[3,7],[4,8]],eq:true}, ai:{name:'Alt. interior',l:[[3,6],[4,5]],eq:true}, ae:{name:'Alt. exterior',l:[[1,8],[2,7]],eq:true},
   vert:{name:'Vertical',l:[[1,4],[2,3],[5,8],[6,7]],eq:true}, ss:{name:'Same-side int.',l:[[3,5],[4,6]],eq:false}, lin:{name:'Linear pair',l:[[1,2],[3,4],[5,6],[7,8],[1,3],[2,4],[5,7],[6,8]],eq:false} };
+/* Triangle sum wrong answers. Two slips, each going either way: one angle used twice (180 - 2A and 180 - 2B sit on opposite
+   sides of x) or a slip in the ones, and a subtraction that is off by ten. The answer, each slip and both slips together make
+   four numbers with no pattern that points at the right one. Some questions trade one for a bigger or smaller classic mistake.
+   up(): most x are near 60, so the slips lean toward 60 or "pick the one nearest 60" would win.
+   Half the questions use the ones slip: 180 - 2A is always even, so on its own it would give away every odd x. */
+function triChoices(A,B,X){ var up=function(){ return (X<60)===(Math.random()<0.7); }, t=up()? 10 : -10, high=up(),
+    twice= high? Math.min(A,B) : Math.max(A,B), d=180-2*twice-X,
+    both='Subtract both angles: 180° − '+A+'° − '+B+'°.', check='Check the subtraction: 180° − '+(A+B)+'°.', dbl='That uses '+twice+'° twice. '+both;
+  if(!d||Math.abs(d)===10||Math.random()<0.5){ d=pick(X%2? [2,4,6] : [1,3,5])*(high? 1 : -1); dbl=check; }
+  if(X+d+t<10) t=10;
+  var w=K.shuffle([ V(X+t,check), V(X+d,dbl), V(X+d+t,check) ]);
+  if(Math.random()<0.4){ var big=pick([true,false]), c= big? pick([ V(A+B,'The three angles add to 180°, so subtract: 180° − '+(A+B)+'°.'), V(180-A,both), V(180-B,both) ])
+      : pick([ V(90-A,'A triangle’s angles add to 180°, not 90°.'), V(90-B,'A triangle’s angles add to 180°, not 90°.'), V(Math.abs(A-B),'Add the two angles, then subtract from 180°: 180° − '+(A+B)+'°.') ]);
+    if(c&&c.val.n>=10&&(big? c.val.n>X : c.val.n<X)&&!w.some(function(o){ return o&&o.key===c.key; })) w[0]=c; }
+  return [V(X)].concat(w); }
 var GEN={
 agTri:function(){ var A=ri(40,80), B=ri(40,85), X=180-A-B; if(X<40) return null;
   var p=triPts(A,B), order=[[0,1,2,A],[1,0,2,B],[2,0,1,X]], b=K.poly2(p);
   b+=inLabel(p[0],p[1],p[2],deg(A))+inLabel(p[1],p[0],p[2],deg(B))+inLabel(p[2],p[0],p[1],'x','#C81E1E');
   return { topic:'Triangle sum', prompt:'Find x.', visual:K.card(b,'Triangle with angles '+A+'°, '+B+'° and x'), data:{}, check:function(v){ return v.n===X; },
-    choices:K.out(V(X),[ V(360-A-B,'A triangle’s angles add to 180°, not 360°.'), V(180-A,'Subtract both angles: 180° − '+A+'° − '+B+'°.'), V(180-B,'Subtract both angles: 180° − '+A+'° − '+B+'°.'), V(A+B,'The three angles add to 180°, so subtract: 180° − '+(A+B)+'°.') ]),
+    choices:triChoices(A,B,X),
     explain:'The angles of a triangle add to 180°: 180° − '+A+'° − '+B+'° = '+ans(deg(X)) }; },
 agExt:function(){ var A=ri(35,75), B=ri(45,100), Cc=180-A-B; if(Cc<35) return null; var E=180-B, back=Math.random()<0.4;
   var p=triPts(A,B), b=K.poly2(p), xe=[p[1][0]+90,p[1][1]];
